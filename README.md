@@ -142,4 +142,7 @@ emulator in development and ports to ESP32-S3 firmware.
 
 ## License
 
-TBD.
+**ptype Personal Use License** — personal, noncommercial use only. You may not
+use it to make money, and you may not redistribute it in exchange for money.
+See [LICENSE](LICENSE). Commercial use and distribution for money require a
+separate license.
