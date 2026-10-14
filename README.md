@@ -34,6 +34,23 @@ providers are supported too. The console installs as the `ptype` command.
 
 ---
 
+## Overview
+
+The **ptype desktop console** — the same local-first cockpit (projects, a
+file-writing agent, multi-provider models, the MCP server) as a real window,
+styled to match the site.
+
+<p align="center">
+  <img src="docs/overview.jpg" width="49%" alt="Overview" />
+  <img src="docs/timeline.jpg" width="49%" alt="Timeline" />
+  <img src="docs/talk.jpg" width="49%" alt="Talk" />
+  <img src="docs/requests.jpg" width="49%" alt="Requests" />
+  <img src="docs/providers.jpg" width="49%" alt="Providers" />
+  <img src="docs/settings.jpg" width="49%" alt="Settings" />
+</p>
+
+---
+
 ## The console
 
 A three-pane TUI: a **sections** sidebar, a **content** pane, and an **inspector**.
