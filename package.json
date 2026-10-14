@@ -1,0 +1,22 @@
+{
+  "name": "ptype",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild emulator/main.ts --bundle --format=esm --outfile=emulator/bundle.js --sourcemap",
+    "build:api": "esbuild server/index.ts --bundle --platform=node --format=esm --outfile=server/dist/server.mjs",
+    "build:tui": "esbuild tui/companion.ts --bundle --platform=node --format=esm --outfile=tui/companion.mjs",
+    "typecheck": "tsc --noEmit",
+    "api": "npm run build:api && node server/dist/server.mjs",
+    "tui": "npm run build:tui && node tui/companion.mjs",
+    "serve": "python3 -m http.server 4173",
+    "emulate": "npm run build && npm run build:api && (node server/dist/server.mjs & python3 -m http.server 4173)",
+    "test": "npm run build && npm run build:api && npm run build:tui && playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0",
+    "@types/node": "^26.6.5",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  }
+}

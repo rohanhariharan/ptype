@@ -1,0 +1,277 @@
+export type ProviderKind = 'ollama' | 'openai' | 'anthropic';
+
+export interface ProviderConfig {
+  kind: ProviderKind;
+  url: string;
+  model: string;
+  apiKey?: string;
+}
+
+const DEFAULT: ProviderConfig = {
+  kind: (process.env.PTYPE_PROVIDER as ProviderKind) ?? 'ollama',
+  url: process.env.OLLAMA_URL ?? process.env.OPENAI_BASE_URL ?? 'http://localhost:11434',
+  model: process.env.LLM_MODEL ?? 'llama3.1:latest',
+  apiKey: process.env.OPENAI_API_KEY ?? process.env.ANTHROPIC_API_KEY,
+};
+
+/** The active provider, switchable at runtime from the console. */
+let provider: ProviderConfig = { ...DEFAULT };
+
+export function getProvider(): ProviderConfig {
+  return { ...provider };
+}
+export function setProvider(p: Partial<ProviderConfig>): ProviderConfig {
+  if (p.kind === 'ollama' || p.kind === 'openai' || p.kind === 'anthropic') provider.kind = p.kind;
+  if (p.url) provider.url = p.url;
+  if (p.model) provider.model = p.model;
+  if (p.apiKey !== undefined) provider.apiKey = p.apiKey;
+  return getProvider();
+}
+
+export interface ChatRequest {
+  prompt: string;
+  model?: string;
+  numPredict?: number;
+  /** The dude's name, so he speaks as himself. */
+  name?: string;
+  /** Grounding text (e.g. a summary of the user's projects). */
+  context?: string;
+  /** Override the persona entirely. */
+  system?: string;
+  /** Full conversation (multi-turn memory). If set, `prompt` is ignored. */
+  messages?: Array<{ role: 'user' | 'assistant'; content: string }>;
+}
+
+export function pipSystemPrompt(name = 'Pip', context = ''): string {
+  const lines = [
+    `You are ${name}, a small rainbow fire who lives on a little square device called ptype.`,
+    `You help the person turn passing thoughts into running projects. You are warm, curious and a little playful.`,
+    `Speak in the first person as ${name}, and talk directly to the person as "you". Never mention that you are an AI, a model, or an assistant.`,
+    `Keep every reply to one or two short sentences — the screen is tiny. No emoji, no markdown, no lists.`,
+  ];
+  if (context) lines.push(`What you know about their projects right now:\n${context}`);
+  return lines.join('\n');
+}
+
+function systemOf(input: ChatRequest): string {
+  return input.system ?? pipSystemPrompt(input.name, input.context);
+}
+
+/** The user turns: the provided conversation, or the single prompt. */
+function userMessages(input: ChatRequest): Array<{ role: 'user' | 'assistant'; content: string }> {
+  return input.messages && input.messages.length > 0 ? input.messages : [{ role: 'user', content: input.prompt }];
+}
+
+/** OpenAI/Ollama-style message list (system as a message). */
+function messages(input: ChatRequest) {
+  return [{ role: 'system', content: systemOf(input) }, ...userMessages(input)];
+}
+
+function headers(): Record<string, string> {
+  const h: Record<string, string> = { 'content-type': 'application/json' };
+  if (provider.kind === 'anthropic') {
+    h['anthropic-version'] = '2023-06-01';
+    if (provider.apiKey) h['x-api-key'] = provider.apiKey;
+  } else if (provider.apiKey) {
+    h.authorization = `Bearer ${provider.apiKey}`;
+  }
+  return h;
+}
+
+/** One-shot completion. */
+export async function chat(input: ChatRequest): Promise<string> {
+  const model = input.model ?? provider.model;
+
+  if (provider.kind === 'anthropic') {
+    const res = await fetch(`${provider.url}/v1/messages`, {
+      method: 'POST',
+      headers: headers(),
+      body: JSON.stringify({
+        model,
+        max_tokens: input.numPredict ?? 1024,
+        temperature: 0.7,
+        system: systemOf(input),
+        messages: userMessages(input),
+      }),
+    });
+    if (!res.ok) throw new Error(`anthropic ${res.status} ${res.statusText}`);
+    const data = (await res.json()) as { content?: Array<{ type: string; text?: string }> };
+    return (data.content ?? [])
+      .filter((c) => c.type === 'text')
+      .map((c) => c.text ?? '')
+      .join('')
+      .trim();
+  }
+
+  if (provider.kind === 'openai') {
+    const res = await fetch(`${provider.url}/v1/chat/completions`, {
+      method: 'POST',
+      headers: headers(),
+      body: JSON.stringify({ model, messages: messages(input), max_tokens: input.numPredict ?? 500, temperature: 0.7, stream: false }),
+    });
+    if (!res.ok) throw new Error(`openai ${res.status} ${res.statusText}`);
+    const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
+    return data.choices?.[0]?.message?.content?.trim() ?? '';
+  }
+
+  const res = await fetch(`${provider.url}/api/chat`, {
+    method: 'POST',
+    headers: headers(),
+    body: JSON.stringify({ model, stream: false, messages: messages(input), options: { num_predict: input.numPredict ?? 500, temperature: 0.7 } }),
+  });
+  if (!res.ok) throw new Error(`ollama ${res.status} ${res.statusText}`);
+  const data = (await res.json()) as { message?: { content?: string } };
+  return data.message?.content?.trim() ?? '';
+}
+
+/** Streaming completion: yields tokens as they are generated. */
+export async function* chatStream(input: ChatRequest): AsyncGenerator<string> {
+  const model = input.model ?? provider.model;
+  const kind = provider.kind;
+
+  const endpoint =
+    kind === 'anthropic' ? `${provider.url}/v1/messages` : kind === 'openai' ? `${provider.url}/v1/chat/completions` : `${provider.url}/api/chat`;
+  const body =
+    kind === 'anthropic'
+      ? { model, max_tokens: input.numPredict ?? 1024, temperature: 0.7, system: systemOf(input), messages: userMessages(input), stream: true }
+      : kind === 'openai'
+        ? { model, messages: messages(input), max_tokens: input.numPredict ?? 512, temperature: 0.7, stream: true }
+        : { model, stream: true, messages: messages(input), options: { num_predict: input.numPredict ?? 512, temperature: 0.7 } };
+
+  const res = await fetch(endpoint, { method: 'POST', headers: headers(), body: JSON.stringify(body) });
+  if (!res.ok || !res.body) throw new Error(`${kind} ${res.status} ${res.statusText}`);
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    let nl = buf.indexOf('\n');
+    while (nl >= 0) {
+      const line = buf.slice(0, nl).trim();
+      buf = buf.slice(nl + 1);
+      nl = buf.indexOf('\n');
+      if (!line || line.startsWith('event:')) continue;
+      const payload = line.startsWith('data: ') ? line.slice(6) : line;
+      if (payload === '[DONE]') return;
+      let obj: Record<string, unknown>;
+      try {
+        obj = JSON.parse(payload) as Record<string, unknown>;
+      } catch {
+        continue;
+      }
+      if (kind === 'anthropic') {
+        const type = obj.type as string;
+        if (type === 'content_block_delta') {
+          const text = (obj.delta as { text?: string } | undefined)?.text;
+          if (text) yield text;
+        } else if (type === 'message_stop') {
+          return;
+        }
+      } else if (kind === 'openai') {
+        const token = (obj as { choices?: Array<{ delta?: { content?: string } }> }).choices?.[0]?.delta?.content;
+        if (token) yield token;
+      } else {
+        const token = (obj as { message?: { content?: string } }).message?.content;
+        if (token) yield token;
+        if ((obj as { done?: boolean }).done) return;
+      }
+    }
+  }
+}
+
+export async function llmHealth(): Promise<boolean> {
+  try {
+    const url = provider.kind === 'ollama' ? `${provider.url}/api/tags` : `${provider.url}/v1/models`;
+    const res = await fetch(url, { headers: headers() });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+/** Curated Ollama picks — cloud models plus popular local ones. */
+export const OLLAMA_RECOMMENDED = [
+  // cloud (run remotely, no download)
+  'gpt-oss:120b-cloud',
+  'deepseek-v3.1:671b-cloud',
+  'qwen3-coder:480b-cloud',
+  'kimi-k2:1t-cloud',
+  'glm-4.6:cloud',
+  // popular local
+  'llama3.2',
+  'qwen3:8b',
+  'gemma3:4b',
+  'deepseek-r1:8b',
+  'mistral',
+  'phi4',
+];
+
+/** The active model's context window (Ollama; 0 if unknown). */
+export async function contextLength(): Promise<number> {
+  if (provider.kind !== 'ollama') return 0;
+  try {
+    const res = await fetch(`${provider.url}/api/show`, {
+      method: 'POST',
+      headers: headers(),
+      body: JSON.stringify({ model: provider.model }),
+    });
+    if (!res.ok) return 0;
+    const data = (await res.json()) as { model_info?: Record<string, unknown> };
+    for (const [k, v] of Object.entries(data.model_info ?? {})) {
+      if (k.endsWith('context_length') && typeof v === 'number' && v > 0) return v;
+    }
+    return 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Recommended models for the active provider (Ollama only, for now). */
+export function recommendedModels(): string[] {
+  return provider.kind === 'ollama' ? OLLAMA_RECOMMENDED : [];
+}
+
+/** List the models the active provider offers. */
+export async function listModels(): Promise<string[]> {
+  try {
+    const res = await fetch(provider.kind === 'ollama' ? `${provider.url}/api/tags` : `${provider.url}/v1/models`, { headers: headers() });
+    if (!res.ok) return [];
+    const data = (await res.json()) as { models?: Array<{ name?: string }>; data?: Array<{ id?: string }> };
+    return (data.models ?? []).map((m) => m.name ?? '').concat((data.data ?? []).map((m) => m.id ?? '')).filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+/** Turn a plain description into a short project title (2-6 words). */
+export async function generateTitle(description: string): Promise<string> {
+  const clean = (description ?? '').replace(/\s+/g, ' ').trim();
+  if (!clean) return 'Untitled project';
+  try {
+    const text = await chat({
+      prompt: `Write a short project title for this project. 2 to 6 words, title case, no quotes, no trailing period, no emoji.\n\nProject: ${clean}`,
+      system: 'You name projects. Reply with only the title, nothing else.',
+      numPredict: 24,
+    });
+    const title = text
+      .split('\n')[0]
+      .replace(/^\s*title\s*[:\-]\s*/i, '')
+      .replace(/^["'`#*\-\s]+|["'`.!?\s]+$/g, '')
+      .slice(0, 60)
+      .trim();
+    if (title) return title;
+  } catch {
+    /* offline — fall back to the words themselves */
+  }
+  return deriveTitle(clean);
+}
+
+/** Best-effort title when no model is reachable. */
+function deriveTitle(description: string): string {
+  const words = description.replace(/[^a-zA-Z0-9\s]/g, ' ').split(/\s+/).filter(Boolean).slice(0, 6);
+  const title = words.join(' ');
+  return title ? title.charAt(0).toUpperCase() + title.slice(1) : 'Untitled project';
+}

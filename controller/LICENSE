@@ -1,0 +1,70 @@
+ptype Personal Use License
+Version 1.0
+Copyright (c) 2026 Rohan Hariharan. All rights reserved.
+
+This license lets you use ptype for personal, noncommercial purposes. It does
+not let you use ptype to make money, and it does not let you redistribute ptype
+in exchange for money.
+
+By using, copying, or modifying the software, you accept these terms.
+
+1. Definitions
+
+   "Software" means the ptype source code, binaries, and documentation provided
+   in this project, and any modified or derivative version of them.
+
+   "Noncommercial Purpose" means a purpose that is not intended for, and not
+   directed toward, commercial advantage or monetary compensation.
+
+   "Distribute" means to share, publish, sublicense, or otherwise make the
+   Software available to any third party.
+
+2. Grant
+
+   Subject to these terms, you may use, copy, and modify the Software, and
+   Distribute copies of it (modified or not), solely for Noncommercial
+   Purposes.
+
+3. No commercial use
+
+   You may not use the Software for any commercial purpose. In particular, you
+   may not use the Software, in whole or in part, to make money, or as part of
+   any product, service, or activity that makes money or is intended to.
+
+4. No distribution for money
+
+   You may not sell, resell, rent, lease, sublicense, or otherwise Distribute
+   the Software in exchange for money or anything of value.
+
+5. Conditions
+
+   Any copy of the Software you Distribute must include this license and the
+   copyright notice above, unmodified, and must not be relicensed under terms
+   that permit commercial use or distribution for money.
+
+6. No trademark rights
+
+   This license grants no rights to the names, logos, or branding of ptype or
+   of its author.
+
+7. No warranty
+
+   The Software is provided "as is", without warranty of any kind, express or
+   implied, including but not limited to the warranties of merchantability,
+   fitness for a particular purpose, and noninfringement.
+
+8. Limitation of liability
+
+   In no event shall the author be liable for any claim, damages, or other
+   liability, whether in an action of contract, tort, or otherwise, arising
+   from, out of, or in connection with the Software or its use.
+
+9. Termination
+
+   Your rights under this license end automatically if you breach any of its
+   terms. On termination you must stop using and Distributing the Software.
+
+10. Commercial licensing
+
+    To use ptype commercially, or to distribute it for money, you need a
+    separate license. Contact the author: https://github.com/rohanhariharan

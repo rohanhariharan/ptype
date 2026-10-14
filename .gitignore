@@ -1,0 +1,25 @@
+# deps / builds
+node_modules/
+dist/
+build/
+target/
+gen/
+managed_components/
+.cache/
+# go
+controller/ptype
+controller/ptype-ctl
+controller/dist/
+# engine build output
+emulator/bundle.js
+emulator/bundle.js.map
+# data / local
+*.db
+*.db-shm
+*.db-wal
+*.log
+.DS_Store
+# editor / os
+.idea/
+.vscode/
+.env
