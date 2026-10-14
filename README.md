@@ -22,7 +22,13 @@ Everything is local. No account, no cloud.
 
 ## Quick start
 
-**Use a build** — grab the latest from [**Releases →**](../../releases/latest) (macOS `.dmg`).
+**Use a build** — one line (macOS):
+
+```bash
+curl -fsSL https://ptype.app/install | sh
+```
+
+…or grab the latest from [**Releases →**](../../releases/latest).
 
 **From source**
 
