@@ -1,3 +1,4 @@
+use std::env;
 use std::net::{TcpStream, ToSocketAddrs};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
@@ -20,19 +21,43 @@ fn port_open(addr: &str) -> bool {
     false
 }
 
-/// Find an executable by name: env override, then PATH, then the usual
-/// Homebrew / nvm / volta spots (a Finder-launched app has a tiny PATH).
+fn home() -> PathBuf {
+    env::var_os("HOME")
+        .or_else(|| env::var_os("USERPROFILE"))
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."))
+}
+
+fn path_dirs() -> Vec<PathBuf> {
+    env::var_os("PATH")
+        .map(|p| env::split_paths(&p).collect())
+        .unwrap_or_default()
+}
+
+/// Candidate file names for an executable (Windows needs `.exe`).
+fn exe_names(name: &str) -> Vec<String> {
+    if cfg!(windows) {
+        vec![format!("{name}.exe"), name.to_string()]
+    } else {
+        vec![name.to_string()]
+    }
+}
+
+/// Find an executable by name: env override, then PATH, then extra locations.
 fn which(name: &str, extra: &[PathBuf]) -> Option<PathBuf> {
-    if let Ok(p) = std::env::var(format!("PTYPE_{}", name.to_uppercase())) {
+    if let Ok(p) = env::var(format!("PTYPE_{}", name.to_uppercase())) {
         let pb = PathBuf::from(p);
         if pb.exists() {
             return Some(pb);
         }
     }
-    for dir in std::env::var("PATH").unwrap_or_default().split(':') {
-        let cand = PathBuf::from(dir).join(name);
-        if cand.exists() {
-            return Some(cand);
+    let exts = exe_names(name);
+    for dir in path_dirs() {
+        for e in &exts {
+            let cand = dir.join(e);
+            if cand.exists() {
+                return Some(cand);
+            }
         }
     }
     for cand in extra {
@@ -43,18 +68,14 @@ fn which(name: &str, extra: &[PathBuf]) -> Option<PathBuf> {
     None
 }
 
-fn home() -> PathBuf {
-    PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| ".".into()))
-}
-
-/// Scan a directory for `*/bin/<name>` (nvm/fnm node version managers).
+/// Scan a directory for `*/bin/<name>` (nvm / fnm on Unix).
 fn scan_versions(base: PathBuf, name: &str) -> Option<PathBuf> {
     let mut hit: Option<PathBuf> = None;
     if let Ok(rd) = std::fs::read_dir(&base) {
         for e in rd.flatten() {
             let cand = e.path().join("bin").join(name);
             if cand.exists() {
-                hit = Some(cand); // last one wins (roughly newest)
+                hit = Some(cand);
             }
         }
     }
@@ -62,31 +83,52 @@ fn scan_versions(base: PathBuf, name: &str) -> Option<PathBuf> {
 }
 
 fn find_node() -> Option<PathBuf> {
-    let mut extra = vec![
+    let h = home();
+    let mut extra: Vec<PathBuf> = vec![
         PathBuf::from("/opt/homebrew/bin/node"),
         PathBuf::from("/usr/local/bin/node"),
         PathBuf::from("/usr/bin/node"),
     ];
-    let h = home();
-    extra.push(h.join(".volta/bin/node"));
-    if let Some(p) = scan_versions(h.join(".nvm/versions/node"), "node") {
-        extra.push(p);
+
+    if cfg!(windows) {
+        if let Some(pf) = env::var_os("ProgramFiles") {
+            extra.push(PathBuf::from(&pf).join("nodejs").join("node.exe"));
+        }
+        if let Some(pf) = env::var_os("ProgramFiles(x86)") {
+            extra.push(PathBuf::from(&pf).join("nodejs").join("node.exe"));
+        }
+        if let Some(ad) = env::var_os("APPDATA") {
+            extra.push(PathBuf::from(&ad).join("nvm").join("node.exe"));
+            extra.push(PathBuf::from(&ad).join("npm").join("node.exe"));
+        }
+        if let Some(lad) = env::var_os("LOCALAPPDATA") {
+            extra.push(PathBuf::from(&lad).join("Programs").join("nodejs").join("node.exe"));
+        }
+    } else {
+        extra.push(h.join(".volta/bin/node"));
+        if let Some(p) = scan_versions(h.join(".nvm/versions/node"), "node") {
+            extra.push(p);
+        }
+        if let Some(p) = scan_versions(h.join(".local/state/fnm_multishells"), "node") {
+            extra.push(p);
+        }
     }
-    if let Some(p) = scan_versions(h.join(".local/state/fnm_multishells"), "node") {
-        extra.push(p);
-    }
+
     which("node", &extra)
 }
 
 fn find_ollama() -> Option<PathBuf> {
-    which(
-        "ollama",
-        &[
-            PathBuf::from("/opt/homebrew/bin/ollama"),
-            PathBuf::from("/usr/local/bin/ollama"),
-            home().join(".ollama/bin/ollama"),
-        ],
-    )
+    let mut extra = vec![
+        PathBuf::from("/opt/homebrew/bin/ollama"),
+        PathBuf::from("/usr/local/bin/ollama"),
+        home().join(".ollama/bin/ollama"),
+    ];
+    if cfg!(windows) {
+        if let Some(lad) = env::var_os("LOCALAPPDATA") {
+            extra.push(PathBuf::from(lad).join("Programs").join("Ollama").join("ollama.exe"));
+        }
+    }
+    which("ollama", &extra)
 }
 
 /// The engine .mjs: bundled resource first, then the dev copy next to the crate.
@@ -108,7 +150,7 @@ fn engine_path(app: &tauri::AppHandle) -> Option<PathBuf> {
     None
 }
 
-/// The persistent data dir for the ledger (mirrors the Go console's ~/ptype).
+/// The persistent data dir for the ledger (mirrors the console's ~/ptype).
 fn data_dir() -> PathBuf {
     let dir = home().join("ptype");
     let _ = std::fs::create_dir_all(&dir);
