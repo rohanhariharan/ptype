@@ -90,7 +90,7 @@ async function* chatStream(input) {
   const model = input.model ?? provider.model;
   const kind = provider.kind;
   const endpoint = kind === "anthropic" ? `${provider.url}/v1/messages` : kind === "openai" ? `${provider.url}/v1/chat/completions` : `${provider.url}/api/chat`;
-  const body = kind === "anthropic" ? { model, max_tokens: input.numPredict ?? 1024, temperature: 0.7, system: systemOf(input), messages: userMessages(input), stream: true } : kind === "openai" ? { model, messages: messages(input), max_tokens: input.numPredict ?? 96, temperature: 0.7, stream: true } : { model, stream: true, messages: messages(input), options: { num_predict: input.numPredict ?? 96, temperature: 0.7 } };
+  const body = kind === "anthropic" ? { model, max_tokens: input.numPredict ?? 1024, temperature: 0.7, system: systemOf(input), messages: userMessages(input), stream: true } : kind === "openai" ? { model, messages: messages(input), max_tokens: input.numPredict ?? 512, temperature: 0.7, stream: true } : { model, stream: true, messages: messages(input), options: { num_predict: input.numPredict ?? 512, temperature: 0.7 } };
   const res = await fetch(endpoint, { method: "POST", headers: headers(), body: JSON.stringify(body) });
   if (!res.ok || !res.body) throw new Error(`${kind} ${res.status} ${res.statusText}`);
   const reader = res.body.getReader();
@@ -212,7 +212,7 @@ function deriveTitle(description) {
 }
 
 // server/agent.ts
-import { mkdirSync as mkdirSync3 } from "node:fs";
+import { mkdirSync as mkdirSync4 } from "node:fs";
 
 // server/workspace.ts
 import { execFileSync } from "node:child_process";
@@ -342,8 +342,479 @@ ${out}` };
   return { ok: (res.status ?? 1) === 0, output: out || `(exit ${res.status})` };
 }
 
+// server/lsp.ts
+import { spawn } from "node:child_process";
+import { accessSync, constants, existsSync as existsSync2, mkdirSync as mkdirSync3, readFileSync as readFileSync3, statSync as statSync3 } from "node:fs";
+import { createRequire } from "node:module";
+import { homedir as homedir2 } from "node:os";
+import { basename, delimiter, extname, join as join3, normalize as normalize2, relative as relative2 } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+function tsFamily(languageId) {
+  return [
+    { command: "typescript-language-server", args: ["--stdio"], languageId },
+    { command: "tsc", args: ["--lsp", "--stdio"], languageId }
+  ];
+}
+var DEFAULT_SERVERS = {
+  ts: tsFamily("typescript"),
+  mts: tsFamily("typescript"),
+  cts: tsFamily("typescript"),
+  tsx: tsFamily("typescriptreact"),
+  js: tsFamily("javascript"),
+  mjs: tsFamily("javascript"),
+  cjs: tsFamily("javascript"),
+  jsx: tsFamily("javascriptreact"),
+  py: [
+    { command: "pyright-langserver", args: ["--stdio"], languageId: "python" },
+    { command: "pylsp", args: [], languageId: "python" }
+  ],
+  go: [{ command: "gopls", args: [], languageId: "go" }],
+  rs: [{ command: "rust-analyzer", args: [], languageId: "rust" }],
+  c: [{ command: "clangd", args: [], languageId: "c" }],
+  h: [{ command: "clangd", args: [], languageId: "c" }],
+  cc: [{ command: "clangd", args: [], languageId: "cpp" }],
+  cpp: [{ command: "clangd", args: [], languageId: "cpp" }],
+  cxx: [{ command: "clangd", args: [], languageId: "cpp" }],
+  hpp: [{ command: "clangd", args: [], languageId: "cpp" }]
+};
+var serversCache = null;
+function loadServers() {
+  if (serversCache) return serversCache;
+  const map = {};
+  for (const [ext, specs] of Object.entries(DEFAULT_SERVERS)) map[ext] = specs;
+  const raw = process.env.PTYPE_LSP;
+  if (raw) {
+    try {
+      const obj = JSON.parse(raw);
+      for (const [key, value] of Object.entries(obj)) {
+        const ext = key.replace(/^\./, "").toLowerCase();
+        const [bin, ...args] = String(value).trim().split(/\s+/);
+        if (bin) map[ext] = [{ command: bin, args, languageId: ext }];
+      }
+    } catch {
+    }
+  }
+  serversCache = map;
+  return map;
+}
+function isExecutable(path) {
+  try {
+    if (!statSync3(path).isFile()) return false;
+    accessSync(path, constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+var searchDirsCache = null;
+function searchDirs() {
+  if (searchDirsCache) return searchDirsCache;
+  const home = homedir2();
+  const dirs = [
+    ...(process.env.PATH ?? "").split(delimiter),
+    "/opt/homebrew/bin",
+    "/usr/local/bin",
+    "/usr/bin",
+    "/bin",
+    join3(home, ".cargo/bin"),
+    join3(home, ".local/bin"),
+    join3(home, ".volta/bin"),
+    join3(home, ".bun/bin"),
+    join3(home, ".deno/bin"),
+    join3(home, ".local/share/pnpm"),
+    join3(home, "go/bin")
+  ].filter(Boolean);
+  searchDirsCache = [...new Set(dirs)];
+  return searchDirsCache;
+}
+function which(command) {
+  if (command.includes("/")) return isExecutable(command) ? command : null;
+  for (const dir of searchDirs()) {
+    const full = join3(dir, command);
+    if (isExecutable(full)) return full;
+  }
+  return null;
+}
+var tsserverCache;
+function findTsserver() {
+  if (tsserverCache !== void 0) return tsserverCache;
+  let found = null;
+  const env = process.env.PTYPE_TSSERVER;
+  if (env && existsSync2(env)) found = env;
+  else {
+    try {
+      found = createRequire(import.meta.url).resolve("typescript/lib/tsserver.js");
+    } catch {
+      found = null;
+    }
+  }
+  tsserverCache = found;
+  return found;
+}
+function specsFor(path) {
+  const ext = extname(path).slice(1).toLowerCase();
+  return loadServers()[ext] ?? [];
+}
+function resolveIn2(dir, rel2) {
+  const p = normalize2(join3(dir, rel2 || "."));
+  const root = normalize2(dir);
+  if (p !== root && !p.startsWith(root + "/")) throw new Error(`path escapes workspace: ${rel2}`);
+  return p;
+}
+var LspClient = class _LspClient {
+  constructor(rootDir2, proc) {
+    this.rootDir = rootDir2;
+    this.proc = proc;
+  }
+  rootDir;
+  proc;
+  buf = Buffer.alloc(0);
+  seq = 0;
+  dead = false;
+  capabilities = {};
+  pending = /* @__PURE__ */ new Map();
+  diags = /* @__PURE__ */ new Map();
+  waiters = /* @__PURE__ */ new Map();
+  static async create(spec, rootDir2) {
+    let proc;
+    try {
+      proc = spawn(spec.command, spec.args, { cwd: rootDir2, env: process.env });
+    } catch (err2) {
+      return { error: err2.message };
+    }
+    const client = new _LspClient(rootDir2, proc);
+    const err = await client.handshake();
+    if (err) {
+      client.dispose();
+      return { error: err };
+    }
+    return { client };
+  }
+  handshake() {
+    return new Promise((done) => {
+      let settled = false;
+      const finish = (err) => {
+        if (!settled) {
+          settled = true;
+          done(err);
+        }
+      };
+      this.proc.on("error", (err) => {
+        this.dead = true;
+        this.failAll(err);
+        finish(err.message);
+      });
+      this.proc.stdout.on("data", (d) => this.onData(d));
+      this.proc.on("exit", () => {
+        this.dead = true;
+        this.failAll(new Error("language server exited"));
+      });
+      const rootUri = pathToFileURL(this.rootDir).href;
+      const ts = findTsserver();
+      this.request("initialize", {
+        processId: process.pid,
+        rootUri,
+        workspaceFolders: [{ uri: rootUri, name: basename(this.rootDir) }],
+        capabilities: {
+          textDocument: { synchronize: {}, publishDiagnostics: { relatedInformation: true }, definition: {}, references: {}, hover: {}, documentSymbol: {} },
+          workspace: { configuration: true, workspaceFolders: true }
+        },
+        initializationOptions: ts ? { tsserver: { path: ts } } : {}
+      }).then((res) => {
+        this.capabilities = res?.capabilities ?? {};
+        this.notify("initialized", {});
+        finish(null);
+      }).catch((err) => finish(err.message));
+      setTimeout(() => finish("timed out during initialize"), 6e3);
+    });
+  }
+  request(method, params) {
+    const id = ++this.seq;
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      this.send({ jsonrpc: "2.0", id, method, params });
+      setTimeout(() => {
+        if (this.pending.delete(id)) reject(new Error(`language server timed out on ${method}`));
+      }, 8e3);
+    });
+  }
+  notify(method, params) {
+    this.send({ jsonrpc: "2.0", method, params });
+  }
+  didOpen(uri, languageId, text2) {
+    this.notify("textDocument/didOpen", { textDocument: { uri, languageId, version: 1, text: text2 } });
+  }
+  /** True when the server wants the client to pull diagnostics. */
+  supportsPullDiagnostics() {
+    return Boolean(this.capabilities.diagnosticProvider);
+  }
+  /** Resolve with the diagnostics the server publishes for a document. */
+  waitDiagnostics(uri, timeout) {
+    if (this.diags.has(uri)) return Promise.resolve(this.diags.get(uri) ?? []);
+    return new Promise((resolve) => {
+      let settled = false;
+      const done = (list) => {
+        if (settled) return;
+        settled = true;
+        this.waiters.delete(uri);
+        resolve(list);
+      };
+      this.waiters.set(uri, done);
+      setTimeout(() => done(this.diags.get(uri) ?? []), timeout);
+    });
+  }
+  send(msg) {
+    if (this.dead) return;
+    const body = JSON.stringify(msg);
+    try {
+      this.proc.stdin.write(`Content-Length: ${Buffer.byteLength(body)}\r
+\r
+${body}`);
+    } catch {
+    }
+  }
+  onData(chunk2) {
+    this.buf = Buffer.concat([this.buf, chunk2]);
+    for (; ; ) {
+      let head = this.buf.indexOf("\r\n\r\n");
+      let sep = 4;
+      if (head < 0) {
+        head = this.buf.indexOf("\n\n");
+        sep = 2;
+      }
+      if (head < 0) break;
+      const header = this.buf.subarray(0, head).toString("utf8");
+      const match = /content-length:\s*(\d+)/i.exec(header);
+      if (!match) {
+        this.buf = this.buf.subarray(head + sep);
+        continue;
+      }
+      const start = head + sep;
+      const length = Number(match[1]);
+      if (this.buf.length < start + length) break;
+      const body = this.buf.subarray(start, start + length).toString("utf8");
+      this.buf = this.buf.subarray(start + length);
+      try {
+        this.handle(JSON.parse(body));
+      } catch {
+      }
+    }
+  }
+  handle(msg) {
+    if (msg.id !== void 0 && (msg.result !== void 0 || msg.error !== void 0)) {
+      const p = this.pending.get(msg.id);
+      if (p) {
+        this.pending.delete(msg.id);
+        if (msg.error) p.reject(new Error(String(msg.error.message ?? "language server error")));
+        else p.resolve(msg.result);
+      }
+      return;
+    }
+    if (msg.method === "textDocument/publishDiagnostics") {
+      const uri = String(msg.params?.uri ?? "");
+      const list = msg.params?.diagnostics ?? [];
+      this.diags.set(uri, list);
+      this.waiters.get(uri)?.(list);
+      return;
+    }
+    if (msg.method && msg.id !== void 0) this.respondToServer(msg);
+  }
+  respondToServer(msg) {
+    let result2 = null;
+    if (msg.method === "workspace/configuration") result2 = (msg.params?.items ?? []).map(() => null);
+    else if (msg.method === "workspace/workspaceFolders") {
+      result2 = [{ uri: pathToFileURL(this.rootDir).href, name: basename(this.rootDir) }];
+    }
+    this.send({ jsonrpc: "2.0", id: msg.id, result: result2 });
+  }
+  failAll(err) {
+    for (const [, p] of this.pending) p.reject(err);
+    this.pending.clear();
+  }
+  dispose() {
+    this.dead = true;
+    try {
+      this.proc.kill();
+    } catch {
+    }
+  }
+};
+var clients = /* @__PURE__ */ new Map();
+function connect(dir, spec) {
+  const key = `${spec.command}\0${dir}`;
+  let pending = clients.get(key);
+  if (!pending) {
+    pending = (async () => {
+      mkdirSync3(dir, { recursive: true });
+      return LspClient.create(spec, dir);
+    })();
+    clients.set(key, pending);
+  }
+  return pending;
+}
+async function opened(dir, path) {
+  const specs = specsFor(path);
+  if (specs.length === 0) return { ok: false, output: `no language server configured for ${extname(path) || "that file type"}` };
+  const installed = specs.filter((s) => which(s.command));
+  if (installed.length === 0) {
+    return { ok: false, output: `language server not installed for ${extname(path)} (tried ${specs.map((s) => s.command).join(", ")}; set PTYPE_LSP)` };
+  }
+  let abs;
+  try {
+    abs = resolveIn2(dir, path);
+  } catch (err) {
+    return { ok: false, output: err.message };
+  }
+  if (!existsSync2(abs)) return { ok: false, output: `no such file: ${path}` };
+  const text2 = readFileSync3(abs, "utf8");
+  const uri = pathToFileURL(abs).href;
+  let lastError = "";
+  for (const spec of installed) {
+    const conn = await connect(dir, spec);
+    if ("error" in conn) {
+      lastError = `${spec.command}: ${conn.error}`;
+      continue;
+    }
+    conn.client.didOpen(uri, spec.languageId, text2);
+    return { client: conn.client, uri, languageId: spec.languageId };
+  }
+  return { ok: false, output: lastError || "no language server could start" };
+}
+var SEVERITY = ["error", "warning", "info", "hint"];
+function formatDiagnostics(list) {
+  const diags = list;
+  if (!diags.length) return "no diagnostics (clean)";
+  return diags.map((d) => {
+    const sev = SEVERITY[(d.severity ?? 1) - 1] ?? "error";
+    const line = (d.range?.start?.line ?? 0) + 1;
+    const col = (d.range?.start?.character ?? 0) + 1;
+    const src = d.source ? ` (${d.source})` : "";
+    return `${line}:${col} [${sev}] ${(d.message ?? "").replace(/\s+/g, " ").slice(0, 200)}${src}`;
+  }).slice(0, 40).join("\n");
+}
+function formatLocations(dir, result2) {
+  const arr = Array.isArray(result2) ? result2 : result2 ? [result2] : [];
+  const out = [];
+  for (const item of arr) {
+    const uri = item.targetUri ?? item.uri;
+    if (!uri) continue;
+    const range = item.targetRange ?? item.range;
+    const line = (range?.start?.line ?? 0) + 1;
+    const col = (range?.start?.character ?? 0) + 1;
+    let file = uri;
+    try {
+      file = relative2(dir, fileURLToPath(uri)) || ".";
+    } catch {
+    }
+    out.push(`${file}:${line}:${col}`);
+  }
+  return out.slice(0, 40).join("\n") || "no result";
+}
+function formatHover(result2) {
+  const contents = result2?.contents;
+  if (typeof contents === "string") return contents.slice(0, 800);
+  const parts = Array.isArray(contents) ? contents : contents ? [contents] : [];
+  const text2 = parts.map((c) => typeof c === "string" ? c : String(c.value ?? "")).join("\n").trim();
+  return text2.slice(0, 800) || "no hover info";
+}
+var SYMBOL_KINDS = ["file", "module", "namespace", "package", "class", "method", "property", "field", "constructor", "enum", "interface", "function", "variable", "constant", "string", "number", "boolean", "array", "object", "key", "null", "enum member", "struct", "event", "operator", "type parameter"];
+function formatSymbols(result2) {
+  const out = [];
+  const walk = (syms, depth) => {
+    for (const s of syms) {
+      const line = (s.location?.range?.start?.line ?? s.range?.start?.line ?? 0) + 1;
+      const kind = SYMBOL_KINDS[(s.kind ?? 1) - 1] ?? "symbol";
+      out.push(`${"  ".repeat(depth)}${s.name ?? "?"} (${kind}):${line}`);
+      if (s.children) walk(s.children, depth + 1);
+    }
+  };
+  walk(Array.isArray(result2) ? result2 : [], 0);
+  return out.slice(0, 60).join("\n") || "no symbols";
+}
+function pulledItems(result2) {
+  const r = result2;
+  return Array.isArray(r?.items) ? r.items : [];
+}
+async function diagnostics(dir, path) {
+  const conn = await opened(dir, path);
+  if ("ok" in conn) return conn;
+  if (conn.client.supportsPullDiagnostics()) {
+    try {
+      const res = await conn.client.request("textDocument/diagnostic", { textDocument: { uri: conn.uri } });
+      return { ok: true, output: formatDiagnostics(pulledItems(res)) };
+    } catch {
+    }
+  }
+  try {
+    const list = await conn.client.waitDiagnostics(conn.uri, 2500);
+    return { ok: true, output: formatDiagnostics(list) };
+  } catch (err) {
+    return { ok: false, output: err.message };
+  }
+}
+async function locate(dir, path, line, col, method, extra) {
+  const conn = await opened(dir, path);
+  if ("ok" in conn) return conn;
+  try {
+    const res = await conn.client.request(method, {
+      textDocument: { uri: conn.uri },
+      position: { line: Math.max(0, (line || 1) - 1), character: Math.max(0, (col || 1) - 1) },
+      ...extra
+    });
+    if (method === "textDocument/hover") return { ok: true, output: formatHover(res) };
+    if (method === "textDocument/documentSymbol") return { ok: true, output: formatSymbols(res) };
+    return { ok: true, output: formatLocations(dir, res) };
+  } catch (err) {
+    return { ok: false, output: err.message };
+  }
+}
+function definition(dir, path, line = 1, col = 1) {
+  return locate(dir, path, line, col, "textDocument/definition");
+}
+function references(dir, path, line = 1, col = 1) {
+  return locate(dir, path, line, col, "textDocument/references", { context: { includeDeclaration: true } });
+}
+function hover(dir, path, line = 1, col = 1) {
+  return locate(dir, path, line, col, "textDocument/hover");
+}
+function symbols(dir, path) {
+  return locate(dir, path, 1, 1, "textDocument/documentSymbol");
+}
+async function workspaceDiagnostics(dir, files) {
+  let ran = false;
+  let checked = 0;
+  let errors = 0;
+  let warnings = 0;
+  const reports = [];
+  for (const file of files.slice(0, 12)) {
+    if (!specsFor(file).some((s) => which(s.command))) continue;
+    const r = await diagnostics(dir, file);
+    if (!r.ok) continue;
+    ran = true;
+    checked++;
+    for (const line of r.output.split("\n")) {
+      if (line.includes("[error]")) errors++;
+      else if (line.includes("[warning]")) warnings++;
+    }
+    if (!r.output.startsWith("no diagnostics")) reports.push(`${file}:
+${r.output}`);
+  }
+  return { ran, files: checked, errors, warnings, report: reports.join("\n").slice(0, 1500) };
+}
+function availableServers() {
+  const grouped = /* @__PURE__ */ new Map();
+  for (const [ext, list] of Object.entries(loadServers())) {
+    for (const spec of list) {
+      const entry = grouped.get(spec.command) ?? { extensions: [], command: spec.command, installed: Boolean(which(spec.command)) };
+      if (!entry.extensions.includes(ext)) entry.extensions.push(ext);
+      grouped.set(spec.command, entry);
+    }
+  }
+  return [...grouped.values()].sort((a, b) => Number(b.installed) - Number(a.installed) || a.command.localeCompare(b.command));
+}
+
 // server/agent.ts
-var MAX_STEPS = 4;
+var MAX_STEPS = 6;
 var workerSystem = `You are ptype's worker: a careful engineer who accomplishes a task by writing REAL files into a workspace and running commands.
 Reply with ONE JSON object per turn and nothing else. Tools:
 {"tool":"write_files","files":[{"path":"relative/path","content":"..."}]}
@@ -351,9 +822,14 @@ Reply with ONE JSON object per turn and nothing else. Tools:
 {"tool":"read_file","path":"relative/path"}
 {"tool":"list_dir","path":"."}
 {"tool":"run","cmd":"node script.js"}
+{"tool":"diagnostics","path":"src/app.ts"}
+{"tool":"definition","path":"src/app.ts","line":12,"col":5}
+{"tool":"references","path":"src/app.ts","line":12,"col":5}
+{"tool":"symbols","path":"src/app.ts"}
+{"tool":"hover","path":"src/app.ts","line":12,"col":5}
 {"tool":"test","cmd":"node test.js","summary":"what was verified"}
 {"tool":"finish","summary":"done","test":"node test.js"}
-Path is relative to the workspace. Honor the project brief above \u2014 never invent unrelated work. Prefer one write_files call that creates everything you need, then run a check, then finish.
+Path is relative to the workspace, and line/col are 1-based. diagnostics returns REAL compiler errors from the language server \u2014 after writing code, call diagnostics and fix every error before you finish. Honor the project brief above \u2014 never invent unrelated work. Prefer one write_files call that creates everything you need, then check it, then finish.
 Allowed commands: node, python3, ls, cat, grep, wc, echo, mkdir, git, head, tail. No network.`;
 function workerPrompt(goal, history) {
   return `${goal}
@@ -395,41 +871,46 @@ function extractToolCall(text2) {
   return null;
 }
 function prose(text2) {
-  const start = text2.indexOf("{");
-  let cleaned = text2;
-  if (start >= 0) {
-    let depth = 0;
-    let inStr = false;
-    let esc = false;
-    let end = -1;
-    for (let j = start; j < text2.length; j++) {
-      const c = text2[j];
-      if (inStr) {
-        if (esc) esc = false;
-        else if (c === "\\") esc = true;
-        else if (c === '"') inStr = false;
-        continue;
-      }
-      if (c === '"') inStr = true;
-      else if (c === "{") depth++;
-      else if (c === "}") {
-        depth--;
-        if (depth === 0) {
-          end = j + 1;
-          break;
+  let out = "";
+  let i = 0;
+  while (i < text2.length) {
+    if (text2[i] === "{") {
+      let depth = 0;
+      let inStr = false;
+      let esc = false;
+      let j = i;
+      for (; j < text2.length; j++) {
+        const c = text2[j];
+        if (inStr) {
+          if (esc) esc = false;
+          else if (c === "\\") esc = true;
+          else if (c === '"') inStr = false;
+          continue;
+        }
+        if (c === '"') inStr = true;
+        else if (c === "{") depth++;
+        else if (c === "}") {
+          depth--;
+          if (depth === 0) {
+            j++;
+            break;
+          }
         }
       }
+      i = j;
+    } else {
+      out += text2[i];
+      i++;
     }
-    if (end > 0) cleaned = text2.slice(0, start) + text2.slice(end);
   }
-  return cleaned.replace(/\s+/g, " ").trim().slice(0, 160);
+  return out.replace(/```[a-z]*/gi, " ").replace(/\s+/g, " ").trim();
 }
 async function runTodo(store2, todoId) {
   const found = store2.todo(todoId);
   if (!found) return void 0;
   const { todo: todo2, project } = found;
   const dir = projectDir(project.title);
-  mkdirSync3(dir, { recursive: true });
+  mkdirSync4(dir, { recursive: true });
   store2.addEvent({ kind: "run", title: `ran agent on \u201C${todo2.title}\u201D`, detail: todoId, project_id: project.id, todo_id: todoId });
   const brief = project.description?.trim();
   const goal = `Task: ${todo2.title}
@@ -437,6 +918,7 @@ Project: ${project.title}${brief ? `
 Project brief (what the person actually wants): ${brief}` : ""}
 Deliver real, working files into the workspace that satisfy the brief, and verify them.`;
   const history = [];
+  const written = [];
   let finished = false;
   let testCmd = "";
   let summary = "";
@@ -459,7 +941,10 @@ Deliver real, working files into the workspace that satisfy the brief, and verif
         for (const f of call.files ?? []) {
           if (!f.path) continue;
           const r = writeFile(dir, f.path, f.content ?? "");
-          if (r.ok) produced++;
+          if (r.ok) {
+            produced++;
+            written.push(f.path);
+          }
           store2.addAction(todoId, "write", r.output);
         }
         history.push(`write_files -> ${produced} file(s) written`);
@@ -467,7 +952,10 @@ Deliver real, working files into the workspace that satisfy the brief, and verif
       }
       case "write_file": {
         const r = writeFile(dir, call.path ?? "file.txt", call.content ?? "");
-        if (r.ok) produced++;
+        if (r.ok) {
+          produced++;
+          written.push(call.path ?? "file.txt");
+        }
         store2.addAction(todoId, "write", r.output);
         history.push(`write_file ${call.path} -> ${r.ok ? "ok" : r.output}`);
         break;
@@ -491,6 +979,42 @@ ${r.output.slice(0, 600)}`);
         store2.addAction(todoId, "shell", `$ ${call.cmd} \u2192 ${r.ok ? "ok" : "error"}`);
         history.push(`run \`${call.cmd}\` ->
 ${r.output.slice(0, 1e3)}`);
+        break;
+      }
+      case "diagnostics": {
+        const r = await diagnostics(dir, call.path ?? "");
+        const head = r.output.split("\n")[0] ?? "";
+        store2.addAction(todoId, "test", `diagnostics ${call.path} \u2192 ${head}`);
+        history.push(`diagnostics ${call.path} ->
+${r.output.slice(0, 1200)}`);
+        break;
+      }
+      case "definition": {
+        const r = await definition(dir, call.path ?? "", call.line, call.col);
+        store2.addAction(todoId, "search", `definition ${call.path}:${call.line ?? 1}:${call.col ?? 1}`);
+        history.push(`definition ${call.path}:${call.line ?? 1}:${call.col ?? 1} ->
+${r.output.slice(0, 800)}`);
+        break;
+      }
+      case "references": {
+        const r = await references(dir, call.path ?? "", call.line, call.col);
+        store2.addAction(todoId, "search", `references ${call.path}:${call.line ?? 1}:${call.col ?? 1}`);
+        history.push(`references ${call.path}:${call.line ?? 1}:${call.col ?? 1} ->
+${r.output.slice(0, 800)}`);
+        break;
+      }
+      case "symbols": {
+        const r = await symbols(dir, call.path ?? "");
+        store2.addAction(todoId, "search", `symbols ${call.path}`);
+        history.push(`symbols ${call.path} ->
+${r.output.slice(0, 800)}`);
+        break;
+      }
+      case "hover": {
+        const r = await hover(dir, call.path ?? "", call.line, call.col);
+        store2.addAction(todoId, "search", `hover ${call.path}:${call.line ?? 1}:${call.col ?? 1}`);
+        history.push(`hover ${call.path}:${call.line ?? 1}:${call.col ?? 1} ->
+${r.output.slice(0, 800)}`);
         break;
       }
       case "test": {
@@ -526,6 +1050,16 @@ ${r.output.slice(0, 1e3)}`);
     pass = n > 0;
     detail = `${n} file(s) in workspace`;
   }
+  if (written.length) {
+    const d = await workspaceDiagnostics(dir, written);
+    if (d.ran) {
+      store2.addAction(todoId, "test", `lsp: ${d.errors} error(s), ${d.warnings} warning(s) across ${d.files} file(s)`);
+      if (d.errors > 0) {
+        pass = false;
+        detail = `${d.errors} language-server error(s)`;
+      }
+    }
+  }
   store2.addAction(todoId, "test", `tester \u2192 ${pass ? "pass" : "fail"} (${detail})`);
   store2.addMessage(todoId, "agent", `${summary || "Worked the task."} The tester ${pass ? "passed it" : "flagged it"} (${detail}).`);
   if (pass) store2.setTodoState(todoId, "done", "tester");
@@ -540,12 +1074,131 @@ ${r.output.slice(0, 1e3)}`);
   return store2.thread(todoId);
 }
 
+// server/actions.ts
+function pickProject(store2, id) {
+  return (id ? store2.project(id) : void 0) ?? store2.projects()[0];
+}
+async function callAction(store2, call, automode) {
+  switch (call.tool) {
+    case "create_project": {
+      const desc = (call.description ?? call.title ?? "").trim();
+      if (!desc) return { label: "skipped an empty project", result: "no-op" };
+      const title = await generateTitle(desc);
+      const p = store2.createProject(title, desc, 48, 10, "dev-demo");
+      return { label: `created a project \u201C${p.title}\u201D`, result: `project ${p.id}` };
+    }
+    case "create_request": {
+      const title = (call.title ?? "").trim();
+      if (!title) return { label: "skipped an empty request", result: "no-op" };
+      const p = pickProject(store2, call.project_id);
+      if (!p) return { label: "no project to file into", result: "no-op" };
+      const t = store2.createRequest(p.id, title);
+      return { label: `created a request \u201C${title}\u201D in \u201C${p.title}\u201D`, result: `request ${t.id}` };
+    }
+    case "plan": {
+      const p = pickProject(store2, call.project_id);
+      if (!p) return { label: "no project to plan into", result: "no-op" };
+      const titles = (Array.isArray(call.titles) ? call.titles : []).map((t) => String(t).trim()).filter(Boolean).slice(0, 5);
+      for (const t of titles) store2.createRequest(p.id, t);
+      const g = call.goal ? ` for \u201C${call.goal}\u201D` : "";
+      return { label: `planned ${titles.length} step${titles.length === 1 ? "" : "s"}${g} in \u201C${p.title}\u201D`, result: `${titles.length} requests` };
+    }
+    case "run_task": {
+      const p = pickProject(store2, call.project_id);
+      if (!p) return { label: "nothing to run", result: "no-op" };
+      let todo2 = call.todo_id ? p.todos.find((t) => t.id === call.todo_id) : void 0;
+      const want = (call.title ?? "").trim().toLowerCase();
+      if (!todo2 && want) todo2 = p.todos.find((t) => t.title.toLowerCase() === want);
+      if (!todo2 && (call.title ?? "").trim()) todo2 = store2.createRequest(p.id, call.title.trim());
+      if (!todo2) todo2 = p.todos.find((t) => t.state !== "done");
+      if (!todo2) return { label: "nothing to run", result: "no-op" };
+      if (!automode) {
+        return { label: `asked to start \u201C${todo2.title}\u201D \u2014 confirm to run it`, result: `not run (needs confirmation); request ${todo2.id}`, stop: true };
+      }
+      await runTodo(store2, todo2.id);
+      return { label: `ran an agent on \u201C${todo2.title}\u201D \u2014 done`, result: `task ${todo2.id} finished` };
+    }
+    default:
+      return { label: `unknown tool ${String(call.tool)}`, result: "error" };
+  }
+}
+var TOOL_INSTRUCTION = `
+
+You can also ACT, not only talk. Decide the action from the user's intent, then reply with ONE JSON object on its own line and nothing else:
+
+- They want to RUN / START / FINISH / COMPLETE / DO / GET DONE / WORK ON / EXECUTE existing work \u2192 {"tool":"run_task"}   (add "title" only if they named a specific task)
+- They want to ADD / CREATE / FILE a request or task \u2192 {"tool":"create_request","title":"..."}
+- They want to PLAN / BREAK DOWN a goal into steps \u2192 {"tool":"plan","goal":"...","titles":["first step","second step"]}
+- They want a brand-new project / "make an app for X" \u2192 {"tool":"create_project","description":"..."}
+
+Rules:
+- If they ask to run, start, finish or do existing work, you MUST call run_task. Never answer that with a plan or new requests.
+- Use ONLY these tool names: create_project, create_request, plan, run_task. NEVER invent a tool.
+- Do one action at a time. If the user asked for several things, keep going until they are all done, then stop.
+- Use only project ids from the state above.
+- For a plan, give 2-5 short, concrete titles.
+- For anything else \u2014 a question, an opinion, small talk \u2014 just answer in one or two short sentences of plain prose, with no JSON.
+- Never say you did something unless you emitted the block.`;
+function runIntent(prompt) {
+  const p = (prompt || "").toLowerCase();
+  return /\b(run|start|kick ?off|finish|complete|execute|carry out|get (it|that|them) done|do (it|that|this|the rest|the remaining)|work on|go ahead)\b/.test(p) && !/\b(plan|break down|breakdown)\b/.test(p);
+}
+function* chunk(s) {
+  for (const w of s.split(/(\s+)/)) if (w) yield w;
+}
+async function* toolStream(store2, input) {
+  const history = input.messages?.length ? [...input.messages] : [{ role: "user", content: input.prompt ?? "" }];
+  const system = input.system ? `${input.system}${TOOL_INSTRUCTION}` : TOOL_INSTRUCTION;
+  const forceRun = runIntent(input.prompt ?? input.messages?.at(-1)?.content ?? "");
+  let ranTask = false;
+  for (let step = 0; step < 8; step++) {
+    let reply = "";
+    try {
+      reply = await chat({ prompt: input.prompt ?? "", system, messages: history, numPredict: 500 });
+    } catch (err) {
+      yield { error: err.message };
+      return;
+    }
+    let call = extractToolCall(reply);
+    let forced = false;
+    if (forceRun && !ranTask && (!call || call.tool !== "run_task")) {
+      call = { tool: "run_task" };
+      forced = true;
+    }
+    if (!call) {
+      for (const piece of chunk(prose(reply) || reply)) yield { token: piece };
+      return;
+    }
+    if (!forced) {
+      const before = prose(reply);
+      if (before) for (const piece of chunk(before)) yield { token: piece };
+    }
+    if (call.tool === "run_task" && input.automode) {
+      yield { action: { name: "run_task", label: "starting an agent \u2014 this can take a minute" } };
+    }
+    history.push({ role: "assistant", content: reply });
+    const out = await callAction(store2, call, !!input.automode);
+    if (call.tool === "run_task") ranTask = true;
+    yield { action: { name: call.tool, label: out.label } };
+    if (out.stop) {
+      for (const piece of chunk("Want me to start it? Turn on automode (or say go) and I will.")) yield { token: piece };
+      return;
+    }
+    history.push({
+      role: "user",
+      content: `(${call.tool} -> ${out.result}) Keep going: take the next step if there is one, otherwise reply in one short sentence, with no JSON.`
+    });
+  }
+  yield { token: " (stopped \u2014 too many steps)" };
+}
+
 // server/mcp.ts
 var TOOLS = [
   {
     name: "list_projects",
     description: "List ptype projects with their brief, progress, health and git hash.",
-    inputSchema: { type: "object", properties: {}, additionalProperties: false }
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "List projects", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   },
   {
     name: "create_project",
@@ -554,12 +1207,14 @@ var TOOLS = [
       type: "object",
       properties: { description: { type: "string", description: "What the project is about." } },
       required: ["description"]
-    }
+    },
+    annotations: { title: "Create project", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
   },
   {
     name: "list_requests",
     description: "List pending requests (unfinished tasks) across all projects.",
-    inputSchema: { type: "object", properties: {}, additionalProperties: false }
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "List requests", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   },
   {
     name: "create_request",
@@ -571,27 +1226,45 @@ var TOOLS = [
         project_id: { type: "string", description: "Target project id (optional; defaults to the first project)." }
       },
       required: ["title"]
-    }
+    },
+    annotations: { title: "Create request", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
   },
   {
     name: "run_task",
     description: "Run the ptype agent on a task; it writes real files into the project workspace and reports back.",
-    inputSchema: { type: "object", properties: { todo_id: { type: "string" } }, required: ["todo_id"] }
+    inputSchema: { type: "object", properties: { todo_id: { type: "string" } }, required: ["todo_id"] },
+    annotations: { title: "Run task", readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true }
   },
   {
     name: "timeline",
     description: "Recent changes (seeds, agent runs, commits) newest last.",
-    inputSchema: { type: "object", properties: { limit: { type: "number" } } }
+    inputSchema: { type: "object", properties: { limit: { type: "number" } } },
+    annotations: { title: "Timeline", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   },
   {
     name: "ask",
     description: "Ask the ptype model a question grounded in the current projects.",
-    inputSchema: { type: "object", properties: { question: { type: "string" } }, required: ["question"] }
+    inputSchema: { type: "object", properties: { question: { type: "string" } }, required: ["question"] },
+    annotations: { title: "Ask ptype", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }
+  },
+  {
+    name: "diagnostics",
+    description: "Run the language server on a file in a project workspace and return real compiler errors and warnings.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        path: { type: "string", description: "File path relative to the project workspace." },
+        project_id: { type: "string", description: "Project id (optional; defaults to the first project)." }
+      },
+      required: ["path"]
+    },
+    annotations: { title: "Diagnostics", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   },
   {
     name: "get_provider",
     description: "The active model provider (kind, url, model).",
-    inputSchema: { type: "object", properties: {}, additionalProperties: false }
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "Get provider", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   }
 ];
 function result(id, value) {
@@ -653,6 +1326,14 @@ ${state}
 
 Question: ${q}`, system: "You are ptype. Answer concisely in one or two sentences.", numPredict: 300 });
     }
+    case "diagnostics": {
+      const path = String(args.path ?? "").trim();
+      if (!path) return "path required";
+      const project = (args.project_id ? store2.project(String(args.project_id)) : void 0) ?? store2.projects()[0];
+      if (!project) return "no project to inspect";
+      const r = await diagnostics(projectDir(project.title), path);
+      return r.output;
+    }
     case "get_provider": {
       const p = getProvider();
       return `${p.kind} \xB7 ${p.model} \xB7 ${p.url}`;
@@ -693,17 +1374,17 @@ async function handleMcp(store2, body) {
 // server/stt.ts
 import { execFile } from "node:child_process";
 import { writeFileSync as writeFileSync3, unlinkSync } from "node:fs";
-import { homedir as homedir2, tmpdir } from "node:os";
-import { join as join3 } from "node:path";
+import { homedir as homedir3, tmpdir } from "node:os";
+import { join as join4 } from "node:path";
 import { promisify } from "node:util";
 var run2 = promisify(execFile);
 var BIN = process.env.WHISPER_BIN ?? "whisper-cli";
-var MODEL = process.env.WHISPER_MODEL ?? join3(homedir2(), "ptype/models/ggml-base.en.bin");
+var MODEL = process.env.WHISPER_MODEL ?? join4(homedir3(), "ptype/models/ggml-base.en.bin");
 async function transcribe(wav) {
-  const path = join3(tmpdir(), `ptype-${Date.now()}-${Math.random().toString(36).slice(2)}.wav`);
+  const path = join4(tmpdir(), `ptype-${Date.now()}-${Math.random().toString(36).slice(2)}.wav`);
   writeFileSync3(path, wav);
   try {
-    writeFileSync3(join3(tmpdir(), "ptype-last.wav"), wav);
+    writeFileSync3(join4(tmpdir(), "ptype-last.wav"), wav);
   } catch {
   }
   try {
@@ -773,6 +1454,18 @@ function createHandler(store2) {
       if (seg[0] === "api" && seg[1] === "models" && req.method === "GET") {
         return send(200, { models: await listModels(), recommended: recommendedModels(), provider: getProvider(), contextLength: await contextLength() });
       }
+      if (seg[0] === "api" && seg[1] === "lsp") {
+        if (req.method === "GET") return send(200, { servers: availableServers(), workspace: rootDir() });
+        if (req.method === "POST") {
+          const body = await readJson(req);
+          if (!body?.path) return send(400, { error: "path required" });
+          const project = body.project_id ? store2.project(body.project_id) : void 0;
+          const dir = project ? projectDir(project.title) : rootDir();
+          const op = body.op ?? "diagnostics";
+          const result2 = op === "definition" ? await definition(dir, body.path, body.line, body.col) : op === "references" ? await references(dir, body.path, body.line, body.col) : op === "hover" ? await hover(dir, body.path, body.line, body.col) : op === "symbols" ? await symbols(dir, body.path) : await diagnostics(dir, body.path);
+          return send(200, { op, path: body.path, ok: result2.ok, result: result2.output });
+        }
+      }
       if (seg[0] === "api" && seg[1] === "transcribe" && req.method === "POST") {
         const wav = await readRaw(req);
         if (!wav.length) return send(400, { error: "empty audio" });
@@ -807,16 +1500,32 @@ function createHandler(store2) {
             "cache-control": "no-cache",
             connection: "keep-alive"
           });
+          const hb = setInterval(() => {
+            try {
+              res.write(": keep-alive\n\n");
+            } catch {
+            }
+          }, 8e3);
           try {
-            for await (const token of chatStream(normalize2(input))) {
-              res.write(`data: ${JSON.stringify({ token })}
+            if (input.tools) {
+              for await (const ev of toolStream(store2, input)) {
+                res.write(`data: ${JSON.stringify(ev)}
 
 `);
+              }
+            } else {
+              for await (const token of chatStream(normalize3(input))) {
+                res.write(`data: ${JSON.stringify({ token })}
+
+`);
+              }
             }
           } catch (err) {
             res.write(`data: ${JSON.stringify({ error: err.message })}
 
 `);
+          } finally {
+            clearInterval(hb);
           }
           res.write("data: [DONE]\n\n");
           res.end();
@@ -827,7 +1536,7 @@ function createHandler(store2) {
           if (!input?.prompt && !(input?.messages && input.messages.length)) return send(400, { error: "prompt or messages required" });
           const t0 = Date.now();
           try {
-            const text2 = await chat(normalize2(input));
+            const text2 = await chat(normalize3(input));
             return send(200, { text: text2, model: input.model ?? process.env.LLM_MODEL ?? "gemma3:1b", ms: Date.now() - t0 });
           } catch (err) {
             return send(502, { error: err.message });
@@ -882,7 +1591,7 @@ function createHandler(store2) {
     }
   };
 }
-function normalize2(input) {
+function normalize3(input) {
   return {
     prompt: String(input.prompt ?? ""),
     model: input.model,
@@ -896,8 +1605,8 @@ function normalize2(input) {
 function readJson(req) {
   return new Promise((resolve, reject) => {
     let data = "";
-    req.on("data", (chunk) => {
-      data += chunk;
+    req.on("data", (chunk2) => {
+      data += chunk2;
       if (data.length > 1e6) req.destroy();
     });
     req.on("end", () => {
@@ -914,10 +1623,10 @@ function readRaw(req) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
-    req.on("data", (chunk) => {
-      size += chunk.length;
+    req.on("data", (chunk2) => {
+      size += chunk2.length;
       if (size > 8e6) req.destroy();
-      else chunks.push(chunk);
+      else chunks.push(chunk2);
     });
     req.on("end", () => resolve(Buffer.concat(chunks)));
     req.on("error", reject);

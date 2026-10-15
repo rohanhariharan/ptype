@@ -9,6 +9,7 @@ const TOOLS = [
   ["create_request", "add a task to a project"],
   ["run_task", "run the agent on a task and commit to git"],
   ["timeline", "recent changes the device and agent made"],
+  ["diagnostics", "real compiler errors for a file, via the language server"],
   ["ask", "answer a question grounded in your projects"],
   ["get_provider", "the active model provider and endpoint"],
 ];

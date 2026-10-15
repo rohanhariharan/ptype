@@ -1,5 +1,7 @@
 import { chat, getProvider, generateTitle } from './llm';
 import { runTodo } from './agent';
+import { projectDir } from './workspace';
+import * as lsp from './lsp';
 import type { Store } from './store';
 
 /**
@@ -12,6 +14,7 @@ const TOOLS = [
     name: 'list_projects',
     description: "List ptype projects with their brief, progress, health and git hash.",
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: { title: 'List projects', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
   {
     name: 'create_project',
@@ -21,11 +24,13 @@ const TOOLS = [
       properties: { description: { type: 'string', description: 'What the project is about.' } },
       required: ['description'],
     },
+    annotations: { title: 'Create project', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
   {
     name: 'list_requests',
     description: 'List pending requests (unfinished tasks) across all projects.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: { title: 'List requests', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
   {
     name: 'create_request',
@@ -38,26 +43,44 @@ const TOOLS = [
       },
       required: ['title'],
     },
+    annotations: { title: 'Create request', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
   {
     name: 'run_task',
     description: 'Run the ptype agent on a task; it writes real files into the project workspace and reports back.',
     inputSchema: { type: 'object', properties: { todo_id: { type: 'string' } }, required: ['todo_id'] },
+    annotations: { title: 'Run task', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   },
   {
     name: 'timeline',
     description: 'Recent changes (seeds, agent runs, commits) newest last.',
     inputSchema: { type: 'object', properties: { limit: { type: 'number' } } },
+    annotations: { title: 'Timeline', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
   {
     name: 'ask',
     description: 'Ask the ptype model a question grounded in the current projects.',
     inputSchema: { type: 'object', properties: { question: { type: 'string' } }, required: ['question'] },
+    annotations: { title: 'Ask ptype', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  },
+  {
+    name: 'diagnostics',
+    description: 'Run the language server on a file in a project workspace and return real compiler errors and warnings.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'File path relative to the project workspace.' },
+        project_id: { type: 'string', description: 'Project id (optional; defaults to the first project).' },
+      },
+      required: ['path'],
+    },
+    annotations: { title: 'Diagnostics', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
   {
     name: 'get_provider',
     description: 'The active model provider (kind, url, model).',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: { title: 'Get provider', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
 ];
 
@@ -136,6 +159,15 @@ async function callTool(store: Store, name: string | undefined, args: Record<str
         })
         .join('\n');
       return await chat({ prompt: `Projects:\n${state}\n\nQuestion: ${q}`, system: 'You are ptype. Answer concisely in one or two sentences.', numPredict: 300 });
+    }
+    case 'diagnostics': {
+      const path = String(args.path ?? '').trim();
+      if (!path) return 'path required';
+      const project =
+        (args.project_id ? store.project(String(args.project_id)) : undefined) ?? store.projects()[0];
+      if (!project) return 'no project to inspect';
+      const r = await lsp.diagnostics(projectDir(project.title), path);
+      return r.output;
     }
     case 'get_provider': {
       const p = getProvider();

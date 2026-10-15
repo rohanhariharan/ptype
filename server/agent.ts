@@ -2,10 +2,11 @@ import { mkdirSync } from 'node:fs';
 import { chat } from './llm';
 import * as workspace from './workspace';
 import * as tools from './tools';
+import * as lsp from './lsp';
 import type { Store } from './store';
 import type { Thread } from '../os';
 
-const MAX_STEPS = 4;
+const MAX_STEPS = 6;
 
 interface ToolCall {
   tool?: string;
@@ -14,6 +15,8 @@ interface ToolCall {
   cmd?: string;
   summary?: string;
   test?: string;
+  line?: number;
+  col?: number;
   files?: Array<{ path?: string; content?: string }>;
 }
 
@@ -24,9 +27,14 @@ Reply with ONE JSON object per turn and nothing else. Tools:
 {"tool":"read_file","path":"relative/path"}
 {"tool":"list_dir","path":"."}
 {"tool":"run","cmd":"node script.js"}
+{"tool":"diagnostics","path":"src/app.ts"}
+{"tool":"definition","path":"src/app.ts","line":12,"col":5}
+{"tool":"references","path":"src/app.ts","line":12,"col":5}
+{"tool":"symbols","path":"src/app.ts"}
+{"tool":"hover","path":"src/app.ts","line":12,"col":5}
 {"tool":"test","cmd":"node test.js","summary":"what was verified"}
 {"tool":"finish","summary":"done","test":"node test.js"}
-Path is relative to the workspace. Honor the project brief above — never invent unrelated work. Prefer one write_files call that creates everything you need, then run a check, then finish.
+Path is relative to the workspace, and line/col are 1-based. diagnostics returns REAL compiler errors from the language server — after writing code, call diagnostics and fix every error before you finish. Honor the project brief above — never invent unrelated work. Prefer one write_files call that creates everything you need, then check it, then finish.
 Allowed commands: node, python3, ls, cat, grep, wc, echo, mkdir, git, head, tail. No network.`;
 
 function workerPrompt(goal: string, history: string[]): string {
@@ -124,6 +132,7 @@ export async function runTodo(store: Store, todoId: string): Promise<Thread | un
   const brief = project.description?.trim();
   const goal = `Task: ${todo.title}\nProject: ${project.title}${brief ? `\nProject brief (what the person actually wants): ${brief}` : ''}\nDeliver real, working files into the workspace that satisfy the brief, and verify them.`;
   const history: string[] = [];
+  const written: string[] = [];
   let finished = false;
   let testCmd = '';
   let summary = '';
@@ -149,7 +158,10 @@ export async function runTodo(store: Store, todoId: string): Promise<Thread | un
         for (const f of call.files ?? []) {
           if (!f.path) continue;
           const r = tools.writeFile(dir, f.path, f.content ?? '');
-          if (r.ok) produced++;
+          if (r.ok) {
+            produced++;
+            written.push(f.path);
+          }
           store.addAction(todoId, 'write', r.output);
         }
         history.push(`write_files -> ${produced} file(s) written`);
@@ -157,7 +169,10 @@ export async function runTodo(store: Store, todoId: string): Promise<Thread | un
       }
       case 'write_file': {
         const r = tools.writeFile(dir, call.path ?? 'file.txt', call.content ?? '');
-        if (r.ok) produced++;
+        if (r.ok) {
+          produced++;
+          written.push(call.path ?? 'file.txt');
+        }
         store.addAction(todoId, 'write', r.output);
         history.push(`write_file ${call.path} -> ${r.ok ? 'ok' : r.output}`);
         break;
@@ -178,6 +193,37 @@ export async function runTodo(store: Store, todoId: string): Promise<Thread | un
         const r = tools.run(dir, call.cmd ?? '');
         store.addAction(todoId, 'shell', `$ ${call.cmd} → ${r.ok ? 'ok' : 'error'}`);
         history.push(`run \`${call.cmd}\` ->\n${r.output.slice(0, 1000)}`);
+        break;
+      }
+      case 'diagnostics': {
+        const r = await lsp.diagnostics(dir, call.path ?? '');
+        const head = r.output.split('\n')[0] ?? '';
+        store.addAction(todoId, 'test', `diagnostics ${call.path} → ${head}`);
+        history.push(`diagnostics ${call.path} ->\n${r.output.slice(0, 1200)}`);
+        break;
+      }
+      case 'definition': {
+        const r = await lsp.definition(dir, call.path ?? '', call.line, call.col);
+        store.addAction(todoId, 'search', `definition ${call.path}:${call.line ?? 1}:${call.col ?? 1}`);
+        history.push(`definition ${call.path}:${call.line ?? 1}:${call.col ?? 1} ->\n${r.output.slice(0, 800)}`);
+        break;
+      }
+      case 'references': {
+        const r = await lsp.references(dir, call.path ?? '', call.line, call.col);
+        store.addAction(todoId, 'search', `references ${call.path}:${call.line ?? 1}:${call.col ?? 1}`);
+        history.push(`references ${call.path}:${call.line ?? 1}:${call.col ?? 1} ->\n${r.output.slice(0, 800)}`);
+        break;
+      }
+      case 'symbols': {
+        const r = await lsp.symbols(dir, call.path ?? '');
+        store.addAction(todoId, 'search', `symbols ${call.path}`);
+        history.push(`symbols ${call.path} ->\n${r.output.slice(0, 800)}`);
+        break;
+      }
+      case 'hover': {
+        const r = await lsp.hover(dir, call.path ?? '', call.line, call.col);
+        store.addAction(todoId, 'search', `hover ${call.path}:${call.line ?? 1}:${call.col ?? 1}`);
+        history.push(`hover ${call.path}:${call.line ?? 1}:${call.col ?? 1} ->\n${r.output.slice(0, 800)}`);
         break;
       }
       case 'test': {
@@ -215,6 +261,18 @@ export async function runTodo(store: Store, todoId: string): Promise<Thread | un
     pass = n > 0;
     detail = `${n} file(s) in workspace`;
   }
+  // The language server gets the last word: real compiler errors flag the work.
+  if (written.length) {
+    const d = await lsp.workspaceDiagnostics(dir, written);
+    if (d.ran) {
+      store.addAction(todoId, 'test', `lsp: ${d.errors} error(s), ${d.warnings} warning(s) across ${d.files} file(s)`);
+      if (d.errors > 0) {
+        pass = false;
+        detail = `${d.errors} language-server error(s)`;
+      }
+    }
+  }
+
   store.addAction(todoId, 'test', `tester → ${pass ? 'pass' : 'fail'} (${detail})`);
   store.addMessage(todoId, 'agent', `${summary || 'Worked the task.'} The tester ${pass ? 'passed it' : 'flagged it'} (${detail}).`);
 

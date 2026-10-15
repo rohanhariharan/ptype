@@ -4,8 +4,9 @@ import type { SeedInput } from './store';
 import { chat, chatStream, llmHealth, getProvider, setProvider, listModels, recommendedModels, contextLength, generateTitle, type ChatRequest } from './llm';
 import { runTodo } from './agent';
 import { toolStream } from './actions';
-import { rootDir } from './workspace';
+import { rootDir, projectDir } from './workspace';
 import { handleMcp } from './mcp';
+import * as lsp from './lsp';
 import { transcribe } from './stt';
 
 const CORS = {
@@ -72,6 +73,28 @@ export function createHandler(store: Store) {
       }
       if (seg[0] === 'api' && seg[1] === 'models' && req.method === 'GET') {
         return send(200, { models: await listModels(), recommended: recommendedModels(), provider: getProvider(), contextLength: await contextLength() });
+      }
+
+      if (seg[0] === 'api' && seg[1] === 'lsp') {
+        if (req.method === 'GET') return send(200, { servers: lsp.availableServers(), workspace: rootDir() });
+        if (req.method === 'POST') {
+          const body = (await readJson(req)) as { op?: string; path?: string; line?: number; col?: number; project_id?: string };
+          if (!body?.path) return send(400, { error: 'path required' });
+          const project = body.project_id ? store.project(body.project_id) : undefined;
+          const dir = project ? projectDir(project.title) : rootDir();
+          const op = body.op ?? 'diagnostics';
+          const result =
+            op === 'definition'
+              ? await lsp.definition(dir, body.path, body.line, body.col)
+              : op === 'references'
+                ? await lsp.references(dir, body.path, body.line, body.col)
+                : op === 'hover'
+                  ? await lsp.hover(dir, body.path, body.line, body.col)
+                  : op === 'symbols'
+                    ? await lsp.symbols(dir, body.path)
+                    : await lsp.diagnostics(dir, body.path);
+          return send(200, { op, path: body.path, ok: result.ok, result: result.output });
+        }
       }
 
       if (seg[0] === 'api' && seg[1] === 'transcribe' && req.method === 'POST') {
