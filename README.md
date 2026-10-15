@@ -103,3 +103,6 @@ emulator/     browser emulator for the device OS
 [Apache‑2.0](LICENSE) for everything in this repository.
 
 The **ptype hardware and device firmware are not included** here and remain proprietary; the device OS in this repo is a portable preview.
+
+## M8ven Verification
+[![M8ven Score](https://m8ven.ai/badge/mcp/rohanhariharan-ptype-6j1inl?v=9f9505394df332a90e1b25b4e48d361e)](https://m8ven.ai/mcp/rohanhariharan-ptype-6j1inl?s=readme)
