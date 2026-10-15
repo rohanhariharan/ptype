@@ -86,7 +86,8 @@ You can also ACT, not only talk. Decide the action from the user's intent, then 
 
 Rules:
 - If they ask to run, start, finish or do existing work, you MUST call run_task. Never answer that with a plan or new requests.
-- Do exactly ONE action for the request, then stop.
+- Use ONLY these tool names: create_project, create_request, plan, run_task. NEVER invent a tool.
+- Do one action at a time. If the user asked for several things, keep going until they are all done, then stop.
 - Use only project ids from the state above.
 - For a plan, give 2-5 short, concrete titles.
 - For anything else — a question, an opinion, small talk — just answer in one or two short sentences of plain prose, with no JSON.
@@ -121,7 +122,7 @@ export async function* toolStream(
   const forceRun = runIntent(input.prompt ?? input.messages?.at(-1)?.content ?? '');
   let ranTask = false;
 
-  for (let step = 0; step < 6; step++) {
+  for (let step = 0; step < 8; step++) {
     let reply = '';
     try {
       reply = await chat({ prompt: input.prompt ?? '', system, messages: history, numPredict: 500 });
@@ -156,19 +157,12 @@ export async function* toolStream(
       for (const piece of chunk('Want me to start it? Turn on automode (or say go) and I will.')) yield { token: piece };
       return;
     }
-    // one action per request — wrap up in a plain sentence, then stop
-    try {
-      const wrap = await chat({
-        prompt: '',
-        system: input.system ?? '',
-        messages: [...history, { role: 'user', content: `(${call.tool} -> ${out.result}) Reply in one short sentence, with no JSON.` }],
-        numPredict: 120,
-      });
-      for (const piece of chunk(prose(wrap) || wrap)) yield { token: piece };
-    } catch {
-      /* offline — action already reported */
-    }
-    return;
+    // Loop: hand the result back so the model takes the NEXT step — several
+    // commands run in one turn — or wraps up in prose when the work is done.
+    history.push({
+      role: 'user',
+      content: `(${call.tool} -> ${out.result}) Keep going: take the next step if there is one, otherwise reply in one short sentence, with no JSON.`,
+    });
   }
   yield { token: ' (stopped — too many steps)' };
 }

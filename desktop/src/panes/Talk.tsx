@@ -1,74 +1,100 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../lib/api";
 import type { EngineState } from "../lib/useEngine";
-import {
-  instrumentInstruction,
-  parseInstrument,
-  parseNewRequest,
-  planPrompt,
-  stateContext,
-  talkSystem,
-  wantsInstrument,
-} from "../lib/instrument";
+import { stateContext, talkSystem } from "../lib/instrument";
 import Mark from "../components/Mark";
 import Pip from "../components/Pip";
+import HoldButton from "../components/HoldButton";
 
 interface Turn {
-  role: "you" | "pip" | "cue";
+  role: "you" | "pip" | "tool" | "cue";
   text: string;
+  tool?: string;
+  running?: boolean;
+  id?: number;
 }
 
-/** What to show while streaming: hide the machine block until it's parsed. */
-function visibleText(s: string): string {
-  const idx = [s.indexOf("[instrument]"), s.indexOf("```instrument")].filter((n) => n >= 0);
-  const cut = idx.length ? s.slice(0, Math.min(...idx)) : s;
-  return cut.replaceAll("[/instrument]", "").trimEnd();
-}
-
-/** Replace the text of the most recent pip turn (cues may follow it). */
-function withLastPip(turns: Turn[], text: string): Turn[] {
-  const copy = [...turns];
-  for (let i = copy.length - 1; i >= 0; i--) {
-    if (copy[i].role === "pip") {
-      copy[i] = { role: "pip", text };
-      break;
-    }
-  }
-  return copy;
-}
+const TOOL_ICON: Record<string, string> = {
+  create_project: "▣",
+  create_request: "▸",
+  plan: "✦",
+  run_task: "⚙",
+};
+const TOOL_STATUS: Record<string, string> = {
+  plan: "planning",
+  run_task: "working",
+  create_request: "filing a request",
+  create_project: "creating a project",
+};
 
 export default function Talk({ engine }: { engine: EngineState }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("thinking");
   const [err, setErr] = useState<string | null>(null);
+  const [automode, setAutomode] = useState(() => localStorage.getItem("ptype.automode") === "1");
   const scroller = useRef<HTMLDivElement>(null);
   const abort = useRef<AbortController | null>(null);
+  const pipId = useRef<number | null>(null); // id of the bubble we stream prose into
+  const seq = useRef(0);
 
   const state = useMemo(() => stateContext(engine.snapshot), [engine.snapshot]);
 
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
-  }, [turns]);
+  }, [turns, status]);
+  useEffect(() => {
+    localStorage.setItem("ptype.automode", automode ? "1" : "0");
+  }, [automode]);
 
-  const push = (t: Turn) => setTurns((cur) => [...cur, t]);
+  async function send(prompt?: string) {
+    const q = (prompt ?? input).trim();
+    if (!q || busy) return;
+    setInput("");
+    setErr(null);
+    if (q === "/clear") {
+      setTurns([]);
+      return;
+    }
 
-  /** Stream a reply into a new pip turn; returns the accumulated text. */
-  async function stream(display: string, modelInput: string, system: string, numPredict: number): Promise<string> {
-    push({ role: "you", text: display });
-    push({ role: "pip", text: "" });
+    const hist = turns
+      .filter((t) => t.role === "you" || t.role === "pip")
+      .map((t) => ({ role: t.role === "you" ? "user" : "assistant", content: t.text }));
+
+    setTurns((cur) => [...cur, { role: "you", text: q }]);
     setBusy(true);
+    setStatus("thinking");
+    pipId.current = null;
     abort.current = new AbortController();
-    let acc = "";
+
     try {
-      await api.streamChat([{ role: "user", content: modelInput }], {
-        system,
-        numPredict,
+      await api.streamTools([...hist, { role: "user", content: q }], {
+        system: talkSystem + "\n\n" + state,
+        automode,
         onToken: (tok) => {
-          acc += tok;
+          if (pipId.current == null) pipId.current = ++seq.current;
+          const id = pipId.current;
           setTurns((cur) => {
             const copy = [...cur];
-            copy[copy.length - 1] = { role: "pip", text: visibleText(acc) };
+            const i = copy.findIndex((t) => t.id === id);
+            if (i >= 0) copy[i] = { ...copy[i], text: copy[i].text + tok };
+            else copy.push({ role: "pip", text: tok, id });
+            return copy;
+          });
+        },
+        onAction: (a) => {
+          const running = /starting/i.test(a.label);
+          setStatus(TOOL_STATUS[a.name ?? ""] ?? "working");
+          setTurns((cur) => {
+            const copy = [...cur];
+            for (let i = copy.length - 1; i >= 0; i--) {
+              if (copy[i].role === "tool" && copy[i].running) {
+                copy[i] = { ...copy[i], running: false };
+                break;
+              }
+            }
+            copy.push({ role: "tool", text: a.label, tool: a.name, running });
             return copy;
           });
         },
@@ -80,162 +106,13 @@ export default function Talk({ engine }: { engine: EngineState }) {
       }
     } finally {
       setBusy(false);
-    }
-    return acc;
-  }
-
-  /** Strip the machine block, file any project/requests, and add cue lines. */
-  async function applyInstrument(text: string, replaceLastWithClean: boolean) {
-    const { clean, inst, ok } = parseInstrument(text);
-
-    if (!ok) {
-      const low = text.toLowerCase();
-      if (["request added", "added a request", "added that", "filed", "created a project"].some((s) => low.includes(s))) {
-        push({ role: "cue", text: "the model claimed a change but sent no instrument block — try /new <title> or /plan <goal>" });
-      }
-      if (replaceLastWithClean) {
-        setTurns((cur) => {
-          const copy = [...cur];
-          for (let i = copy.length - 1; i >= 0; i--) {
-            if (copy[i].role === "pip") {
-              if (!copy[i].text.trim()) {
-                copy[i] = {
-                  role: "pip",
-                  text: "(no reply — the model returned only hidden reasoning. Raise the token budget or switch models in Settings.)",
-                };
-              }
-              break;
-            }
-          }
-          return copy;
-        });
-      }
-      return;
-    }
-
-    const created: string[] = [];
-    let projectId = "";
-    try {
-      for (const p of inst.projects) {
-        const title = p.title?.trim();
-        if (!title) continue;
-        const res = await api.createProject(title, p.description ?? "");
-        projectId = res.project?.id ?? projectId;
-        push({ role: "cue", text: `created project “${title}”` });
-        created.push(title);
-      }
-      const reqs = inst.requests.filter((r) => r.title?.trim());
-      if (reqs.length) {
-        await api.createRequests(
-          reqs.map((r) => ({ project_id: r.project_id?.trim() || projectId, title: r.title.trim() })),
-        );
-        for (const r of reqs) push({ role: "cue", text: `created a request titled “${r.title.trim()}”` });
-        created.push(`${reqs.length} request${reqs.length === 1 ? "" : "s"}`);
-      }
+      setTurns((cur) => cur.map((t) => (t.role === "tool" && t.running ? { ...t, running: false } : t)));
       engine.refresh();
-    } catch (e) {
-      push({ role: "cue", text: `could not file work: ${e instanceof Error ? e.message : String(e)}` });
-    }
-
-    if (replaceLastWithClean) {
-      const shown = clean.trim() || (created.length ? `Done — filed ${created.join(", ")}.` : "");
-      setTurns((cur) => withLastPip(cur, shown));
     }
   }
 
-  async function fileRequest(projectId: string, title: string) {
-    try {
-      await api.createRequests([{ project_id: projectId, title }]);
-      push({ role: "cue", text: `created a request titled “${title}”` });
-      engine.refresh();
-    } catch (e) {
-      push({ role: "cue", text: `could not file request: ${e instanceof Error ? e.message : String(e)}` });
-    }
-  }
-
-  async function runCommand(q: string) {
-    const rest = q.slice(1).trim();
-    const sp = rest.indexOf(" ");
-    const verb = (sp < 0 ? rest : rest.slice(0, sp)).toLowerCase();
-    const arg = sp < 0 ? "" : rest.slice(sp + 1).trim();
-
-    if (verb === "new" || verb === "add" || verb === "request") {
-      let pid = "";
-      let title = arg;
-      const bar = arg.indexOf("|");
-      if (bar >= 0) {
-        pid = arg.slice(0, bar).trim();
-        title = arg.slice(bar + 1).trim();
-      }
-      if (!title) {
-        push({ role: "you", text: q });
-        push({ role: "cue", text: "usage: /new <title>  or  /new <project-id> | <title>" });
-        return;
-      }
-      push({ role: "you", text: q });
-      await fileRequest(pid, title);
-      return;
-    }
-
-    if (verb === "plan") {
-      if (!arg) {
-        push({ role: "you", text: q });
-        push({ role: "cue", text: "usage: /plan <goal>" });
-        return;
-      }
-      const text = await stream(q, planPrompt(arg, state), talkSystem + instrumentInstruction, 700);
-      await applyInstrument(text, true);
-      return;
-    }
-
-    if (verb === "run") {
-      if (!arg) {
-        push({ role: "you", text: q });
-        push({ role: "cue", text: "usage: /run <todo-id>" });
-        return;
-      }
-      push({ role: "you", text: q });
-      push({ role: "cue", text: `running agent on ${arg}…` });
-      try {
-        const out = await api.run(arg);
-        const msgs = out.thread.messages;
-        push({ role: "cue", text: msgs.length ? msgs[msgs.length - 1].text : "done." });
-        engine.refresh();
-      } catch (e) {
-        push({ role: "cue", text: `run failed: ${e instanceof Error ? e.message : String(e)}` });
-      }
-      return;
-    }
-
-    if (verb === "clear") {
-      setTurns([]);
-      return;
-    }
-
-    push({ role: "you", text: q });
-    push({ role: "cue", text: "unknown command — try /new <title>, /plan <goal>, /run <todo-id>, /clear" });
-  }
-
-  async function send(prompt?: string) {
-    const q = (prompt ?? input).trim();
-    if (!q || busy) return;
-    setInput("");
-    setErr(null);
-
-    if (q.startsWith("/")) return runCommand(q);
-
-    const fast = parseNewRequest(q);
-    if (fast) {
-      push({ role: "you", text: q });
-      await fileRequest("", fast);
-      return;
-    }
-
-    let system = talkSystem + "\n\n" + state;
-    if (wantsInstrument(q)) system += instrumentInstruction;
-    const text = await stream(q, q, system, 512);
-    await applyInstrument(text, true);
-  }
+  const last = turns[turns.length - 1];
+  const showThinking = busy && !(last?.role === "pip" && last.text.trim()) && !(last?.role === "tool" && last.running);
 
   return (
     <div className="chat">
@@ -245,20 +122,29 @@ export default function Talk({ engine }: { engine: EngineState }) {
             <Pip />
             <h2 className="rainbow-text" style={{ fontSize: 26 }}>Ask Pip</h2>
             <p className="muted">
-              Ask about your projects, or tell Pip to plan and file work. Commands:{" "}
-              <span className="mono">/new</span> <span className="mono">/plan</span> <span className="mono">/run</span> <span className="mono">/clear</span>
+              Ask about your projects — or tell Pip to actually do things: create projects, file requests, plan, run agents.
             </p>
             <div className="toolbar" style={{ justifyContent: "center" }}>
-              {["What should I work on next?", "Summarize my open requests", "/plan launch the store page"].map((q) => (
+              {["What should I work on next?", "Plan a launch checklist", "Run the next task"].map((q) => (
                 <button key={q} className="btn btn-sm" onClick={() => void send(q)}>{q}</button>
               ))}
             </div>
           </div>
         ) : (
-          turns.map((t, i) =>
-            t.role === "cue" ? (
-              <div key={i} className="cue-line">✦ {t.text}</div>
-            ) : (
+          turns.map((t, i) => {
+            if (t.role === "cue") return <div key={i} className="cue-line">✦ {t.text}</div>;
+            if (t.role === "tool")
+              return (
+                <div key={i} className="tool-card">
+                  <span className="ic">{TOOL_ICON[t.tool ?? ""] ?? "◆"}</span>
+                  <div className="body">
+                    <div className="name">{t.tool ?? "action"}</div>
+                    <div className="lbl">{t.text}</div>
+                  </div>
+                  <span className="st">{t.running ? <span className="spinner" /> : "✓"}</span>
+                </div>
+              );
+            return (
               <div key={i} className={`turn ${t.role}`}>
                 <div className="av">{t.role === "pip" ? <Mark className="mark" /> : <span className="mono" style={{ fontSize: 12 }}>you</span>}</div>
                 <div className="bubble">
@@ -266,16 +152,26 @@ export default function Talk({ engine }: { engine: EngineState }) {
                   {t.role === "pip" && busy && i === turns.length - 1 ? <span className="blink">▍</span> : null}
                 </div>
               </div>
-            ),
-          )
+            );
+          })
         )}
+
+        {showThinking ? (
+          <div className="thinking">
+            <span className="spinner lg" />
+            <span className="lbl">{status}…</span>
+          </div>
+        ) : null}
+
         {err ? <div className="panel pad" style={{ color: "var(--ember)", maxWidth: 720 }}>{err}</div> : null}
       </div>
 
       <div className="composer">
+        <HoldButton on={automode} onToggle={() => setAutomode((v) => !v)} />
         <textarea
           value={input}
-          placeholder="Ask Pip, or /plan <goal> · /new <title>…  (⏎ to send)"
+          disabled={busy}
+          placeholder={busy ? "Pip is working…" : "Ask Pip, or tell it to do something…  (⏎ to send)"}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {

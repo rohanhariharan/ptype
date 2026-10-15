@@ -43,6 +43,42 @@ async function j<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
+type StreamEvent = { token?: string; action?: { name?: string; label: string }; error?: string };
+
+/** POST to the engine's SSE stream and hand each event to `onEvent`. */
+async function openStream(body: unknown, onEvent: (ev: StreamEvent) => void, signal?: AbortSignal): Promise<void> {
+  const res = await fetch(getBase() + "/api/llm/stream", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+  if (!res.ok || !res.body) throw new Error(`llm: ${res.status} ${res.statusText}`);
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let idx: number;
+    while ((idx = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, idx).trim();
+      buf = buf.slice(idx + 1);
+      if (!line.startsWith("data:")) continue;
+      const data = line.slice(5).trim();
+      if (data === "[DONE]") return;
+      let ev: StreamEvent;
+      try {
+        ev = JSON.parse(data) as StreamEvent;
+      } catch {
+        continue;
+      }
+      onEvent(ev);
+    }
+  }
+}
+
 export const api = {
   health: () => j<{ ok: boolean }>("/api/health").then(() => true).catch(() => false),
 
@@ -89,39 +125,38 @@ export const api = {
 
   clearAll: () => j<{ ok: boolean }>("/api/dev/clear", { method: "POST" }),
 
-  streamChat: async (
+  streamChat: (
     messages: { role: string; content: string }[],
     opts: { system?: string; numPredict?: number; onToken: (t: string) => void; signal?: AbortSignal },
-  ): Promise<void> => {
-    const res = await fetch(getBase() + "/api/llm/stream", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ messages, system: opts.system, name: "Pip", numPredict: opts.numPredict }),
-      signal: opts.signal,
-    });
-    if (!res.ok || !res.body) throw new Error(`llm: ${res.status} ${res.statusText}`);
-    const reader = res.body.getReader();
-    const dec = new TextDecoder();
-    let buf = "";
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buf += dec.decode(value, { stream: true });
-      let idx: number;
-      while ((idx = buf.indexOf("\n")) >= 0) {
-        const line = buf.slice(0, idx).trim();
-        buf = buf.slice(idx + 1);
-        if (!line.startsWith("data:")) continue;
-        const data = line.slice(5).trim();
-        if (data === "[DONE]") return;
-        try {
-          const ev = JSON.parse(data) as { token?: string; error?: string };
-          if (ev.error) throw new Error(ev.error);
-          if (ev.token) opts.onToken(ev.token);
-        } catch (e) {
-          if (e instanceof Error && e.message && !e.message.includes("JSON")) throw e;
-        }
-      }
-    }
-  },
+  ): Promise<void> =>
+    openStream(
+      { messages, system: opts.system, name: "Pip", numPredict: opts.numPredict },
+      (ev) => {
+        if (ev.error) throw new Error(ev.error);
+        if (ev.token) opts.onToken(ev.token);
+      },
+      opts.signal,
+    ),
+
+  /** The tool loop: Pip can actually act (create projects/requests, plan, run
+   *  agents) and each action streams back as it happens. */
+  streamTools: (
+    messages: { role: string; content: string }[],
+    opts: {
+      system?: string;
+      automode?: boolean;
+      onToken: (t: string) => void;
+      onAction: (a: { name?: string; label: string }) => void;
+      signal?: AbortSignal;
+    },
+  ): Promise<void> =>
+    openStream(
+      { messages, system: opts.system, tools: true, automode: !!opts.automode, name: "Pip" },
+      (ev) => {
+        if (ev.error) throw new Error(ev.error);
+        if (ev.token) opts.onToken(ev.token);
+        if (ev.action) opts.onAction(ev.action);
+      },
+      opts.signal,
+    ),
 };

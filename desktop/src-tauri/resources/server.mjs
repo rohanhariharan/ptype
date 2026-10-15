@@ -90,7 +90,7 @@ async function* chatStream(input) {
   const model = input.model ?? provider.model;
   const kind = provider.kind;
   const endpoint = kind === "anthropic" ? `${provider.url}/v1/messages` : kind === "openai" ? `${provider.url}/v1/chat/completions` : `${provider.url}/api/chat`;
-  const body = kind === "anthropic" ? { model, max_tokens: input.numPredict ?? 1024, temperature: 0.7, system: systemOf(input), messages: userMessages(input), stream: true } : kind === "openai" ? { model, messages: messages(input), max_tokens: input.numPredict ?? 96, temperature: 0.7, stream: true } : { model, stream: true, messages: messages(input), options: { num_predict: input.numPredict ?? 96, temperature: 0.7 } };
+  const body = kind === "anthropic" ? { model, max_tokens: input.numPredict ?? 1024, temperature: 0.7, system: systemOf(input), messages: userMessages(input), stream: true } : kind === "openai" ? { model, messages: messages(input), max_tokens: input.numPredict ?? 512, temperature: 0.7, stream: true } : { model, stream: true, messages: messages(input), options: { num_predict: input.numPredict ?? 512, temperature: 0.7 } };
   const res = await fetch(endpoint, { method: "POST", headers: headers(), body: JSON.stringify(body) });
   if (!res.ok || !res.body) throw new Error(`${kind} ${res.status} ${res.statusText}`);
   const reader = res.body.getReader();
@@ -395,34 +395,39 @@ function extractToolCall(text2) {
   return null;
 }
 function prose(text2) {
-  const start = text2.indexOf("{");
-  let cleaned = text2;
-  if (start >= 0) {
-    let depth = 0;
-    let inStr = false;
-    let esc = false;
-    let end = -1;
-    for (let j = start; j < text2.length; j++) {
-      const c = text2[j];
-      if (inStr) {
-        if (esc) esc = false;
-        else if (c === "\\") esc = true;
-        else if (c === '"') inStr = false;
-        continue;
-      }
-      if (c === '"') inStr = true;
-      else if (c === "{") depth++;
-      else if (c === "}") {
-        depth--;
-        if (depth === 0) {
-          end = j + 1;
-          break;
+  let out = "";
+  let i = 0;
+  while (i < text2.length) {
+    if (text2[i] === "{") {
+      let depth = 0;
+      let inStr = false;
+      let esc = false;
+      let j = i;
+      for (; j < text2.length; j++) {
+        const c = text2[j];
+        if (inStr) {
+          if (esc) esc = false;
+          else if (c === "\\") esc = true;
+          else if (c === '"') inStr = false;
+          continue;
+        }
+        if (c === '"') inStr = true;
+        else if (c === "{") depth++;
+        else if (c === "}") {
+          depth--;
+          if (depth === 0) {
+            j++;
+            break;
+          }
         }
       }
+      i = j;
+    } else {
+      out += text2[i];
+      i++;
     }
-    if (end > 0) cleaned = text2.slice(0, start) + text2.slice(end);
   }
-  return cleaned.replace(/\s+/g, " ").trim().slice(0, 160);
+  return out.replace(/```[a-z]*/gi, " ").replace(/\s+/g, " ").trim();
 }
 async function runTodo(store2, todoId) {
   const found = store2.todo(todoId);
@@ -538,6 +543,124 @@ ${r.output.slice(0, 1e3)}`);
   }
   store2.bumpContext(todoId, 420);
   return store2.thread(todoId);
+}
+
+// server/actions.ts
+function pickProject(store2, id) {
+  return (id ? store2.project(id) : void 0) ?? store2.projects()[0];
+}
+async function callAction(store2, call, automode) {
+  switch (call.tool) {
+    case "create_project": {
+      const desc = (call.description ?? call.title ?? "").trim();
+      if (!desc) return { label: "skipped an empty project", result: "no-op" };
+      const title = await generateTitle(desc);
+      const p = store2.createProject(title, desc, 48, 10, "dev-demo");
+      return { label: `created a project \u201C${p.title}\u201D`, result: `project ${p.id}` };
+    }
+    case "create_request": {
+      const title = (call.title ?? "").trim();
+      if (!title) return { label: "skipped an empty request", result: "no-op" };
+      const p = pickProject(store2, call.project_id);
+      if (!p) return { label: "no project to file into", result: "no-op" };
+      const t = store2.createRequest(p.id, title);
+      return { label: `created a request \u201C${title}\u201D in \u201C${p.title}\u201D`, result: `request ${t.id}` };
+    }
+    case "plan": {
+      const p = pickProject(store2, call.project_id);
+      if (!p) return { label: "no project to plan into", result: "no-op" };
+      const titles = (Array.isArray(call.titles) ? call.titles : []).map((t) => String(t).trim()).filter(Boolean).slice(0, 5);
+      for (const t of titles) store2.createRequest(p.id, t);
+      const g = call.goal ? ` for \u201C${call.goal}\u201D` : "";
+      return { label: `planned ${titles.length} step${titles.length === 1 ? "" : "s"}${g} in \u201C${p.title}\u201D`, result: `${titles.length} requests` };
+    }
+    case "run_task": {
+      const p = pickProject(store2, call.project_id);
+      if (!p) return { label: "nothing to run", result: "no-op" };
+      let todo2 = call.todo_id ? p.todos.find((t) => t.id === call.todo_id) : void 0;
+      const want = (call.title ?? "").trim().toLowerCase();
+      if (!todo2 && want) todo2 = p.todos.find((t) => t.title.toLowerCase() === want);
+      if (!todo2 && (call.title ?? "").trim()) todo2 = store2.createRequest(p.id, call.title.trim());
+      if (!todo2) todo2 = p.todos.find((t) => t.state !== "done");
+      if (!todo2) return { label: "nothing to run", result: "no-op" };
+      if (!automode) {
+        return { label: `asked to start \u201C${todo2.title}\u201D \u2014 confirm to run it`, result: `not run (needs confirmation); request ${todo2.id}`, stop: true };
+      }
+      await runTodo(store2, todo2.id);
+      return { label: `ran an agent on \u201C${todo2.title}\u201D \u2014 done`, result: `task ${todo2.id} finished` };
+    }
+    default:
+      return { label: `unknown tool ${String(call.tool)}`, result: "error" };
+  }
+}
+var TOOL_INSTRUCTION = `
+
+You can also ACT, not only talk. Decide the action from the user's intent, then reply with ONE JSON object on its own line and nothing else:
+
+- They want to RUN / START / FINISH / COMPLETE / DO / GET DONE / WORK ON / EXECUTE existing work \u2192 {"tool":"run_task"}   (add "title" only if they named a specific task)
+- They want to ADD / CREATE / FILE a request or task \u2192 {"tool":"create_request","title":"..."}
+- They want to PLAN / BREAK DOWN a goal into steps \u2192 {"tool":"plan","goal":"...","titles":["first step","second step"]}
+- They want a brand-new project / "make an app for X" \u2192 {"tool":"create_project","description":"..."}
+
+Rules:
+- If they ask to run, start, finish or do existing work, you MUST call run_task. Never answer that with a plan or new requests.
+- Use ONLY these tool names: create_project, create_request, plan, run_task. NEVER invent a tool.
+- Do one action at a time. If the user asked for several things, keep going until they are all done, then stop.
+- Use only project ids from the state above.
+- For a plan, give 2-5 short, concrete titles.
+- For anything else \u2014 a question, an opinion, small talk \u2014 just answer in one or two short sentences of plain prose, with no JSON.
+- Never say you did something unless you emitted the block.`;
+function runIntent(prompt) {
+  const p = (prompt || "").toLowerCase();
+  return /\b(run|start|kick ?off|finish|complete|execute|carry out|get (it|that|them) done|do (it|that|this|the rest|the remaining)|work on|go ahead)\b/.test(p) && !/\b(plan|break down|breakdown)\b/.test(p);
+}
+function* chunk(s) {
+  for (const w of s.split(/(\s+)/)) if (w) yield w;
+}
+async function* toolStream(store2, input) {
+  const history = input.messages?.length ? [...input.messages] : [{ role: "user", content: input.prompt ?? "" }];
+  const system = input.system ? `${input.system}${TOOL_INSTRUCTION}` : TOOL_INSTRUCTION;
+  const forceRun = runIntent(input.prompt ?? input.messages?.at(-1)?.content ?? "");
+  let ranTask = false;
+  for (let step = 0; step < 8; step++) {
+    let reply = "";
+    try {
+      reply = await chat({ prompt: input.prompt ?? "", system, messages: history, numPredict: 500 });
+    } catch (err) {
+      yield { error: err.message };
+      return;
+    }
+    let call = extractToolCall(reply);
+    let forced = false;
+    if (forceRun && !ranTask && (!call || call.tool !== "run_task")) {
+      call = { tool: "run_task" };
+      forced = true;
+    }
+    if (!call) {
+      for (const piece of chunk(prose(reply) || reply)) yield { token: piece };
+      return;
+    }
+    if (!forced) {
+      const before = prose(reply);
+      if (before) for (const piece of chunk(before)) yield { token: piece };
+    }
+    if (call.tool === "run_task" && input.automode) {
+      yield { action: { name: "run_task", label: "starting an agent \u2014 this can take a minute" } };
+    }
+    history.push({ role: "assistant", content: reply });
+    const out = await callAction(store2, call, !!input.automode);
+    if (call.tool === "run_task") ranTask = true;
+    yield { action: { name: call.tool, label: out.label } };
+    if (out.stop) {
+      for (const piece of chunk("Want me to start it? Turn on automode (or say go) and I will.")) yield { token: piece };
+      return;
+    }
+    history.push({
+      role: "user",
+      content: `(${call.tool} -> ${out.result}) Keep going: take the next step if there is one, otherwise reply in one short sentence, with no JSON.`
+    });
+  }
+  yield { token: " (stopped \u2014 too many steps)" };
 }
 
 // server/mcp.ts
@@ -807,16 +930,32 @@ function createHandler(store2) {
             "cache-control": "no-cache",
             connection: "keep-alive"
           });
+          const hb = setInterval(() => {
+            try {
+              res.write(": keep-alive\n\n");
+            } catch {
+            }
+          }, 8e3);
           try {
-            for await (const token of chatStream(normalize2(input))) {
-              res.write(`data: ${JSON.stringify({ token })}
+            if (input.tools) {
+              for await (const ev of toolStream(store2, input)) {
+                res.write(`data: ${JSON.stringify(ev)}
 
 `);
+              }
+            } else {
+              for await (const token of chatStream(normalize2(input))) {
+                res.write(`data: ${JSON.stringify({ token })}
+
+`);
+              }
             }
           } catch (err) {
             res.write(`data: ${JSON.stringify({ error: err.message })}
 
 `);
+          } finally {
+            clearInterval(hb);
           }
           res.write("data: [DONE]\n\n");
           res.end();
@@ -896,8 +1035,8 @@ function normalize2(input) {
 function readJson(req) {
   return new Promise((resolve, reject) => {
     let data = "";
-    req.on("data", (chunk) => {
-      data += chunk;
+    req.on("data", (chunk2) => {
+      data += chunk2;
       if (data.length > 1e6) req.destroy();
     });
     req.on("end", () => {
@@ -914,10 +1053,10 @@ function readRaw(req) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
-    req.on("data", (chunk) => {
-      size += chunk.length;
+    req.on("data", (chunk2) => {
+      size += chunk2.length;
       if (size > 8e6) req.destroy();
-      else chunks.push(chunk);
+      else chunks.push(chunk2);
     });
     req.on("end", () => resolve(Buffer.concat(chunks)));
     req.on("error", reject);

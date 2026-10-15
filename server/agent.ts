@@ -69,34 +69,43 @@ export function extractToolCall(text: string): ToolCall | null {
 
 /** The genuine prose around a tool call (the JSON is stripped out). */
 export function prose(text: string): string {
-  const start = text.indexOf('{');
-  let cleaned = text;
-  if (start >= 0) {
-    let depth = 0;
-    let inStr = false;
-    let esc = false;
-    let end = -1;
-    for (let j = start; j < text.length; j++) {
-      const c = text[j];
-      if (inStr) {
-        if (esc) esc = false;
-        else if (c === '\\') esc = true;
-        else if (c === '"') inStr = false;
-        continue;
-      }
-      if (c === '"') inStr = true;
-      else if (c === '{') depth++;
-      else if (c === '}') {
-        depth--;
-        if (depth === 0) {
-          end = j + 1;
-          break;
+  // Drop every balanced {...} object (the model may inline tool JSON in prose).
+  let out = "";
+  let i = 0;
+  while (i < text.length) {
+    if (text[i] === '{') {
+      let depth = 0;
+      let inStr = false;
+      let esc = false;
+      let j = i;
+      for (; j < text.length; j++) {
+        const c = text[j];
+        if (inStr) {
+          if (esc) esc = false;
+          else if (c === '\\') esc = true;
+          else if (c === '"') inStr = false;
+          continue;
+        }
+        if (c === '"') inStr = true;
+        else if (c === '{') depth++;
+        else if (c === '}') {
+          depth--;
+          if (depth === 0) {
+            j++;
+            break;
+          }
         }
       }
+      i = j;
+    } else {
+      out += text[i];
+      i++;
     }
-    if (end > 0) cleaned = text.slice(0, start) + text.slice(end);
   }
-  return cleaned.replace(/\s+/g, ' ').trim().slice(0, 160);
+  return out
+    .replace(/```[a-z]*/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /**

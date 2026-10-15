@@ -90,12 +90,16 @@ export default function App() {
 
         {active === "overview" && <Overview engine={engine} go={setActive} />}
         {active === "timeline" && <TimelinePane engine={engine} />}
-        {active === "talk" && <Talk engine={engine} />}
         {active === "requests" && <Requests engine={engine} />}
         {active === "mcps" && <MCPs engine={engine} />}
         {active === "providers" && <Providers engine={engine} />}
         {active === "filesystems" && <Filesystems engine={engine} />}
         {active === "agents" && <Agents engine={engine} />}
+
+        {/* Talk stays mounted so switching sections never wipes the conversation. */}
+        <div style={{ display: active === "talk" ? "block" : "none" }}>
+          <Talk engine={engine} />
+        </div>
       </main>
 
       {settings ? (
