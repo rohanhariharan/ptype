@@ -28,6 +28,12 @@ Everything is local. No account, no cloud.
 curl -fsSL https://ptype.app/install | sh
 ```
 
+**Or with Homebrew** (macOS) — installs it and clears the Gatekeeper warning for you:
+
+```bash
+brew install --cask rohanhariharan/ptype/ptype
+```
+
 …or grab the latest from [**Releases →**](../../releases/latest).
 
 > **First launch on macOS:** if you installed from the `.dmg`, **right‑click → Open** `ptype` once (the app isn't notarized yet — macOS calls that *unidentified developer*). The one‑line `install` script skips this entirely by clearing the quarantine flag for you.
