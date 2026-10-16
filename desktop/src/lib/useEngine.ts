@@ -86,6 +86,14 @@ export function relTime(ts: number): string {
   return `${Math.floor(h / 24)}d ago`;
 }
 
+/** The project a task belongs to — a thread only carries its todo id. */
+export function projectFor(snapshot: Snapshot | null, todoId: string): string {
+  for (const p of snapshot?.projects ?? []) {
+    if (p.todos.some((t) => t.id === todoId)) return p.id;
+  }
+  return "";
+}
+
 export function progress(todos: { state: string }[]): { done: number; total: number; pct: number } {
   const total = todos.length;
   const done = todos.filter((t) => t.state === "done").length;

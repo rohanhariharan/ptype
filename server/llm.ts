@@ -182,6 +182,73 @@ export async function* chatStream(input: ChatRequest): AsyncGenerator<string> {
   }
 }
 
+export interface StreamChunk {
+  token?: string;
+  think?: string;
+}
+
+/** Streaming completion that separates a model's hidden reasoning ("think")
+ *  from its actual output ("token"). Ollama, Anthropic extended thinking and
+ *  OpenAI-style reasoning are all handled. */
+export async function* streamChunks(input: ChatRequest): AsyncGenerator<StreamChunk> {
+  const model = input.model ?? provider.model;
+  const kind = provider.kind;
+  const endpoint =
+    kind === 'anthropic' ? `${provider.url}/v1/messages` : kind === 'openai' ? `${provider.url}/v1/chat/completions` : `${provider.url}/api/chat`;
+  const body =
+    kind === 'anthropic'
+      ? { model, max_tokens: input.numPredict ?? 1024, temperature: 0.7, system: systemOf(input), messages: userMessages(input), stream: true }
+      : kind === 'openai'
+        ? { model, messages: messages(input), max_tokens: input.numPredict ?? 512, temperature: 0.7, stream: true }
+        : { model, stream: true, messages: messages(input), options: { num_predict: input.numPredict ?? 512, temperature: 0.7 } };
+
+  const res = await fetch(endpoint, { method: 'POST', headers: headers(), body: JSON.stringify(body) });
+  if (!res.ok || !res.body) throw new Error(`${kind} ${res.status} ${res.statusText}`);
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    let nl = buf.indexOf('\n');
+    while (nl >= 0) {
+      const line = buf.slice(0, nl).trim();
+      buf = buf.slice(nl + 1);
+      nl = buf.indexOf('\n');
+      if (!line || line.startsWith('event:')) continue;
+      const payload = line.startsWith('data: ') ? line.slice(6) : line;
+      if (payload === '[DONE]') return;
+      let obj: Record<string, unknown>;
+      try {
+        obj = JSON.parse(payload) as Record<string, unknown>;
+      } catch {
+        continue;
+      }
+      if (kind === 'anthropic') {
+        const type = obj.type as string;
+        if (type === 'content_block_delta') {
+          const delta = obj.delta as { type?: string; text?: string; thinking?: string } | undefined;
+          if (delta?.type === 'thinking_delta' && delta.thinking) yield { think: delta.thinking };
+          else if (delta?.text) yield { token: delta.text };
+        } else if (type === 'message_stop') {
+          return;
+        }
+      } else if (kind === 'openai') {
+        const delta = (obj as { choices?: Array<{ delta?: { content?: string; reasoning_content?: string } }> }).choices?.[0]?.delta;
+        if (delta?.reasoning_content) yield { think: delta.reasoning_content };
+        if (delta?.content) yield { token: delta.content };
+      } else {
+        const msg = (obj as { message?: { content?: string; thinking?: string } }).message;
+        if (msg?.thinking) yield { think: msg.thinking };
+        if (msg?.content) yield { token: msg.content };
+        if ((obj as { done?: boolean }).done) return;
+      }
+    }
+  }
+}
+
 export async function llmHealth(): Promise<boolean> {
   try {
     const url = provider.kind === 'ollama' ? `${provider.url}/api/tags` : `${provider.url}/v1/models`;

@@ -47,6 +47,15 @@ export function readFile(dir: string, path: string): ToolResult {
   }
 }
 
+/** Full file text, or "" if it doesn't exist — for computing a write's diff. */
+export function readFull(dir: string, path: string): string {
+  try {
+    return readFileSync(resolveIn(dir, path), 'utf8');
+  } catch {
+    return '';
+  }
+}
+
 export function listDir(dir: string, path = '.'): ToolResult {
   try {
     const entries = readdirSync(resolveIn(dir, path)).filter((e) => e !== '.git');

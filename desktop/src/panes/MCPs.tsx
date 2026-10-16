@@ -8,7 +8,7 @@ const TOOLS = [
   ["create_project", "file a new project from a description"],
   ["create_request", "add a task to a project"],
   ["run_task", "run the agent on a task and commit to git"],
-  ["timeline", "recent changes the device and agent made"],
+  ["timeline", "recent changes the agent made"],
   ["diagnostics", "real compiler errors for a file, via the language server"],
   ["ask", "answer a question grounded in your projects"],
   ["get_provider", "the active model provider and endpoint"],
@@ -31,9 +31,10 @@ export default function MCPs({ engine }: { engine: EngineState }) {
 
   return (
     <div className="page-inner stack">
+      <h1 className="page-title">MCPs</h1>
+
       <div className="panel pad stack sm">
         <div className="toolbar">
-          <span className="kicker">mcp server</span>
           <span className="pill ok">json-rpc 2.0 over http</span>
         </div>
         <div className="toolbar">

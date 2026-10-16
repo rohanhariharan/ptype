@@ -1,6 +1,8 @@
 import { useState } from "react";
 import type { EngineState } from "../lib/useEngine";
+import { projectFor } from "../lib/useEngine";
 import Mark from "../components/Mark";
+import RunDetail from "../components/RunDetail";
 
 export default function Agents({ engine }: { engine: EngineState }) {
   const threads = engine.snapshot?.threads ?? [];
@@ -8,9 +10,8 @@ export default function Agents({ engine }: { engine: EngineState }) {
 
   return (
     <div className="page-inner stack">
-      <div className="toolbar">
-        <span className="kicker">agent runs · every task that went through the model</span>
-        <span className="spacer" style={{ flex: 1 }} />
+      <div className="page-head">
+        <h1 className="page-title">Agents</h1>
         <span className="muted" style={{ fontSize: 12.5 }}>{threads.length} thread{threads.length === 1 ? "" : "s"}</span>
       </div>
 
@@ -40,6 +41,8 @@ export default function Agents({ engine }: { engine: EngineState }) {
                 </button>
                 {isOpen ? (
                   <div className="stack sm" style={{ padding: "6px 16px 16px" }}>
+                    <RunDetail projectId={projectFor(engine.snapshot, t.todo_id)} todoId={t.todo_id} />
+                    <div className="hr" />
                     {t.actions.length ? (
                       <div className="toolbar" style={{ flexWrap: "wrap" }}>
                         {t.actions.map((a, i) => (

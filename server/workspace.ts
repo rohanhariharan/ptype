@@ -1,7 +1,7 @@
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { join, normalize } from 'node:path';
 
 /**
  * Where the agent's work actually lands. Unlike the throwaway sandbox, this is
@@ -54,6 +54,66 @@ export function list(dir: string): string[] {
   } catch {
     return [];
   }
+}
+
+export interface FileEntry {
+  path: string;
+  bytes: number;
+  mtime: number;
+}
+
+const SKIP = new Set(['.git', 'node_modules', '.DS_Store', '.venv', '__pycache__', 'dist', 'build']);
+
+/** Everything the agent actually produced, newest first. Shallow guard: 600 files. */
+export function tree(dir: string, limit = 600): FileEntry[] {
+  const out: FileEntry[] = [];
+  const walk = (base: string, rel: string) => {
+    if (out.length >= limit) return;
+    let names: string[];
+    try {
+      names = readdirSync(join(base, rel));
+    } catch {
+      return;
+    }
+    for (const name of names) {
+      if (out.length >= limit || SKIP.has(name)) continue;
+      const r = rel ? `${rel}/${name}` : name;
+      let st;
+      try {
+        st = statSync(join(base, r));
+      } catch {
+        continue;
+      }
+      if (st.isDirectory()) walk(base, r);
+      else out.push({ path: r, bytes: st.size, mtime: st.mtimeMs });
+    }
+  };
+  walk(dir, '');
+  return out.sort((a, b) => b.mtime - a.mtime);
+}
+
+/** Resolve `rel` inside `dir`, refusing anything that escapes it. */
+function safePath(dir: string, rel: string): string {
+  const root = normalize(dir);
+  const abs = normalize(join(root, rel || '.'));
+  if (abs !== root && !abs.startsWith(root + '/')) throw new Error(`path escapes the workspace: ${rel}`);
+  return abs;
+}
+
+/** Reveal a file in the OS file manager (Finder on macOS). */
+export function reveal(dir: string, rel: string): void {
+  const abs = safePath(dir, rel);
+  const cmd = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'explorer' : 'xdg-open';
+  const args = process.platform === 'darwin' ? ['-R', abs] : [abs];
+  execFile(cmd, args, () => {});
+}
+
+/** Open a file with the user's default application. */
+export function openFile(dir: string, rel: string): void {
+  const abs = safePath(dir, rel);
+  const cmd = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'cmd' : 'xdg-open';
+  const args = process.platform === 'win32' ? ['/c', 'start', '', abs] : [abs];
+  execFile(cmd, args, () => {});
 }
 
 /** Short HEAD hash if the directory is a git repo, else "". */

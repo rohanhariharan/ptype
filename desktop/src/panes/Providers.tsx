@@ -41,9 +41,10 @@ export default function Providers({ engine }: { engine: EngineState }) {
 
   return (
     <div className="page-inner stack">
+      <h1 className="page-title">Providers</h1>
+
       <div className="panel pad stack sm">
         <div className="toolbar">
-          <span className="kicker">active provider</span>
           <span className="pill ok">{provider.kind}</span>
           <span className="hash" style={{ fontSize: 13 }}>{provider.model || "—"}</span>
           {models ? <span className="faint" style={{ fontSize: 12 }}>· {models.contextLength}-token context</span> : null}

@@ -1,6 +1,8 @@
 import { DatabaseSync } from 'node:sqlite';
 import { SAMPLE_PROJECTS } from './data';
-import type { ActionKind, AgentAction, Project, Seed, SeedKind, Thread, ThreadMessage } from '../os';
+import { DEFAULT_PRESETS, DEFAULT_PROMPT_ROOT, renderPrompt, slug } from './prompts';
+import type { CatalogPlugin, Plugin } from './plugins';
+import type { ActionKind, AgentAction, JobPreset, Pip, Project, Seed, SeedKind, Thread, ThreadMessage } from '../os';
 
 export interface SeedInput {
   kind?: SeedKind;
@@ -43,7 +45,31 @@ CREATE TABLE IF NOT EXISTS events (
   ts INTEGER NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL,
   detail TEXT, project_id TEXT, todo_id TEXT
 );
+CREATE TABLE IF NOT EXISTS pips (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, color TEXT NOT NULL DEFAULT 'rainbow',
+  model TEXT NOT NULL DEFAULT '', job TEXT NOT NULL DEFAULT '',
+  project_id TEXT, created_at INTEGER NOT NULL, ord INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS job_presets (
+  id TEXT PRIMARY KEY, key TEXT NOT NULL, label TEXT NOT NULL, prompt TEXT NOT NULL,
+  created_at INTEGER NOT NULL, ord INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS diffs (
+  id TEXT PRIMARY KEY, todo_id TEXT NOT NULL, path TEXT NOT NULL,
+  before TEXT NOT NULL, after TEXT NOT NULL, ts INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS plugins (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, mark TEXT NOT NULL DEFAULT '',
+  version TEXT NOT NULL DEFAULT '', author TEXT NOT NULL DEFAULT '',
+  category TEXT NOT NULL DEFAULT 'general', description TEXT NOT NULL DEFAULT '',
+  preset TEXT NOT NULL DEFAULT '', guidance TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL DEFAULT 'catalog', enabled INTEGER NOT NULL DEFAULT 0,
+  installed_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `;
+
+export const MAX_PIPS = 5;
 
 export interface TimelineEvent {
   id: number;
@@ -83,6 +109,55 @@ interface ThreadRow {
   context_used: number;
   context_limit: number;
 }
+interface PipRow {
+  id: string;
+  name: string;
+  color: string;
+  model: string;
+  job: string;
+  project_id: string | null;
+  created_at: number;
+  ord: number;
+}
+interface PresetRow {
+  id: string;
+  key: string;
+  label: string;
+  prompt: string;
+  ord: number;
+}
+interface DiffRow {
+  id: string;
+  todo_id: string;
+  path: string;
+  before: string;
+  after: string;
+  ts: number;
+}
+
+/** One file write an agent made, kept so the console can replay it later. */
+export interface DiffRecord {
+  id: string;
+  path: string;
+  before: string;
+  after: string;
+  ts: number;
+}
+
+interface PluginRow {
+  id: string;
+  name: string;
+  mark: string;
+  version: string;
+  author: string;
+  category: string;
+  description: string;
+  preset: string;
+  guidance: string;
+  source: string;
+  enabled: number;
+  installed_at: number;
+}
 
 /**
  * SQLite-backed store. The ledger is the single source of truth now: projects,
@@ -93,6 +168,20 @@ export class Store {
     this.db.exec(SCHEMA);
     this.migrate();
     this.seedIfEmpty();
+    this.seedPresets();
+  }
+
+  /** First run: lay down the stock job presets and the prompt root. */
+  private seedPresets() {
+    const n = (this.db.prepare('SELECT COUNT(*) AS n FROM job_presets').get() as { n: number }).n;
+    if (n === 0) {
+      DEFAULT_PRESETS.forEach((p, i) => {
+        this.db
+          .prepare('INSERT INTO job_presets (id, key, label, prompt, created_at, ord) VALUES (?, ?, ?, ?, ?, ?)')
+          .run(`preset-${slug(p.label)}`, slug(p.label), p.label, p.prompt, Date.now(), i);
+      });
+    }
+    if (this.setting('prompt_root') === undefined) this.setSetting('prompt_root', DEFAULT_PROMPT_ROOT);
   }
 
   /** Bring an older ledger up to date: projects gained description and code. */
@@ -151,7 +240,7 @@ export class Store {
   }
 
   private clear() {
-    for (const t of ['actions', 'messages', 'threads', 'seeds', 'todos', 'projects', 'events']) {
+    for (const t of ['actions', 'messages', 'threads', 'seeds', 'todos', 'projects', 'events', 'diffs']) {
       this.db.exec(`DELETE FROM ${t}`);
     }
   }
@@ -214,6 +303,209 @@ export class Store {
 
   project(id: string): Project | undefined {
     return this.projects().find((p) => p.id === id);
+  }
+
+  // ---- pips (up to five little workers, each with its own model) ----
+
+  pips(): Pip[] {
+    const rows = this.db.prepare('SELECT * FROM pips ORDER BY ord, rowid').all() as unknown as PipRow[];
+    return rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      color: r.color as Pip['color'],
+      model: r.model,
+      job: r.job,
+      project_id: r.project_id ?? undefined,
+      created_at: r.created_at,
+      ord: r.ord,
+    }));
+  }
+
+  pip(id: string): Pip | undefined {
+    return this.pips().find((p) => p.id === id);
+  }
+
+  createPip(input: { name?: string; color?: string; model?: string; job?: string; project_id?: string | null }): Pip {
+    const n = (this.db.prepare('SELECT COUNT(*) AS n FROM pips').get() as { n: number }).n;
+    if (n >= MAX_PIPS) throw new Error(`up to ${MAX_PIPS} pips`);
+    const id = `pip-${Date.now().toString(36)}-${n + 1}`;
+    const pip: Pip = {
+      id,
+      name: (input.name ?? '').trim() || `Pip ${n + 1}`,
+      color: (input.color as Pip['color']) ?? 'rainbow',
+      model: input.model ?? '',
+      job: (input.job ?? '').trim(),
+      project_id: input.project_id ?? undefined,
+      created_at: Date.now(),
+      ord: n,
+    };
+    this.db
+      .prepare('INSERT INTO pips (id, name, color, model, job, project_id, created_at, ord) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(pip.id, pip.name, pip.color, pip.model, pip.job, pip.project_id ?? null, pip.created_at, pip.ord);
+    this.addEvent({ kind: 'pip', title: `hatched “${pip.name}”`, detail: pip.model || 'default model' });
+    return pip;
+  }
+
+  updatePip(id: string, patch: { name?: string; color?: string; model?: string; job?: string; project_id?: string | null }): Pip | undefined {
+    const pip = this.pip(id);
+    if (!pip) return undefined;
+    const next: Pip = {
+      ...pip,
+      name: patch.name !== undefined ? patch.name.trim() || pip.name : pip.name,
+      color: patch.color !== undefined ? (patch.color as Pip['color']) : pip.color,
+      model: patch.model !== undefined ? patch.model : pip.model,
+      job: patch.job !== undefined ? patch.job : pip.job,
+      project_id: patch.project_id !== undefined ? patch.project_id ?? undefined : pip.project_id,
+    };
+    this.db
+      .prepare('UPDATE pips SET name = ?, color = ?, model = ?, job = ?, project_id = ? WHERE id = ?')
+      .run(next.name, next.color, next.model, next.job, next.project_id ?? null, id);
+    return next;
+  }
+
+  deletePip(id: string): boolean {
+    const pip = this.pip(id);
+    if (!pip) return false;
+    this.db.prepare('DELETE FROM pips WHERE id = ?').run(id);
+    this.addEvent({ kind: 'pip', title: `retired “${pip.name}”` });
+    return true;
+  }
+
+  // ---- job presets (editable prompts appended into the root) ----
+
+  private setting(key: string): string | undefined {
+    const row = this.db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as { value: string } | undefined;
+    return row?.value;
+  }
+
+  private setSetting(key: string, value: string): void {
+    this.db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(key, value);
+  }
+
+  /** Public access to the settings table (auth tokens, client ids, …). */
+  getSetting(key: string): string | undefined {
+    return this.setting(key);
+  }
+
+  putSetting(key: string, value: string): void {
+    this.setSetting(key, value);
+  }
+
+  delSetting(key: string): void {
+    this.db.prepare('DELETE FROM settings WHERE key = ?').run(key);
+  }
+
+  promptRoot(): string {
+    return this.setting('prompt_root') ?? DEFAULT_PROMPT_ROOT;
+  }
+
+  setPromptRoot(root: string): string {
+    const value = (root ?? '').trim() || DEFAULT_PROMPT_ROOT;
+    this.setSetting('prompt_root', value);
+    return value;
+  }
+
+  presets(): JobPreset[] {
+    const rows = this.db.prepare('SELECT * FROM job_presets ORDER BY ord, rowid').all() as unknown as PresetRow[];
+    return rows.map((r) => ({ id: r.id, key: r.key, label: r.label, prompt: r.prompt, ord: r.ord }));
+  }
+
+  preset(id: string): JobPreset | undefined {
+    return this.presets().find((p) => p.id === id);
+  }
+
+  createPreset(label: string, prompt: string): JobPreset {
+    const clean = (label ?? '').trim() || 'Untitled';
+    const n = (this.db.prepare('SELECT COUNT(*) AS n FROM job_presets').get() as { n: number }).n;
+    const preset: JobPreset = {
+      id: `preset-${Date.now().toString(36)}-${n + 1}`,
+      key: slug(clean),
+      label: clean,
+      prompt: (prompt ?? '').trim(),
+      ord: n,
+    };
+    this.db
+      .prepare('INSERT INTO job_presets (id, key, label, prompt, created_at, ord) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(preset.id, preset.key, preset.label, preset.prompt, Date.now(), preset.ord);
+    return preset;
+  }
+
+  updatePreset(id: string, patch: { label?: string; prompt?: string }): JobPreset | undefined {
+    const preset = this.preset(id);
+    if (!preset) return undefined;
+    const label = patch.label !== undefined ? patch.label.trim() || preset.label : preset.label;
+    // The key is stable: renaming a preset must not break the pips pointing at it.
+    const next: JobPreset = {
+      ...preset,
+      label,
+      prompt: patch.prompt !== undefined ? patch.prompt : preset.prompt,
+    };
+    this.db.prepare('UPDATE job_presets SET key = ?, label = ?, prompt = ? WHERE id = ?').run(next.key, next.label, next.prompt, id);
+    return next;
+  }
+
+  deletePreset(id: string): boolean {
+    if (!this.preset(id)) return false;
+    this.db.prepare('DELETE FROM job_presets WHERE id = ?').run(id);
+    return true;
+  }
+
+  // ---- plugins (capability packs installed from the marketplace) ----
+
+  plugins(): Plugin[] {
+    const rows = this.db.prepare('SELECT * FROM plugins ORDER BY installed_at, rowid').all() as unknown as PluginRow[];
+    return rows.map(pluginFromRow);
+  }
+
+  plugin(id: string): Plugin | undefined {
+    return this.plugins().find((p) => p.id === id);
+  }
+
+  /** Install from the marketplace (idempotent); a re-install just re-enables it. */
+  installPlugin(entry: CatalogPlugin): Plugin {
+    const existing = this.plugin(entry.id);
+    if (existing) {
+      this.db.prepare('UPDATE plugins SET enabled = 1 WHERE id = ?').run(entry.id);
+      return this.plugin(entry.id)!;
+    }
+    this.db
+      .prepare(
+        'INSERT INTO plugins (id, name, mark, version, author, category, description, preset, guidance, source, enabled, installed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      )
+      .run(entry.id, entry.name, entry.mark, entry.version, entry.author, entry.category, entry.description, entry.preset, entry.guidance, 'catalog', 1, Date.now());
+    return this.plugin(entry.id)!;
+  }
+
+  setPluginEnabled(id: string, enabled: boolean): Plugin | undefined {
+    if (!this.plugin(id)) return undefined;
+    this.db.prepare('UPDATE plugins SET enabled = ? WHERE id = ?').run(enabled ? 1 : 0, id);
+    return this.plugin(id);
+  }
+
+  removePlugin(id: string): boolean {
+    if (!this.plugin(id)) return false;
+    this.db.prepare('DELETE FROM plugins WHERE id = ?').run(id);
+    return true;
+  }
+
+  /** Enabled plugins contribute their job role to the pips' preset pool. */
+  pluginPresets(): JobPreset[] {
+    return this.plugins()
+      .filter((p) => p.enabled && p.preset)
+      .map((p, i) => ({ id: `plugin-${p.id}`, key: slug(p.name), label: p.name, prompt: p.preset, ord: 100 + i }));
+  }
+
+  /** Extra working guidance from every enabled plugin, for the agent prompt. */
+  pluginGuidance(): string[] {
+    return this.plugins()
+      .filter((p) => p.enabled && p.guidance)
+      .map((p) => p.guidance);
+  }
+
+  /** The full objective a pip runs with: root + matching preset + file/project.
+   *  Plugin roles join the pool so a pip can take on an installed capability. */
+  renderJobPrompt(job: string, ctx: { file?: string; hash?: string } = {}): string {
+    return renderPrompt(this.promptRoot(), [...this.presets(), ...this.pluginPresets()], job, ctx);
   }
 
   todo(id: string): { todo: Project['todos'][number]; project: Project } | undefined {
@@ -326,6 +618,22 @@ export class Store {
     return action;
   }
 
+  /** Record a file write so the console can replay it as a diff afterwards. */
+  addDiff(todoId: string, path: string, before: string, after: string): void {
+    const row = this.db.prepare('SELECT COUNT(*) AS n FROM diffs').get() as { n: number };
+    this.db
+      .prepare('INSERT INTO diffs (id, todo_id, path, before, after, ts) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(`diff-${row.n + 1}-${Date.now().toString(36)}`, todoId, path, before, after, Date.now());
+  }
+
+  /** Every file an agent wrote while working a task, oldest first. */
+  diffs(todoId: string): DiffRecord[] {
+    const rows = this.db
+      .prepare('SELECT id, todo_id, path, before, after, ts FROM diffs WHERE todo_id = ? ORDER BY ts, rowid')
+      .all(todoId) as unknown as DiffRow[];
+    return rows.map((r) => ({ id: r.id, path: r.path, before: r.before, after: r.after, ts: r.ts }));
+  }
+
   addMessage(todoId: string, role: ThreadMessage['role'], text: string): ThreadMessage {
     const row = this.db.prepare('SELECT COUNT(*) AS n FROM messages').get() as { n: number };
     const message: ThreadMessage = { id: `${todoId}-m-${row.n + 1}`, role, text, ts: Date.now() };
@@ -374,6 +682,23 @@ function seedAgentLine(title: string, state: string): string {
   if (state === 'done') return `Done and tested — “${title}” passed.`;
   if (state === 'overdue') return `“${title}” slipped; want me to cut scope or push the deadline?`;
   return `Working through “${title}” now.`;
+}
+
+function pluginFromRow(r: PluginRow): Plugin {
+  return {
+    id: r.id,
+    name: r.name,
+    mark: r.mark,
+    version: r.version,
+    author: r.author,
+    category: r.category as Plugin['category'],
+    description: r.description,
+    preset: r.preset,
+    guidance: r.guidance,
+    source: r.source,
+    enabled: !!r.enabled,
+    installed_at: r.installed_at,
+  };
 }
 
 /** A short 5-char alphanumeric code derived from a seed string. */

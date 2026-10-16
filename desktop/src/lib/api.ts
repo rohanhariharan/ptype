@@ -1,11 +1,23 @@
 import type {
+  AuthPoll,
+  AuthProvider,
+  AuthResp,
   Config,
   DeviceInfo,
+  DeviceStart,
+  JobPreset,
   ModelsResp,
   NewRequest,
+  Pip,
+  Plugin,
+  PluginsResp,
+  PresetsResp,
+  ProjectCard,
   ProviderConfig,
   Snapshot,
+  ThreadDetail,
   Todo,
+  WorkspaceListing,
 } from "./types";
 
 const BASE_KEY = "ptype.base";
@@ -43,7 +55,15 @@ async function j<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
-type StreamEvent = { token?: string; action?: { name?: string; label: string }; error?: string };
+type StreamEvent = {
+  token?: string;
+  action?: { name?: string; label: string };
+  status?: string;
+  think?: string;
+  card?: ProjectCard;
+  diff?: { path: string; before: string; after: string };
+  error?: string;
+};
 
 /** POST to the engine's SSE stream and hand each event to `onEvent`. */
 async function openStream(body: unknown, onEvent: (ev: StreamEvent) => void, signal?: AbortSignal): Promise<void> {
@@ -123,6 +143,69 @@ export const api = {
       body: JSON.stringify({ name }),
     }),
 
+  pips: () => j<Pip[]>("/api/pips"),
+
+  createPip: (p: { name?: string; color?: string; model?: string; job?: string; project_id?: string }) =>
+    j<Pip>("/api/pips", { method: "POST", body: JSON.stringify(p) }),
+
+  updatePip: (id: string, p: Partial<Pick<Pip, "name" | "color" | "model" | "job" | "project_id">>) =>
+    j<Pip>(`/api/pips/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(p) }),
+
+  deletePip: (id: string) =>
+    j<{ ok: boolean }>(`/api/pips/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
+  runPip: (id: string) =>
+    j<{ pip: Pip; thread: { messages: { role: string; text: string }[] }; snapshot: Snapshot }>(
+      `/api/pips/${encodeURIComponent(id)}/run`,
+      { method: "POST" },
+    ),
+
+  thread: (todoId: string) => j<ThreadDetail>(`/api/threads/${encodeURIComponent(todoId)}`),
+
+  workspace: (projectId: string) => j<WorkspaceListing>(`/api/workspace/${encodeURIComponent(projectId)}`),
+
+  revealFile: (projectId: string, path: string) =>
+    j<{ ok: boolean }>(`/api/workspace/${encodeURIComponent(projectId)}/reveal`, { method: "POST", body: JSON.stringify({ path }) }),
+
+  openFile: (projectId: string, path: string) =>
+    j<{ ok: boolean }>(`/api/workspace/${encodeURIComponent(projectId)}/open`, { method: "POST", body: JSON.stringify({ path }) }),
+
+  auth: () => j<AuthResp>("/api/auth"),
+
+  setAuthConfig: (githubClientId: string) =>
+    j<{ providers: AuthProvider[] }>("/api/auth/config", { method: "PUT", body: JSON.stringify({ githubClientId }) }),
+
+  authStart: () => j<DeviceStart>("/api/auth/device/start", { method: "POST" }),
+
+  authPoll: () => j<AuthPoll>("/api/auth/device/poll", { method: "POST" }),
+
+  authOpen: () => j<{ ok: boolean }>("/api/auth/device/open", { method: "POST" }),
+
+  authSignOut: () => j<{ ok: boolean }>("/api/auth/signout", { method: "POST" }),
+
+  plugins: () => j<PluginsResp>("/api/plugins"),
+
+  installPlugin: (id: string) =>
+    j<Plugin>("/api/plugins", { method: "POST", body: JSON.stringify({ id }) }),
+
+  setPluginEnabled: (id: string, enabled: boolean) =>
+    j<Plugin>(`/api/plugins/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify({ enabled }) }),
+
+  removePlugin: (id: string) =>
+    j<{ ok: boolean }>(`/api/plugins/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
+  presets: () => j<PresetsResp>("/api/presets"),
+
+  setPromptRoot: (root: string) => j<{ root: string }>("/api/presets/root", { method: "PUT", body: JSON.stringify({ root }) }),
+
+  createPreset: (label: string, prompt: string) =>
+    j<JobPreset>("/api/presets", { method: "POST", body: JSON.stringify({ label, prompt }) }),
+
+  updatePreset: (id: string, patch: { label?: string; prompt?: string }) =>
+    j<JobPreset>(`/api/presets/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(patch) }),
+
+  deletePreset: (id: string) => j<{ ok: boolean }>(`/api/presets/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
   clearAll: () => j<{ ok: boolean }>("/api/dev/clear", { method: "POST" }),
 
   streamChat: (
@@ -147,6 +230,10 @@ export const api = {
       automode?: boolean;
       onToken: (t: string) => void;
       onAction: (a: { name?: string; label: string }) => void;
+      onStatus?: (s: string) => void;
+      onThink?: (t: string) => void;
+      onCard?: (c: ProjectCard) => void;
+      onDiff?: (d: { path: string; before: string; after: string }) => void;
       signal?: AbortSignal;
     },
   ): Promise<void> =>
@@ -154,7 +241,11 @@ export const api = {
       { messages, system: opts.system, tools: true, automode: !!opts.automode, name: "Pip" },
       (ev) => {
         if (ev.error) throw new Error(ev.error);
+        if (ev.status) opts.onStatus?.(ev.status);
+        if (ev.think) opts.onThink?.(ev.think);
         if (ev.token) opts.onToken(ev.token);
+        if (ev.card) opts.onCard?.(ev.card);
+        if (ev.diff) opts.onDiff?.(ev.diff);
         if (ev.action) opts.onAction(ev.action);
       },
       opts.signal,

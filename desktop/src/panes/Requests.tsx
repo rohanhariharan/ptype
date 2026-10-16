@@ -52,6 +52,8 @@ export default function Requests({ engine }: { engine: EngineState }) {
 
   return (
     <div className="page-inner stack">
+      <h1 className="page-title">Requests</h1>
+
       <div className="panel pad stack sm">
         <div className="toolbar">
           <input className="input grow" style={{ flex: 1 }} placeholder="New request…" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void addRequest()} />

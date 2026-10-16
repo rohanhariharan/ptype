@@ -19,13 +19,17 @@ export interface Project {
 }
 
 export interface Message {
+  id?: string;
   role: string;
   text: string;
+  ts?: number;
 }
 
 export interface Action {
+  id?: string;
   kind: string;
   label: string;
+  ts?: number;
 }
 
 export interface Thread {
@@ -33,6 +37,30 @@ export interface Thread {
   title: string;
   messages: Message[];
   actions: Action[];
+}
+
+export interface DiffRecord {
+  id: string;
+  path: string;
+  before: string;
+  after: string;
+  ts: number;
+}
+
+export interface ThreadDetail {
+  thread: Thread;
+  diffs: DiffRecord[];
+}
+
+export interface WorkspaceFile {
+  path: string;
+  bytes: number;
+  mtime: number;
+}
+
+export interface WorkspaceListing {
+  dir: string;
+  files: WorkspaceFile[];
 }
 
 export interface TimelineEvent {
@@ -87,11 +115,108 @@ export interface NewRequest {
   estimate?: number;
 }
 
+export interface Pip {
+  id: string;
+  name: string;
+  color: string;
+  model: string;
+  job: string;
+  project_id?: string | null;
+  created_at: number;
+  ord: number;
+}
+
+export interface JobPreset {
+  id: string;
+  key: string;
+  label: string;
+  prompt: string;
+  ord: number;
+}
+
+export interface PresetsResp {
+  root: string;
+  presets: JobPreset[];
+  pluginPresets: JobPreset[];
+}
+
+export type PluginCategory = "build" | "quality" | "docs" | "git" | "data" | "integration" | "product";
+
+export interface CatalogPlugin {
+  id: string;
+  name: string;
+  mark: string;
+  version: string;
+  author: string;
+  category: PluginCategory;
+  description: string;
+  preset: string;
+  guidance: string;
+}
+
+export interface Plugin extends CatalogPlugin {
+  source: string;
+  enabled: boolean;
+  installed_at: number;
+}
+
+export interface PluginsResp {
+  plugins: Plugin[];
+  catalog: CatalogPlugin[];
+}
+
+export interface Account {
+  provider: string;
+  login: string;
+  name: string;
+  avatar: string;
+  email?: string;
+  scope: string;
+  plan: string;
+  since: number;
+}
+
+export interface AuthProvider {
+  id: string;
+  name: string;
+  configured: boolean;
+}
+
+export interface AuthResp {
+  account: Account | null;
+  providers: AuthProvider[];
+}
+
+export interface DeviceStart {
+  user_code: string;
+  verification_uri: string;
+  expires_in: number;
+  interval: number;
+}
+
+export interface AuthPoll {
+  status: "pending" | "slow_down" | "complete" | "expired" | "denied" | "error";
+  interval?: number;
+  account?: Account;
+  error?: string;
+}
+
+export interface ProjectCard {
+  id: string;
+  title: string;
+  description: string;
+  done: number;
+  total: number;
+  git: string;
+}
+
 export type Section =
   | "overview"
   | "timeline"
   | "talk"
   | "requests"
+  | "pips"
+  | "plugins"
   | "mcps"
   | "providers"
   | "filesystems"

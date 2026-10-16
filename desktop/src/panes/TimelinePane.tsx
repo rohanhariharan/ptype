@@ -2,25 +2,42 @@ import { useMemo, useState } from "react";
 import type { EngineState } from "../lib/useEngine";
 import { relTime } from "../lib/useEngine";
 
+/** The same glyph language as ptype.app's timeline: ◆ filed · ▶ started ·
+ *  {} wrote · ✓ passed · ⏺ committed, with a few geometric marks for the
+ *  kinds the site doesn't show. */
 const KIND_CHAR: Record<string, string> = {
-  system: "◇",
+  project: "◆",
+  seed: "◆",
+  request: "▸",
+  run: "▶",
+  pip: "▶",
+  agent: "▶",
+  commit: "⏺",
+  done: "✓",
+  flag: "✕",
   provider: "◈",
-  voice: "◉",
-  project: "▣",
-  task: "▸",
-  agent: "✦",
-  seed: "❋",
   mcp: "❖",
+  plugin: "⬢",
+  voice: "◉",
+  auth: "◇",
+  system: "◇",
 };
 const KIND_COLOR: Record<string, string> = {
-  system: "var(--r4)",
-  provider: "var(--r5)",
-  voice: "var(--r3)",
-  project: "var(--r2)",
-  task: "var(--r1)",
-  agent: "var(--r3)",
+  project: "var(--r4)",
   seed: "var(--r4)",
+  request: "var(--r1)",
+  run: "var(--r5)",
+  pip: "var(--r5)",
+  agent: "var(--r5)",
+  commit: "var(--r2)",
+  done: "var(--r3)",
+  flag: "var(--ember)",
+  provider: "var(--r5)",
   mcp: "var(--r5)",
+  plugin: "var(--r4)",
+  voice: "var(--r3)",
+  auth: "var(--r5)",
+  system: "var(--r4)",
 };
 
 export default function TimelinePane({ engine }: { engine: EngineState }) {
@@ -31,9 +48,8 @@ export default function TimelinePane({ engine }: { engine: EngineState }) {
 
   return (
     <div className="page-inner stack">
-      <div className="toolbar">
-        <span className="kicker">every change the device and the agent made</span>
-        <span className="spacer" style={{ flex: 1 }} />
+      <div className="page-head">
+        <h1 className="page-title">Timeline</h1>
         <span className="muted" style={{ fontSize: 12.5 }}>{events.length} events</span>
       </div>
 

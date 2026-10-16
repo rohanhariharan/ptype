@@ -4,14 +4,16 @@ import type { SeedInput } from './store';
 import { chat, chatStream, llmHealth, getProvider, setProvider, listModels, recommendedModels, contextLength, generateTitle, type ChatRequest } from './llm';
 import { runTodo } from './agent';
 import { toolStream } from './actions';
-import { rootDir, projectDir } from './workspace';
+import { rootDir, projectDir, tree, reveal, openFile } from './workspace';
 import { handleMcp } from './mcp';
 import * as lsp from './lsp';
 import { transcribe } from './stt';
+import { CATALOG, catalogEntry } from './plugins';
+import * as auth from './auth';
 
 const CORS = {
   'access-control-allow-origin': '*',
-  'access-control-allow-methods': 'GET, POST, OPTIONS',
+  'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS',
   'access-control-allow-headers': 'content-type',
 };
 
@@ -95,6 +97,166 @@ export function createHandler(store: Store) {
                     : await lsp.diagnostics(dir, body.path);
           return send(200, { op, path: body.path, ok: result.ok, result: result.output });
         }
+      }
+
+      if (seg[0] === 'api' && seg[1] === 'pips') {
+        if (req.method === 'GET' && seg.length === 2) return send(200, store.pips());
+        if (req.method === 'POST' && seg.length === 2) {
+          const body = (await readJson(req)) as { name?: string; color?: string; model?: string; job?: string; project_id?: string };
+          try {
+            return send(201, store.createPip(body));
+          } catch (err) {
+            return send(409, { error: (err as Error).message });
+          }
+        }
+        const id = seg[2] ? decodeURIComponent(seg[2]) : '';
+        if (id && req.method === 'PUT' && seg.length === 3) {
+          const body = (await readJson(req)) as { name?: string; color?: string; model?: string; job?: string; project_id?: string | null };
+          const pip = store.updatePip(id, body);
+          return pip ? send(200, pip) : send(404, { error: 'pip not found' });
+        }
+        if (id && req.method === 'DELETE' && seg.length === 3) {
+          return store.deletePip(id) ? send(200, { ok: true }) : send(404, { error: 'pip not found' });
+        }
+        if (id && req.method === 'POST' && seg[3] === 'run') {
+          const pip = store.pip(id);
+          if (!pip) return send(404, { error: 'pip not found' });
+          const next = store
+            .projects()
+            .filter((p) => !pip.project_id || p.id === pip.project_id)
+            .flatMap((p) => p.todos.filter((t) => t.state !== 'done').map((t) => ({ t, p })))[0];
+          if (!next) return send(409, { error: `${pip.name} has nothing to do` });
+          store.addEvent({ kind: 'pip', title: `${pip.name} started “${next.t.title}”`, detail: pip.model || 'default model', project_id: next.p.id, todo_id: next.t.id });
+          const persona = pip.job ? `${pip.name} — ${pip.job}` : `${pip.name}, a ptype worker.`;
+          const thread = await runTodo(store, next.t.id, { model: pip.model || undefined, persona });
+          return send(200, { pip, thread, snapshot: store.snapshot() });
+        }
+        return send(405, { error: 'method not allowed' });
+      }
+
+      if (seg[0] === 'api' && seg[1] === 'auth') {
+        if (req.method === 'GET' && seg.length === 2) {
+          return send(200, { account: auth.account(store) ?? null, providers: auth.providers(store) });
+        }
+        if (seg[2] === 'config' && req.method === 'PUT') {
+          const body = (await readJson(req)) as { githubClientId?: string };
+          auth.setClientId(store, body?.githubClientId ?? '');
+          return send(200, { providers: auth.providers(store) });
+        }
+        if (seg[2] === 'device' && seg[3] === 'start' && req.method === 'POST') {
+          try {
+            const started = await auth.beginDeviceFlow(store);
+            if ('error' in started) return send(400, { error: started.error });
+            return send(200, started);
+          } catch (err) {
+            return send(502, { error: (err as Error).message });
+          }
+        }
+        if (seg[2] === 'device' && seg[3] === 'poll' && req.method === 'POST') {
+          try {
+            const result = await auth.pollDeviceFlow(store);
+            if (result.status === 'complete' && result.account) {
+              store.addEvent({ kind: 'auth', title: `signed in as @${result.account.login}`, detail: result.account.provider });
+            }
+            return send(200, result);
+          } catch (err) {
+            return send(502, { error: (err as Error).message });
+          }
+        }
+        if (seg[2] === 'device' && seg[3] === 'open' && req.method === 'POST') {
+          auth.openVerification();
+          return send(200, { ok: true });
+        }
+        if (seg[2] === 'signout' && req.method === 'POST') {
+          const who = auth.account(store);
+          auth.signOut(store);
+          if (who) store.addEvent({ kind: 'auth', title: `signed out @${who.login}`, detail: who.provider });
+          return send(200, { ok: true });
+        }
+        return send(405, { error: 'method not allowed' });
+      }
+
+      if (seg[0] === 'api' && seg[1] === 'plugins') {
+        if (req.method === 'GET' && seg.length === 2) {
+          return send(200, { plugins: store.plugins(), catalog: CATALOG });
+        }
+        if (req.method === 'POST' && seg.length === 2) {
+          const body = (await readJson(req)) as { id?: string };
+          const entry = body?.id ? catalogEntry(body.id) : undefined;
+          if (!entry) return send(404, { error: 'plugin not in the marketplace' });
+          const plugin = store.installPlugin(entry);
+          store.addEvent({ kind: 'plugin', title: `installed “${entry.name}”`, detail: entry.category });
+          return send(201, plugin);
+        }
+        const pluginId = seg[2] ? decodeURIComponent(seg[2]) : '';
+        if (pluginId && req.method === 'PUT' && seg.length === 3) {
+          const body = (await readJson(req)) as { enabled?: boolean };
+          const plugin = store.setPluginEnabled(pluginId, !!body?.enabled);
+          if (!plugin) return send(404, { error: 'plugin not found' });
+          store.addEvent({ kind: 'plugin', title: `${body?.enabled ? 'enabled' : 'disabled'} “${plugin.name}”`, detail: plugin.category });
+          return send(200, plugin);
+        }
+        if (pluginId && req.method === 'DELETE' && seg.length === 3) {
+          const gone = store.plugin(pluginId);
+          if (!store.removePlugin(pluginId)) return send(404, { error: 'plugin not found' });
+          if (gone) store.addEvent({ kind: 'plugin', title: `removed “${gone.name}”`, detail: gone.category });
+          return send(200, { ok: true });
+        }
+        return send(405, { error: 'method not allowed' });
+      }
+
+      // A run in full: the conversation, its actions and every file it wrote.
+      if (seg[0] === 'api' && seg[1] === 'threads' && seg[2] && req.method === 'GET') {
+        const todoId = decodeURIComponent(seg[2]);
+        const thread = store.thread(todoId);
+        if (!thread) return send(404, { error: 'thread not found' });
+        return send(200, { thread, diffs: store.diffs(todoId) });
+      }
+
+      // The real workspace the agent wrote into: browse it, reveal it in Finder.
+      if (seg[0] === 'api' && seg[1] === 'workspace' && seg[2]) {
+        const project = store.project(decodeURIComponent(seg[2]));
+        if (!project) return send(404, { error: 'project not found' });
+        const dir = projectDir(project.title);
+        if (req.method === 'GET' && seg.length === 3) {
+          return send(200, { dir, files: tree(dir) });
+        }
+        if (req.method === 'POST' && (seg[3] === 'reveal' || seg[3] === 'open')) {
+          const body = (await readJson(req)) as { path?: string };
+          if (!body?.path) return send(400, { error: 'path required' });
+          try {
+            if (seg[3] === 'reveal') reveal(dir, body.path);
+            else openFile(dir, body.path);
+            return send(200, { ok: true });
+          } catch (err) {
+            return send(400, { error: (err as Error).message });
+          }
+        }
+        return send(405, { error: 'method not allowed' });
+      }
+
+      if (seg[0] === 'api' && seg[1] === 'presets') {
+        if (req.method === 'GET' && seg.length === 2) {
+          return send(200, { root: store.promptRoot(), presets: store.presets(), pluginPresets: store.pluginPresets() });
+        }
+        if (seg[2] === 'root' && req.method === 'PUT') {
+          const body = (await readJson(req)) as { root?: string };
+          return send(200, { root: store.setPromptRoot(body?.root ?? '') });
+        }
+        if (req.method === 'POST' && seg.length === 2) {
+          const body = (await readJson(req)) as { label?: string; prompt?: string };
+          if (!body?.label?.trim()) return send(400, { error: 'label required' });
+          return send(201, store.createPreset(body.label, body.prompt ?? ''));
+        }
+        if (seg[2] && req.method === 'PUT' && seg.length === 3) {
+          const body = (await readJson(req)) as { label?: string; prompt?: string };
+          const preset = store.updatePreset(decodeURIComponent(seg[2]), body);
+          return preset ? send(200, preset) : send(404, { error: 'preset not found' });
+        }
+        if (seg[2] && req.method === 'DELETE' && seg.length === 3) {
+          return store.deletePreset(decodeURIComponent(seg[2])) ? send(200, { ok: true }) : send(404, { error: 'preset not found' });
+        }
+        return send(405, { error: 'method not allowed' });
       }
 
       if (seg[0] === 'api' && seg[1] === 'transcribe' && req.method === 'POST') {

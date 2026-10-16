@@ -1,12 +1,24 @@
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { chat } from './llm';
 import * as workspace from './workspace';
 import * as tools from './tools';
 import * as lsp from './lsp';
+import { depute, roster } from './depute';
 import type { Store } from './store';
 import type { Thread } from '../os';
 
 const MAX_STEPS = 6;
+const DIFF_CAP = 8000;
+
+/** A live event a run emits mid-flight (file diffs), forwarded to the stream. */
+export interface EmitEvent {
+  diff?: { path: string; before: string; after: string };
+}
+
+function clip(s: string): string {
+  return s.length > DIFF_CAP ? `${s.slice(0, DIFF_CAP)}\n… (${s.length - DIFF_CAP} more chars)` : s;
+}
 
 interface ToolCall {
   tool?: string;
@@ -120,7 +132,11 @@ export function prose(text: string): string {
  * Run one task end to end with real tools. The model decides what to do; we
  * execute in the workspace and gate Done behind a real tester.
  */
-export async function runTodo(store: Store, todoId: string): Promise<Thread | undefined> {
+export async function runTodo(
+  store: Store,
+  todoId: string,
+  opts: { model?: string; persona?: string; emit?: (ev: EmitEvent) => void } = {},
+): Promise<Thread | undefined> {
   const found = store.todo(todoId);
   if (!found) return undefined;
   const { todo, project } = found;
@@ -129,8 +145,32 @@ export async function runTodo(store: Store, todoId: string): Promise<Thread | un
 
   store.addEvent({ kind: 'run', title: `ran agent on “${todo.title}”`, detail: todoId, project_id: project.id, todo_id: todoId });
 
+  // Consult the pips and depute them: builder pips build, tester pips test.
+  const team = depute(store.pips(), store.presets());
+  const builder = team.builder;
+  if (team.deputies.length) {
+    store.addAction(todoId, 'think', `deputing a pip — ${roster(team)}`);
+    store.addEvent({
+      kind: 'pip',
+      title: `deputed ${team.deputies.length} pip${team.deputies.length === 1 ? '' : 's'} for “${todo.title}”`,
+      detail: roster(team),
+      project_id: project.id,
+      todo_id: todoId,
+    });
+  }
+  const model = builder?.model || opts.model;
+  const projHash = project.git || project.id;
+  const persona = builder ? store.renderJobPrompt(builder.job, { file: dir, hash: projHash }) : opts.persona?.trim();
+
   const brief = project.description?.trim();
-  const goal = `Task: ${todo.title}\nProject: ${project.title}${brief ? `\nProject brief (what the person actually wants): ${brief}` : ''}\nDeliver real, working files into the workspace that satisfy the brief, and verify them.`;
+  const who = persona ? `${persona}\n` : '';
+  const goal = `${who}Task: ${todo.title}\nProject: ${project.title}${brief ? `\nProject brief (what the person actually wants): ${brief}` : ''}\nDeliver real, working files into the workspace that satisfy the brief, and verify them.`;
+  // Installed plugins add their working guidance to the worker's system prompt.
+  const guidance = store.pluginGuidance();
+  const worker = guidance.length
+    ? `${workerSystem}\n\nInstalled plugin guidance:\n${guidance.map((g) => `- ${g}`).join('\n')}`
+    : workerSystem;
+
   const history: string[] = [];
   const written: string[] = [];
   let finished = false;
@@ -141,7 +181,7 @@ export async function runTodo(store: Store, todoId: string): Promise<Thread | un
   for (let step = 0; step < MAX_STEPS && !finished; step++) {
     let reply = '';
     try {
-      reply = (await chat({ prompt: workerPrompt(goal, history), system: workerSystem, numPredict: 500 })).trim();
+      reply = (await chat({ prompt: workerPrompt(goal, history), system: worker, numPredict: 500, model })).trim();
     } catch {
       /* offline */
     }
@@ -157,10 +197,14 @@ export async function runTodo(store: Store, todoId: string): Promise<Thread | un
       case 'write_files': {
         for (const f of call.files ?? []) {
           if (!f.path) continue;
-          const r = tools.writeFile(dir, f.path, f.content ?? '');
+          const before = tools.readFull(dir, f.path);
+          const after = f.content ?? '';
+          const r = tools.writeFile(dir, f.path, after);
           if (r.ok) {
             produced++;
             written.push(f.path);
+            store.addDiff(todoId, f.path, clip(before), clip(after));
+            opts.emit?.({ diff: { path: f.path, before: clip(before), after: clip(after) } });
           }
           store.addAction(todoId, 'write', r.output);
         }
@@ -168,10 +212,15 @@ export async function runTodo(store: Store, todoId: string): Promise<Thread | un
         break;
       }
       case 'write_file': {
-        const r = tools.writeFile(dir, call.path ?? 'file.txt', call.content ?? '');
+        const path = call.path ?? 'file.txt';
+        const before = tools.readFull(dir, path);
+        const after = call.content ?? '';
+        const r = tools.writeFile(dir, path, after);
         if (r.ok) {
           produced++;
-          written.push(call.path ?? 'file.txt');
+          written.push(path);
+          store.addDiff(todoId, path, clip(before), clip(after));
+          opts.emit?.({ diff: { path, before: clip(before), after: clip(after) } });
         }
         store.addAction(todoId, 'write', r.output);
         history.push(`write_file ${call.path} -> ${r.ok ? 'ok' : r.output}`);
@@ -273,6 +322,24 @@ export async function runTodo(store: Store, todoId: string): Promise<Thread | un
     }
   }
 
+  // The tester pip gets the verdict: its model reviews the work on top of the gate.
+  if (team.tester) {
+    const testerSystem = store.renderJobPrompt(team.tester.job, { file: dir, hash: projHash });
+    const review = await reviewWork(dir, written, { name: team.tester.name, model: team.tester.model, system: testerSystem }, { task: todo.title, testCmd, passed: pass });
+    store.addAction(todoId, 'test', `${team.tester.name} (tester) → ${review.pass ? 'pass' : 'fail'}${review.note ? `: ${review.note}` : ''}`);
+    store.addEvent({
+      kind: 'pip',
+      title: `${team.tester.name} tested “${todo.title}” → ${review.pass ? 'pass' : 'fail'}`,
+      detail: review.note || undefined,
+      project_id: project.id,
+      todo_id: todoId,
+    });
+    if (!review.pass) {
+      pass = false;
+      detail = review.note || `the ${team.tester.name} pip flagged it`;
+    }
+  }
+
   store.addAction(todoId, 'test', `tester → ${pass ? 'pass' : 'fail'} (${detail})`);
   store.addMessage(todoId, 'agent', `${summary || 'Worked the task.'} The tester ${pass ? 'passed it' : 'flagged it'} (${detail}).`);
 
@@ -288,4 +355,34 @@ export async function runTodo(store: Store, todoId: string): Promise<Thread | un
   store.bumpContext(todoId, 420);
 
   return store.thread(todoId);
+}
+
+/** The tester pip's review: its own model judges the work the builder produced. */
+async function reviewWork(
+  dir: string,
+  files: string[],
+  tester: { name: string; model: string; system: string },
+  ctx: { task: string; testCmd: string; passed: boolean },
+): Promise<{ pass: boolean; note: string }> {
+  let sample = '';
+  for (const f of files.slice(0, 5)) {
+    try {
+      sample += `--- ${f} ---\n${readFileSync(join(dir, f), 'utf8').slice(0, 1200)}\n`;
+    } catch {
+      /* missing file — skip */
+    }
+  }
+  try {
+    const text = await chat({
+      model: tester.model || undefined,
+      system: `${tester.system}\n\nReply with PASS or FAIL on the first line, then one short sentence.`,
+      prompt: `Task: ${ctx.task}\nCommand: ${ctx.testCmd ? `${ctx.testCmd} → exit ${ctx.passed ? 0 : 'non-zero'}` : '(none)'}\nFiles:\n${sample.slice(0, 5000) || '(none produced)'}`,
+      numPredict: 80,
+    });
+    const pass = /^\s*pass\b/i.test(text);
+    const note = text.replace(/^\s*(pass|fail)\b[:\-\s]*/i, '').split('\n')[0].trim().slice(0, 140);
+    return { pass, note };
+  } catch {
+    return { pass: true, note: 'tester pip offline — left the gate as it was' };
+  }
 }

@@ -7,9 +7,10 @@ export default function Filesystems({ engine }: { engine: EngineState }) {
 
   return (
     <div className="page-inner stack">
+      <h1 className="page-title">Filesystems</h1>
+
       <div className="panel pad stack sm">
         <div className="toolbar">
-          <span className="kicker">workspace root</span>
           <span className="pill ok">local</span>
         </div>
         <div className="toolbar">

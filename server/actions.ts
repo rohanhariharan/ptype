@@ -1,5 +1,6 @@
-import { chat, generateTitle } from './llm';
+import { generateTitle, streamChunks } from './llm';
 import { extractToolCall, prose, runTodo } from './agent';
+import { depute } from './depute';
 import type { Store } from './store';
 
 /**
@@ -27,7 +28,24 @@ function pickProject(store: Store, id?: string) {
   return (id ? store.project(id) : undefined) ?? store.projects()[0];
 }
 
-export async function callAction(store: Store, call: Call, automode: boolean): Promise<ActionOut> {
+export async function callAction(
+  store: Store,
+  call: Call,
+  automode: boolean,
+  emit?: (ev: ToolEvent) => void,
+): Promise<ActionOut> {
+  const card = (id: string): ProjectCardData | null => {
+    const p = pickProject(store, id);
+    if (!p) return null;
+    return {
+      id: p.id,
+      title: p.title,
+      description: p.description ?? '',
+      done: p.todos.filter((t) => t.state === 'done').length,
+      total: p.todos.length,
+      git: p.git ?? '',
+    };
+  };
   switch (call.tool) {
     case 'create_project': {
       const desc = (call.description ?? call.title ?? '').trim();
@@ -67,8 +85,30 @@ export async function callAction(store: Store, call: Call, automode: boolean): P
       if (!automode) {
         return { label: `asked to start “${todo.title}” — confirm to run it`, result: `not run (needs confirmation); request ${todo.id}`, stop: true };
       }
-      await runTodo(store, todo.id);
-      return { label: `ran an agent on “${todo.title}” — done`, result: `task ${todo.id} finished` };
+      await runTodo(store, todo.id, { emit });
+      return { label: `ran an agent on “${todo.title}”`, result: `task ${todo.id} finished` };
+    }
+    case 'show_project': {
+      const data = card(String(call.project_id ?? ''));
+      if (!data) return { label: 'no project to show', result: 'no-op' };
+      emit?.({ card: data });
+      return { label: `showed “${data.title}”`, result: `project ${data.id}` };
+    }
+    case 'show_projects': {
+      const ps = store.projects();
+      for (const p of ps) {
+        emit?.({
+          card: {
+            id: p.id,
+            title: p.title,
+            description: p.description ?? '',
+            done: p.todos.filter((t) => t.state === 'done').length,
+            total: p.todos.length,
+            git: p.git ?? '',
+          },
+        });
+      }
+      return { label: `showed ${ps.length} project${ps.length === 1 ? '' : 's'}`, result: `${ps.length} projects` };
     }
     default:
       return { label: `unknown tool ${String(call.tool)}`, result: 'error' };
@@ -83,8 +123,11 @@ You can also ACT, not only talk. Decide the action from the user's intent, then 
 - They want to ADD / CREATE / FILE a request or task → {"tool":"create_request","title":"..."}
 - They want to PLAN / BREAK DOWN a goal into steps → {"tool":"plan","goal":"...","titles":["first step","second step"]}
 - They want a brand-new project / "make an app for X" → {"tool":"create_project","description":"..."}
+- They ask about a project ("what's the status of X", "tell me about X") → {"tool":"show_project","project_id":"..."}
+- They ask about their projects in general → {"tool":"show_projects"}
 
 Rules:
+- When they ask about a project, call show_project/show_projects so the surface can render the card, then add one short sentence.
 - If they ask to run, start, finish or do existing work, you MUST call run_task. Never answer that with a plan or new requests.
 - Use ONLY these tool names: create_project, create_request, plan, run_task. NEVER invent a tool.
 - Do one action at a time. If the user asked for several things, keep going until they are all done, then stop.
@@ -96,7 +139,12 @@ Rules:
 /** Strong "go do the work" intent — used to force run_task when the model
  * reaches for a plan/create instead. */
 export function runIntent(prompt: string): boolean {
-  const p = (prompt || '').toLowerCase();
+  const raw = (prompt || '').trim();
+  if (!raw) return false;
+  // A question is never a command to run — "What should I work on next?".
+  if (/\?\s*$/.test(raw)) return false;
+  if (/^(what|which|who|whom|where|when|why|how|should|can|could|would|do|does|did|is|are|am)\b/i.test(raw)) return false;
+  const p = raw.toLowerCase();
   return /\b(run|start|kick ?off|finish|complete|execute|carry out|get (it|that|them) done|do (it|that|this|the rest|the remaining)|work on|go ahead)\b/.test(p)
     && !/\b(plan|break down|breakdown)\b/.test(p);
 }
@@ -105,9 +153,26 @@ function* chunk(s: string) {
   for (const w of s.split(/(\s+)/)) if (w) yield w;
 }
 
+export interface ProjectCardData {
+  id: string;
+  title: string;
+  description: string;
+  done: number;
+  total: number;
+  git: string;
+}
+
 export interface ToolEvent {
   token?: string;
   action?: { name?: string; label: string };
+  /** A phase label for the surface (e.g. "deputing a pip" instead of "thinking"). */
+  status?: string;
+  /** Hidden reasoning / the deputation's rationale — shown as ghost text. */
+  think?: string;
+  /** A project the surface should render as a card. */
+  card?: ProjectCardData;
+  /** A file write, streamed live so the surface can render a diff. */
+  diff?: { path: string; before: string; after: string };
   error?: string;
 }
 
@@ -121,15 +186,37 @@ export async function* toolStream(
   const system = input.system ? `${input.system}${TOOL_INSTRUCTION}` : TOOL_INSTRUCTION;
   const forceRun = runIntent(input.prompt ?? input.messages?.at(-1)?.content ?? '');
   let ranTask = false;
+  let deputed = false;
+
+  // "@Name" in the message hands the turn to that pip — its model and objective.
+  const mentionedPip = (() => {
+    const text = input.prompt ?? input.messages?.at(-1)?.content ?? '';
+    const m = /(?:^|\s)@([\w-]+)/.exec(text);
+    if (!m) return null;
+    return store.pips().find((p) => p.name.toLowerCase() === m[1].toLowerCase()) ?? null;
+  })();
+  let announcedMention = false;
 
   for (let step = 0; step < 8; step++) {
+    if (mentionedPip && !announcedMention) {
+      announcedMention = true;
+      yield { action: { name: 'mention', label: `handing off to ${mentionedPip.name}` } };
+      yield { status: 'thinking' };
+    }
+    const callSystem = mentionedPip
+      ? `${store.renderJobPrompt(mentionedPip.job, { file: mentionedPip.project_id ?? 'the workspace', hash: mentionedPip.id })}\n\n${system}`
+      : system;
     let reply = '';
     try {
-      reply = await chat({ prompt: input.prompt ?? '', system, messages: history, numPredict: 500 });
+      for await (const c of streamChunks({ prompt: input.prompt ?? '', system: callSystem, messages: history, numPredict: 500, model: mentionedPip?.model || undefined })) {
+        if (c.think) yield { think: c.think };
+        if (c.token) reply += c.token;
+      }
     } catch (err) {
       yield { error: (err as Error).message };
       return;
     }
+    reply = reply.trim();
     let call = extractToolCall(reply);
     let forced = false;
     // hard bias: if they clearly asked to run the work, don't accept a plan/create
@@ -145,12 +232,43 @@ export async function* toolStream(
       const before = prose(reply);
       if (before) for (const piece of chunk(before)) yield { token: piece };
     }
+    // Depute the pips the first time this turn is actually about to do work —
+    // never for plain chat.
+    if (!deputed) {
+      deputed = true;
+      const team = depute(store.pips(), store.presets());
+      if (team.deputies.length) {
+        yield { status: 'deputing a pip' };
+        yield { think: `consulting the pips for “${(input.prompt ?? input.messages?.at(-1)?.content ?? '').slice(0, 80)}”…\n` };
+        for (const d of team.deputies) yield { think: `· ${d.pip.name} → ${d.role} — ${d.reason}\n` };
+        await new Promise((r) => setTimeout(r, 650));
+        for (const d of team.deputies) yield { action: { name: 'depute', label: `${d.pip.name} · ${d.role}` } };
+        yield { status: 'thinking' };
+      }
+    }
     // tell the surface an agent is starting, before the (long) run
     if (call.tool === 'run_task' && input.automode) {
       yield { action: { name: 'run_task', label: 'starting an agent — this can take a minute' } };
     }
     history.push({ role: 'assistant', content: reply });
-    const out = await callAction(store, call as Call, !!input.automode);
+    // Run the action, draining any live events (file diffs) it emits as it goes.
+    const buf: ToolEvent[] = [];
+    let done = false;
+    const running = callAction(store, call as Call, !!input.automode, (ev) => buf.push(ev as ToolEvent)).then(
+      (o) => {
+        done = true;
+        return o;
+      },
+      (err) => {
+        done = true;
+        throw err;
+      },
+    );
+    while (!done || buf.length) {
+      while (buf.length) yield buf.shift() as ToolEvent;
+      if (!done) await new Promise((r) => setTimeout(r, 40));
+    }
+    const out = await running;
     if (call.tool === 'run_task') ranTask = true;
     yield { action: { name: call.tool, label: out.label } };
     if (out.stop) {
