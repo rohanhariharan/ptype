@@ -1,14 +1,18 @@
 name: release
 
 # Build native installers for macOS (arm64 + Intel) and Windows on every v* tag,
-# and attach them to the GitHub Release. Also runnable by hand (workflow_dispatch).
+# and publish them to the public, source-free rohanhariharan/ptype-releases repo.
+# Also runnable by hand (workflow_dispatch).
+#
+# Requires a repo secret RELEASE_TOKEN: a token with write access to
+# rohanhariharan/ptype-releases (fine-grained PAT, Contents: read+write).
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -52,9 +56,11 @@ jobs:
 
       - uses: tauri-apps/tauri-action@v0
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         with:
           projectPath: desktop
+          owner: rohanhariharan
+          repo: ptype-releases
           args: --target ${{ matrix.target }}
           tagName: ${{ github.ref_name }}
           releaseName: "ptype ${{ github.ref_name }}"
