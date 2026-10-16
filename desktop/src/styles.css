@@ -240,6 +240,10 @@
   background: conic-gradient(from 0deg, var(--r1), var(--r2), var(--r3), var(--r4), var(--r5), var(--r1));
 }
 
+/* a run's diff fills its panel — the 780px chat cap is for live streaming only */
+.run-diff { padding: 0 12px 12px; }
+.run-diff .diff { max-width: 100%; }
+
 /* a collapsed change row in a run's diff list */
 .run-line {
   display: flex; align-items: center; gap: 10px; width: 100%;

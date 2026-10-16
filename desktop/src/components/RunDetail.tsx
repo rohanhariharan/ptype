@@ -121,7 +121,7 @@ export default function RunDetail({
                     </span>
                   </button>
                   {isOpen ? (
-                    <div style={{ padding: "0 12px 12px" }}>
+                    <div className="run-diff">
                       <DiffView path={d.path} before={d.before} after={d.after} />
                     </div>
                   ) : null}
