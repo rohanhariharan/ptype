@@ -132,7 +132,7 @@
 .modal-backdrop {
   position: fixed; inset: 0; z-index: 100;
   display: grid; place-items: center; padding: 24px;
-  background: rgba(4, 5, 8, 0.6);
+  background: var(--scrim);
   backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px);
   animation: fadein .18s ease;
 }
@@ -148,6 +148,19 @@
 .set-block { display: grid; gap: 10px; }
 .set-block .set-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .set-note { font-size: 12.5px; color: var(--faint); }
+
+/* connect-a-model cards */
+.conn-card {
+  display: grid; gap: 6px; align-content: start; text-align: left;
+  padding: 16px; border-radius: 16px; cursor: pointer;
+  border: 1px solid var(--hair); background: var(--glass);
+  color: var(--ink);
+  transition: border-color .16s ease, background .16s ease, transform .16s ease;
+}
+.conn-card:hover { background: var(--glass-2); transform: translateY(-1px); }
+.conn-card.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.conn-name { font-size: 15px; font-weight: 620; letter-spacing: -0.01em; }
+.conn-blurb { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
 
 .themes { display: flex; gap: 12px; flex-wrap: wrap; padding-bottom: 4px; }
 .theme-swatch {
@@ -176,7 +189,7 @@
   display: flex; align-items: center; gap: 14px;
   padding: 14px 30px;
   border-bottom: 1px solid var(--hair);
-  background: linear-gradient(180deg, rgba(8, 9, 12, 0.86), rgba(8, 9, 12, 0.55));
+  background: linear-gradient(180deg, var(--chrome-1), var(--chrome-2));
   backdrop-filter: blur(18px) saturate(150%);
   -webkit-backdrop-filter: blur(18px) saturate(150%);
 }
@@ -261,7 +274,7 @@
 .turn .body { display: grid; gap: 7px; min-width: 0; align-content: start; }
 .turn .bubble { padding: 12px 15px; border-radius: 14px; font-size: 14.5px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
 .turn.you { flex-direction: row-reverse; margin-left: auto; }
-.turn.you .bubble { background: linear-gradient(180deg, #f4f7fc, #cfd6e2); color: #0a0b0e; }
+.turn.you .bubble { background: var(--you-bg); color: var(--you-ink); }
 .turn.pip .bubble { background: linear-gradient(180deg, var(--glass-2), var(--glass)); border: 1px solid var(--hair); }
 
 /* copy button under agent messages */
@@ -290,12 +303,24 @@
 }
 .diff-col { min-width: 0; }
 .diff-col + .diff-col { border-left: 1px solid var(--hair); }
-.dline { display: flex; gap: 8px; padding: 0 8px; white-space: pre; }
+.dline { display: flex; gap: 8px; padding: 0 8px; min-height: 1.5em; white-space: pre; }
 .dline .ln { width: 34px; flex: 0 0 auto; text-align: right; color: var(--faint); user-select: none; }
 .dline .lt { flex: 1; min-width: 0; overflow: hidden; }
 .dline.del { background: rgba(255, 106, 61, 0.16); }
 .dline.ins { background: rgba(143, 224, 176, 0.16); }
 .dline.empty { background: var(--glass); }
+
+/* --------------------------------------------- trajectory (tool flow) --- */
+.tray { display: grid; gap: 2px; font-size: 12.5px; }
+.tray-line { display: flex; gap: 9px; align-items: baseline; padding: 3px 5px; border-radius: 7px; }
+.tray-line:hover { background: var(--glass); }
+.tray-line .tg { width: 13px; flex: 0 0 auto; text-align: center; color: var(--faint); font-family: var(--font-mono); }
+.tray-line .tt { display: flex; gap: 9px; align-items: baseline; min-width: 0; flex-wrap: wrap; }
+.tray-line .tn { color: var(--ink); font-weight: 600; }
+.tray-line .ta { color: var(--muted); font-family: var(--font-mono); font-size: 12px; max-width: 54ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tray-line .tr { color: var(--faint); font-family: var(--font-mono); font-size: 11.5px; }
+.tray-line.think .tn { color: var(--faint); font-weight: 500; }
+.tray-line.think .ta { font-style: italic; }
 
 /* rainbow spinner (thinking / working) */
 .spinner {
@@ -411,7 +436,7 @@
 }
 
 .composer textarea:disabled { opacity: 0.5; cursor: not-allowed; }
-.composer { position: relative; display: flex; gap: 10px; align-items: flex-end; padding: 16px 30px 22px; border-top: 1px solid var(--hair); background: rgba(8,9,12,.6); backdrop-filter: blur(16px); }
+.composer { position: relative; display: flex; gap: 10px; align-items: flex-end; padding: 16px 30px 22px; border-top: 1px solid var(--hair); background: var(--composer); backdrop-filter: blur(16px); }
 
 /* slash / mention palette — floats above the textbox */
 .palette {

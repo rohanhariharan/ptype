@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { EngineState } from "../lib/useEngine";
-import { projectFor } from "../lib/useEngine";
+import { projectFor, projectRecord } from "../lib/useEngine";
 import Mark from "../components/Mark";
 import RunDetail from "../components/RunDetail";
 
@@ -41,15 +41,12 @@ export default function Agents({ engine }: { engine: EngineState }) {
                 </button>
                 {isOpen ? (
                   <div className="stack sm" style={{ padding: "6px 16px 16px" }}>
-                    <RunDetail projectId={projectFor(engine.snapshot, t.todo_id)} todoId={t.todo_id} />
+                    <RunDetail
+                      projectId={projectFor(engine.snapshot, t.todo_id)}
+                      projectTitle={projectRecord(engine.snapshot, t.todo_id)?.title}
+                      todoId={t.todo_id}
+                    />
                     <div className="hr" />
-                    {t.actions.length ? (
-                      <div className="toolbar" style={{ flexWrap: "wrap" }}>
-                        {t.actions.map((a, i) => (
-                          <span className="chip" key={i}><span className="swatch" />{a.label}</span>
-                        ))}
-                      </div>
-                    ) : null}
                     {t.messages.map((m, i) => (
                       <div className={`turn ${m.role === "assistant" ? "pip" : "you"}`} key={i} style={{ maxWidth: "100%" }}>
                         <div className="bubble">{m.text}</div>

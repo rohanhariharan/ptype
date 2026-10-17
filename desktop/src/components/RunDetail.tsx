@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api";
 import type { DiffRecord, ThreadDetail, WorkspaceListing } from "../lib/types";
 import DiffView from "./DiffView";
+import Trajectory from "./Trajectory";
 import { diffStat, sideBySide } from "../lib/diff";
 
 /** What a run actually produced: every file it wrote (replayed as a diff) and
@@ -20,10 +21,12 @@ function statOf(d: DiffRecord): { add: number; del: number } {
 
 export default function RunDetail({
   projectId,
+  projectTitle,
   todoId,
   defaultTab = "changes",
 }: {
   projectId: string;
+  projectTitle?: string;
   todoId: string;
   defaultTab?: "changes" | "files";
 }) {
@@ -47,6 +50,7 @@ export default function RunDetail({
 
   const diffs = detail?.diffs ?? [];
   const files = ws?.files ?? [];
+  const actions = detail?.thread.actions ?? [];
 
   const counts = useMemo(() => {
     const actions = detail?.thread.actions ?? [];
@@ -69,6 +73,7 @@ export default function RunDetail({
     <div className="stack sm">
       <div className="toolbar">
         <span className="kicker">what it built</span>
+        {projectTitle ? <span className="pill idle">{projectTitle}</span> : null}
         <span className="pill idle">{diffs.length} change{diffs.length === 1 ? "" : "s"}</span>
         <span className="pill idle">{files.length} file{files.length === 1 ? "" : "s"}</span>
         {counts.shell ? <span className="pill idle">{counts.shell} command{counts.shell === 1 ? "" : "s"}</span> : null}
@@ -80,6 +85,12 @@ export default function RunDetail({
           </button>
         ) : null}
       </div>
+
+      {actions.length ? (
+        <div className="panel" style={{ padding: "10px 12px" }}>
+          <Trajectory actions={actions} />
+        </div>
+      ) : null}
 
       <div className="subtabs" style={{ alignSelf: "flex-start" }}>
         <button className={tab === "changes" ? "on" : ""} onClick={() => setTab("changes")}>

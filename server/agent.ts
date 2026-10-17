@@ -9,7 +9,13 @@ import type { Store } from './store';
 import type { Thread } from '../os';
 
 const MAX_STEPS = 6;
+/** A rejected attempt gets another go — feeding the exact failure back in. */
+const MAX_ATTEMPTS = 3;
 const DIFF_CAP = 8000;
+
+/** Tools that mean the run actually investigated something (a read-only task
+ *  can legitimately produce no files). */
+const EXPLORE_TOOLS = new Set(['read_file', 'list_dir', 'run', 'diagnostics', 'definition', 'references', 'symbols', 'hover']);
 
 /** A live event a run emits mid-flight (file diffs), forwarded to the stream. */
 export interface EmitEvent {
@@ -171,27 +177,48 @@ export async function runTodo(
     ? `${workerSystem}\n\nInstalled plugin guidance:\n${guidance.map((g) => `- ${g}`).join('\n')}`
     : workerSystem;
 
-  const history: string[] = [];
-  const written: string[] = [];
-  let finished = false;
-  let testCmd = '';
+  let pass = false;
+  let detail = '';
   let summary = '';
-  let produced = 0;
+  let testCmd = '';
+  let written: string[] = [];
+  let attempts = 0;
+  let failure = '';
+
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS && !pass; attempt++) {
+    attempts = attempt;
+    // A rejected attempt is fed its own failure back, so the next pass fixes
+    // that problem instead of starting over.
+    const history: string[] = attempt === 1
+      ? []
+      : [
+          `Your previous attempt was rejected: ${failure}`,
+          'Fix exactly that problem, keep whatever already works, then finish.',
+        ];
+    written = [];
+    let finished = false;
+    let produced = 0;
+    let explored = 0;
+    testCmd = '';
+    summary = '';
 
   for (let step = 0; step < MAX_STEPS && !finished; step++) {
+    const t0 = Date.now();
     let reply = '';
     try {
       reply = (await chat({ prompt: workerPrompt(goal, history), system: worker, numPredict: 500, model })).trim();
     } catch {
       /* offline */
     }
+    const ms = Date.now() - t0;
     const call = extractToolCall(reply);
+    // A thought step: the model's reasoning (often empty) + how long it took.
+    store.addAction(todoId, 'think', prose(reply), { tool: 'Thought', ms });
     if (!call) {
-      if (prose(reply)) store.addAction(todoId, 'think', prose(reply));
       history.push('Your reply had no JSON tool call. Reply with exactly one JSON object.');
       continue;
     }
-    if (prose(reply)) store.addAction(todoId, 'think', prose(reply));
+    if (EXPLORE_TOOLS.has(call.tool ?? '')) explored++;
 
     switch (call.tool) {
       case 'write_files': {
@@ -206,7 +233,7 @@ export async function runTodo(
             store.addDiff(todoId, f.path, clip(before), clip(after));
             opts.emit?.({ diff: { path: f.path, before: clip(before), after: clip(after) } });
           }
-          store.addAction(todoId, 'write', r.output);
+          store.addAction(todoId, 'write', r.output, { tool: 'Write', args: f.path, result: r.ok ? 'ok' : 'error' });
         }
         history.push(`write_files -> ${produced} file(s) written`);
         break;
@@ -222,63 +249,63 @@ export async function runTodo(
           store.addDiff(todoId, path, clip(before), clip(after));
           opts.emit?.({ diff: { path, before: clip(before), after: clip(after) } });
         }
-        store.addAction(todoId, 'write', r.output);
+        store.addAction(todoId, 'write', r.output, { tool: 'Write', args: path, result: r.ok ? 'ok' : 'error' });
         history.push(`write_file ${call.path} -> ${r.ok ? 'ok' : r.output}`);
         break;
       }
       case 'read_file': {
         const r = tools.readFile(dir, call.path ?? '');
-        store.addAction(todoId, 'read', `read ${call.path}`);
+        store.addAction(todoId, 'read', `read ${call.path}`, { tool: 'Read', args: call.path ?? '', result: `${r.output ? r.output.split('\n').length : 0} lines` });
         history.push(`read_file ${call.path} ->\n${r.output.slice(0, 800)}`);
         break;
       }
       case 'list_dir': {
         const r = tools.listDir(dir, call.path ?? '.');
-        store.addAction(todoId, 'shell', `listed ${call.path ?? '.'} (${r.output.split('\n').filter(Boolean).length} entries)`);
+        store.addAction(todoId, 'shell', `listed ${call.path ?? '.'}`, { tool: 'List', args: call.path ?? '.', result: `${r.output.split('\n').filter(Boolean).length} entries` });
         history.push(`list_dir ->\n${r.output.slice(0, 600)}`);
         break;
       }
       case 'run': {
         const r = tools.run(dir, call.cmd ?? '');
-        store.addAction(todoId, 'shell', `$ ${call.cmd} → ${r.ok ? 'ok' : 'error'}`);
+        store.addAction(todoId, 'shell', `$ ${call.cmd}`, { tool: 'Run', args: call.cmd ?? '', result: r.ok ? 'ok' : 'error' });
         history.push(`run \`${call.cmd}\` ->\n${r.output.slice(0, 1000)}`);
         break;
       }
       case 'diagnostics': {
         const r = await lsp.diagnostics(dir, call.path ?? '');
         const head = r.output.split('\n')[0] ?? '';
-        store.addAction(todoId, 'test', `diagnostics ${call.path} → ${head}`);
+        store.addAction(todoId, 'test', `diagnostics ${call.path}`, { tool: 'Diagnostics', args: call.path ?? '', result: head });
         history.push(`diagnostics ${call.path} ->\n${r.output.slice(0, 1200)}`);
         break;
       }
       case 'definition': {
         const r = await lsp.definition(dir, call.path ?? '', call.line, call.col);
-        store.addAction(todoId, 'search', `definition ${call.path}:${call.line ?? 1}:${call.col ?? 1}`);
+        store.addAction(todoId, 'search', `definition ${call.path}`, { tool: 'Definition', args: `${call.path}:${call.line ?? 1}:${call.col ?? 1}` });
         history.push(`definition ${call.path}:${call.line ?? 1}:${call.col ?? 1} ->\n${r.output.slice(0, 800)}`);
         break;
       }
       case 'references': {
         const r = await lsp.references(dir, call.path ?? '', call.line, call.col);
-        store.addAction(todoId, 'search', `references ${call.path}:${call.line ?? 1}:${call.col ?? 1}`);
+        store.addAction(todoId, 'search', `references ${call.path}`, { tool: 'References', args: `${call.path}:${call.line ?? 1}:${call.col ?? 1}` });
         history.push(`references ${call.path}:${call.line ?? 1}:${call.col ?? 1} ->\n${r.output.slice(0, 800)}`);
         break;
       }
       case 'symbols': {
         const r = await lsp.symbols(dir, call.path ?? '');
-        store.addAction(todoId, 'search', `symbols ${call.path}`);
+        store.addAction(todoId, 'search', `symbols ${call.path}`, { tool: 'Symbols', args: call.path ?? '' });
         history.push(`symbols ${call.path} ->\n${r.output.slice(0, 800)}`);
         break;
       }
       case 'hover': {
         const r = await lsp.hover(dir, call.path ?? '', call.line, call.col);
-        store.addAction(todoId, 'search', `hover ${call.path}:${call.line ?? 1}:${call.col ?? 1}`);
+        store.addAction(todoId, 'search', `hover ${call.path}`, { tool: 'Hover', args: `${call.path}:${call.line ?? 1}:${call.col ?? 1}` });
         history.push(`hover ${call.path}:${call.line ?? 1}:${call.col ?? 1} ->\n${r.output.slice(0, 800)}`);
         break;
       }
       case 'test': {
         const r = tools.run(dir, call.cmd ?? '');
         testCmd = call.cmd ?? '';
-        store.addAction(todoId, 'test', `tested: ${call.cmd} → ${r.ok ? 'pass' : 'fail'}`);
+        store.addAction(todoId, 'test', `tested: ${call.cmd}`, { tool: 'Test', args: call.cmd ?? '', result: r.ok ? 'pass' : 'fail' });
         if (r.ok) {
           finished = true;
           summary = call.summary ?? 'tests passed';
@@ -298,53 +325,88 @@ export async function runTodo(
     }
   }
 
-  // Tester: run the produced test if there is one, else require real files.
-  let pass = false;
-  let detail = '';
-  if (testCmd) {
-    const r = tools.run(dir, testCmd);
-    pass = r.ok;
-    detail = r.ok ? 'test passed' : `test failed: ${r.output.slice(0, 120)}`;
-  } else {
-    const n = tools.fileCount(dir) || produced;
-    pass = n > 0;
-    detail = `${n} file(s) in workspace`;
-  }
-  // The language server gets the last word: real compiler errors flag the work.
-  if (written.length) {
-    const d = await lsp.workspaceDiagnostics(dir, written);
-    if (d.ran) {
-      store.addAction(todoId, 'test', `lsp: ${d.errors} error(s), ${d.warnings} warning(s) across ${d.files} file(s)`);
-      if (d.errors > 0) {
-        pass = false;
-        detail = `${d.errors} language-server error(s)`;
+    // ---- objective gate: only THIS attempt's work counts ----
+    let verdict: { pass: boolean; detail: string };
+    if (testCmd) {
+      const r = tools.run(dir, testCmd);
+      store.addAction(todoId, 'test', `test ${r.ok ? 'passed' : 'failed'}: ${testCmd}`);
+      verdict = r.ok
+        ? { pass: true, detail: `test passed — ${testCmd}` }
+        : { pass: false, detail: `test failed: ${(r.output || testCmd).slice(0, 200)}` };
+    } else if (written.length) {
+      verdict = { pass: true, detail: `${written.length} file${written.length === 1 ? '' : 's'} written` };
+    } else if (finished && explored) {
+      verdict = { pass: true, detail: 'read-only task — no files expected' };
+    } else {
+      verdict = { pass: false, detail: 'produced nothing and finished nothing' };
+    }
+
+    // The language server gets the last word on the files this run wrote.
+    if (verdict.pass && written.length) {
+      const d = await lsp.workspaceDiagnostics(dir, written);
+      if (d.ran) {
+        store.addAction(todoId, 'test', `lsp: ${d.errors} error(s), ${d.warnings} warning(s) across ${d.files} file(s)`);
+        if (d.errors > 0) verdict = { pass: false, detail: `${d.errors} language-server error(s) to fix` };
       }
     }
+
+    if (!verdict.pass) {
+      failure = verdict.detail;
+      if (attempt < MAX_ATTEMPTS) {
+        store.addAction(todoId, 'think', `attempt ${attempt} rejected (${verdict.detail}) — retrying`);
+        store.addEvent({ kind: 'retry', title: `retrying “${todo.title}” (attempt ${attempt + 1})`, detail: verdict.detail, project_id: project.id, todo_id: todoId });
+      }
+      continue;
+    }
+
+    // The tester pip confirms the work; if it flags it, the next attempt gets
+    // that note as its brief. Objective checks still have the final say.
+    if (team.tester) {
+      const testerSystem = store.renderJobPrompt(team.tester.job, { file: dir, hash: projHash });
+      const review = await reviewWork(dir, written, { name: team.tester.name, model: team.tester.model, system: testerSystem }, { task: todo.title, testCmd, passed: true });
+      store.addAction(todoId, 'test', `${team.tester.name} (tester) → ${review.pass ? 'pass' : 'fail'}${review.note ? `: ${review.note}` : ''}`);
+      store.addEvent({
+        kind: 'pip',
+        title: `${team.tester.name} tested “${todo.title}” → ${review.pass ? 'pass' : 'fail'}`,
+        detail: review.note || undefined,
+        project_id: project.id,
+        todo_id: todoId,
+      });
+      if (!review.pass) {
+        failure = review.note || `the ${team.tester.name} pip flagged it`;
+        if (attempt < MAX_ATTEMPTS) {
+          store.addAction(todoId, 'think', `${team.tester.name} flagged it — retrying (attempt ${attempt + 1})`);
+          store.addEvent({ kind: 'retry', title: `retrying “${todo.title}” after ${team.tester.name} flagged it`, detail: failure, project_id: project.id, todo_id: todoId });
+        }
+        continue;
+      }
+    }
+
+    pass = true;
+    detail = verdict.detail;
   }
 
-  // The tester pip gets the verdict: its model reviews the work on top of the gate.
-  if (team.tester) {
-    const testerSystem = store.renderJobPrompt(team.tester.job, { file: dir, hash: projHash });
-    const review = await reviewWork(dir, written, { name: team.tester.name, model: team.tester.model, system: testerSystem }, { task: todo.title, testCmd, passed: pass });
-    store.addAction(todoId, 'test', `${team.tester.name} (tester) → ${review.pass ? 'pass' : 'fail'}${review.note ? `: ${review.note}` : ''}`);
-    store.addEvent({
-      kind: 'pip',
-      title: `${team.tester.name} tested “${todo.title}” → ${review.pass ? 'pass' : 'fail'}`,
-      detail: review.note || undefined,
-      project_id: project.id,
-      todo_id: todoId,
-    });
-    if (!review.pass) {
-      pass = false;
-      detail = review.note || `the ${team.tester.name} pip flagged it`;
-    }
-  }
+  if (!pass) detail = failure || detail || 'no usable attempt';
 
   store.addAction(todoId, 'test', `tester → ${pass ? 'pass' : 'fail'} (${detail})`);
-  store.addMessage(todoId, 'agent', `${summary || 'Worked the task.'} The tester ${pass ? 'passed it' : 'flagged it'} (${detail}).`);
+  store.addMessage(
+    todoId,
+    'agent',
+    `${summary || 'Worked the task.'} ${
+      pass
+        ? `Passed it — ${detail}.`
+        : `Couldn't get it passing in ${attempts} attempt${attempts === 1 ? '' : 's'} — ${detail}.`
+    }`,
+  );
 
   if (pass) store.setTodoState(todoId, 'done', 'tester');
-  store.addEvent({ kind: pass ? 'done' : 'flag', title: `tester ${pass ? 'passed' : 'flagged'} “${todo.title}”`, project_id: project.id, todo_id: todoId });
+  store.addEvent({
+    kind: pass ? 'done' : 'flag',
+    title: `tester ${pass ? 'passed' : 'flagged'} “${todo.title}”`,
+    detail: pass ? undefined : detail,
+    project_id: project.id,
+    todo_id: todoId,
+  });
 
   const hash = workspace.gitCommit(dir, `${todo.id}: ${todo.title} (${pass ? 'tester pass' : 'flagged'})`);
   if (hash) {

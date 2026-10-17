@@ -24,8 +24,14 @@ type Call = {
   todo_id?: string;
 };
 
-function pickProject(store: Store, id?: string) {
-  return (id ? store.project(id) : undefined) ?? store.projects()[0];
+/** Tools that change the ledger or run work — as opposed to just showing it. */
+const WORK_TOOLS = new Set(['create_project', 'create_request', 'plan', 'run_task']);
+
+/** An explicit reference must resolve; only a *missing* one falls back to the
+ *  first project. Guessing on a bad reference is how work got misfiled. */
+function pickProject(store: Store, ref?: string) {
+  if (ref && ref.trim()) return store.resolveProject(ref);
+  return store.projects()[0];
 }
 
 export async function callAction(
@@ -58,13 +64,23 @@ export async function callAction(
       const title = (call.title ?? '').trim();
       if (!title) return { label: 'skipped an empty request', result: 'no-op' };
       const p = pickProject(store, call.project_id);
-      if (!p) return { label: 'no project to file into', result: 'no-op' };
+      if (!p) {
+        return {
+          label: call.project_id ? `no project matches “${call.project_id}” — nothing filed` : 'no project to file into',
+          result: `no-op. valid project ids: ${store.projects().map((x) => x.id).join(', ') || '(none)'}`,
+        };
+      }
       const t = store.createRequest(p.id, title);
       return { label: `created a request “${title}” in “${p.title}”`, result: `request ${t.id}` };
     }
     case 'plan': {
       const p = pickProject(store, call.project_id);
-      if (!p) return { label: 'no project to plan into', result: 'no-op' };
+      if (!p) {
+        return {
+          label: call.project_id ? `no project matches “${call.project_id}” — nothing planned` : 'no project to plan into',
+          result: `no-op. valid project ids: ${store.projects().map((x) => x.id).join(', ') || '(none)'}`,
+        };
+      }
       const titles = (Array.isArray(call.titles) ? call.titles : [])
         .map((t) => String(t).trim())
         .filter(Boolean)
@@ -75,7 +91,12 @@ export async function callAction(
     }
     case 'run_task': {
       const p = pickProject(store, call.project_id);
-      if (!p) return { label: 'nothing to run', result: 'no-op' };
+      if (!p) {
+        return {
+          label: call.project_id ? `no project matches “${call.project_id}” — nothing run` : 'nothing to run',
+          result: `no-op. valid project ids: ${store.projects().map((x) => x.id).join(', ') || '(none)'}`,
+        };
+      }
       let todo = call.todo_id ? p.todos.find((t) => t.id === call.todo_id) : undefined;
       const want = (call.title ?? '').trim().toLowerCase();
       if (!todo && want) todo = p.todos.find((t) => t.title.toLowerCase() === want);
@@ -127,6 +148,7 @@ You can also ACT, not only talk. Decide the action from the user's intent, then 
 - They ask about their projects in general → {"tool":"show_projects"}
 
 Rules:
+- Do NOT call any tool unless the user explicitly asks you to create, file, plan, run, or show something. A greeting, a question, an opinion, or any ordinary conversation gets one short sentence of plain prose and NO JSON.
 - When they ask about a project, call show_project/show_projects so the surface can render the card, then add one short sentence.
 - If they ask to run, start, finish or do existing work, you MUST call run_task. Never answer that with a plan or new requests.
 - Use ONLY these tool names: create_project, create_request, plan, run_task. NEVER invent a tool.
@@ -187,6 +209,7 @@ export async function* toolStream(
   const forceRun = runIntent(input.prompt ?? input.messages?.at(-1)?.content ?? '');
   let ranTask = false;
   let deputed = false;
+  const seen = new Set<string>();
 
   // "@Name" in the message hands the turn to that pip — its model and objective.
   const mentionedPip = (() => {
@@ -232,9 +255,14 @@ export async function* toolStream(
       const before = prose(reply);
       if (before) for (const piece of chunk(before)) yield { token: piece };
     }
+    // The model sometimes re-issues the same call inside the "keep going" loop —
+    // stop rather than repeat work.
+    const sig = `${call.tool}:${JSON.stringify(call)}`;
+    if (seen.has(sig)) break;
+    seen.add(sig);
     // Depute the pips the first time this turn is actually about to do work —
-    // never for plain chat.
-    if (!deputed) {
+    // never for plain chat or a read-only "show".
+    if (!deputed && WORK_TOOLS.has(call.tool ?? '')) {
       deputed = true;
       const team = depute(store.pips(), store.presets());
       if (team.deputies.length) {
@@ -271,6 +299,8 @@ export async function* toolStream(
     const out = await running;
     if (call.tool === 'run_task') ranTask = true;
     yield { action: { name: call.tool, label: out.label } };
+    // Showing a project/card is terminal — there is no next step to take.
+    if (call.tool === 'show_project' || call.tool === 'show_projects') return;
     if (out.stop) {
       for (const piece of chunk('Want me to start it? Turn on automode (or say go) and I will.')) yield { token: piece };
       return;

@@ -30,6 +30,14 @@ export interface Action {
   kind: string;
   label: string;
   ts?: number;
+  /** The tool, e.g. "Read" / "Run" / "Write". */
+  tool?: string;
+  /** Compact args, e.g. "server/actions.ts". */
+  args?: string;
+  /** Short result, e.g. "12 lines" / "ok". */
+  result?: string;
+  /** A think step's elapsed time, in ms. */
+  ms?: number;
 }
 
 export interface Thread {
@@ -94,6 +102,8 @@ export interface Config {
   workspace: string;
   mcp: string;
   contextLength: number;
+  /** False until the person has picked a model endpoint. */
+  configured?: boolean;
 }
 
 export interface ModelsResp {
@@ -101,6 +111,7 @@ export interface ModelsResp {
   recommended: string[];
   provider: ProviderConfig;
   contextLength: number;
+  configured?: boolean;
 }
 
 export interface DeviceInfo {
@@ -199,6 +210,30 @@ export interface AuthPoll {
   interval?: number;
   account?: Account;
   error?: string;
+}
+
+export interface BillingPlan {
+  id: string;
+  name: string;
+  price: string;
+  period: string;
+  pips: number;
+  plugins: boolean;
+  featured?: boolean;
+  checkout: string;
+}
+
+export interface LicenseSummary {
+  present: boolean;
+  plan?: string;
+  sub?: string;
+  exp?: number;
+  verified: boolean;
+}
+
+export interface BillingResp {
+  plans: BillingPlan[];
+  license: LicenseSummary;
 }
 
 export interface ProjectCard {

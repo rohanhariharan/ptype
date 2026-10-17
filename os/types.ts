@@ -27,6 +27,29 @@ export interface Project {
   git?: string;
 }
 
+/** A pip — one of up to five little workers, each with its own colour, model
+ *  and job. The console lets you name them, tint them, and point each at a
+ *  different model. */
+export interface Pip {
+  id: string;
+  name: string;
+  color: PaletteId;
+  model: string;
+  job: string;
+  project_id?: string | null;
+  created_at: number;
+  ord: number;
+}
+
+/** A job preset: a labelled prompt body, appended into the prompt root. */
+export interface JobPreset {
+  id: string;
+  key: string;
+  label: string;
+  prompt: string;
+  ord: number;
+}
+
 export type SeedKind = 'voice' | 'text' | 'link' | 'image';
 
 export interface Seed {
@@ -54,6 +77,14 @@ export interface AgentAction {
   kind: ActionKind;
   label: string;
   ts: number;
+  /** The tool, e.g. "Read" / "Run" / "Diagnostics" / "Write". */
+  tool?: string;
+  /** Compact args for the tool line, e.g. "server/actions.ts" or "node x.js". */
+  args?: string;
+  /** Short result summary, e.g. "18 lines" / "ok" / "2 errors". */
+  result?: string;
+  /** A think step's elapsed time, in ms. */
+  ms?: number;
 }
 
 export interface ThreadMessage {

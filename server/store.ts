@@ -190,6 +190,13 @@ export class Store {
     const names = new Set(cols.map((c) => c.name));
     if (!names.has('description')) this.db.exec("ALTER TABLE projects ADD COLUMN description TEXT NOT NULL DEFAULT ''");
     if (!names.has('code')) this.db.exec("ALTER TABLE projects ADD COLUMN code TEXT NOT NULL DEFAULT ''");
+    // actions gained the trajectory fields (tool / args / result / ms)
+    const acols = this.db.prepare('PRAGMA table_info(actions)').all() as unknown as Array<{ name: string }>;
+    const anames = new Set(acols.map((c) => c.name));
+    if (!anames.has('tool')) this.db.exec('ALTER TABLE actions ADD COLUMN tool TEXT');
+    if (!anames.has('args')) this.db.exec('ALTER TABLE actions ADD COLUMN args TEXT');
+    if (!anames.has('result')) this.db.exec('ALTER TABLE actions ADD COLUMN result TEXT');
+    if (!anames.has('ms')) this.db.exec('ALTER TABLE actions ADD COLUMN ms INTEGER');
   }
 
   private seedIfEmpty() {
@@ -521,8 +528,8 @@ export class Store {
       .prepare(
         'SELECT a.* FROM actions a JOIN todos t ON a.todo_id = t.id WHERE t.project_id = ? ORDER BY a.ts DESC, a.rowid DESC',
       )
-      .all(projectId) as unknown as Array<{ id: string; kind: string; label: string; ts: number }>;
-    return rows.map((r) => ({ id: r.id, kind: r.kind as ActionKind, label: r.label, ts: r.ts }));
+      .all(projectId) as unknown as ActionRow[];
+    return rows.map(actionFromRow);
   }
 
   thread(todoId: string): Thread | undefined {
@@ -533,7 +540,7 @@ export class Store {
       .all(t.id) as unknown as Array<{ id: string; role: string; text: string; ts: number }>;
     const actions = this.db
       .prepare('SELECT * FROM actions WHERE thread_id = ? ORDER BY ts DESC, rowid DESC')
-      .all(t.id) as unknown as Array<{ id: string; kind: string; label: string; ts: number }>;
+      .all(t.id) as unknown as ActionRow[];
     return {
       id: t.id,
       todo_id: t.todo_id,
@@ -541,7 +548,7 @@ export class Store {
       context_limit: t.context_limit,
       context_used: t.context_used,
       messages: messages.map((m) => ({ id: m.id, role: m.role as ThreadMessage['role'], text: m.text, ts: m.ts })),
-      actions: actions.map((a) => ({ id: a.id, kind: a.kind as ActionKind, label: a.label, ts: a.ts })),
+      actions: actions.map(actionFromRow),
     };
   }
 
@@ -609,12 +616,17 @@ export class Store {
 
   // ---- write helpers used by the agent runtime ----
 
-  addAction(todoId: string, kind: ActionKind, label: string): AgentAction {
+  addAction(
+    todoId: string,
+    kind: ActionKind,
+    label: string,
+    extra: { tool?: string; args?: string; result?: string; ms?: number } = {},
+  ): AgentAction {
     const row = this.db.prepare('SELECT COUNT(*) AS n FROM actions').get() as { n: number };
-    const action: AgentAction = { id: `act-${row.n + 1}-${Date.now().toString(36)}`, kind, label, ts: Date.now() };
+    const action: AgentAction = { id: `act-${row.n + 1}-${Date.now().toString(36)}`, kind, label, ts: Date.now(), ...extra };
     this.db
-      .prepare('INSERT INTO actions (id, thread_id, todo_id, kind, label, ts) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(action.id, `thread-${todoId}`, todoId, kind, label, action.ts);
+      .prepare('INSERT INTO actions (id, thread_id, todo_id, kind, label, ts, tool, args, result, ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(action.id, `thread-${todoId}`, todoId, kind, label, action.ts, extra.tool ?? null, extra.args ?? null, extra.result ?? null, extra.ms ?? null);
     return action;
   }
 
@@ -653,10 +665,35 @@ export class Store {
     this.db.prepare('UPDATE projects SET git = ? WHERE id = ?').run(hash, projectId);
   }
 
+  /**
+   * Find a project by id, then by short code, then by title (exact or
+   * slugified). Returns undefined rather than guessing — a bad reference must
+   * never silently file work into some other project.
+   */
+  resolveProject(ref?: string): Project | undefined {
+    const want = (ref ?? '').trim();
+    if (!want) return undefined;
+    const all = this.projects();
+    const lower = want.toLowerCase();
+    return (
+      all.find((p) => p.id === want) ??
+      all.find((p) => p.code && p.code.toLowerCase() === lower) ??
+      all.find((p) => slug(p.title) === lower) ??
+      all.find((p) => p.title.toLowerCase() === lower)
+    );
+  }
+
   /** Create a new request (task) in a project, with its own thread. */
   createRequest(projectId: string, title: string, estimate?: number): Project['todos'][number] {
-    const project = this.project(projectId) ?? this.projects()[0];
-    if (!project) throw new Error('no project to add a request to');
+    const project = this.resolveProject(projectId);
+    if (!project) {
+      const all = this.projects();
+      throw new Error(
+        all.length === 0
+          ? 'no project to add a request to'
+          : `no project matches “${projectId}” — use one of: ${all.map((p) => `${p.id} (${p.title})`).join(', ')}`,
+      );
+    }
     const count = (this.db.prepare('SELECT COUNT(*) AS n FROM todos').get() as { n: number }).n;
     const ord = (this.db.prepare('SELECT COUNT(*) AS n FROM todos WHERE project_id = ?').get(project.id) as { n: number }).n;
     const id = `r${count + 1}`;
@@ -682,6 +719,30 @@ function seedAgentLine(title: string, state: string): string {
   if (state === 'done') return `Done and tested — “${title}” passed.`;
   if (state === 'overdue') return `“${title}” slipped; want me to cut scope or push the deadline?`;
   return `Working through “${title}” now.`;
+}
+
+interface ActionRow {
+  id: string;
+  kind: string;
+  label: string;
+  ts: number;
+  tool?: string | null;
+  args?: string | null;
+  result?: string | null;
+  ms?: number | null;
+}
+
+function actionFromRow(a: ActionRow): AgentAction {
+  return {
+    id: a.id,
+    kind: a.kind as ActionKind,
+    label: a.label,
+    ts: a.ts,
+    tool: a.tool ?? undefined,
+    args: a.args ?? undefined,
+    result: a.result ?? undefined,
+    ms: a.ms ?? undefined,
+  };
 }
 
 function pluginFromRow(r: PluginRow): Plugin {

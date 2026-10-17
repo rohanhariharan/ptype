@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../lib/api";
 import type { EngineState } from "../lib/useEngine";
 import { stateContext, talkSystem } from "../lib/instrument";
-import { projectFor, relTime } from "../lib/useEngine";
+import { projectFor, projectRecord, relTime } from "../lib/useEngine";
 import Mark from "../components/Mark";
 import Pip from "../components/Pip";
 import HoldButton from "../components/HoldButton";
@@ -184,7 +184,18 @@ export default function Talk({ engine, active }: { engine: EngineState; active: 
         onStatus: (s) => setStatus(s),
         onThink: (t) => setThoughts((cur) => cur + t),
         onCard: (c) => setTurns((cur) => [...cur, { role: "card", text: c.title, card: c }]),
-        onDiff: (d) => setTurns((cur) => [...cur, { role: "diff", text: d.path, path: d.path, before: d.before, after: d.after }]),
+        onDiff: (d) =>
+          setTurns((cur) => {
+            // The agent often rewrites the same file across steps — keep one diff
+            // per path (updated in place) instead of stacking ever-smaller ones.
+            const i = cur.findIndex((t) => t.role === "diff" && t.path === d.path);
+            if (i >= 0) {
+              const copy = [...cur];
+              copy[i] = { ...copy[i], before: d.before, after: d.after };
+              return copy;
+            }
+            return [...cur, { role: "diff", text: d.path, path: d.path, before: d.before, after: d.after }];
+          }),
         onToken: (tok) => {
           if (pipId.current == null) pipId.current = ++seq.current;
           const id = pipId.current;
@@ -249,7 +260,11 @@ export default function Talk({ engine, active }: { engine: EngineState; active: 
 
       <div className="chat-scroll" ref={scroller}>
         {thread ? (
-          <ThreadView thread={thread} projectId={projectFor(engine.snapshot, thread.todo_id)} />
+          <ThreadView
+            thread={thread}
+            projectId={projectFor(engine.snapshot, thread.todo_id)}
+            projectTitle={projectRecord(engine.snapshot, thread.todo_id)?.title}
+          />
         ) : turns.length === 0 ? (
           <div className="chat-empty">
             <Pip />
@@ -397,7 +412,7 @@ export default function Talk({ engine, active }: { engine: EngineState; active: 
 }
 
 /** A run, opened from the chat strip: what it built, then the conversation. */
-function ThreadView({ thread, projectId }: { thread: ThreadModel; projectId: string }) {
+function ThreadView({ thread, projectId, projectTitle }: { thread: ThreadModel; projectId: string; projectTitle?: string }) {
   const last = thread.messages.at(-1)?.ts ?? 0;
   return (
     <div className="thread stack">
@@ -406,7 +421,7 @@ function ThreadView({ thread, projectId }: { thread: ThreadModel; projectId: str
         <span className="faint" style={{ fontSize: 12 }}>{relTime(last)}</span>
       </div>
       <h1 className="page-title">{thread.title}</h1>
-      <RunDetail projectId={projectId} todoId={thread.todo_id} />
+      <RunDetail projectId={projectId} projectTitle={projectTitle} todoId={thread.todo_id} />
       <div className="hr" />
       {thread.messages.map((m, i) => (
         <div className={`turn ${m.role === "agent" ? "pip" : "you"}`} key={i}>
