@@ -11,6 +11,10 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Version tag to publish (e.g. v0.2.4). Manual runs publish as this."
+        required: true
 
 permissions:
   contents: read
@@ -94,7 +98,7 @@ jobs:
       - name: Publish to the website
         env:
           TOKEN: ${{ secrets.RELEASE_TOKEN }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
         run: |
           git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/rohanhariharan/ptypeai.git" site
           mkdir -p "site/downloads/${TAG}"
