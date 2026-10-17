@@ -36,7 +36,9 @@ const tmp = join(root, '.engine-build');
 const outDir = join(root, 'desktop/src-tauri/binaries');
 const out = join(outDir, name);
 
-const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { stdio: 'inherit', ...opts });
+const hostWin = process.platform === 'win32';
+const bin = (name) => join(root, 'node_modules', '.bin', hostWin ? `${name}.cmd` : name);
+const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { stdio: 'inherit', shell: hostWin, ...opts });
 
 console.log(`· engine → ${name}`);
 rmSync(tmp, { recursive: true, force: true });
@@ -45,7 +47,7 @@ mkdirSync(outDir, { recursive: true });
 
 // 1. bundle the server to one CommonJS file (SEA runs a CJS main script)
 const bundle = join(tmp, 'engine.cjs');
-run(join(root, 'node_modules/.bin/esbuild'), [
+run(bin('esbuild'), [
   'server/index.ts',
   '--bundle',
   '--platform=node',
@@ -64,7 +66,7 @@ run(process.execPath, ['--experimental-sea-config', cfg]);
 // 3. copy the runtime and inject the blob
 copyFileSync(process.execPath, out);
 chmodSync(out, 0o755);
-const postject = join(root, 'node_modules/.bin/postject');
+const postject = bin('postject');
 const inject = [out, 'NODE_SEA_BLOB', join(tmp, 'engine.blob'), '--sentinel-fuse', 'NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2'];
 if (isMac) {
   // a signed binary can't be modified: strip the signature first, re-sign after
