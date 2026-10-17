@@ -1,11 +1,12 @@
 name: release
 
-# Build native installers for macOS (arm64 + Intel) and Windows on every v* tag,
-# and publish them to the public, source-free rohanhariharan/ptype-releases repo.
-# Also runnable by hand (workflow_dispatch).
+# Build native installers for macOS (Apple silicon + Intel) and Windows on every
+# v* tag, then publish them to the ptype website (rohanhariharan/ptypeai → served
+# from ptype.app). The website is the ONLY download source — no GitHub releases
+# are created. Also runnable by hand (workflow_dispatch).
 #
-# Requires a repo secret RELEASE_TOKEN: a token with write access to
-# rohanhariharan/ptype-releases (fine-grained PAT, Contents: read+write).
+# Requires a repo secret RELEASE_TOKEN: a fine-grained PAT with Contents:
+# read+write on rohanhariharan/ptypeai.
 on:
   push:
     tags: ["v*"]
@@ -20,6 +21,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # the runner must match the target
           - platform: macos-latest
             target: aarch64-apple-darwin
           - platform: macos-latest
@@ -54,16 +56,53 @@ jobs:
         working-directory: desktop
         run: npm install
 
-      - uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+      - name: Build the app
+        working-directory: desktop
+        run: npx tauri build --target ${{ matrix.target }}
+
+      - uses: actions/upload-artifact@v4
         with:
-          projectPath: desktop
-          owner: rohanhariharan
-          repo: ptype-releases
-          args: --target ${{ matrix.target }}
-          tagName: ${{ github.ref_name }}
-          releaseName: "ptype ${{ github.ref_name }}"
-          releaseBody: "See the assets below to download and install."
-          releaseDraft: false
-          prerelease: false
+          name: bundles-${{ matrix.target }}
+          path: |
+            desktop/src-tauri/target/**/release/bundle/**/*.dmg
+            desktop/src-tauri/target/**/release/bundle/**/*.exe
+            desktop/src-tauri/target/**/release/bundle/**/*.msi
+          if-no-files-found: error
+
+  # ---- publish the installers to the website (no GitHub release) ----
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Collect installers
+        run: |
+          mkdir -p stage
+          find dist -type f \( -name '*.dmg' -o -name '*.exe' -o -name '*.msi' \) -exec cp {} stage/ \;
+          ls -la stage
+
+      - name: Publish to the website
+        env:
+          TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/rohanhariharan/ptypeai.git" site
+          mkdir -p "site/downloads/${TAG}"
+          cp stage/* "site/downloads/${TAG}/"
+          node scripts/site-manifest.mjs site/downloads "${TAG}"
+          cd site
+          git config user.name "ptype-bot"
+          git config user.email "bot@ptype.app"
+          git add -A
+          git commit -m "release: ${TAG} — installers + manifest"
+          git push
