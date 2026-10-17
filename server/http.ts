@@ -11,6 +11,7 @@ import { transcribe } from './stt';
 import { CATALOG, catalogEntry } from './plugins';
 import * as auth from './auth';
 import * as billing from './billing';
+import * as jobs from './jobs';
 
 const CORS = {
   'access-control-allow-origin': '*',
@@ -222,6 +223,35 @@ export function createHandler(store: Store) {
           if (typeof body?.pro === 'string') billing.setCheckout(store, 'pro', body.pro);
           store.addEvent({ kind: 'billing', title: 'checkout links updated' });
           return send(200, { plans: billing.plans(store) });
+        }
+        return send(405, { error: 'method not allowed' });
+      }
+
+      if (seg[0] === 'api' && seg[1] === 'jobs') {
+        if (req.method === 'GET' && seg.length === 2) {
+          return send(200, { jobs: store.jobs() });
+        }
+        if (req.method === 'POST' && seg.length === 2) {
+          const body = (await readJson(req)) as { prompt?: string };
+          const prompt = (body?.prompt ?? '').trim();
+          if (!prompt) return send(400, { error: 'prompt required' });
+          const id = jobs.startJob(store, prompt);
+          store.addEvent({ kind: 'job', title: 'started a background chat', detail: prompt.slice(0, 100) });
+          return send(201, { job: store.job(id) });
+        }
+        const jobId = seg[2] ? decodeURIComponent(seg[2]) : '';
+        if (jobId && seg[3] === 'stop' && req.method === 'POST') {
+          jobs.stopJob(store, jobId);
+          return send(200, { job: store.job(jobId) });
+        }
+        if (jobId && req.method === 'DELETE') {
+          store.deleteJob(jobId);
+          return send(200, { ok: true });
+        }
+        if (jobId && req.method === 'GET') {
+          const job = store.job(jobId);
+          if (!job) return send(404, { error: 'job not found' });
+          return send(200, { job });
         }
         return send(405, { error: 'method not allowed' });
       }

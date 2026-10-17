@@ -105,6 +105,30 @@ export interface Thread {
   context_limit: number;
 }
 
+export type JobStatus = 'queued' | 'running' | 'done' | 'error' | 'stopped';
+
+export interface JobMessage {
+  id: string;
+  role: 'user' | 'pip' | 'tool' | 'card' | 'diff';
+  text: string;
+  tool?: string;
+  path?: string;
+  before?: string;
+  after?: string;
+  ts: number;
+}
+
+/** A background chat: a prompt that runs detached on the engine, so the UI
+ *  never blocks and several can run at once. */
+export interface Job {
+  id: string;
+  prompt: string;
+  status: JobStatus;
+  created_at: number;
+  updated_at: number;
+  messages: JobMessage[];
+}
+
 export type MarkState = 'idle' | 'listening' | 'brainstorming' | 'working';
 
 export type PaletteId =

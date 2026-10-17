@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import type { Account, Section } from "../lib/types";
+import MarkSimple from "./MarkSimple";
 
 interface NavItem {
   id: Section;
@@ -19,6 +20,7 @@ const Icons = {
   providers: <svg viewBox="0 0 24 24" width="18" height="18" {...s}><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" /></svg>,
   filesystems: <svg viewBox="0 0 24 24" width="18" height="18" {...s}><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" /></svg>,
   agents: <svg viewBox="0 0 24 24" width="18" height="18" {...s}><rect x="4" y="8" width="16" height="11" rx="3" /><path d="M12 8V4M9 13h.01M15 13h.01M2 13v3M22 13v3" /></svg>,
+  background: <svg viewBox="0 0 24 24" width="18" height="18" {...s}><circle cx="12" cy="12" r="9" /><path d="M10 8.5v7l5-3.5Z" /></svg>,
   vectors: <svg viewBox="0 0 24 24" width="18" height="18" {...s}><path d="M5 19 19 5" /><path d="M13 5h6v6" /></svg>,
   rag: <svg viewBox="0 0 24 24" width="18" height="18" {...s}><ellipse cx="12" cy="5.5" rx="7" ry="3" /><path d="M5 5.5v13c0 1.66 3.13 3 7 3s7-1.34 7-3v-13" /><path d="M5 12c0 1.66 3.13 3 7 3s7-1.34 7-3" /></svg>,
   marketplace: <svg viewBox="0 0 24 24" width="18" height="18" {...s}><path d="M4 9l1.4-4.2A1 1 0 0 1 6.35 4h11.3a1 1 0 0 1 .95.8L20 9" /><path d="M4 9h16" /><path d="M6 9v10h12V9" /><path d="M10 19v-4h4v4" /></svg>,
@@ -37,6 +39,7 @@ const ITEMS: NavItem[] = [
   { id: "providers", label: "Providers", icon: Icons.providers },
   { id: "filesystems", label: "Filesystems", icon: Icons.filesystems },
   { id: "agents", label: "Agents", icon: Icons.agents },
+  { id: "background", label: "Background", icon: Icons.background },
 ];
 
 function Accordion({
@@ -99,6 +102,10 @@ export default function Sidebar({
   return (
     <aside className="side">
       <div className="side-head">
+        <span className="side-brand">
+          <MarkSimple className="side-logo" />
+          <span className="side-name">ptype</span>
+        </span>
         <button
           className="side-collapse"
           onClick={onToggleSidebar}

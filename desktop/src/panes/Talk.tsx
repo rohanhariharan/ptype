@@ -35,6 +35,7 @@ const TOOL_STATUS: Record<string, string> = {
 
 const COMMANDS: Array<{ cmd: string; hint: string }> = [
   { cmd: "/run", hint: "run the next task" },
+  { cmd: "/bg", hint: "run this in the background" },
   { cmd: "/plan", hint: "plan a goal into steps" },
   { cmd: "/new", hint: "create a project" },
   { cmd: "/show", hint: "show your projects" },
@@ -154,6 +155,30 @@ export default function Talk({ engine, active }: { engine: EngineState; active: 
   async function send(prompt?: string) {
     const raw = (prompt ?? input).trim();
     if (!raw || busy) return;
+    // /bg — hand the whole thing to the engine as a background chat.
+    const bg = /^\/bg\b\s*([\s\S]*)$/.exec(raw);
+    if (bg) {
+      const p = bg[1].trim();
+      setInput("");
+      setPalette(null);
+      setErr(null);
+      if (!p) {
+        setErr("usage: /bg <what to do>");
+        return;
+      }
+      try {
+        await api.startJob(p);
+        setTurns((cur) => [
+          ...cur,
+          { role: "you", text: `/bg ${p}` },
+          { role: "cue", text: "started a background chat — watch it in Background" },
+        ]);
+        engine.refresh();
+      } catch (e) {
+        setErr(e instanceof Error ? e.message : String(e));
+      }
+      return;
+    }
     const { clear, prompt: q } = expandCommand(raw);
     setInput("");
     setPalette(null);

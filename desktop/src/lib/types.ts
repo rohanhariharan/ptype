@@ -47,6 +47,29 @@ export interface Thread {
   actions: Action[];
 }
 
+export type JobStatus = "queued" | "running" | "done" | "error" | "stopped";
+
+export interface JobMessage {
+  id: string;
+  role: "user" | "pip" | "tool" | "card" | "diff";
+  text: string;
+  tool?: string;
+  path?: string;
+  before?: string;
+  after?: string;
+  ts: number;
+}
+
+/** A background chat: a prompt that runs detached on the engine. */
+export interface Job {
+  id: string;
+  prompt: string;
+  status: JobStatus;
+  created_at: number;
+  updated_at: number;
+  messages: JobMessage[];
+}
+
 export interface DiffRecord {
   id: string;
   path: string;
@@ -86,6 +109,7 @@ export interface Snapshot {
   threads: Thread[];
   actions: Record<string, Action[]>;
   events: TimelineEvent[];
+  jobs: Job[];
 }
 
 export interface ProviderConfig {
@@ -255,4 +279,5 @@ export type Section =
   | "mcps"
   | "providers"
   | "filesystems"
-  | "agents";
+  | "agents"
+  | "background";

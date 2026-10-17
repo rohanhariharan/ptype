@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { SAMPLE_PROJECTS } from './data';
 import { DEFAULT_PRESETS, DEFAULT_PROMPT_ROOT, renderPrompt, slug } from './prompts';
 import type { CatalogPlugin, Plugin } from './plugins';
-import type { ActionKind, AgentAction, JobPreset, Pip, Project, Seed, SeedKind, Thread, ThreadMessage } from '../os';
+import type { ActionKind, AgentAction, Job, JobMessage, JobPreset, JobStatus, Pip, Project, Seed, SeedKind, Thread, ThreadMessage } from '../os';
 
 export interface SeedInput {
   kind?: SeedKind;
@@ -67,6 +67,14 @@ CREATE TABLE IF NOT EXISTS plugins (
   installed_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS jobs (
+  id TEXT PRIMARY KEY, prompt TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'queued',
+  created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS job_messages (
+  id TEXT PRIMARY KEY, job_id TEXT NOT NULL, role TEXT NOT NULL, text TEXT NOT NULL,
+  tool TEXT, path TEXT, before TEXT, after TEXT, ts INTEGER NOT NULL
+);
 `;
 
 export const MAX_PIPS = 5;
@@ -562,7 +570,7 @@ export class Store {
     const threads = this.listThreads();
     const actions: Record<string, AgentAction[]> = {};
     for (const p of projects) actions[p.id] = this.actions(p.id);
-    return { projects, threads, actions, events: this.listEvents() };
+    return { projects, threads, actions, events: this.listEvents(), jobs: this.jobs() };
   }
 
   // ---- timeline (append-only log of every change) ----
@@ -651,6 +659,72 @@ export class Store {
     const message: ThreadMessage = { id: `${todoId}-m-${row.n + 1}`, role, text, ts: Date.now() };
     this.db.prepare('INSERT INTO messages (id, thread_id, role, text, ts) VALUES (?, ?, ?, ?, ?)').run(message.id, `thread-${todoId}`, role, text, message.ts);
     return message;
+  }
+
+  // ---- background jobs (detached chats) ----
+
+  createJob(prompt: string): Job {
+    const now = Date.now();
+    const id = `job-${now.toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    this.db.prepare('INSERT INTO jobs (id, prompt, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?)').run(id, prompt, 'queued', now, now);
+    return { id, prompt, status: 'queued', created_at: now, updated_at: now, messages: [] };
+  }
+
+  setJobStatus(id: string, status: JobStatus): void {
+    this.db.prepare('UPDATE jobs SET status = ?, updated_at = ? WHERE id = ?').run(status, Date.now(), id);
+  }
+
+  addJobMessage(
+    jobId: string,
+    role: JobMessage['role'],
+    text: string,
+    extra: { tool?: string; path?: string; before?: string; after?: string } = {},
+  ): JobMessage {
+    const n = (this.db.prepare('SELECT COUNT(*) AS n FROM job_messages WHERE job_id = ?').get(jobId) as { n: number }).n;
+    const ts = Date.now();
+    const msg: JobMessage = { id: `${jobId}-m-${n + 1}`, role, text, ts, ...extra };
+    this.db
+      .prepare('INSERT INTO job_messages (id, job_id, role, text, tool, path, before, after, ts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(msg.id, jobId, role, text, extra.tool ?? null, extra.path ?? null, extra.before ?? null, extra.after ?? null, ts);
+    this.db.prepare('UPDATE jobs SET updated_at = ? WHERE id = ?').run(ts, jobId);
+    return msg;
+  }
+
+  job(id: string): Job | undefined {
+    const r = this.db
+      .prepare('SELECT * FROM jobs WHERE id = ?')
+      .get(id) as unknown as { id: string; prompt: string; status: string; created_at: number; updated_at: number } | undefined;
+    if (!r) return undefined;
+    const msgs = this.db.prepare('SELECT * FROM job_messages WHERE job_id = ? ORDER BY ts, rowid').all(id) as unknown as Array<{
+      id: string; role: string; text: string; tool?: string | null; path?: string | null; before?: string | null; after?: string | null; ts: number;
+    }>;
+    return {
+      id: r.id,
+      prompt: r.prompt,
+      status: r.status as JobStatus,
+      created_at: r.created_at,
+      updated_at: r.updated_at,
+      messages: msgs.map((m) => ({
+        id: m.id,
+        role: m.role as JobMessage['role'],
+        text: m.text,
+        tool: m.tool ?? undefined,
+        path: m.path ?? undefined,
+        before: m.before ?? undefined,
+        after: m.after ?? undefined,
+        ts: m.ts,
+      })),
+    };
+  }
+
+  jobs(): Job[] {
+    const rows = this.db.prepare('SELECT id FROM jobs ORDER BY created_at DESC').all() as unknown as Array<{ id: string }>;
+    return rows.map((r) => this.job(r.id)!).filter(Boolean);
+  }
+
+  deleteJob(id: string): void {
+    this.db.prepare('DELETE FROM job_messages WHERE job_id = ?').run(id);
+    this.db.prepare('DELETE FROM jobs WHERE id = ?').run(id);
   }
 
   setTodoState(todoId: string, state: Project['todos'][number]['state'], testedBy?: string) {

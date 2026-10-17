@@ -7,6 +7,7 @@ import type {
   Config,
   DeviceInfo,
   DeviceStart,
+  Job,
   JobPreset,
   LicenseSummary,
   ModelsResp,
@@ -198,6 +199,14 @@ export const api = {
 
   setCheckoutLinks: (links: { spark?: string; pro?: string }) =>
     j<{ plans: BillingPlan[] }>("/api/billing/links", { method: "PUT", body: JSON.stringify(links) }),
+
+  jobs: () => j<{ jobs: Job[] }>("/api/jobs"),
+
+  startJob: (prompt: string) => j<{ job: Job }>("/api/jobs", { method: "POST", body: JSON.stringify({ prompt }) }),
+
+  stopJob: (id: string) => j<{ job: Job }>(`/api/jobs/${encodeURIComponent(id)}/stop`, { method: "POST" }),
+
+  deleteJob: (id: string) => j<{ ok: boolean }>(`/api/jobs/${encodeURIComponent(id)}`, { method: "DELETE" }),
 
   plugins: () => j<PluginsResp>("/api/plugins"),
 

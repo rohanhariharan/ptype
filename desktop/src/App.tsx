@@ -16,8 +16,9 @@ import MCPs from "./panes/MCPs";
 import Providers from "./panes/Providers";
 import Filesystems from "./panes/Filesystems";
 import Agents from "./panes/Agents";
+import Background from "./panes/Background";
 
-const ORDER: Section[] = ["overview", "timeline", "talk", "requests", "pips", "plugins", "mcps", "providers", "filesystems", "agents"];
+const ORDER: Section[] = ["overview", "timeline", "talk", "requests", "pips", "plugins", "mcps", "providers", "filesystems", "agents", "background"];
 
 const THEME_KEY = "ptype.theme";
 const SIDEBAR_KEY = "ptype.sidebar";
@@ -115,6 +116,7 @@ export default function App() {
         {active === "providers" && <Providers engine={engine} />}
         {active === "filesystems" && <Filesystems engine={engine} />}
         {active === "agents" && <Agents engine={engine} />}
+        {active === "background" && <Background engine={engine} />}
 
         {/* Talk stays mounted so switching sections never wipes the conversation. */}
         <div style={{ display: active === "talk" ? "block" : "none" }}>
