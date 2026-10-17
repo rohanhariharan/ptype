@@ -10,21 +10,51 @@ export interface ProviderConfig {
 const DEFAULT: ProviderConfig = {
   kind: (process.env.PTYPE_PROVIDER as ProviderKind) ?? 'ollama',
   url: process.env.OLLAMA_URL ?? process.env.OPENAI_BASE_URL ?? 'http://localhost:11434',
-  model: process.env.LLM_MODEL ?? 'llama3.1:latest',
+  model: process.env.LLM_MODEL ?? 'llama3.2',
   apiKey: process.env.OPENAI_API_KEY ?? process.env.ANTHROPIC_API_KEY,
 };
 
 /** The active provider, switchable at runtime from the console. */
 let provider: ProviderConfig = { ...DEFAULT };
 
+/** True once a model endpoint has been chosen deliberately (UI or env) rather
+ *  than falling back to the local Ollama default. */
+let configured = Boolean(
+  process.env.PTYPE_PROVIDER || process.env.LLM_MODEL || process.env.OPENAI_API_KEY || process.env.ANTHROPIC_API_KEY,
+);
+
+let save: ((p: ProviderConfig) => void) | null = null;
+
+/** Wire the ledger so the chosen provider survives restarts. */
+export function persistProvider(fn: (p: ProviderConfig) => void): void {
+  save = fn;
+}
+
+/** Restore a provider saved in the ledger (called once, at boot). */
+export function loadProvider(saved: Partial<ProviderConfig>): void {
+  if (saved.kind === 'ollama' || saved.kind === 'openai' || saved.kind === 'anthropic') provider.kind = saved.kind;
+  if (saved.url) provider.url = saved.url;
+  if (saved.model) provider.model = saved.model;
+  if (saved.apiKey !== undefined) provider.apiKey = saved.apiKey;
+  configured = true;
+}
+
 export function getProvider(): ProviderConfig {
   return { ...provider };
 }
+
+/** Whether the person has actually picked a model endpoint yet. */
+export function isConfigured(): boolean {
+  return configured;
+}
+
 export function setProvider(p: Partial<ProviderConfig>): ProviderConfig {
   if (p.kind === 'ollama' || p.kind === 'openai' || p.kind === 'anthropic') provider.kind = p.kind;
   if (p.url) provider.url = p.url;
   if (p.model) provider.model = p.model;
   if (p.apiKey !== undefined) provider.apiKey = p.apiKey;
+  configured = true;
+  save?.(getProvider());
   return getProvider();
 }
 
@@ -296,9 +326,15 @@ export async function contextLength(): Promise<number> {
   }
 }
 
-/** Recommended models for the active provider (Ollama only, for now). */
+/** Curated picks per provider, for the console's model list. */
+export const OPENAI_RECOMMENDED = ['gpt-4o-mini', 'gpt-4o', 'gpt-4.1', 'gpt-4.1-mini', 'o4-mini'];
+export const ANTHROPIC_RECOMMENDED = ['claude-sonnet-4-5', 'claude-opus-4-1', 'claude-haiku-4-5'];
+
+/** Recommended models for the active provider. */
 export function recommendedModels(): string[] {
-  return provider.kind === 'ollama' ? OLLAMA_RECOMMENDED : [];
+  if (provider.kind === 'openai') return OPENAI_RECOMMENDED;
+  if (provider.kind === 'anthropic') return ANTHROPIC_RECOMMENDED;
+  return OLLAMA_RECOMMENDED;
 }
 
 /** List the models the active provider offers. */

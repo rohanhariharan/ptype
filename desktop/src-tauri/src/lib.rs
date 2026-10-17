@@ -68,53 +68,36 @@ fn which(name: &str, extra: &[PathBuf]) -> Option<PathBuf> {
     None
 }
 
-/// Scan a directory for `*/bin/<name>` (nvm / fnm on Unix).
-fn scan_versions(base: PathBuf, name: &str) -> Option<PathBuf> {
-    let mut hit: Option<PathBuf> = None;
-    if let Ok(rd) = std::fs::read_dir(&base) {
-        for e in rd.flatten() {
-            let cand = e.path().join("bin").join(name);
-            if cand.exists() {
-                hit = Some(cand);
+/// The bundled engine binary (Tauri `externalBin`). It is a self-contained
+/// Node runtime with the server compiled in, so the user needs no Node install.
+/// Falls back to a `node server.mjs` dev launch if the binary isn't there.
+fn find_engine(app: &tauri::AppHandle) -> Option<PathBuf> {
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    if let Ok(exe) = env::current_exe() {
+        if let Some(d) = exe.parent() {
+            dirs.push(d.to_path_buf()); // bundled: Contents/MacOS/
+        }
+    }
+    dirs.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("binaries")); // dev
+
+    let wants = exe_names("ptype-engine");
+    for dir in dirs {
+        for name in &wants {
+            let p = dir.join(name);
+            if p.exists() {
+                return Some(p);
+            }
+        }
+        // target-triple suffixed builds (ptype-engine-<triple>)
+        if let Ok(rd) = std::fs::read_dir(&dir) {
+            for e in rd.flatten() {
+                if e.file_name().to_string_lossy().starts_with("ptype-engine") {
+                    return Some(e.path());
+                }
             }
         }
     }
-    hit
-}
-
-fn find_node() -> Option<PathBuf> {
-    let h = home();
-    let mut extra: Vec<PathBuf> = vec![
-        PathBuf::from("/opt/homebrew/bin/node"),
-        PathBuf::from("/usr/local/bin/node"),
-        PathBuf::from("/usr/bin/node"),
-    ];
-
-    if cfg!(windows) {
-        if let Some(pf) = env::var_os("ProgramFiles") {
-            extra.push(PathBuf::from(&pf).join("nodejs").join("node.exe"));
-        }
-        if let Some(pf) = env::var_os("ProgramFiles(x86)") {
-            extra.push(PathBuf::from(&pf).join("nodejs").join("node.exe"));
-        }
-        if let Some(ad) = env::var_os("APPDATA") {
-            extra.push(PathBuf::from(&ad).join("nvm").join("node.exe"));
-            extra.push(PathBuf::from(&ad).join("npm").join("node.exe"));
-        }
-        if let Some(lad) = env::var_os("LOCALAPPDATA") {
-            extra.push(PathBuf::from(&lad).join("Programs").join("nodejs").join("node.exe"));
-        }
-    } else {
-        extra.push(h.join(".volta/bin/node"));
-        if let Some(p) = scan_versions(h.join(".nvm/versions/node"), "node") {
-            extra.push(p);
-        }
-        if let Some(p) = scan_versions(h.join(".local/state/fnm_multishells"), "node") {
-            extra.push(p);
-        }
-    }
-
-    which("node", &extra)
+    None
 }
 
 fn find_ollama() -> Option<PathBuf> {
@@ -170,6 +153,8 @@ fn start_services(app: &tauri::AppHandle) {
         println!("ptype · {m}");
     };
 
+    // Ollama is optional: if it's installed, start it as a convenience, but a
+    // hosted provider (OpenAI / Anthropic) needs nothing local at all.
     if port_open("localhost:11434") {
         log("ollama already running");
     } else if let Some(ollama) = find_ollama() {
@@ -179,7 +164,7 @@ fn start_services(app: &tauri::AppHandle) {
             log(&format!("started ollama (pid {})", child.id()));
         }
     } else {
-        log("ollama not found — chat/agent offline until installed");
+        log("no local model server — pick a provider in the console if needed");
     }
 
     if port_open("localhost:8787") {
@@ -187,16 +172,33 @@ fn start_services(app: &tauri::AppHandle) {
         return;
     }
 
-    let Some(engine) = engine_path(app) else {
-        log("engine bundle missing");
-        return;
-    };
-    let Some(node) = find_node() else {
-        log("node not found — install Node.js 20+ to run the engine");
-        return;
-    };
-
     let dir = data_dir();
+
+    // Preferred: the bundled engine binary — runs with no Node.js installed.
+    if let Some(engine) = find_engine(app) {
+        let mut c = quiet(Command::new(&engine));
+        c.current_dir(&dir)
+            .env("PORT", "8787")
+            .env("PTYPE_DB", dir.join("ptype.db"));
+        match c.spawn() {
+            Ok(child) => {
+                log(&format!("started engine binary (pid {}) → :8787", child.id()));
+                *app.state::<Sidecar>().0.lock().unwrap() = Some(child);
+                return;
+            }
+            Err(e) => log(&format!("engine binary failed to start ({e}); trying node")),
+        }
+    }
+
+    // Dev fallback: node + the script resource.
+    let Some(engine) = engine_path(app) else {
+        log("engine missing");
+        return;
+    };
+    let Some(node) = which("node", &[]) else {
+        log("no engine binary and no node — cannot start the engine");
+        return;
+    };
     let mut c = quiet(Command::new(node));
     c.arg(&engine)
         .current_dir(&dir)

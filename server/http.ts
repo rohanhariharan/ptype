@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Store } from './store';
 import type { SeedInput } from './store';
-import { chat, chatStream, llmHealth, getProvider, setProvider, listModels, recommendedModels, contextLength, generateTitle, type ChatRequest } from './llm';
+import { chat, chatStream, llmHealth, getProvider, setProvider, listModels, recommendedModels, contextLength, generateTitle, isConfigured, type ChatRequest } from './llm';
 import { runTodo } from './agent';
 import { toolStream } from './actions';
 import { rootDir, projectDir, tree, reveal, openFile } from './workspace';
@@ -10,6 +10,7 @@ import * as lsp from './lsp';
 import { transcribe } from './stt';
 import { CATALOG, catalogEntry } from './plugins';
 import * as auth from './auth';
+import * as billing from './billing';
 
 const CORS = {
   'access-control-allow-origin': '*',
@@ -64,17 +65,35 @@ export function createHandler(store: Store) {
       if (seg[0] === 'api' && seg[1] === 'config') {
         const host = req.headers.host ?? 'localhost:8787';
         if (req.method === 'GET') {
-          return send(200, { ...getProvider(), workspace: rootDir(), mcp: `http://${host}/mcp`, contextLength: await contextLength() });
+          return send(200, {
+            ...getProvider(),
+            configured: isConfigured(),
+            workspace: rootDir(),
+            mcp: `http://${host}/mcp`,
+            contextLength: await contextLength(),
+          });
         }
         if (req.method === 'POST') {
           const body = (await readJson(req)) as { kind?: string; baseUrl?: string; model?: string; apiKey?: string };
           const next = setProvider({ kind: body.kind as never, url: body.baseUrl, model: body.model, apiKey: body.apiKey });
           store.addEvent({ kind: 'provider', title: `provider → ${next.kind}:${next.model}`, detail: next.url });
-          return send(200, { ...next, workspace: rootDir(), mcp: `http://${host}/mcp`, contextLength: await contextLength() });
+          return send(200, {
+            ...next,
+            configured: isConfigured(),
+            workspace: rootDir(),
+            mcp: `http://${host}/mcp`,
+            contextLength: await contextLength(),
+          });
         }
       }
       if (seg[0] === 'api' && seg[1] === 'models' && req.method === 'GET') {
-        return send(200, { models: await listModels(), recommended: recommendedModels(), provider: getProvider(), contextLength: await contextLength() });
+        return send(200, {
+          models: await listModels(),
+          recommended: recommendedModels(),
+          provider: getProvider(),
+          configured: isConfigured(),
+          contextLength: await contextLength(),
+        });
       }
 
       if (seg[0] === 'api' && seg[1] === 'lsp') {
@@ -172,6 +191,37 @@ export function createHandler(store: Store) {
           auth.signOut(store);
           if (who) store.addEvent({ kind: 'auth', title: `signed out @${who.login}`, detail: who.provider });
           return send(200, { ok: true });
+        }
+        return send(405, { error: 'method not allowed' });
+      }
+
+      if (seg[0] === 'api' && seg[1] === 'billing') {
+        if (req.method === 'GET' && seg.length === 2) {
+          return send(200, { plans: billing.plans(store), license: billing.summary(store) });
+        }
+        if (seg[2] === 'license') {
+          if (req.method === 'PUT') {
+            const body = (await readJson(req)) as { key?: string };
+            const s = billing.setKey(store, body?.key ?? '');
+            store.addEvent({ kind: 'billing', title: s.present ? `license key on file (${s.plan ?? 'unknown'})` : 'license key cleared' });
+            return send(200, { license: s });
+          }
+          if (req.method === 'DELETE') {
+            return send(200, { license: billing.clearKey(store) });
+          }
+        }
+        if (seg[2] === 'checkout' && req.method === 'POST') {
+          const body = (await readJson(req)) as { plan?: string; ref?: string };
+          const r = billing.openCheckout(store, String(body?.plan ?? ''), body?.ref);
+          if (r.error) return send(400, { error: r.error });
+          return send(200, { url: r.url });
+        }
+        if (seg[2] === 'links' && req.method === 'PUT') {
+          const body = (await readJson(req)) as { spark?: string; pro?: string };
+          if (typeof body?.spark === 'string') billing.setCheckout(store, 'spark', body.spark);
+          if (typeof body?.pro === 'string') billing.setCheckout(store, 'pro', body.pro);
+          store.addEvent({ kind: 'billing', title: 'checkout links updated' });
+          return send(200, { plans: billing.plans(store) });
         }
         return send(405, { error: 'method not allowed' });
       }

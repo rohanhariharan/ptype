@@ -2,10 +2,13 @@ import type {
   AuthPoll,
   AuthProvider,
   AuthResp,
+  BillingPlan,
+  BillingResp,
   Config,
   DeviceInfo,
   DeviceStart,
   JobPreset,
+  LicenseSummary,
   ModelsResp,
   NewRequest,
   Pip,
@@ -182,6 +185,19 @@ export const api = {
   authOpen: () => j<{ ok: boolean }>("/api/auth/device/open", { method: "POST" }),
 
   authSignOut: () => j<{ ok: boolean }>("/api/auth/signout", { method: "POST" }),
+
+  billing: () => j<BillingResp>("/api/billing"),
+
+  setLicense: (key: string) =>
+    j<{ license: LicenseSummary }>("/api/billing/license", { method: "PUT", body: JSON.stringify({ key }) }),
+
+  clearLicense: () => j<{ license: LicenseSummary }>("/api/billing/license", { method: "DELETE" }),
+
+  openCheckout: (plan: string, ref?: string) =>
+    j<{ url: string }>("/api/billing/checkout", { method: "POST", body: JSON.stringify({ plan, ref }) }),
+
+  setCheckoutLinks: (links: { spark?: string; pro?: string }) =>
+    j<{ plans: BillingPlan[] }>("/api/billing/links", { method: "PUT", body: JSON.stringify(links) }),
 
   plugins: () => j<PluginsResp>("/api/plugins"),
 

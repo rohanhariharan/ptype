@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
-import type { Config, DeviceInfo, ModelsResp, Snapshot } from "./types";
+import type { Config, DeviceInfo, ModelsResp, Project, Snapshot } from "./types";
 
 export interface EngineState {
   online: boolean;
@@ -11,6 +11,7 @@ export interface EngineState {
   info: DeviceInfo | null;
   error: string | null;
   refresh: () => void;
+  reloadModels: () => void;
 }
 
 export function useEngine(pollMs = 2500): EngineState {
@@ -58,8 +59,12 @@ export function useEngine(pollMs = 2500): EngineState {
   }, [poll, pollMs]);
 
   const refresh = useCallback(() => void poll(), [poll]);
+  const reloadModels = useCallback(() => {
+    modelsReady.current = true;
+    void api.models().then(setModels).catch(() => {});
+  }, []);
 
-  return { online, checking, config, models, snapshot, info, error, refresh };
+  return { online, checking, config, models, snapshot, info, error, refresh, reloadModels };
 }
 
 export function useModels(): { models: ModelsResp | null; reload: () => void } {
@@ -87,11 +92,15 @@ export function relTime(ts: number): string {
 }
 
 /** The project a task belongs to — a thread only carries its todo id. */
-export function projectFor(snapshot: Snapshot | null, todoId: string): string {
+export function projectRecord(snapshot: Snapshot | null, todoId: string): Project | undefined {
   for (const p of snapshot?.projects ?? []) {
-    if (p.todos.some((t) => t.id === todoId)) return p.id;
+    if (p.todos.some((t) => t.id === todoId)) return p;
   }
-  return "";
+  return undefined;
+}
+
+export function projectFor(snapshot: Snapshot | null, todoId: string): string {
+  return projectRecord(snapshot, todoId)?.id ?? "";
 }
 
 export function progress(todos: { state: string }[]): { done: number; total: number; pct: number } {

@@ -63,7 +63,24 @@
   --font-accent: "Cormorant", Georgia, serif;
   --sidebar: 236px;
   --sidebar-rail: 64px;
+
+  /* chrome surfaces — themes swap these (dark glass ↔ light paper) */
+  --chrome-1: rgba(8, 9, 12, 0.86);
+  --chrome-2: rgba(8, 9, 12, 0.55);
+  --composer: rgba(8, 9, 12, 0.6);
+  --scrim: rgba(4, 5, 8, 0.6);
+  --primary-bg: linear-gradient(180deg, #f4f7fc, #cfd6e2);
+  --primary-ink: #0a0b0e;
+  --you-bg: linear-gradient(180deg, #f4f7fc, #cfd6e2);
+  --you-ink: #0a0b0e;
+  --glow: 1;
+  /* outline around the mascot so its dark limbs read on a dark background */
+  --mascot-line: rgba(255, 255, 255, 0.34);
 }
+
+/* the mascot's silhouette outline */
+.pip-outline { stroke: var(--mascot-line); fill: none; }
+.pip-edge { stroke: var(--mascot-line); }
 
 * { box-sizing: border-box; }
 
@@ -162,12 +179,12 @@ h1, h2, h3 { font-family: var(--font-accent); font-weight: 300; letter-spacing: 
 .btn:hover { background: var(--glass-2); transform: translateY(-1px); }
 .btn:disabled { opacity: .45; transform: none; cursor: not-allowed; }
 .btn-primary {
-  color: #0a0b0e;
-  background: linear-gradient(180deg, #f4f7fc, #cfd6e2);
-  border-color: rgba(255, 255, 255, 0.6);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, .6) inset, 0 10px 30px rgba(0, 0, 0, .45);
+  color: var(--primary-ink);
+  background: var(--primary-bg);
+  border-color: var(--hair-2);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .35) inset, 0 10px 30px rgba(0, 0, 0, .35);
 }
-.btn-primary:hover { background: linear-gradient(180deg, #fff, #d8dee8); }
+.btn-primary:hover { background: var(--primary-bg); filter: brightness(1.08); }
 .btn-sm { padding: 8px 13px; font-size: 13px; }
 
 .eyebrow {
@@ -291,8 +308,55 @@ h1, h2, h3 { font-family: var(--font-accent); font-weight: 300; letter-spacing: 
 }
 
 /* ------------------------------------------------------------- themes --- */
+/* Minimal — paper white, everything else black (incl. the mascot). */
+[data-theme="minimal"] {
+  --bg: #f7f5ef;
+  --bg-2: #efece3;
+  --ink: #000000;
+  --muted: #4a4a4a;
+  --faint: #8b8b86;
+  --hair: rgba(0, 0, 0, 0.10);
+  --hair-2: rgba(0, 0, 0, 0.18);
+  --glass: rgba(0, 0, 0, 0.028);
+  --glass-2: rgba(0, 0, 0, 0.055);
+  --metal-hi: #ffffff;
+  --metal-lo: #d8d5cc;
+  /* the accent ramp collapses to black — every gradient goes monochrome */
+  --r1: #000; --r2: #000; --r3: #000; --r4: #000; --r5: #000;
+  --ember: #000;
+  --chrome-1: rgba(247, 245, 239, 0.88);
+  --chrome-2: rgba(247, 245, 239, 0.6);
+  --composer: rgba(247, 245, 239, 0.8);
+  --scrim: rgba(0, 0, 0, 0.22);
+  --primary-bg: #000000;
+  --primary-ink: #ffffff;
+  --you-bg: #000000;
+  --you-ink: #ffffff;
+  --glow: 0;
+  /* white edge on the black flame, so the mascot reads as a bordered shape */
+  --mascot-line: #ffffff;
+}
+
 [data-theme="aurora"] { --r1: #9ef0d8; --r2: #a6e8ff; --r3: #b7f0c8; --r4: #8fd8ff; --r5: #a6c8ff; --ember: #3dd6a0; }
 [data-theme="sakura"] { --r1: #ffc2d4; --r2: #ffe2a0; --r3: #ffd0e0; --r4: #c3b8ff; --r5: #ff9ec4; --ember: #ff5b8e; }
 [data-theme="tide"]   { --r1: #a6e8ff; --r2: #b7f0c8; --r3: #9ad0ff; --r4: #c3b8ff; --r5: #a6b8ff; --ember: #5aa9ff; }
 [data-theme="mono"]   { --r1: #d8dee8; --r2: #aab2c0; --r3: #cfd6e2; --r4: #8f98a8; --r5: #b7bec9; --ember: #cfd6e2; }
+
+/* ---- Minimal: paper, ink, and a black Pip ---- */
+[data-theme="minimal"] .grain::after { opacity: 0; }
+[data-theme="minimal"] .grain::before { opacity: 0.22; }
+[data-theme="minimal"] .panel,
+[data-theme="minimal"] .pcard {
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.03) inset, 0 18px 40px -32px rgba(0, 0, 0, 0.4);
+}
+[data-theme="minimal"] .composer-box { background: rgba(0, 0, 0, 0.02); }
+[data-theme="minimal"] .pill.ok,
+[data-theme="minimal"] .pill.warn,
+[data-theme="minimal"] .pill.err { color: #fff; background: #000; }
+[data-theme="minimal"] .pill.idle { color: var(--muted); background: transparent; }
+[data-theme="minimal"] .mention { text-shadow: none; }
+/* the mascot: solid black flame, eyes cut out to the paper */
+[data-theme="minimal"] .pip-stop { stop-color: #000; }
+[data-theme="minimal"] .pip-ink { stroke: #000; }
+[data-theme="minimal"] .pip-eye { fill: var(--bg); }
 

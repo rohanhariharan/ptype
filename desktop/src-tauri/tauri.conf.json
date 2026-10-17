@@ -39,9 +39,11 @@
       "icons/icon.ico"
     ],
     "resources": ["resources/server.mjs"],
+    "externalBin": ["binaries/ptype-engine"],
     "macOS": {
       "minimumSystemVersion": "11.0",
       "signingIdentity": "-",
+      "entitlements": "entitlements.plist",
       "dmg": {
         "background": "dmg/background.png",
         "windowSize": { "width": 660, "height": 400 },

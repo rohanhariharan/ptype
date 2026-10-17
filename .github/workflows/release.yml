@@ -41,13 +41,14 @@ jobs:
         with:
           node-version: 20
 
-      # ---- the engine (bundled into the app as a Tauri resource) ----
+      # ---- the engine: a self-contained binary (Node SEA) + the dev-fallback script ----
       - name: Build the engine
         run: |
           npm install
           npm run build:api
+          node scripts/build-engine.mjs --target ${{ matrix.target }}
 
-      - name: Stage the engine into the app
+      - name: Stage the engine script into the app
         shell: bash
         run: cp server/dist/server.mjs desktop/src-tauri/resources/server.mjs
 

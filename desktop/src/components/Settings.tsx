@@ -9,6 +9,7 @@ export const THEMES = [
   { id: "sakura", name: "Sakura", colors: ["#ffc2d4", "#ffe2a0", "#ffd0e0", "#c3b8ff", "#ff9ec4"] },
   { id: "tide", name: "Tide", colors: ["#a6e8ff", "#b7f0c8", "#9ad0ff", "#c3b8ff", "#a6b8ff"] },
   { id: "mono", name: "Mono", colors: ["#d8dee8", "#aab2c0", "#cfd6e2", "#8f98a8", "#b7bec9"] },
+  { id: "minimal", name: "Minimal", colors: ["#ffffff", "#f7f5ef", "#111111", "#f7f5ef", "#111111"] },
 ];
 
 const KINDS = ["ollama", "openai", "anthropic"];
@@ -19,6 +20,7 @@ export default function Settings({
   onBase,
   theme,
   onTheme,
+  onModels,
   onClose,
 }: {
   engine: EngineState;
@@ -26,6 +28,7 @@ export default function Settings({
   onBase: (url: string) => void;
   theme: string;
   onTheme: (id: string) => void;
+  onModels: () => void;
   onClose: () => void;
 }) {
   const { models, reload } = useModels();
@@ -42,6 +45,9 @@ export default function Settings({
   const [apiKey, setApiKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const [sparkLink, setSparkLink] = useState("");
+  const [proLink, setProLink] = useState("");
+  const [linksNote, setLinksNote] = useState<string | null>(null);
 
   useEffect(() => setUrl(base), [base]);
   useEffect(() => {
@@ -49,6 +55,16 @@ export default function Settings({
     setPurl(provider.url);
     setModel(provider.model);
   }, [provider.kind, provider.url, provider.model]);
+
+  useEffect(() => {
+    void api
+      .billing()
+      .then((b) => {
+        setSparkLink(b.plans.find((p) => p.id === "spark")?.checkout ?? "");
+        setProLink(b.plans.find((p) => p.id === "pro")?.checkout ?? "");
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -67,6 +83,19 @@ export default function Settings({
       setNote("model endpoint updated");
     } catch (e) {
       setNote(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveLinks() {
+    setBusy(true);
+    setLinksNote(null);
+    try {
+      await api.setCheckoutLinks({ spark: sparkLink, pro: proLink });
+      setLinksNote("checkout links saved");
+    } catch (e) {
+      setLinksNote(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
@@ -128,6 +157,47 @@ export default function Settings({
               <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => void applyProvider()}>Apply</button>
             </div>
             {note ? <div className="set-note">{note}</div> : null}
+            <div className="set-row">
+              <button className="btn btn-sm" onClick={onModels}>
+                Connect a model…
+              </button>
+              <span className="set-note">local (Ollama) or hosted (OpenAI / Anthropic)</span>
+            </div>
+          </div>
+
+          <div className="hr" />
+
+          {/* checkout links --------------------------------------------- */}
+          <div className="set-block">
+            <span className="kicker">Checkout links</span>
+            <div className="set-note">
+              Stripe Payment Links opened by the Account modal's Upgrade buttons. Paste the public <span className="mono">https://buy.stripe.com/…</span> URLs.
+              Set the same values as <span className="mono">NEXT_PUBLIC_STRIPE_SPARK</span> / <span className="mono">_PRO</span> for the website.
+            </div>
+            <div className="set-row">
+              <span className="mono faint" style={{ width: 56 }}>Spark</span>
+              <input
+                className="input mono"
+                style={{ flex: 1, minWidth: 240, fontSize: 12.5 }}
+                placeholder="https://buy.stripe.com/…"
+                value={sparkLink}
+                onChange={(e) => setSparkLink(e.target.value)}
+              />
+            </div>
+            <div className="set-row">
+              <span className="mono faint" style={{ width: 56 }}>Pro</span>
+              <input
+                className="input mono"
+                style={{ flex: 1, minWidth: 240, fontSize: 12.5 }}
+                placeholder="https://buy.stripe.com/…"
+                value={proLink}
+                onChange={(e) => setProLink(e.target.value)}
+              />
+            </div>
+            <div className="set-row">
+              <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => void saveLinks()}>Save</button>
+              {linksNote ? <span className="set-note">{linksNote}</span> : null}
+            </div>
           </div>
 
           <div className="hr" />

@@ -11,12 +11,14 @@
     "tui": "npm run build:tui && node tui/companion.mjs",
     "serve": "python3 -m http.server 4173",
     "emulate": "npm run build && npm run build:api && (node server/dist/server.mjs & python3 -m http.server 4173)",
-    "test": "npm run build && npm run build:api && npm run build:tui && playwright test"
+    "test": "npm run build && npm run build:api && npm run build:tui && playwright test",
+    "build:engine": "node scripts/build-engine.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",
     "@types/node": "^26.6.5",
     "esbuild": "^0.28.2",
+    "postject": "^1.0.0-alpha.6",
     "typescript": "^7.0.2"
   }
 }

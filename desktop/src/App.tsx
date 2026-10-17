@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Sidebar from "./components/Sidebar";
 import Settings from "./components/Settings";
 import Account from "./components/Account";
+import ConnectModel from "./components/ConnectModel";
 import { useEngine } from "./lib/useEngine";
 import { api, getBase, setBase } from "./lib/api";
 import type { AuthResp, Section } from "./lib/types";
@@ -30,6 +31,19 @@ export default function App() {
   const [sidebar, setSidebar] = useState(() => localStorage.getItem(SIDEBAR_KEY) !== "0");
   const [auth, setAuth] = useState<AuthResp | null>(null);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [modelOpen, setModelOpen] = useState(false);
+  const modelPrompted = useRef(false);
+
+  // First run: ask where the model should run — but only when nothing answers
+  // at the default. If Ollama is up, there's nothing to ask about.
+  useEffect(() => {
+    // wait for the model probe to land before deciding anything
+    const unreachable = engine.models !== null && engine.models.models.length === 0;
+    if (engine.online && engine.config && engine.config.configured === false && unreachable && !modelPrompted.current) {
+      modelPrompted.current = true;
+      setModelOpen(true);
+    }
+  }, [engine.online, engine.config, engine.models]);
 
   useEffect(() => {
     localStorage.setItem(SIDEBAR_KEY, sidebar ? "1" : "0");
@@ -115,7 +129,23 @@ export default function App() {
           onBase={commitBase}
           theme={theme}
           onTheme={setTheme}
+          onModels={() => {
+            setSettings(false);
+            setModelOpen(true);
+          }}
           onClose={() => setSettings(false)}
+        />
+      ) : null}
+
+      {modelOpen ? (
+        <ConnectModel
+          config={engine.config}
+          models={engine.models}
+          onSaved={() => {
+            engine.refresh();
+            engine.reloadModels();
+          }}
+          onClose={() => setModelOpen(false)}
         />
       ) : null}
 

@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api } from "../lib/api";
-import type { AuthPoll, AuthResp, DeviceStart } from "../lib/types";
+import type { AuthPoll, AuthResp, BillingResp, DeviceStart } from "../lib/types";
 
 const NEW_APP_URL = "https://github.com/settings/applications/new";
 
@@ -23,10 +23,21 @@ export default function Account({
   const [busy, setBusy] = useState(false);
   const [clientInput, setClientInput] = useState("");
   const [copied, setCopied] = useState("");
+  const [billing, setBilling] = useState<BillingResp | null>(null);
+  const [licenseInput, setLicenseInput] = useState("");
 
   const account = auth?.account ?? null;
   const github = auth?.providers.find((p) => p.id === "github") ?? null;
   const configured = github?.configured ?? false;
+  const license = billing?.license ?? null;
+
+  const loadBilling = useCallback(() => {
+    void api.billing().then(setBilling).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    loadBilling();
+  }, [loadBilling]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -113,6 +124,46 @@ export default function Account({
     }
   }
 
+  async function upgrade(plan: string) {
+    setError(null);
+    setBusy(true);
+    try {
+      await api.openCheckout(plan, account?.login);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function applyLicense() {
+    setError(null);
+    setBusy(true);
+    try {
+      const r = await api.setLicense(licenseInput.trim());
+      setBilling((b) => (b ? { ...b, license: r.license } : b));
+      setLicenseInput("");
+      onChanged();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removeLicense() {
+    setError(null);
+    setBusy(true);
+    try {
+      const r = await api.clearLicense();
+      setBilling((b) => (b ? { ...b, license: r.license } : b));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="modal-backdrop" onMouseDown={onClose}>
       <div className="modal panel" onMouseDown={(e) => e.stopPropagation()}>
@@ -147,6 +198,56 @@ export default function Account({
           )}
 
           <div className="hr" />
+
+          <div className="set-block">
+            <span className="kicker">Plan</span>
+            {license?.present ? (
+              <>
+                <div className="set-note">
+                  {PLAN_LABEL[license.plan ?? ""] ?? license.plan ?? "License"} key on file
+                  {license.sub ? ` for ${license.sub}` : ""}
+                  {license.exp ? ` · renews ${new Date(license.exp * 1000).toLocaleDateString()}` : ""}.
+                </div>
+                <div className="set-row">
+                  <button className="btn btn-sm" disabled={busy} onClick={() => void removeLicense()}>
+                    Remove license key
+                  </button>
+                </div>
+              </>
+            ) : billing ? (
+              <>
+                <div className="set-note">
+                  You're on Base — plugins and Pips are limited. Upgrade for plugins and more Pips.
+                </div>
+                <div className="set-row" style={{ flexWrap: "wrap" }}>
+                  {billing.plans.map((p) => (
+                    <button
+                      key={p.id}
+                      className={`btn btn-sm${p.featured ? " btn-primary" : ""}`}
+                      disabled={busy || !p.checkout}
+                      title={p.checkout || "checkout link not configured yet"}
+                      onClick={() => void upgrade(p.id)}
+                    >
+                      {p.name} · {p.price}/mo
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : null}
+            <div className="set-row">
+              <input
+                className="input mono"
+                style={{ flex: 1, minWidth: 220, fontSize: 12.5 }}
+                placeholder="Paste a license key (PT1-…)"
+                value={licenseInput}
+                onChange={(e) => setLicenseInput(e.target.value)}
+                aria-label="license key"
+              />
+              <button className="btn btn-primary btn-sm" disabled={busy || !licenseInput.trim()} onClick={() => void applyLicense()}>
+                Apply
+              </button>
+            </div>
+          </div>
 
           {account ? (
             <div className="set-block">

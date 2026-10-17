@@ -20,7 +20,7 @@ export default function PipFlame({
       <defs>
         <linearGradient id={grad} gradientUnits="userSpaceOnUse" x1="120" y1="206" x2="120" y2="42">
           {stops.map((c, i) => (
-            <stop key={i} offset={`${(i / (stops.length - 1)) * 100}%`} stopColor={c} />
+            <stop className="pip-stop" key={i} offset={`${(i / (stops.length - 1)) * 100}%`} stopColor={c} />
           ))}
         </linearGradient>
         <mask id={mask}>
@@ -31,9 +31,13 @@ export default function PipFlame({
       </defs>
       <g className={animate ? "pip-bob" : undefined}>
         <path
+          className="pip-edge"
           d="M120 38 C128 72 152 84 164 110 C177 138 173 174 148 195 C135 206 105 206 92 195 C67 174 63 138 76 110 C88 84 112 72 120 38 Z"
           fill={`url(#${grad})`}
           mask={`url(#${mask})`}
+          strokeWidth="6"
+          strokeLinejoin="round"
+          paintOrder="stroke"
         />
       </g>
     </svg>

@@ -67,6 +67,10 @@ export default function Providers({ engine }: { engine: EngineState }) {
           <span className="spacer" style={{ flex: 1 }} />
           <button className="btn btn-sm" onClick={reload}>Refresh</button>
         </div>
+        <p className="muted" style={{ fontSize: 13, marginTop: -6 }}>
+          Runs work best on a capable model — roughly 7B+ locally, or a hosted model. Tiny models often produce work the
+          test-and-fix pass can't rescue.
+        </p>
         {list.length === 0 ? (
           <div className="panel empty">No models reported. Is the provider running (e.g. <b>ollama serve</b>)?</div>
         ) : (

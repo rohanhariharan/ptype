@@ -5,18 +5,37 @@ import { createServer } from "node:http";
 var DEFAULT = {
   kind: process.env.PTYPE_PROVIDER ?? "ollama",
   url: process.env.OLLAMA_URL ?? process.env.OPENAI_BASE_URL ?? "http://localhost:11434",
-  model: process.env.LLM_MODEL ?? "llama3.1:latest",
+  model: process.env.LLM_MODEL ?? "llama3.2",
   apiKey: process.env.OPENAI_API_KEY ?? process.env.ANTHROPIC_API_KEY
 };
 var provider = { ...DEFAULT };
+var configured = Boolean(
+  process.env.PTYPE_PROVIDER || process.env.LLM_MODEL || process.env.OPENAI_API_KEY || process.env.ANTHROPIC_API_KEY
+);
+var save = null;
+function persistProvider(fn) {
+  save = fn;
+}
+function loadProvider(saved) {
+  if (saved.kind === "ollama" || saved.kind === "openai" || saved.kind === "anthropic") provider.kind = saved.kind;
+  if (saved.url) provider.url = saved.url;
+  if (saved.model) provider.model = saved.model;
+  if (saved.apiKey !== void 0) provider.apiKey = saved.apiKey;
+  configured = true;
+}
 function getProvider() {
   return { ...provider };
+}
+function isConfigured() {
+  return configured;
 }
 function setProvider(p) {
   if (p.kind === "ollama" || p.kind === "openai" || p.kind === "anthropic") provider.kind = p.kind;
   if (p.url) provider.url = p.url;
   if (p.model) provider.model = p.model;
   if (p.apiKey !== void 0) provider.apiKey = p.apiKey;
+  configured = true;
+  save?.(getProvider());
   return getProvider();
 }
 function pipSystemPrompt(name = "Pip", context = "") {
@@ -225,8 +244,12 @@ async function contextLength() {
     return 0;
   }
 }
+var OPENAI_RECOMMENDED = ["gpt-4o-mini", "gpt-4o", "gpt-4.1", "gpt-4.1-mini", "o4-mini"];
+var ANTHROPIC_RECOMMENDED = ["claude-sonnet-4-5", "claude-opus-4-1", "claude-haiku-4-5"];
 function recommendedModels() {
-  return provider.kind === "ollama" ? OLLAMA_RECOMMENDED : [];
+  if (provider.kind === "openai") return OPENAI_RECOMMENDED;
+  if (provider.kind === "anthropic") return ANTHROPIC_RECOMMENDED;
+  return OLLAMA_RECOMMENDED;
 }
 async function listModels() {
   try {
@@ -416,13 +439,6 @@ function listDir(dir, path = ".") {
     return { ok: true, output: entries.join("\n") || "(empty)" };
   } catch (err) {
     return { ok: false, output: err.message };
-  }
-}
-function fileCount(dir) {
-  try {
-    return readdirSync2(dir).filter((e) => e !== ".git").length;
-  } catch {
-    return 0;
   }
 }
 function run(dir, cmd) {
@@ -956,7 +972,9 @@ function roster(team) {
 
 // server/agent.ts
 var MAX_STEPS = 6;
+var MAX_ATTEMPTS = 3;
 var DIFF_CAP = 8e3;
+var EXPLORE_TOOLS = /* @__PURE__ */ new Set(["read_file", "list_dir", "run", "diagnostics", "definition", "references", "symbols", "hover"]);
 function clip(s) {
   return s.length > DIFF_CAP ? `${s.slice(0, DIFF_CAP)}
 \u2026 (${s.length - DIFF_CAP} more chars)` : s;
@@ -1085,178 +1103,216 @@ Deliver real, working files into the workspace that satisfy the brief, and verif
 
 Installed plugin guidance:
 ${guidance.map((g) => `- ${g}`).join("\n")}` : workerSystem;
-  const history = [];
-  const written = [];
-  let finished = false;
-  let testCmd = "";
-  let summary = "";
-  let produced = 0;
-  for (let step = 0; step < MAX_STEPS && !finished; step++) {
-    let reply = "";
-    try {
-      reply = (await chat({ prompt: workerPrompt(goal, history), system: worker, numPredict: 500, model })).trim();
-    } catch {
-    }
-    const call = extractToolCall(reply);
-    if (!call) {
-      if (prose(reply)) store2.addAction(todoId, "think", prose(reply));
-      history.push("Your reply had no JSON tool call. Reply with exactly one JSON object.");
-      continue;
-    }
-    if (prose(reply)) store2.addAction(todoId, "think", prose(reply));
-    switch (call.tool) {
-      case "write_files": {
-        for (const f of call.files ?? []) {
-          if (!f.path) continue;
-          const before = readFull(dir, f.path);
-          const after = f.content ?? "";
-          const r = writeFile(dir, f.path, after);
-          if (r.ok) {
-            produced++;
-            written.push(f.path);
-            store2.addDiff(todoId, f.path, clip(before), clip(after));
-            opts.emit?.({ diff: { path: f.path, before: clip(before), after: clip(after) } });
-          }
-          store2.addAction(todoId, "write", r.output);
-        }
-        history.push(`write_files -> ${produced} file(s) written`);
-        break;
-      }
-      case "write_file": {
-        const path = call.path ?? "file.txt";
-        const before = readFull(dir, path);
-        const after = call.content ?? "";
-        const r = writeFile(dir, path, after);
-        if (r.ok) {
-          produced++;
-          written.push(path);
-          store2.addDiff(todoId, path, clip(before), clip(after));
-          opts.emit?.({ diff: { path, before: clip(before), after: clip(after) } });
-        }
-        store2.addAction(todoId, "write", r.output);
-        history.push(`write_file ${call.path} -> ${r.ok ? "ok" : r.output}`);
-        break;
-      }
-      case "read_file": {
-        const r = readFile(dir, call.path ?? "");
-        store2.addAction(todoId, "read", `read ${call.path}`);
-        history.push(`read_file ${call.path} ->
-${r.output.slice(0, 800)}`);
-        break;
-      }
-      case "list_dir": {
-        const r = listDir(dir, call.path ?? ".");
-        store2.addAction(todoId, "shell", `listed ${call.path ?? "."} (${r.output.split("\n").filter(Boolean).length} entries)`);
-        history.push(`list_dir ->
-${r.output.slice(0, 600)}`);
-        break;
-      }
-      case "run": {
-        const r = run(dir, call.cmd ?? "");
-        store2.addAction(todoId, "shell", `$ ${call.cmd} \u2192 ${r.ok ? "ok" : "error"}`);
-        history.push(`run \`${call.cmd}\` ->
-${r.output.slice(0, 1e3)}`);
-        break;
-      }
-      case "diagnostics": {
-        const r = await diagnostics(dir, call.path ?? "");
-        const head = r.output.split("\n")[0] ?? "";
-        store2.addAction(todoId, "test", `diagnostics ${call.path} \u2192 ${head}`);
-        history.push(`diagnostics ${call.path} ->
-${r.output.slice(0, 1200)}`);
-        break;
-      }
-      case "definition": {
-        const r = await definition(dir, call.path ?? "", call.line, call.col);
-        store2.addAction(todoId, "search", `definition ${call.path}:${call.line ?? 1}:${call.col ?? 1}`);
-        history.push(`definition ${call.path}:${call.line ?? 1}:${call.col ?? 1} ->
-${r.output.slice(0, 800)}`);
-        break;
-      }
-      case "references": {
-        const r = await references(dir, call.path ?? "", call.line, call.col);
-        store2.addAction(todoId, "search", `references ${call.path}:${call.line ?? 1}:${call.col ?? 1}`);
-        history.push(`references ${call.path}:${call.line ?? 1}:${call.col ?? 1} ->
-${r.output.slice(0, 800)}`);
-        break;
-      }
-      case "symbols": {
-        const r = await symbols(dir, call.path ?? "");
-        store2.addAction(todoId, "search", `symbols ${call.path}`);
-        history.push(`symbols ${call.path} ->
-${r.output.slice(0, 800)}`);
-        break;
-      }
-      case "hover": {
-        const r = await hover(dir, call.path ?? "", call.line, call.col);
-        store2.addAction(todoId, "search", `hover ${call.path}:${call.line ?? 1}:${call.col ?? 1}`);
-        history.push(`hover ${call.path}:${call.line ?? 1}:${call.col ?? 1} ->
-${r.output.slice(0, 800)}`);
-        break;
-      }
-      case "test": {
-        const r = run(dir, call.cmd ?? "");
-        testCmd = call.cmd ?? "";
-        store2.addAction(todoId, "test", `tested: ${call.cmd} \u2192 ${r.ok ? "pass" : "fail"}`);
-        if (r.ok) {
-          finished = true;
-          summary = call.summary ?? "tests passed";
-        } else {
-          history.push(`test FAILED: ${r.output.slice(0, 500)}`);
-        }
-        break;
-      }
-      case "finish": {
-        finished = true;
-        summary = call.summary ?? "done";
-        if (call.test) testCmd = call.test;
-        break;
-      }
-      default:
-        history.push(`unknown tool: ${call.tool}`);
-    }
-  }
   let pass = false;
   let detail = "";
-  if (testCmd) {
-    const r = run(dir, testCmd);
-    pass = r.ok;
-    detail = r.ok ? "test passed" : `test failed: ${r.output.slice(0, 120)}`;
-  } else {
-    const n = fileCount(dir) || produced;
-    pass = n > 0;
-    detail = `${n} file(s) in workspace`;
-  }
-  if (written.length) {
-    const d = await workspaceDiagnostics(dir, written);
-    if (d.ran) {
-      store2.addAction(todoId, "test", `lsp: ${d.errors} error(s), ${d.warnings} warning(s) across ${d.files} file(s)`);
-      if (d.errors > 0) {
-        pass = false;
-        detail = `${d.errors} language-server error(s)`;
+  let summary2 = "";
+  let testCmd = "";
+  let written = [];
+  let attempts = 0;
+  let failure = "";
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS && !pass; attempt++) {
+    attempts = attempt;
+    const history = attempt === 1 ? [] : [
+      `Your previous attempt was rejected: ${failure}`,
+      "Fix exactly that problem, keep whatever already works, then finish."
+    ];
+    written = [];
+    let finished = false;
+    let produced = 0;
+    let explored = 0;
+    testCmd = "";
+    summary2 = "";
+    for (let step = 0; step < MAX_STEPS && !finished; step++) {
+      let reply = "";
+      try {
+        reply = (await chat({ prompt: workerPrompt(goal, history), system: worker, numPredict: 500, model })).trim();
+      } catch {
+      }
+      const call = extractToolCall(reply);
+      if (!call) {
+        if (prose(reply)) store2.addAction(todoId, "think", prose(reply));
+        history.push("Your reply had no JSON tool call. Reply with exactly one JSON object.");
+        continue;
+      }
+      if (prose(reply)) store2.addAction(todoId, "think", prose(reply));
+      if (EXPLORE_TOOLS.has(call.tool ?? "")) explored++;
+      switch (call.tool) {
+        case "write_files": {
+          for (const f of call.files ?? []) {
+            if (!f.path) continue;
+            const before = readFull(dir, f.path);
+            const after = f.content ?? "";
+            const r = writeFile(dir, f.path, after);
+            if (r.ok) {
+              produced++;
+              written.push(f.path);
+              store2.addDiff(todoId, f.path, clip(before), clip(after));
+              opts.emit?.({ diff: { path: f.path, before: clip(before), after: clip(after) } });
+            }
+            store2.addAction(todoId, "write", r.output);
+          }
+          history.push(`write_files -> ${produced} file(s) written`);
+          break;
+        }
+        case "write_file": {
+          const path = call.path ?? "file.txt";
+          const before = readFull(dir, path);
+          const after = call.content ?? "";
+          const r = writeFile(dir, path, after);
+          if (r.ok) {
+            produced++;
+            written.push(path);
+            store2.addDiff(todoId, path, clip(before), clip(after));
+            opts.emit?.({ diff: { path, before: clip(before), after: clip(after) } });
+          }
+          store2.addAction(todoId, "write", r.output);
+          history.push(`write_file ${call.path} -> ${r.ok ? "ok" : r.output}`);
+          break;
+        }
+        case "read_file": {
+          const r = readFile(dir, call.path ?? "");
+          store2.addAction(todoId, "read", `read ${call.path}`);
+          history.push(`read_file ${call.path} ->
+${r.output.slice(0, 800)}`);
+          break;
+        }
+        case "list_dir": {
+          const r = listDir(dir, call.path ?? ".");
+          store2.addAction(todoId, "shell", `listed ${call.path ?? "."} (${r.output.split("\n").filter(Boolean).length} entries)`);
+          history.push(`list_dir ->
+${r.output.slice(0, 600)}`);
+          break;
+        }
+        case "run": {
+          const r = run(dir, call.cmd ?? "");
+          store2.addAction(todoId, "shell", `$ ${call.cmd} \u2192 ${r.ok ? "ok" : "error"}`);
+          history.push(`run \`${call.cmd}\` ->
+${r.output.slice(0, 1e3)}`);
+          break;
+        }
+        case "diagnostics": {
+          const r = await diagnostics(dir, call.path ?? "");
+          const head = r.output.split("\n")[0] ?? "";
+          store2.addAction(todoId, "test", `diagnostics ${call.path} \u2192 ${head}`);
+          history.push(`diagnostics ${call.path} ->
+${r.output.slice(0, 1200)}`);
+          break;
+        }
+        case "definition": {
+          const r = await definition(dir, call.path ?? "", call.line, call.col);
+          store2.addAction(todoId, "search", `definition ${call.path}:${call.line ?? 1}:${call.col ?? 1}`);
+          history.push(`definition ${call.path}:${call.line ?? 1}:${call.col ?? 1} ->
+${r.output.slice(0, 800)}`);
+          break;
+        }
+        case "references": {
+          const r = await references(dir, call.path ?? "", call.line, call.col);
+          store2.addAction(todoId, "search", `references ${call.path}:${call.line ?? 1}:${call.col ?? 1}`);
+          history.push(`references ${call.path}:${call.line ?? 1}:${call.col ?? 1} ->
+${r.output.slice(0, 800)}`);
+          break;
+        }
+        case "symbols": {
+          const r = await symbols(dir, call.path ?? "");
+          store2.addAction(todoId, "search", `symbols ${call.path}`);
+          history.push(`symbols ${call.path} ->
+${r.output.slice(0, 800)}`);
+          break;
+        }
+        case "hover": {
+          const r = await hover(dir, call.path ?? "", call.line, call.col);
+          store2.addAction(todoId, "search", `hover ${call.path}:${call.line ?? 1}:${call.col ?? 1}`);
+          history.push(`hover ${call.path}:${call.line ?? 1}:${call.col ?? 1} ->
+${r.output.slice(0, 800)}`);
+          break;
+        }
+        case "test": {
+          const r = run(dir, call.cmd ?? "");
+          testCmd = call.cmd ?? "";
+          store2.addAction(todoId, "test", `tested: ${call.cmd} \u2192 ${r.ok ? "pass" : "fail"}`);
+          if (r.ok) {
+            finished = true;
+            summary2 = call.summary ?? "tests passed";
+          } else {
+            history.push(`test FAILED: ${r.output.slice(0, 500)}`);
+          }
+          break;
+        }
+        case "finish": {
+          finished = true;
+          summary2 = call.summary ?? "done";
+          if (call.test) testCmd = call.test;
+          break;
+        }
+        default:
+          history.push(`unknown tool: ${call.tool}`);
       }
     }
-  }
-  if (team.tester) {
-    const testerSystem = store2.renderJobPrompt(team.tester.job, { file: dir, hash: projHash });
-    const review = await reviewWork(dir, written, { name: team.tester.name, model: team.tester.model, system: testerSystem }, { task: todo2.title, testCmd, passed: pass });
-    store2.addAction(todoId, "test", `${team.tester.name} (tester) \u2192 ${review.pass ? "pass" : "fail"}${review.note ? `: ${review.note}` : ""}`);
-    store2.addEvent({
-      kind: "pip",
-      title: `${team.tester.name} tested \u201C${todo2.title}\u201D \u2192 ${review.pass ? "pass" : "fail"}`,
-      detail: review.note || void 0,
-      project_id: project.id,
-      todo_id: todoId
-    });
-    if (!review.pass) {
-      pass = false;
-      detail = review.note || `the ${team.tester.name} pip flagged it`;
+    let verdict;
+    if (testCmd) {
+      const r = run(dir, testCmd);
+      store2.addAction(todoId, "test", `test ${r.ok ? "passed" : "failed"}: ${testCmd}`);
+      verdict = r.ok ? { pass: true, detail: `test passed \u2014 ${testCmd}` } : { pass: false, detail: `test failed: ${(r.output || testCmd).slice(0, 200)}` };
+    } else if (written.length) {
+      verdict = { pass: true, detail: `${written.length} file${written.length === 1 ? "" : "s"} written` };
+    } else if (finished && explored) {
+      verdict = { pass: true, detail: "read-only task \u2014 no files expected" };
+    } else {
+      verdict = { pass: false, detail: "produced nothing and finished nothing" };
     }
+    if (verdict.pass && written.length) {
+      const d = await workspaceDiagnostics(dir, written);
+      if (d.ran) {
+        store2.addAction(todoId, "test", `lsp: ${d.errors} error(s), ${d.warnings} warning(s) across ${d.files} file(s)`);
+        if (d.errors > 0) verdict = { pass: false, detail: `${d.errors} language-server error(s) to fix` };
+      }
+    }
+    if (!verdict.pass) {
+      failure = verdict.detail;
+      if (attempt < MAX_ATTEMPTS) {
+        store2.addAction(todoId, "think", `attempt ${attempt} rejected (${verdict.detail}) \u2014 retrying`);
+        store2.addEvent({ kind: "retry", title: `retrying \u201C${todo2.title}\u201D (attempt ${attempt + 1})`, detail: verdict.detail, project_id: project.id, todo_id: todoId });
+      }
+      continue;
+    }
+    if (team.tester) {
+      const testerSystem = store2.renderJobPrompt(team.tester.job, { file: dir, hash: projHash });
+      const review = await reviewWork(dir, written, { name: team.tester.name, model: team.tester.model, system: testerSystem }, { task: todo2.title, testCmd, passed: true });
+      store2.addAction(todoId, "test", `${team.tester.name} (tester) \u2192 ${review.pass ? "pass" : "fail"}${review.note ? `: ${review.note}` : ""}`);
+      store2.addEvent({
+        kind: "pip",
+        title: `${team.tester.name} tested \u201C${todo2.title}\u201D \u2192 ${review.pass ? "pass" : "fail"}`,
+        detail: review.note || void 0,
+        project_id: project.id,
+        todo_id: todoId
+      });
+      if (!review.pass) {
+        failure = review.note || `the ${team.tester.name} pip flagged it`;
+        if (attempt < MAX_ATTEMPTS) {
+          store2.addAction(todoId, "think", `${team.tester.name} flagged it \u2014 retrying (attempt ${attempt + 1})`);
+          store2.addEvent({ kind: "retry", title: `retrying \u201C${todo2.title}\u201D after ${team.tester.name} flagged it`, detail: failure, project_id: project.id, todo_id: todoId });
+        }
+        continue;
+      }
+    }
+    pass = true;
+    detail = verdict.detail;
   }
+  if (!pass) detail = failure || detail || "no usable attempt";
   store2.addAction(todoId, "test", `tester \u2192 ${pass ? "pass" : "fail"} (${detail})`);
-  store2.addMessage(todoId, "agent", `${summary || "Worked the task."} The tester ${pass ? "passed it" : "flagged it"} (${detail}).`);
+  store2.addMessage(
+    todoId,
+    "agent",
+    `${summary2 || "Worked the task."} ${pass ? `Passed it \u2014 ${detail}.` : `Couldn't get it passing in ${attempts} attempt${attempts === 1 ? "" : "s"} \u2014 ${detail}.`}`
+  );
   if (pass) store2.setTodoState(todoId, "done", "tester");
-  store2.addEvent({ kind: pass ? "done" : "flag", title: `tester ${pass ? "passed" : "flagged"} \u201C${todo2.title}\u201D`, project_id: project.id, todo_id: todoId });
+  store2.addEvent({
+    kind: pass ? "done" : "flag",
+    title: `tester ${pass ? "passed" : "flagged"} \u201C${todo2.title}\u201D`,
+    detail: pass ? void 0 : detail,
+    project_id: project.id,
+    todo_id: todoId
+  });
   const hash = gitCommit(dir, `${todo2.id}: ${todo2.title} (${pass ? "tester pass" : "flagged"})`);
   if (hash) {
     store2.setProjectGit(project.id, hash);
@@ -1297,8 +1353,9 @@ ${sample.slice(0, 5e3) || "(none produced)"}`,
 }
 
 // server/actions.ts
-function pickProject(store2, id) {
-  return (id ? store2.project(id) : void 0) ?? store2.projects()[0];
+function pickProject(store2, ref) {
+  if (ref && ref.trim()) return store2.resolveProject(ref);
+  return store2.projects()[0];
 }
 async function callAction(store2, call, automode, emit) {
   const card = (id) => {
@@ -1325,13 +1382,23 @@ async function callAction(store2, call, automode, emit) {
       const title = (call.title ?? "").trim();
       if (!title) return { label: "skipped an empty request", result: "no-op" };
       const p = pickProject(store2, call.project_id);
-      if (!p) return { label: "no project to file into", result: "no-op" };
+      if (!p) {
+        return {
+          label: call.project_id ? `no project matches \u201C${call.project_id}\u201D \u2014 nothing filed` : "no project to file into",
+          result: `no-op. valid project ids: ${store2.projects().map((x) => x.id).join(", ") || "(none)"}`
+        };
+      }
       const t = store2.createRequest(p.id, title);
       return { label: `created a request \u201C${title}\u201D in \u201C${p.title}\u201D`, result: `request ${t.id}` };
     }
     case "plan": {
       const p = pickProject(store2, call.project_id);
-      if (!p) return { label: "no project to plan into", result: "no-op" };
+      if (!p) {
+        return {
+          label: call.project_id ? `no project matches \u201C${call.project_id}\u201D \u2014 nothing planned` : "no project to plan into",
+          result: `no-op. valid project ids: ${store2.projects().map((x) => x.id).join(", ") || "(none)"}`
+        };
+      }
       const titles = (Array.isArray(call.titles) ? call.titles : []).map((t) => String(t).trim()).filter(Boolean).slice(0, 5);
       for (const t of titles) store2.createRequest(p.id, t);
       const g = call.goal ? ` for \u201C${call.goal}\u201D` : "";
@@ -1339,7 +1406,12 @@ async function callAction(store2, call, automode, emit) {
     }
     case "run_task": {
       const p = pickProject(store2, call.project_id);
-      if (!p) return { label: "nothing to run", result: "no-op" };
+      if (!p) {
+        return {
+          label: call.project_id ? `no project matches \u201C${call.project_id}\u201D \u2014 nothing run` : "nothing to run",
+          result: `no-op. valid project ids: ${store2.projects().map((x) => x.id).join(", ") || "(none)"}`
+        };
+      }
       let todo2 = call.todo_id ? p.todos.find((t) => t.id === call.todo_id) : void 0;
       const want = (call.title ?? "").trim().toLowerCase();
       if (!todo2 && want) todo2 = p.todos.find((t) => t.title.toLowerCase() === want);
@@ -1642,8 +1714,12 @@ Question: ${q}`, system: "You are ptype. Answer concisely in one or two sentence
     case "diagnostics": {
       const path = String(args.path ?? "").trim();
       if (!path) return "path required";
-      const project = (args.project_id ? store2.project(String(args.project_id)) : void 0) ?? store2.projects()[0];
-      if (!project) return "no project to inspect";
+      const ref = args.project_id ? String(args.project_id) : void 0;
+      const project = store2.resolveProject(ref);
+      if (!project) {
+        const all = store2.projects();
+        return ref ? `no project matches \u201C${ref}\u201D \u2014 use one of: ${all.map((p) => `${p.id} (${p.title})`).join(", ")}` : "project_id required";
+      }
       const r = await diagnostics(projectDir(project.title), path);
       return r.output;
     }
@@ -2004,6 +2080,73 @@ function openVerification() {
   });
 }
 
+// server/billing.ts
+import { execFile as execFile4 } from "node:child_process";
+var SETTINGS_LICENSE = "billing_license";
+var PLANS = [
+  { id: "spark", name: "Spark", price: "$5", period: "per month", pips: 20, plugins: true, featured: true },
+  { id: "pro", name: "Pro", price: "$20", period: "per month", pips: 100, plugins: true }
+];
+function checkoutFor(store2, id) {
+  const env = (process.env[`PTYPE_STRIPE_${id.toUpperCase()}`] ?? "").trim();
+  return env || (store2.getSetting(`stripe_${id}`) ?? "").trim();
+}
+function plans(store2) {
+  return PLANS.map((p) => ({ ...p, checkout: checkoutFor(store2, p.id) }));
+}
+function setCheckout(store2, id, url) {
+  if (!PLANS.some((p) => p.id === id)) return plans(store2);
+  const clean = (url ?? "").trim();
+  if (clean) store2.putSetting(`stripe_${id}`, clean);
+  else store2.delSetting(`stripe_${id}`);
+  return plans(store2);
+}
+function getKey(store2) {
+  return store2.getSetting(SETTINGS_LICENSE);
+}
+function decode(key) {
+  const m = /^PT1-([A-Za-z0-9_-]+)\.[A-Za-z0-9_-]+$/.exec((key ?? "").trim());
+  if (!m) return null;
+  try {
+    return JSON.parse(Buffer.from(m[1], "base64url").toString("utf8"));
+  } catch {
+    return null;
+  }
+}
+function summary(store2) {
+  const key = getKey(store2);
+  if (!key) return { present: false, verified: false };
+  const p = decode(key);
+  return { present: true, plan: p?.plan, sub: p?.sub, exp: p?.exp, verified: false };
+}
+function setKey(store2, key) {
+  const clean = (key ?? "").trim();
+  if (clean) store2.putSetting(SETTINGS_LICENSE, clean);
+  else store2.delSetting(SETTINGS_LICENSE);
+  return summary(store2);
+}
+function clearKey(store2) {
+  store2.delSetting(SETTINGS_LICENSE);
+  return summary(store2);
+}
+function openCheckout(store2, planId, ref) {
+  const plan = plans(store2).find((p) => p.id === planId);
+  if (!plan) return { error: `unknown plan \u201C${planId}\u201D` };
+  if (!plan.checkout) return { error: "no checkout link configured yet" };
+  let url = plan.checkout;
+  if (ref && ref.trim()) {
+    url += `${url.includes("?") ? "&" : "?"}client_reference_id=${encodeURIComponent(ref.trim())}`;
+  }
+  openExternal(url);
+  return { url };
+}
+function openExternal(url) {
+  const cmd = process.platform === "darwin" ? "open" : process.platform === "win32" ? "cmd" : "xdg-open";
+  const args = process.platform === "win32" ? ["/c", "start", "", url] : [url];
+  execFile4(cmd, args, () => {
+  });
+}
+
 // server/http.ts
 var CORS = {
   "access-control-allow-origin": "*",
@@ -2043,17 +2186,35 @@ function createHandler(store2) {
       if (seg[0] === "api" && seg[1] === "config") {
         const host = req.headers.host ?? "localhost:8787";
         if (req.method === "GET") {
-          return send(200, { ...getProvider(), workspace: rootDir(), mcp: `http://${host}/mcp`, contextLength: await contextLength() });
+          return send(200, {
+            ...getProvider(),
+            configured: isConfigured(),
+            workspace: rootDir(),
+            mcp: `http://${host}/mcp`,
+            contextLength: await contextLength()
+          });
         }
         if (req.method === "POST") {
           const body = await readJson(req);
           const next = setProvider({ kind: body.kind, url: body.baseUrl, model: body.model, apiKey: body.apiKey });
           store2.addEvent({ kind: "provider", title: `provider \u2192 ${next.kind}:${next.model}`, detail: next.url });
-          return send(200, { ...next, workspace: rootDir(), mcp: `http://${host}/mcp`, contextLength: await contextLength() });
+          return send(200, {
+            ...next,
+            configured: isConfigured(),
+            workspace: rootDir(),
+            mcp: `http://${host}/mcp`,
+            contextLength: await contextLength()
+          });
         }
       }
       if (seg[0] === "api" && seg[1] === "models" && req.method === "GET") {
-        return send(200, { models: await listModels(), recommended: recommendedModels(), provider: getProvider(), contextLength: await contextLength() });
+        return send(200, {
+          models: await listModels(),
+          recommended: recommendedModels(),
+          provider: getProvider(),
+          configured: isConfigured(),
+          contextLength: await contextLength()
+        });
       }
       if (seg[0] === "api" && seg[1] === "lsp") {
         if (req.method === "GET") return send(200, { servers: availableServers(), workspace: rootDir() });
@@ -2136,6 +2297,36 @@ function createHandler(store2) {
           signOut(store2);
           if (who) store2.addEvent({ kind: "auth", title: `signed out @${who.login}`, detail: who.provider });
           return send(200, { ok: true });
+        }
+        return send(405, { error: "method not allowed" });
+      }
+      if (seg[0] === "api" && seg[1] === "billing") {
+        if (req.method === "GET" && seg.length === 2) {
+          return send(200, { plans: plans(store2), license: summary(store2) });
+        }
+        if (seg[2] === "license") {
+          if (req.method === "PUT") {
+            const body = await readJson(req);
+            const s = setKey(store2, body?.key ?? "");
+            store2.addEvent({ kind: "billing", title: s.present ? `license key on file (${s.plan ?? "unknown"})` : "license key cleared" });
+            return send(200, { license: s });
+          }
+          if (req.method === "DELETE") {
+            return send(200, { license: clearKey(store2) });
+          }
+        }
+        if (seg[2] === "checkout" && req.method === "POST") {
+          const body = await readJson(req);
+          const r = openCheckout(store2, String(body?.plan ?? ""), body?.ref);
+          if (r.error) return send(400, { error: r.error });
+          return send(200, { url: r.url });
+        }
+        if (seg[2] === "links" && req.method === "PUT") {
+          const body = await readJson(req);
+          if (typeof body?.spark === "string") setCheckout(store2, "spark", body.spark);
+          if (typeof body?.pro === "string") setCheckout(store2, "pro", body.pro);
+          store2.addEvent({ kind: "billing", title: "checkout links updated" });
+          return send(200, { plans: plans(store2) });
         }
         return send(405, { error: "method not allowed" });
       }
@@ -2909,10 +3100,27 @@ ${n++}`);
   setProjectGit(projectId, hash) {
     this.db.prepare("UPDATE projects SET git = ? WHERE id = ?").run(hash, projectId);
   }
+  /**
+   * Find a project by id, then by short code, then by title (exact or
+   * slugified). Returns undefined rather than guessing — a bad reference must
+   * never silently file work into some other project.
+   */
+  resolveProject(ref) {
+    const want = (ref ?? "").trim();
+    if (!want) return void 0;
+    const all = this.projects();
+    const lower = want.toLowerCase();
+    return all.find((p) => p.id === want) ?? all.find((p) => p.code && p.code.toLowerCase() === lower) ?? all.find((p) => slug(p.title) === lower) ?? all.find((p) => p.title.toLowerCase() === lower);
+  }
   /** Create a new request (task) in a project, with its own thread. */
   createRequest(projectId, title, estimate) {
-    const project = this.project(projectId) ?? this.projects()[0];
-    if (!project) throw new Error("no project to add a request to");
+    const project = this.resolveProject(projectId);
+    if (!project) {
+      const all = this.projects();
+      throw new Error(
+        all.length === 0 ? "no project to add a request to" : `no project matches \u201C${projectId}\u201D \u2014 use one of: ${all.map((p) => `${p.id} (${p.title})`).join(", ")}`
+      );
+    }
     const count = this.db.prepare("SELECT COUNT(*) AS n FROM todos").get().n;
     const ord = this.db.prepare("SELECT COUNT(*) AS n FROM todos WHERE project_id = ?").get(project.id).n;
     const id = `r${count + 1}`;
@@ -2972,6 +3180,14 @@ function openStore(path) {
 var port = Number(process.env.PORT ?? 8787);
 var dbPath = process.env.PTYPE_DB ?? "ptype.db";
 var store = openStore(dbPath);
+var savedProvider = store.getSetting("llm_provider");
+if (savedProvider) {
+  try {
+    loadProvider(JSON.parse(savedProvider));
+  } catch {
+  }
+}
+persistProvider((p) => store.putSetting("llm_provider", JSON.stringify(p)));
 createServer(createHandler(store)).listen(port, () => {
   console.log(`ptype api on http://localhost:${port} (db: ${dbPath})`);
 });

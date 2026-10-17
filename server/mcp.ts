@@ -163,9 +163,14 @@ async function callTool(store: Store, name: string | undefined, args: Record<str
     case 'diagnostics': {
       const path = String(args.path ?? '').trim();
       if (!path) return 'path required';
-      const project =
-        (args.project_id ? store.project(String(args.project_id)) : undefined) ?? store.projects()[0];
-      if (!project) return 'no project to inspect';
+      const ref = args.project_id ? String(args.project_id) : undefined;
+      const project = store.resolveProject(ref);
+      if (!project) {
+        const all = store.projects();
+        return ref
+          ? `no project matches “${ref}” — use one of: ${all.map((p) => `${p.id} (${p.title})`).join(', ')}`
+          : 'project_id required';
+      }
       const r = await lsp.diagnostics(projectDir(project.title), path);
       return r.output;
     }
