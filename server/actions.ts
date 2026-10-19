@@ -1,6 +1,7 @@
 import { generateTitle, streamChunks } from './llm';
 import { extractToolCall, prose, runTodo } from './agent';
 import { depute } from './depute';
+import { callMcpTool, mcpTools } from './mcpClient';
 import type { Store } from './store';
 
 /**
@@ -22,16 +23,24 @@ type Call = {
   goal?: string;
   titles?: string[];
   todo_id?: string;
+  /** Arguments for an external MCP tool (`mcp__<server>__<tool>`). */
+  args?: Record<string, unknown>;
 };
 
 /** Tools that change the ledger or run work — as opposed to just showing it. */
 const WORK_TOOLS = new Set(['create_project', 'create_request', 'plan', 'run_task']);
 
-/** An explicit reference must resolve; only a *missing* one falls back to the
- *  first project. Guessing on a bad reference is how work got misfiled. */
+/** The project created most recently in this session — new requests/plans fall
+ *  back to it (not the oldest project, which is how work got misfiled before). */
+let lastProjectId = '';
+
+/** An explicit reference must resolve; a *missing* one falls back to the project
+ *  just created, then the newest project. */
 function pickProject(store: Store, ref?: string) {
   if (ref && ref.trim()) return store.resolveProject(ref);
-  return store.projects()[0];
+  if (lastProjectId) return store.projects().find((p) => p.id === lastProjectId);
+  const all = store.projects();
+  return all[all.length - 1];
 }
 
 export async function callAction(
@@ -52,12 +61,29 @@ export async function callAction(
       git: p.git ?? '',
     };
   };
+  // External MCP tools are namespaced `mcp__<server>__<tool>` — route them to
+  // the client bridge rather than the built-in action switch.
+  if (call.tool?.startsWith('mcp__')) {
+    try {
+      const result = await callMcpTool(call.tool, call.args ?? {});
+      return { label: `called ${call.tool.replace(/^mcp__/, '').replace(/__/g, ' · ')}`, result: result.slice(0, 6000) };
+    } catch (err) {
+      return { label: `${call.tool} failed`, result: `error: ${(err as Error).message}` };
+    }
+  }
   switch (call.tool) {
     case 'create_project': {
       const desc = (call.description ?? call.title ?? '').trim();
       if (!desc) return { label: 'skipped an empty project', result: 'no-op' };
       const title = await generateTitle(desc);
+      // Don't create a duplicate project with the same title — reuse the existing one.
+      const existing = store.projects().find((p) => p.title.trim().toLowerCase() === title.trim().toLowerCase());
+      if (existing) {
+        lastProjectId = existing.id;
+        return { label: `“${existing.title}” already exists`, result: `project ${existing.id}` };
+      }
       const p = store.createProject(title, desc, 48, 10, 'dev-demo');
+      lastProjectId = p.id;
       return { label: `created a project “${p.title}”`, result: `project ${p.id}` };
     }
     case 'create_request': {
@@ -151,12 +177,34 @@ Rules:
 - Do NOT call any tool unless the user explicitly asks you to create, file, plan, run, or show something. A greeting, a question, an opinion, or any ordinary conversation gets one short sentence of plain prose and NO JSON.
 - When they ask about a project, call show_project/show_projects so the surface can render the card, then add one short sentence.
 - If they ask to run, start, finish or do existing work, you MUST call run_task. Never answer that with a plan or new requests.
-- Use ONLY these tool names: create_project, create_request, plan, run_task. NEVER invent a tool.
+- Use ONLY these tool names: create_project, create_request, plan, run_task (plus any external MCP tools listed below, if present). NEVER invent a tool.
 - Do one action at a time. If the user asked for several things, keep going until they are all done, then stop.
 - Use only project ids from the state above.
+- After create_project returns a project id, pass that exact id as project_id on every following create_request/plan call.
+- Always include project_id on create_request and plan.
 - For a plan, give 2-5 short, concrete titles.
 - For anything else — a question, an opinion, small talk — just answer in one or two short sentences of plain prose, with no JSON.
 - Never say you did something unless you emitted the block.`;
+
+/** TOOL_INSTRUCTION plus any external MCP tools Pip can call. */
+export async function toolInstruction(): Promise<string> {
+  let tools: Awaited<ReturnType<typeof mcpTools>> = [];
+  try {
+    tools = await mcpTools();
+  } catch {
+    return TOOL_INSTRUCTION;
+  }
+  if (!tools.length) return TOOL_INSTRUCTION;
+  const lines = tools.map((t) => {
+    const desc = (t.description ?? '').split('\n')[0].slice(0, 200);
+    const schema = t.inputSchema ? ` args: ${JSON.stringify(t.inputSchema).slice(0, 600)}` : '';
+    return `- {"tool":"${t.namespaced}","args":{...}} — ${desc}${schema}`;
+  });
+  return `${TOOL_INSTRUCTION}
+
+External MCP tools are available too. Call one only when the user's request needs that capability; its "args" must match the schema:
+${lines.join('\n')}`;
+}
 
 /** Strong "go do the work" intent — used to force run_task when the model
  * reaches for a plan/create instead. */
@@ -205,7 +253,8 @@ export async function* toolStream(
   input: { prompt?: string; system?: string; messages?: Array<{ role: 'user' | 'assistant'; content: string }>; automode?: boolean },
 ): AsyncGenerator<ToolEvent> {
   const history = input.messages?.length ? [...input.messages] : [{ role: 'user' as const, content: input.prompt ?? '' }];
-  const system = input.system ? `${input.system}${TOOL_INSTRUCTION}` : TOOL_INSTRUCTION;
+  const instruction = await toolInstruction();
+  const system = input.system ? `${input.system}${instruction}` : instruction;
   const forceRun = runIntent(input.prompt ?? input.messages?.at(-1)?.content ?? '');
   let ranTask = false;
   let deputed = false;

@@ -1,4 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
+import { notify } from './bus';
+import { announce, announceMessage, taskState } from './ledger';
 import { SAMPLE_PROJECTS } from './data';
 import { DEFAULT_PRESETS, DEFAULT_PROMPT_ROOT, renderPrompt, slug } from './prompts';
 import type { CatalogPlugin, Plugin } from './plugins';
@@ -23,7 +25,8 @@ CREATE TABLE IF NOT EXISTS projects (
 CREATE TABLE IF NOT EXISTS todos (
   id TEXT PRIMARY KEY, project_id TEXT NOT NULL, ord INTEGER NOT NULL,
   title TEXT NOT NULL, detail TEXT, estimate INTEGER, slot INTEGER,
-  state TEXT NOT NULL, tested_by TEXT
+  state TEXT NOT NULL, tested_by TEXT,
+  depends_on TEXT NOT NULL DEFAULT '[]', owner TEXT, claimed_at INTEGER
 );
 CREATE TABLE IF NOT EXISTS seeds (
   id TEXT PRIMARY KEY, key TEXT NOT NULL, kind TEXT NOT NULL, content TEXT NOT NULL,
@@ -48,7 +51,8 @@ CREATE TABLE IF NOT EXISTS events (
 CREATE TABLE IF NOT EXISTS pips (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, color TEXT NOT NULL DEFAULT 'rainbow',
   model TEXT NOT NULL DEFAULT '', job TEXT NOT NULL DEFAULT '',
-  project_id TEXT, created_at INTEGER NOT NULL, ord INTEGER NOT NULL DEFAULT 0
+  project_id TEXT, created_at INTEGER NOT NULL, ord INTEGER NOT NULL DEFAULT 0,
+  provider TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS job_presets (
   id TEXT PRIMARY KEY, key TEXT NOT NULL, label TEXT NOT NULL, prompt TEXT NOT NULL,
@@ -75,6 +79,24 @@ CREATE TABLE IF NOT EXISTS job_messages (
   id TEXT PRIMARY KEY, job_id TEXT NOT NULL, role TEXT NOT NULL, text TEXT NOT NULL,
   tool TEXT, path TEXT, before TEXT, after TEXT, ts INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS agents (
+  name TEXT PRIMARY KEY, machine TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL DEFAULT 'mcp',
+  calls INTEGER NOT NULL DEFAULT 0, last_seen INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS handoffs (
+  from_provider TEXT NOT NULL, to_provider TEXT NOT NULL,
+  count INTEGER NOT NULL DEFAULT 0, last_ts INTEGER NOT NULL,
+  PRIMARY KEY (from_provider, to_provider)
+);
+CREATE TABLE IF NOT EXISTS notes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts INTEGER NOT NULL,
+  from_agent TEXT NOT NULL,
+  to_agent TEXT,
+  task_id TEXT,
+  text TEXT NOT NULL,
+  read_at INTEGER
+);
 `;
 
 export const MAX_PIPS = 5;
@@ -87,6 +109,31 @@ export interface TimelineEvent {
   detail?: string;
   project_id?: string;
   todo_id?: string;
+}
+
+export interface ConnectedAgent {
+  name: string;
+  machine: string;
+  kind: string;
+  calls: number;
+  last_seen: number;
+}
+
+export interface Handoff {
+  from_provider: string;
+  to_provider: string;
+  count: number;
+  last_ts: number;
+}
+
+export interface AgentMessage {
+  id: number;
+  ts: number;
+  from_agent: string;
+  to_agent: string | null;
+  task_id: string | null;
+  text: string;
+  read_at: number | null;
 }
 
 interface ProjectRow {
@@ -109,6 +156,9 @@ interface TodoRow {
   slot: number | null;
   state: string;
   tested_by: string | null;
+  depends_on: string;
+  owner: string | null;
+  claimed_at: number | null;
 }
 interface ThreadRow {
   id: string;
@@ -126,6 +176,7 @@ interface PipRow {
   project_id: string | null;
   created_at: number;
   ord: number;
+  provider: string;
 }
 interface PresetRow {
   id: string;
@@ -205,6 +256,16 @@ export class Store {
     if (!anames.has('args')) this.db.exec('ALTER TABLE actions ADD COLUMN args TEXT');
     if (!anames.has('result')) this.db.exec('ALTER TABLE actions ADD COLUMN result TEXT');
     if (!anames.has('ms')) this.db.exec('ALTER TABLE actions ADD COLUMN ms INTEGER');
+    // pips gained a provider (the working-group they belong to)
+    const ipcols = this.db.prepare('PRAGMA table_info(pips)').all() as unknown as Array<{ name: string }>;
+    const ipnames = new Set(ipcols.map((c) => c.name));
+    if (!ipnames.has('provider')) this.db.exec("ALTER TABLE pips ADD COLUMN provider TEXT NOT NULL DEFAULT ''");
+    // todos gained Interlink fields: dependencies, the claiming agent, when claimed
+    const tcols = this.db.prepare('PRAGMA table_info(todos)').all() as unknown as Array<{ name: string }>;
+    const tnames = new Set(tcols.map((c) => c.name));
+    if (!tnames.has('depends_on')) this.db.exec("ALTER TABLE todos ADD COLUMN depends_on TEXT NOT NULL DEFAULT '[]'");
+    if (!tnames.has('owner')) this.db.exec('ALTER TABLE todos ADD COLUMN owner TEXT');
+    if (!tnames.has('claimed_at')) this.db.exec('ALTER TABLE todos ADD COLUMN claimed_at INTEGER');
   }
 
   private seedIfEmpty() {
@@ -307,10 +368,14 @@ export class Store {
           id: t.id,
           title: t.title,
           detail: t.detail ?? undefined,
+          project_id: t.project_id ?? undefined,
           estimate: t.estimate ?? undefined,
           slot: t.slot ?? undefined,
           state: t.state as Project['todos'][number]['state'],
           tested_by: t.tested_by ?? undefined,
+          depends_on: JSON.parse(t.depends_on || '[]') as string[],
+          owner: t.owner ?? undefined,
+          claimed_at: t.claimed_at ?? undefined,
         }),
       ),
     }));
@@ -333,7 +398,82 @@ export class Store {
       project_id: r.project_id ?? undefined,
       created_at: r.created_at,
       ord: r.ord,
+      provider: r.provider || undefined,
     }));
+  }
+
+  /** Record that `provider` deputed this working-group — its pips. When a pip moves
+   *  from another provider, that's a handoff between the two. */
+  delegate(provider: string, pips: Pip[]): void {
+    const who = provider.trim();
+    if (!who || !pips.length) return;
+    const read = this.db.prepare('SELECT provider FROM pips WHERE id = ?');
+    const update = this.db.prepare('UPDATE pips SET provider = ? WHERE id = ?');
+    for (const p of pips) {
+      const from = ((read.get(p.id) as { provider: string } | undefined)?.provider ?? '').trim();
+      if (from && from !== who) this.recordHandoff(from, who);
+      update.run(who, p.id);
+    }
+    notify();
+  }
+
+  private recordHandoff(from: string, to: string): void {
+    this.db
+      .prepare(
+        `INSERT INTO handoffs (from_provider, to_provider, count, last_ts) VALUES (?, ?, 1, ?)
+         ON CONFLICT(from_provider, to_provider) DO UPDATE SET count = count + 1, last_ts = excluded.last_ts`,
+      )
+      .run(from, to, Date.now());
+  }
+
+  handoffs(): Handoff[] {
+    return this.db.prepare('SELECT * FROM handoffs ORDER BY count DESC').all() as unknown as Handoff[];
+  }
+
+  // ---- Interlink: agent-to-agent messages (the inbox over the ledger) ----
+
+  sendMessage(from: string, to: string | null | undefined, text: string, taskId?: string): AgentMessage {
+    const to_agent = to && to.trim() ? to.trim() : null;
+    const body = text.trim();
+    const info = this.db
+      .prepare('INSERT INTO notes (ts, from_agent, to_agent, task_id, text) VALUES (?, ?, ?, ?, ?)')
+      .run(Date.now(), from, to_agent, taskId ?? null, body);
+    const id = Number(info.lastInsertRowid);
+    this.addEvent({
+      kind: 'message',
+      title: to_agent ? `@${to_agent} ← @${from}: ${body}` : `broadcast ← @${from}: ${body}`,
+      detail: taskId ?? undefined,
+    });
+    announceMessage({ id, from, to: to_agent });
+    return this.db.prepare('SELECT * FROM notes WHERE id = ?').get(id) as unknown as AgentMessage;
+  }
+
+  messagesFor(agent: string, sinceId = 0, unreadOnly = false): AgentMessage[] {
+    const rows = this.db
+      .prepare('SELECT * FROM notes WHERE id > ? AND (to_agent = ? OR to_agent IS NULL) ORDER BY id')
+      .all(sinceId, agent) as unknown as AgentMessage[];
+    return unreadOnly ? rows.filter((m) => m.to_agent === null || m.read_at === null) : rows;
+  }
+
+  markMessagesRead(agent: string, ids: number[]): void {
+    if (!ids.length) return;
+    const stmt = this.db.prepare('UPDATE notes SET read_at = ? WHERE id = ? AND to_agent = ?');
+    for (const id of ids) stmt.run(Date.now(), id, agent);
+    notify();
+  }
+
+  unreadMessages(agent: string): number {
+    return (this.db.prepare('SELECT COUNT(*) AS n FROM notes WHERE to_agent = ? AND read_at IS NULL').get(agent) as { n: number }).n;
+  }
+
+  /** Recent directed-message edges (from → to), for the mesh arrows. */
+  messageEdges(limit = 40, sinceMs = 0): Array<{ from: string; to: string; count: number; last_ts: number }> {
+    const rows = this.db
+      .prepare(
+        'SELECT from_agent, to_agent, COUNT(*) AS count, MAX(ts) AS last_ts FROM notes WHERE to_agent IS NOT NULL AND ts > ? GROUP BY from_agent, to_agent ORDER BY last_ts DESC LIMIT ?',
+      )
+      .all(sinceMs, limit) as unknown as Array<{ from_agent: string; to_agent: string; count: number; last_ts: number }>;
+    return rows.map((r) => ({ from: r.from_agent, to: r.to_agent, count: r.count, last_ts: r.last_ts }));
   }
 
   pip(id: string): Pip | undefined {
@@ -570,7 +710,7 @@ export class Store {
     const threads = this.listThreads();
     const actions: Record<string, AgentAction[]> = {};
     for (const p of projects) actions[p.id] = this.actions(p.id);
-    return { projects, threads, actions, events: this.listEvents(), jobs: this.jobs() };
+    return { projects, threads, actions, events: this.listEvents(), jobs: this.jobs(), agents: this.agents(), handoffs: this.handoffs(), messageEdges: this.messageEdges(40, Date.now() - 10 * 60 * 1000) };
   }
 
   // ---- timeline (append-only log of every change) ----
@@ -579,11 +719,33 @@ export class Store {
     this.db
       .prepare('INSERT INTO events (ts, kind, title, detail, project_id, todo_id) VALUES (?, ?, ?, ?, ?, ?)')
       .run(Date.now(), e.kind, e.title, e.detail ?? null, e.project_id ?? null, e.todo_id ?? null);
+    notify();
   }
 
   listEvents(): TimelineEvent[] {
     const rows = this.db.prepare('SELECT * FROM events ORDER BY ts, id').all() as unknown as TimelineEvent[];
     return rows;
+  }
+
+  // ---- connected agents (Interlink: who's on the mesh) ----
+
+  touchAgent(name: string, kind = 'mcp', machine = ''): void {
+    const clean = name.trim();
+    if (!clean) return;
+    const row = this.db.prepare('SELECT name FROM agents WHERE name = ?').get(clean);
+    if (row) {
+      this.db.prepare('UPDATE agents SET calls = calls + 1, last_seen = ? WHERE name = ?').run(Date.now(), clean);
+    } else {
+      this.db
+        .prepare('INSERT INTO agents (name, machine, kind, calls, last_seen) VALUES (?, ?, ?, 1, ?)')
+        .run(clean, machine, kind, Date.now());
+      this.addEvent({ kind: 'agent', title: `${clean} connected`, detail: kind === 'mcp' ? 'MCP' : kind });
+    }
+    notify();
+  }
+
+  agents(): ConnectedAgent[] {
+    return this.db.prepare('SELECT * FROM agents ORDER BY last_seen DESC').all() as unknown as ConnectedAgent[];
   }
 
   addSeed(key: string, input: { kind?: SeedKind; content?: string; project_id?: string; intent?: string; tags?: string[] }): Seed {
@@ -635,6 +797,7 @@ export class Store {
     this.db
       .prepare('INSERT INTO actions (id, thread_id, todo_id, kind, label, ts, tool, args, result, ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(action.id, `thread-${todoId}`, todoId, kind, label, action.ts, extra.tool ?? null, extra.args ?? null, extra.result ?? null, extra.ms ?? null);
+    notify();
     return action;
   }
 
@@ -644,6 +807,7 @@ export class Store {
     this.db
       .prepare('INSERT INTO diffs (id, todo_id, path, before, after, ts) VALUES (?, ?, ?, ?, ?, ?)')
       .run(`diff-${row.n + 1}-${Date.now().toString(36)}`, todoId, path, before, after, Date.now());
+    notify();
   }
 
   /** Every file an agent wrote while working a task, oldest first. */
@@ -658,6 +822,7 @@ export class Store {
     const row = this.db.prepare('SELECT COUNT(*) AS n FROM messages').get() as { n: number };
     const message: ThreadMessage = { id: `${todoId}-m-${row.n + 1}`, role, text, ts: Date.now() };
     this.db.prepare('INSERT INTO messages (id, thread_id, role, text, ts) VALUES (?, ?, ?, ?, ?)').run(message.id, `thread-${todoId}`, role, text, message.ts);
+    notify();
     return message;
   }
 
@@ -667,11 +832,13 @@ export class Store {
     const now = Date.now();
     const id = `job-${now.toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
     this.db.prepare('INSERT INTO jobs (id, prompt, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?)').run(id, prompt, 'queued', now, now);
+    notify('job');
     return { id, prompt, status: 'queued', created_at: now, updated_at: now, messages: [] };
   }
 
   setJobStatus(id: string, status: JobStatus): void {
     this.db.prepare('UPDATE jobs SET status = ?, updated_at = ? WHERE id = ?').run(status, Date.now(), id);
+    notify('job');
   }
 
   addJobMessage(
@@ -687,6 +854,7 @@ export class Store {
       .prepare('INSERT INTO job_messages (id, job_id, role, text, tool, path, before, after, ts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(msg.id, jobId, role, text, extra.tool ?? null, extra.path ?? null, extra.before ?? null, extra.after ?? null, ts);
     this.db.prepare('UPDATE jobs SET updated_at = ? WHERE id = ?').run(ts, jobId);
+    notify('job');
     return msg;
   }
 
@@ -725,10 +893,125 @@ export class Store {
   deleteJob(id: string): void {
     this.db.prepare('DELETE FROM job_messages WHERE job_id = ?').run(id);
     this.db.prepare('DELETE FROM jobs WHERE id = ?').run(id);
+    notify('job');
   }
 
   setTodoState(todoId: string, state: Project['todos'][number]['state'], testedBy?: string) {
     this.db.prepare('UPDATE todos SET state = ?, tested_by = ? WHERE id = ?').run(state, testedBy ?? null, todoId);
+    notify();
+  }
+
+  // ---- Interlink: the coordination ledger (tasks as a projection) ----
+
+  private todoMap(): Map<string, Project['todos'][number]> {
+    const m = new Map<string, Project['todos'][number]>();
+    for (const p of this.projects()) for (const t of p.todos) m.set(t.id, t);
+    return m;
+  }
+
+  private todoRow(id: string): TodoRow | undefined {
+    return this.db.prepare('SELECT * FROM todos WHERE id = ?').get(id) as unknown as TodoRow | undefined;
+  }
+
+  /** Every task with its projected Interlink state, filtered. */
+  ledgerTasks(filter: { project?: string; state?: string; agent?: string } = {}): Array<Project['todos'][number] & { interlink: ReturnType<typeof taskState> }> {
+    const byId = this.todoMap();
+    let out = [...byId.values()].map((t) => ({ ...t, interlink: taskState(t, byId) }));
+    if (filter.project) out = out.filter((t) => t.project_id === filter.project);
+    if (filter.state) out = out.filter((t) => t.interlink === filter.state);
+    if (filter.agent) out = out.filter((t) => t.owner === filter.agent);
+    return out;
+  }
+
+  task(id: string): (Project['todos'][number] & { interlink: ReturnType<typeof taskState> }) | undefined {
+    const byId = this.todoMap();
+    const t = byId.get(id);
+    return t ? { ...t, interlink: taskState(t, byId) } : undefined;
+  }
+
+  createTask(projectId: string, title: string, dependsOn: string[] = []): Project['todos'][number] {
+    const project = this.resolveProject(projectId);
+    if (!project) {
+      const all = this.projects();
+      throw new Error(
+        all.length === 0
+          ? 'no project to add a task to'
+          : `no project matches “${projectId}” — use one of: ${all.map((p) => `${p.id} (${p.title})`).join(', ')}`,
+      );
+    }
+    const count = (this.db.prepare('SELECT COUNT(*) AS n FROM todos').get() as { n: number }).n;
+    const ord = (this.db.prepare('SELECT COUNT(*) AS n FROM todos WHERE project_id = ?').get(project.id) as { n: number }).n;
+    const id = `t${count + 1}`;
+    const deps = dependsOn.filter(Boolean);
+    this.db
+      .prepare(
+        'INSERT INTO todos (id, project_id, ord, title, detail, estimate, slot, state, tested_by, depends_on) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      )
+      .run(id, project.id, ord, title, null, null, null, 'timely', null, JSON.stringify(deps));
+    this.db
+      .prepare('INSERT INTO threads (id, todo_id, title, context_used, context_limit) VALUES (?, ?, ?, ?, ?)')
+      .run(`thread-${id}`, id, title, 0, 8000);
+    this.db
+      .prepare('INSERT INTO messages (id, thread_id, role, text, ts) VALUES (?, ?, ?, ?, ?)')
+      .run(`${id}-m1`, `thread-${id}`, 'user', `Let's handle “${title}”.`, Date.now());
+    this.addEvent({
+      kind: 'task',
+      title: `created task “${title}”${deps.length ? ` (after ${deps.join(', ')})` : ''}`,
+      detail: id,
+      project_id: project.id,
+      todo_id: id,
+    });
+    announce({ kind: 'task.created', task_id: id });
+    if (deps.length === 0) announce({ kind: 'task.ready', task_id: id });
+    return this.todoMap().get(id)!;
+  }
+
+  /** Atomic: a `ready` (or previously `flagged`) task can be claimed, exactly once. */
+  claimTask(id: string, agentId: string): Project['todos'][number] | undefined {
+    const row = this.todoRow(id);
+    if (!row || row.state === 'done') return undefined;
+    const byId = this.todoMap();
+    const t = byId.get(id);
+    const st = t ? taskState(t, byId) : undefined;
+    if (!t || (st !== 'ready' && st !== 'flagged')) return undefined;
+    this.db.prepare('UPDATE todos SET owner = ?, claimed_at = ? WHERE id = ?').run(agentId, Date.now(), id);
+    this.addEvent({ kind: 'task', title: `${agentId} claimed “${t.title}”`, detail: id, project_id: row.project_id, todo_id: id });
+    announce({ kind: 'task.claimed', task_id: id });
+    return this.todoMap().get(id)!;
+  }
+
+  finishTask(id: string, summary?: string): { task: Project['todos'][number]; released: string[] } | undefined {
+    const row = this.todoRow(id);
+    if (!row) return undefined;
+    this.setTodoState(id, 'done');
+    this.addEvent({ kind: 'task', title: `finished “${row.title}”`, detail: summary || id, project_id: row.project_id, todo_id: id });
+    announce({ kind: 'task.finished', task_id: id });
+    const released = this.releaseDependents(id);
+    return { task: this.todoMap().get(id)!, released };
+  }
+
+  flagTask(id: string, detail?: string): Project['todos'][number] | undefined {
+    const row = this.todoRow(id);
+    if (!row) return undefined;
+    this.setTodoState(id, 'overdue');
+    this.addEvent({ kind: 'task', title: `flagged “${row.title}”`, detail: detail || id, project_id: row.project_id, todo_id: id });
+    announce({ kind: 'task.flagged', task_id: id });
+    return this.todoMap().get(id)!;
+  }
+
+  /** Release rule: a dependent becomes ready once all of its deps are done. */
+  private releaseDependents(doneId: string): string[] {
+    const byId = this.todoMap();
+    const released: string[] = [];
+    for (const t of byId.values()) {
+      if (!(t.depends_on ?? []).includes(doneId)) continue;
+      if (taskState(t, byId) === 'ready') {
+        this.addEvent({ kind: 'task', title: `“${t.title}” is ready`, detail: t.id, project_id: t.project_id, todo_id: t.id });
+        announce({ kind: 'task.ready', task_id: t.id });
+        released.push(t.id);
+      }
+    }
+    return released;
   }
 
   bumpContext(todoId: string, add: number) {
@@ -737,6 +1020,7 @@ export class Store {
 
   setProjectGit(projectId: string, hash: string) {
     this.db.prepare('UPDATE projects SET git = ? WHERE id = ?').run(hash, projectId);
+    notify();
   }
 
   /**
@@ -781,6 +1065,8 @@ export class Store {
       .prepare('INSERT INTO messages (id, thread_id, role, text, ts) VALUES (?, ?, ?, ?, ?)')
       .run(`${id}-m1`, `thread-${id}`, 'user', `Let's handle “${title}”.`, Date.now());
     this.addEvent({ kind: 'request', title: `created a request titled “${title}”`, project_id: project.id, todo_id: id });
+    // A request with no dependencies is ready — let the conductor see it.
+    announce({ kind: 'task.ready', task_id: id });
     return { id, title, state: 'timely', estimate: estimate ?? undefined };
   }
 

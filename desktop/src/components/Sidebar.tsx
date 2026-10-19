@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import type { Account, Section } from "../lib/types";
+import type { Section } from "../lib/types";
 import MarkSimple from "./MarkSimple";
 
 interface NavItem {
@@ -27,18 +27,23 @@ const Icons = {
   brain: <svg viewBox="0 0 24 24" width="18" height="18" {...s}><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z" /><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z" /><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4" /></svg>,
   puzzle: <svg viewBox="0 0 24 24" width="18" height="18" {...s}><path d="M19.439 7.85c-.049.322.059.648.289.878l1.568 1.568c.47.47.706 1.087.706 1.704s-.235 1.233-.706 1.704l-1.611 1.611a.98.98 0 0 1-.837.276c-.47-.07-.802-.48-.968-.925a2.501 2.501 0 1 0-3.214 3.214c.446.166.855.497.925.968a.979.979 0 0 1-.276.837l-1.61 1.61a2.404 2.404 0 0 1-1.705.707 2.402 2.402 0 0 1-1.704-.706l-1.568-1.568a1.026 1.026 0 0 0-.877-.29c-.493.074-.84.504-1.02.968a2.5 2.5 0 1 1-3.237-3.237c.464-.18.894-.527.967-1.02a1.026 1.026 0 0 0-.289-.877l-1.568-1.568A2.402 2.402 0 0 1 1.998 12c0-.617.236-1.234.706-1.704L4.23 8.77c.24-.24.581-.353.917-.303.515.077.877.528 1.073 1.01a2.5 2.5 0 1 0 3.259-3.259c-.482-.196-.933-.558-1.01-1.073-.05-.336.062-.676.303-.917l1.525-1.525A2.402 2.402 0 0 1 12 1.998c.617 0 1.234.236 1.704.706l1.568 1.568c.23.23.556.338.877.29.493-.074.84-.504 1.02-.968a2.5 2.5 0 1 1 3.237 3.237c-.464.18-.894.527-.967 1.02Z" /></svg>,
   user: <svg viewBox="0 0 24 24" width="18" height="18" {...s}><circle cx="12" cy="8" r="3.6" /><path d="M4.5 20a7.5 7.5 0 0 1 15 0" /></svg>,
+  tachyon: <svg viewBox="0 0 24 24" width="18" height="18" {...s}><circle cx="12" cy="4.6" r="2.2" /><circle cx="5" cy="18.5" r="2.2" /><circle cx="19" cy="18.5" r="2.2" /><path d="M10.6 6.4 6.4 16.4M13.4 6.4l4.2 10M7.2 18.5h9.6" /></svg>,
+  mesh: <svg viewBox="0 0 24 24" width="18" height="18" {...s}><circle cx="12" cy="5" r="2.1" /><circle cx="5" cy="17" r="2.1" /><circle cx="19" cy="17" r="2.1" /><path d="M10.5 6.8 6.5 15.2M13.5 6.8l4 8.4M7 17h10" /></svg>,
+  sync: <svg viewBox="0 0 24 24" width="18" height="18" {...s}><path d="M4 12a8 8 0 0 1 13.7-5.7L20 8" /><path d="M20 4v4h-4" /><path d="M20 12a8 8 0 0 1-13.7 5.7L4 16" /><path d="M4 20v-4h4" /></svg>,
+  ledger: <svg viewBox="0 0 24 24" width="18" height="18" {...s}><path d="M5 4h14v16H5z" /><path d="M8 8h8M8 12h8M8 16h5" /></svg>,
+  tasks: <svg viewBox="0 0 24 24" width="18" height="18" {...s}><path d="M4 6l1.6 1.6L9 4.2" /><path d="M4 12l1.6 1.6L9 10.2" /><path d="M4 18l1.6 1.6L9 16.2" /><path d="M11 6h9M11 12h9M11 18h9" /></svg>,
+  graph: <svg viewBox="0 0 24 24" width="18" height="18" {...s}><circle cx="6" cy="6" r="2.1" /><circle cx="18" cy="6" r="2.1" /><circle cx="12" cy="18" r="2.1" /><path d="M8 6h8M7 7.7l4 8.4M17 7.7l-4 8.4" /></svg>,
+  table: <svg viewBox="0 0 24 24" width="18" height="18" {...s}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9.5h18M3 15h18M9 4v16M15 4v16" /></svg>,
 };
 
 const ITEMS: NavItem[] = [
   { id: "overview", label: "Overview", icon: Icons.overview },
-  { id: "timeline", label: "Timeline", icon: Icons.timeline },
   { id: "talk", label: "Talk", icon: Icons.talk },
   { id: "requests", label: "Requests", icon: Icons.requests },
   { id: "pips", label: "Pips", icon: Icons.pips },
   { id: "mcps", label: "MCPs", icon: Icons.mcps },
   { id: "providers", label: "Providers", icon: Icons.providers },
   { id: "filesystems", label: "Filesystems", icon: Icons.filesystems },
-  { id: "agents", label: "Agents", icon: Icons.agents },
   { id: "background", label: "Background", icon: Icons.background },
 ];
 
@@ -83,8 +88,6 @@ export default function Sidebar({
   onSettings,
   onRefresh,
   onToggleSidebar,
-  onAccount,
-  account,
   badges,
 }: {
   active: Section;
@@ -92,11 +95,9 @@ export default function Sidebar({
   onSettings: () => void;
   onRefresh: () => void;
   onToggleSidebar: () => void;
-  onAccount: () => void;
-  account: Account | null;
   badges: Partial<Record<Section, number>>;
 }) {
-  const [open, setOpen] = useState<Record<string, boolean>>({ memory: false, plugins: false });
+  const [open, setOpen] = useState<Record<string, boolean>>({ memory: false, plugins: false, tachyon: true });
   const toggle = (key: string) => setOpen((o) => ({ ...o, [key]: !o[key] }));
 
   return (
@@ -162,20 +163,33 @@ export default function Sidebar({
         </nav>
       </Accordion>
 
+      <Accordion title="tachyon" icon={Icons.tachyon} open={open.tachyon} onToggle={() => toggle("tachyon")}>
+        <nav className="nav">
+          <a className={active === "tachyon" ? "active" : ""} onClick={() => onSelect("tachyon")}>
+            <span className="ic">{Icons.mesh}</span>
+            <span className="lbl">Mesh</span>
+          </a>
+          <a className={active === "tachyon-ledger" ? "active" : ""} onClick={() => onSelect("tachyon-ledger")}>
+            <span className="ic">{Icons.ledger}</span>
+            <span className="lbl">Ledger</span>
+          </a>
+          <a className={active === "tachyon-tasks" ? "active" : ""} onClick={() => onSelect("tachyon-tasks")}>
+            <span className="ic">{Icons.tasks}</span>
+            <span className="lbl">Tasks</span>
+          </a>
+          <a className={active === "tachyon-table" ? "active" : ""} onClick={() => onSelect("tachyon-table")}>
+            <span className="ic">{Icons.table}</span>
+            <span className="lbl">Table</span>
+          </a>
+          <a className="soon">
+            <span className="ic">{Icons.sync}</span>
+            <span className="lbl">Sync</span>
+            <span className="soon-tag">soon</span>
+          </a>
+        </nav>
+      </Accordion>
+
       <div className="side-foot" style={{ display: "grid", gap: 4 }}>
-        <button className="acct" onClick={onAccount} title={account ? `@${account.login}` : "Sign in"}>
-          {account ? (
-            account.avatar ? (
-              <img className="acct-avatar" src={account.avatar} alt="" />
-            ) : (
-              <span className="acct-avatar fallback">{account.login.slice(0, 1).toUpperCase()}</span>
-            )
-          ) : (
-            <span className="ic">{Icons.user}</span>
-          )}
-          <span className="lbl">{account ? account.login : "Sign in"}</span>
-          {account ? <span className="acct-plan">{account.plan}</span> : null}
-        </button>
         <button className="side-settings" onClick={onRefresh}>
           <span className="ic">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">

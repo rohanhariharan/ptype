@@ -1,5 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import { chat, getProvider, generateTitle } from './llm';
 import { runTodo } from './agent';
+import { awaitMessage, awaitTask } from './ledger';
+import { agentCode, agentForCode, formatWire, parseWire, roster as rosterCodes, OPS } from './wire';
 import { projectDir } from './workspace';
 import * as lsp from './lsp';
 import type { Store } from './store';
@@ -82,13 +85,135 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: { title: 'Get provider', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
+  {
+    name: 'task_create',
+    description: 'Create a task (with optional dependencies) on the ledger. It is ready immediately if it has no dependencies, otherwise blocked until they finish.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string', description: 'The work.' },
+        project_id: { type: 'string', description: 'Target project id (optional; defaults to the first project).' },
+        depends_on: { type: 'array', items: { type: 'string' }, description: 'Task ids this task is blocked on.' },
+      },
+      required: ['title'],
+    },
+    annotations: { title: 'Create task', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  },
+  {
+    name: 'task_claim',
+    description: 'Atomically claim a ready task. Returns the task, or nothing if it is not ready or already taken. Only one agent ever gets a task.',
+    inputSchema: {
+      type: 'object',
+      properties: { task_id: { type: 'string' }, agent_id: { type: 'string', description: 'Defaults to your MCP client name.' } },
+      required: ['task_id'],
+    },
+    annotations: { title: 'Claim task', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  },
+  {
+    name: 'task_await',
+    description: 'Wait until a task becomes ready (its dependencies finished), is finished, or is flagged — or until it times out. Use this to block on a dependency instead of polling.',
+    inputSchema: {
+      type: 'object',
+      properties: { task_id: { type: 'string' }, timeout_ms: { type: 'number', description: 'Default 120000.' } },
+      required: ['task_id'],
+    },
+    annotations: { title: 'Await task', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: 'task_finish',
+    description: 'Mark a task done. This releases its dependents (a dependent becomes ready when all of its dependencies are done).',
+    inputSchema: {
+      type: 'object',
+      properties: { task_id: { type: 'string' }, summary: { type: 'string' } },
+      required: ['task_id'],
+    },
+    annotations: { title: 'Finish task', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: 'task_flag',
+    description: 'Flag a task as blocked/failed so it can be handed off.',
+    inputSchema: {
+      type: 'object',
+      properties: { task_id: { type: 'string' }, detail: { type: 'string' } },
+      required: ['task_id'],
+    },
+    annotations: { title: 'Flag task', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: 'ledger_query',
+    description: 'Query tasks with their Interlink state (blocked/ready/running/done/flagged). Filter by project, state or owning agent.',
+    inputSchema: {
+      type: 'object',
+      properties: { project: { type: 'string' }, state: { type: 'string' }, agent: { type: 'string' } },
+      additionalProperties: false,
+    },
+    annotations: { title: 'Query ledger', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: 'ledger_events',
+    description: 'Read recent ledger events (optionally only those after a cursor).',
+    inputSchema: {
+      type: 'object',
+      properties: { since: { type: 'number' }, limit: { type: 'number' } },
+      additionalProperties: false,
+    },
+    annotations: { title: 'Ledger events', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: 'send_message',
+    description: 'Send a message to another agent (or broadcast if `to` is omitted) over the ledger. Optionally attach it to a task.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        text: { type: 'string' },
+        to: { type: 'string', description: 'Agent name; omit to broadcast.' },
+        task_id: { type: 'string' },
+      },
+      required: ['text'],
+    },
+    annotations: { title: 'Send message', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  },
+  {
+    name: 'inbox',
+    description: 'Read messages addressed to you (or broadcast), optionally after a cursor. Directed messages are marked read.',
+    inputSchema: { type: 'object', properties: { since: { type: 'number' }, mark_read: { type: 'boolean' } }, additionalProperties: false },
+    annotations: { title: 'Inbox', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: 'await_message',
+    description: 'Block until another agent messages you (or broadcast), or until it times out — for a reply instead of polling.',
+    inputSchema: { type: 'object', properties: { from: { type: 'string' }, timeout_ms: { type: 'number' } }, additionalProperties: false },
+    annotations: { title: 'Await message', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: 'signal',
+    description:
+      'Send a compact Tachyon signal: op + task id (+ optional arg). Ops: C claim · D done · S state · H handoff (arg = agent code) · F flag (arg = reason) · Q ask · A answer · K ack · N nack · B batch (task = comma list). Example: "D t42".',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        wire: { type: 'string', description: 'Raw signal, e.g. "D t42".' },
+        op: { type: 'string' },
+        task: { type: 'string' },
+        arg: { type: 'string' },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: 'Signal', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  },
+  {
+    name: 'roster',
+    description: 'The agent codebook (name → one-char code) and the op vocabulary.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: { title: 'Roster', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
 ];
 
 interface RpcRequest {
   jsonrpc?: string;
   id?: number | string | null;
   method?: string;
-  params?: { name?: string; arguments?: Record<string, unknown>; protocolVersion?: string };
+  params?: { name?: string; arguments?: Record<string, unknown>; protocolVersion?: string; clientInfo?: { name?: string; version?: string } };
 }
 
 function result(id: RpcRequest['id'], value: unknown) {
@@ -97,11 +222,27 @@ function result(id: RpcRequest['id'], value: unknown) {
 function error(id: RpcRequest['id'], code: number, message: string) {
   return { jsonrpc: '2.0', id: id ?? null, error: { code, message } };
 }
+/** Per-client MCP sessions: session id → agent name. This lets several agents
+ *  be initialized at once — each call is attributed by its `Mcp-Session-Id`
+ *  header instead of a single global. Falls back to the last-initialized agent. */
+const sessions = new Map<string, string>();
+let lastAgent = '';
+
+export function endSession(id: string): void {
+  sessions.delete(id);
+}
+
+export interface McpReply {
+  resp: unknown | null;
+  sessionId?: string;
+  agent?: string;
+}
+
 function text(value: string) {
   return { content: [{ type: 'text', text: value }] };
 }
 
-async function callTool(store: Store, name: string | undefined, args: Record<string, unknown>): Promise<string> {
+async function callTool(store: Store, name: string | undefined, args: Record<string, unknown>, agent = ''): Promise<string> {
   switch (name) {
     case 'list_projects': {
       return store
@@ -135,7 +276,7 @@ async function callTool(store: Store, name: string | undefined, args: Record<str
     }
     case 'run_task': {
       const id = String(args.todo_id ?? '');
-      const thread = await runTodo(store, id);
+      const thread = await runTodo(store, id, { provider: agent || 'ptype' });
       if (!thread) return `task ${id} not found`;
       const last = thread.messages[thread.messages.length - 1];
       return `${thread.title}: ${last?.text ?? 'done'}`;
@@ -178,38 +319,174 @@ async function callTool(store: Store, name: string | undefined, args: Record<str
       const p = getProvider();
       return `${p.kind} · ${p.model} · ${p.url}`;
     }
+    case 'task_create': {
+      const title = String(args.title ?? '').trim();
+      if (!title) return 'title required';
+      const deps = Array.isArray(args.depends_on) ? (args.depends_on as string[]) : [];
+      const t = store.createTask(String(args.project_id ?? ''), title, deps);
+      const s = store.task(t.id)!;
+      return `${t.id}: ${t.title} [${s.interlink}]`;
+    }
+    case 'task_claim': {
+      const id = String(args.task_id ?? '');
+      const claimer = String(args.agent_id ?? '').trim() || agent || 'agent';
+      const t = store.claimTask(id, claimer);
+      return t ? `claimed ${t.id}: ${t.title}` : `${id} is not ready (or already taken)`;
+    }
+    case 'task_await': {
+      const id = String(args.task_id ?? '');
+      const r = await awaitTask(id, Number(args.timeout_ms ?? 120_000));
+      return 'timeout' in r ? `timeout waiting on ${id}` : `${id} → ${r.kind}`;
+    }
+    case 'task_finish': {
+      const id = String(args.task_id ?? '');
+      const r = store.finishTask(id, args.summary ? String(args.summary) : undefined);
+      if (!r) return `task ${id} not found`;
+      return `finished ${r.task.id}: ${r.task.title}${r.released.length ? ` · released: ${r.released.join(', ')}` : ''}`;
+    }
+    case 'task_flag': {
+      const id = String(args.task_id ?? '');
+      const t = store.flagTask(id, args.detail ? String(args.detail) : undefined);
+      return t ? `flagged ${id}: ${t.title}` : `task ${id} not found`;
+    }
+    case 'ledger_query': {
+      const rows = store.ledgerTasks({
+        project: args.project ? String(args.project) : undefined,
+        state: args.state ? String(args.state) : undefined,
+        agent: args.agent ? String(args.agent) : undefined,
+      });
+      return (
+        rows
+          .map((t) => `${t.id} [${t.interlink}] ${t.title}${t.owner ? ` · ${t.owner}` : ''}${t.depends_on?.length ? ` · after ${t.depends_on.join(',')}` : ''}`)
+          .join('\n') || 'no tasks'
+      );
+    }
+    case 'ledger_events': {
+      const since = Number(args.since ?? 0);
+      const limit = Number(args.limit ?? 30);
+      return (
+        store
+          .listEvents()
+          .filter((e) => e.id > since)
+          .slice(-limit)
+          .map((e) => `${e.id} ${e.kind} ${e.title}`)
+          .join('\n') || 'no events'
+      );
+    }
+    case 'send_message': {
+      const text = String(args.text ?? '').trim();
+      if (!text) return 'text required';
+      const from = agent || 'agent';
+      const m = store.sendMessage(from, args.to ? String(args.to) : null, text, args.task_id ? String(args.task_id) : undefined);
+      return `sent #${m.id}${m.to_agent ? ` to @${m.to_agent}` : ' (broadcast)'}`;
+    }
+    case 'inbox': {
+      const me = agent || 'agent';
+      const msgs = store.messagesFor(me, Number(args.since ?? 0), true);
+      if (!msgs.length) return 'no messages';
+      const out = msgs
+        .map((m) => `${m.id} @${m.from_agent}${m.to_agent ? '' : ' (bcast)'}${m.task_id ? ` [${m.task_id}]` : ''}: ${m.text}`)
+        .join('\n');
+      if (args.mark_read !== false) store.markMessagesRead(me, msgs.filter((m) => m.to_agent === me).map((m) => m.id));
+      return out;
+    }
+    case 'await_message': {
+      const me = agent || 'agent';
+      const r = await awaitMessage(me, {
+        from: args.from ? String(args.from) : undefined,
+        timeoutMs: Number(args.timeout_ms ?? 120_000),
+      });
+      return 'timeout' in r ? 'timeout waiting for a message' : `message #${r.id} from @${r.from}`;
+    }
+    case 'signal': {
+      const raw = args.wire
+        ? String(args.wire)
+        : formatWire(String(args.op ?? ''), String(args.task ?? ''), args.arg ? String(args.arg) : undefined);
+      const w = parseWire(raw);
+      if (!w) return `bad signal: ${raw}`;
+      store.addEvent({ kind: 'signal', title: raw, detail: OPS[w.op], todo_id: w.task || undefined });
+      const me = agent || 'agent';
+      switch (w.op) {
+        case 'C': {
+          const t = store.claimTask(w.task, me);
+          return t ? `claimed ${w.task}` : `${w.task} not claimable`;
+        }
+        case 'D': {
+          const r = store.finishTask(w.task);
+          return r ? `done ${w.task}${r.released.length ? ` → ${r.released.join(',')}` : ''}` : `${w.task} not found`;
+        }
+        case 'F': {
+          const t = store.flagTask(w.task, w.arg);
+          return t ? `flagged ${w.task}` : `${w.task} not found`;
+        }
+        case 'H': {
+          const to = w.arg ? (agentForCode(store, w.arg) ?? w.arg) : null;
+          store.sendMessage(me, to, raw, w.task);
+          return `handoff ${w.task} → ${to ?? 'broadcast'}`;
+        }
+        case 'S': {
+          const t = store.task(w.task);
+          return t ? `${w.task} ${t.interlink}` : `${w.task} not found`;
+        }
+        case 'B': {
+          return `batch: ${w.task.split(',').filter(Boolean).join(', ')}`;
+        }
+        default: {
+          store.sendMessage(me, null, raw, w.task);
+          return `signal ${raw}`;
+        }
+      }
+    }
+    case 'roster': {
+      return `codes: ${JSON.stringify(rosterCodes(store))}\nops: ${Object.entries(OPS)
+        .map(([k, v]) => `${k}=${v}`)
+        .join(' ')}`;
+    }
     default:
       throw new Error(`unknown tool: ${name}`);
   }
 }
 
-/** Handle one JSON-RPC message. Returns null for notifications. */
-export async function handleMcp(store: Store, body: RpcRequest): Promise<unknown | null> {
-  if (!body || body.jsonrpc !== '2.0') return error(body?.id, -32600, 'invalid request');
+/** Handle one JSON-RPC message. `resp` is null for notifications. */
+export async function handleMcp(store: Store, body: RpcRequest, sessionId?: string): Promise<McpReply> {
+  if (!body || body.jsonrpc !== '2.0') return { resp: error(body?.id, -32600, 'invalid request') };
 
   switch (body.method) {
-    case 'initialize':
-      return result(body.id, {
-        protocolVersion: body.params?.protocolVersion ?? '2024-11-05',
-        capabilities: { tools: {} },
-        serverInfo: { name: 'ptype', version: '1.0.0' },
-      });
+    case 'initialize': {
+      const name = String(body.params?.clientInfo?.name ?? '').trim() || 'agent';
+      const sid = sessionId || randomUUID();
+      sessions.set(sid, name);
+      lastAgent = name;
+      store.touchAgent(name, 'mcp');
+      agentCode(store, name);
+      return {
+        resp: result(body.id, {
+          protocolVersion: body.params?.protocolVersion ?? '2024-11-05',
+          capabilities: { tools: {} },
+          serverInfo: { name: 'ptype', version: '1.0.0' },
+        }),
+        sessionId: sid,
+        agent: name,
+      };
+    }
     case 'notifications/initialized':
     case 'notifications/cancelled':
-      return null;
+      return { resp: null };
     case 'ping':
-      return result(body.id, {});
+      return { resp: result(body.id, {}) };
     case 'tools/list':
-      return result(body.id, { tools: TOOLS });
+      return { resp: result(body.id, { tools: TOOLS }) };
     case 'tools/call': {
+      const agent = (sessionId && sessions.get(sessionId)) || lastAgent || '';
+      if (agent) store.touchAgent(agent, 'mcp');
       try {
-        const out = await callTool(store, body.params?.name, body.params?.arguments ?? {});
-        return result(body.id, text(out));
+        const out = await callTool(store, body.params?.name, body.params?.arguments ?? {}, agent);
+        return { resp: result(body.id, text(out)) };
       } catch (err) {
-        return result(body.id, { content: [{ type: 'text', text: `error: ${(err as Error).message}` }], isError: true });
+        return { resp: result(body.id, { content: [{ type: 'text', text: `error: ${(err as Error).message}` }], isError: true }) };
       }
     }
     default:
-      return error(body.id, -32601, `method not found: ${body.method}`);
+      return { resp: error(body.id, -32601, `method not found: ${body.method}`) };
   }
 }

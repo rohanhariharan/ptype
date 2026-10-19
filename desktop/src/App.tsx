@@ -1,13 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Sidebar from "./components/Sidebar";
 import Settings from "./components/Settings";
-import Account from "./components/Account";
+import { THEMES } from "./components/Settings";
 import ConnectModel from "./components/ConnectModel";
 import { useEngine } from "./lib/useEngine";
-import { api, getBase, setBase } from "./lib/api";
-import type { AuthResp, Section } from "./lib/types";
+import { getBase, setBase } from "./lib/api";
+import type { Section } from "./lib/types";
 import Overview from "./panes/Overview";
-import TimelinePane from "./panes/TimelinePane";
 import Talk from "./panes/Talk";
 import Requests from "./panes/Requests";
 import Pips from "./panes/Pips";
@@ -15,10 +14,14 @@ import Plugins from "./panes/Plugins";
 import MCPs from "./panes/MCPs";
 import Providers from "./panes/Providers";
 import Filesystems from "./panes/Filesystems";
-import Agents from "./panes/Agents";
 import Background from "./panes/Background";
+import Mesh from "./panes/tachyon/Mesh";
+import Ledger from "./panes/tachyon/Ledger";
+import Tasks from "./panes/tachyon/Tasks";
+import TachyonTable from "./panes/tachyon/Table";
+import TachyonSync from "./panes/tachyon/Sync";
 
-const ORDER: Section[] = ["overview", "timeline", "talk", "requests", "pips", "plugins", "mcps", "providers", "filesystems", "agents", "background"];
+const ORDER: Section[] = ["overview", "talk", "requests", "pips", "plugins", "mcps", "providers", "filesystems", "background", "tachyon", "tachyon-ledger", "tachyon-tasks", "tachyon-table", "tachyon-sync"];
 
 const THEME_KEY = "ptype.theme";
 const SIDEBAR_KEY = "ptype.sidebar";
@@ -30,8 +33,6 @@ export default function App() {
   const [settings, setSettings] = useState(false);
   const [theme, setTheme] = useState(() => localStorage.getItem(THEME_KEY) || "ember");
   const [sidebar, setSidebar] = useState(() => localStorage.getItem(SIDEBAR_KEY) !== "0");
-  const [auth, setAuth] = useState<AuthResp | null>(null);
-  const [accountOpen, setAccountOpen] = useState(false);
   const [modelOpen, setModelOpen] = useState(false);
   const modelPrompted = useRef(false);
 
@@ -50,18 +51,13 @@ export default function App() {
     localStorage.setItem(SIDEBAR_KEY, sidebar ? "1" : "0");
   }, [sidebar]);
 
-  const refreshAuth = useCallback(() => {
-    void api.auth().then(setAuth).catch(() => {});
-  }, []);
-
-  useEffect(() => {
-    if (engine.online) refreshAuth();
-  }, [engine.online, refreshAuth]);
-
   useEffect(() => {
     const root = document.documentElement;
+    const def = THEMES.find((t) => t.id === theme);
     if (theme && theme !== "ember") root.dataset.theme = theme;
     else delete root.dataset.theme;
+    if (def?.mode === "light") root.dataset.mode = "light";
+    else delete root.dataset.mode;
     localStorage.setItem(THEME_KEY, theme);
   }, [theme]);
 
@@ -82,8 +78,6 @@ export default function App() {
     const pending = snap?.projects.flatMap((p) => p.todos).filter((t) => t.state !== "done").length ?? 0;
     return {
       requests: pending,
-      timeline: snap?.events.length ?? 0,
-      agents: snap?.threads.length ?? 0,
     } as Partial<Record<Section, number>>;
   }, [engine.snapshot]);
 
@@ -101,22 +95,23 @@ export default function App() {
         onSettings={() => setSettings(true)}
         onRefresh={engine.refresh}
         onToggleSidebar={() => setSidebar((v) => !v)}
-        onAccount={() => setAccountOpen(true)}
-        account={auth?.account ?? null}
         badges={badges}
       />
 
       <main className="main">
         {active === "overview" && <Overview engine={engine} go={setActive} />}
-        {active === "timeline" && <TimelinePane engine={engine} />}
         {active === "requests" && <Requests engine={engine} />}
         {active === "pips" && <Pips engine={engine} />}
         {active === "plugins" && <Plugins engine={engine} />}
         {active === "mcps" && <MCPs engine={engine} />}
         {active === "providers" && <Providers engine={engine} />}
         {active === "filesystems" && <Filesystems engine={engine} />}
-        {active === "agents" && <Agents engine={engine} />}
         {active === "background" && <Background engine={engine} />}
+        {active === "tachyon" && <Mesh engine={engine} />}
+        {active === "tachyon-ledger" && <Ledger engine={engine} />}
+        {active === "tachyon-tasks" && <Tasks engine={engine} />}
+        {active === "tachyon-table" && <TachyonTable engine={engine} />}
+        {active === "tachyon-sync" && <TachyonSync />}
 
         {/* Talk stays mounted so switching sections never wipes the conversation. */}
         <div style={{ display: active === "talk" ? "block" : "none" }}>
@@ -151,9 +146,6 @@ export default function App() {
         />
       ) : null}
 
-      {accountOpen ? (
-        <Account auth={auth} onChanged={refreshAuth} onClose={() => setAccountOpen(false)} />
-      ) : null}
     </div>
   );
 }

@@ -2440,6 +2440,10 @@ func main() {
 	if api := flagValue(args, "--api"); api != "" {
 		os.Setenv("PTYPE_API", api)
 	}
+	if len(args) > 0 && args[0] == "mcp" {
+		runMcp(args[1:])
+		return
+	}
 	if len(args) > 0 && args[0] == "start" {
 		startServices(effectiveAPI())
 	}

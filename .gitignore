@@ -1,25 +1,27 @@
-# deps / builds
+# dependencies
 node_modules/
+
+# build outputs
 dist/
-build/
-target/
-gen/
-managed_components/
-.cache/
-# go
 controller/ptype
 controller/ptype-ctl
-controller/dist/
-# engine build output
 emulator/bundle.js
 emulator/bundle.js.map
-# data / local
-*.db
-*.db-shm
-*.db-wal
-*.log
+tui/companion.mjs
+server/dist/
+
+# compiled engine binaries (built per-platform in CI by scripts/build-engine.mjs)
+.engine-build/
+desktop/src-tauri/binaries/
+
+# license signing keys — the private key must never ship
+keys/
+
+# local ptype state
+ptype.db
+ptype.db-wal
+ptype.db-shm
+*.tsbuildinfo
+
+# macOS
 .DS_Store
-# editor / os
-.idea/
-.vscode/
-.env

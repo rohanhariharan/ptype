@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "../lib/api";
+import type { McpServerStatus } from "../lib/types";
 import type { EngineState } from "../lib/useEngine";
 
 const TOOLS = [
@@ -19,13 +20,91 @@ export default function MCPs({ engine }: { engine: EngineState }) {
   const [copied, setCopied] = useState(false);
   const [note, setNote] = useState<string | null>(null);
 
-  async function consult(name: string) {
+  const [servers, setServers] = useState<McpServerStatus[]>([]);
+  const [name, setName] = useState("");
+  const [transport, setTransport] = useState<"stdio" | "http">("stdio");
+  const [command, setCommand] = useState("");
+  const [url, setUrl] = useState("");
+  const [headers, setHeaders] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function loadServers() {
     try {
-      await api.consultMcp(name);
-      setNote(`consulted ${name}`);
+      const r = await api.mcps();
+      setServers(r.servers);
+    } catch {
+      /* engine may be starting */
+    }
+  }
+
+  useEffect(() => {
+    void loadServers();
+  }, []);
+
+  async function consult(tool: string) {
+    try {
+      await api.consultMcp(tool);
+      setNote(`consulted ${tool}`);
       engine.refresh();
     } catch (e) {
       setNote(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  async function addServer() {
+    const n = name.trim();
+    if (!n) return;
+    setBusy(true);
+    setNote(null);
+    try {
+      let parsedHeaders: Record<string, string> | undefined;
+      if (transport === "http" && headers.trim()) {
+        parsedHeaders = JSON.parse(headers) as Record<string, string>;
+      }
+      if (transport === "stdio") {
+        const parts = command.trim().split(/\s+/).filter(Boolean);
+        if (!parts.length) throw new Error("command required");
+        const r = await api.addMcp({ name: n, command: parts[0], args: parts.slice(1) });
+        setServers(r.servers);
+        setCommand("");
+      } else {
+        if (!url.trim()) throw new Error("url required");
+        const r = await api.addMcp({ name: n, url: url.trim(), headers: parsedHeaders });
+        setServers(r.servers);
+        setUrl("");
+      }
+      setName("");
+      setHeaders("");
+      engine.refresh();
+    } catch (e) {
+      setNote(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removeServer(server: string) {
+    setBusy(true);
+    try {
+      const r = await api.removeMcp(server);
+      setServers(r.servers);
+      engine.refresh();
+    } catch (e) {
+      setNote(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleServer(server: McpServerStatus) {
+    setBusy(true);
+    try {
+      const r = await api.toggleMcp(server.name, !server.enabled);
+      setServers(r.servers);
+    } catch (e) {
+      setNote(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -57,13 +136,94 @@ export default function MCPs({ engine }: { engine: EngineState }) {
       </div>
 
       <section className="stack">
+        <div className="toolbar">
+          <h2 style={{ fontSize: 22 }}>External servers</h2>
+          <span style={{ flex: 1 }} />
+          <button className="btn btn-sm" disabled={busy} onClick={() => void loadServers()}>Refresh</button>
+        </div>
+        <p className="muted" style={{ fontSize: 13, marginTop: -6 }}>
+          Servers Pip can call (ptype as an MCP client). Tools appear as <span className="mono">mcp__server__tool</span>.
+        </p>
+
+        <div className="panel pad stack sm">
+          <div className="toolbar">
+            <input
+              className="input"
+              style={{ width: 150 }}
+              placeholder="name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+            <select
+              className="input select"
+              value={transport}
+              onChange={(e) => setTransport(e.target.value as "stdio" | "http")}
+            >
+              <option value="stdio">stdio</option>
+              <option value="http">http</option>
+            </select>
+            {transport === "stdio" ? (
+              <input
+                className="input"
+                style={{ flex: 1, minWidth: 240 }}
+                placeholder="npx -y @modelcontextprotocol/server-filesystem /tmp"
+                value={command}
+                onChange={(e) => setCommand(e.target.value)}
+              />
+            ) : (
+              <input
+                className="input"
+                style={{ flex: 1, minWidth: 240 }}
+                placeholder="https://example.com/mcp"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+              />
+            )}
+            <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => void addServer()}>
+              Add
+            </button>
+          </div>
+          {transport === "http" ? (
+            <input
+              className="input"
+              placeholder='headers JSON (optional), e.g. {"Authorization":"Bearer ${TOKEN}"}'
+              value={headers}
+              onChange={(e) => setHeaders(e.target.value)}
+            />
+          ) : null}
+        </div>
+
+        {servers.length === 0 ? (
+          <div className="panel empty">No external MCP servers yet.</div>
+        ) : (
+          <div className="rows">
+            {servers.map((s) => (
+              <div className="rowline" key={s.name}>
+                <span className="tool-tag">{s.name}</span>
+                <span className={`pill ${s.connected ? "ok" : s.error ? "warn" : ""}`}>{s.transport}</span>
+                <div className="grow">
+                  <div className="d" style={{ marginTop: 0 }}>
+                    {!s.enabled ? "disabled" : s.error ? s.error : s.connected ? `${s.toolCount} tools` : "connecting…"}
+                  </div>
+                </div>
+                <button className="btn btn-sm" disabled={busy} onClick={() => void toggleServer(s)}>
+                  {s.enabled ? "Disable" : "Enable"}
+                </button>
+                <button className="btn btn-sm" disabled={busy} onClick={() => void removeServer(s.name)}>Remove</button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="stack">
         <h2 style={{ fontSize: 22 }}>Tools</h2>
         <div className="rows">
-          {TOOLS.map(([name, desc]) => (
-            <div className="rowline" key={name}>
-              <span className="tool-tag">{name}</span>
+          {TOOLS.map(([toolName, desc]) => (
+            <div className="rowline" key={toolName}>
+              <span className="tool-tag">{toolName}</span>
               <div className="grow"><div className="d" style={{ marginTop: 0 }}>{desc}</div></div>
-              <button className="btn btn-sm" onClick={() => void consult(name)}>Consult</button>
+              <button className="btn btn-sm" onClick={() => void consult(toolName)}>Consult</button>
             </div>
           ))}
         </div>

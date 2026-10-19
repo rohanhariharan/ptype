@@ -4,11 +4,15 @@ export interface Todo {
   id: string;
   title: string;
   detail?: string;
+  project_id?: string;
   depends_on?: string[];
   estimate?: number;
   slot?: number;
   state: TodoState;
   tested_by?: string;
+  /** Interlink: the agent that claimed this task (set on claim). */
+  owner?: string;
+  claimed_at?: number;
 }
 
 export interface Project {
@@ -39,6 +43,8 @@ export interface Pip {
   project_id?: string | null;
   created_at: number;
   ord: number;
+  /** Interlink: the provider whose run last deputed this pip (a working-group). */
+  provider?: string;
 }
 
 /** A job preset: a labelled prompt body, appended into the prompt root. */

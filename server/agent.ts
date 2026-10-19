@@ -141,7 +141,7 @@ export function prose(text: string): string {
 export async function runTodo(
   store: Store,
   todoId: string,
-  opts: { model?: string; persona?: string; emit?: (ev: EmitEvent) => void } = {},
+  opts: { model?: string; persona?: string; emit?: (ev: EmitEvent) => void; provider?: string } = {},
 ): Promise<Thread | undefined> {
   const found = store.todo(todoId);
   if (!found) return undefined;
@@ -153,6 +153,7 @@ export async function runTodo(
 
   // Consult the pips and depute them: builder pips build, tester pips test.
   const team = depute(store.pips(), store.presets());
+  store.delegate(opts.provider ?? 'ptype', team.deputies.map((d) => d.pip));
   const builder = team.builder;
   if (team.deputies.length) {
     store.addAction(todoId, 'think', `deputing a pip — ${roster(team)}`);

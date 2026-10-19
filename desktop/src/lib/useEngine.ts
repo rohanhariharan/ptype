@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api } from "./api";
+import { api, eventsUrl } from "./api";
 import type { Config, DeviceInfo, ModelsResp, Project, Snapshot } from "./types";
 
 export interface EngineState {
@@ -14,7 +14,7 @@ export interface EngineState {
   reloadModels: () => void;
 }
 
-export function useEngine(pollMs = 2500): EngineState {
+export function useEngine(pollMs = 8000): EngineState {
   const [online, setOnline] = useState(false);
   const [checking, setChecking] = useState(true);
   const [config, setConfig] = useState<Config | null>(null);
@@ -57,6 +57,29 @@ export function useEngine(pollMs = 2500): EngineState {
     const t = setInterval(() => void poll(), pollMs);
     return () => clearInterval(t);
   }, [poll, pollMs]);
+
+  // Live push: the engine streams a ping on every ledger change, so we refresh
+  // on that. The interval above is just a slow safety net if the stream drops.
+  const pending = useRef<number | null>(null);
+  useEffect(() => {
+    let es: EventSource | null = null;
+    try {
+      es = new EventSource(eventsUrl());
+      es.onmessage = () => {
+        if (pending.current != null) return;
+        pending.current = window.setTimeout(() => {
+          pending.current = null;
+          void poll();
+        }, 120);
+      };
+    } catch {
+      /* EventSource unavailable — the interval poll covers it */
+    }
+    return () => {
+      if (pending.current != null) window.clearTimeout(pending.current);
+      es?.close();
+    };
+  }, [poll]);
 
   const refresh = useCallback(() => void poll(), [poll]);
   const reloadModels = useCallback(() => {

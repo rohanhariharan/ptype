@@ -1,15 +1,17 @@
 import type {
+  Account,
   AuthPoll,
   AuthProvider,
   AuthResp,
-  BillingPlan,
-  BillingResp,
   Config,
   DeviceInfo,
   DeviceStart,
   Job,
   JobPreset,
-  LicenseSummary,
+  McpServerInput,
+  McpServerStatus,
+  MeshLaunch,
+  MeshResp,
   ModelsResp,
   NewRequest,
   Pip,
@@ -19,6 +21,7 @@ import type {
   ProjectCard,
   ProviderConfig,
   Snapshot,
+  TableResp,
   ThreadDetail,
   Todo,
   WorkspaceListing,
@@ -38,6 +41,11 @@ export function getDeviceKey(): string {
 }
 export function setDeviceKey(k: string): void {
   localStorage.setItem(DEVICE_KEY, k);
+}
+
+/** The engine's live change stream (Server-Sent Events). */
+export function eventsUrl(): string {
+  return getBase() + "/api/events";
 }
 
 async function j<T>(path: string, init?: RequestInit): Promise<T> {
@@ -147,6 +155,20 @@ export const api = {
       body: JSON.stringify({ name }),
     }),
 
+  mcps: () => j<{ servers: McpServerStatus[] }>("/api/mcps"),
+
+  addMcp: (cfg: McpServerInput) =>
+    j<{ servers: McpServerStatus[] }>("/api/mcps", { method: "POST", body: JSON.stringify(cfg) }),
+
+  removeMcp: (name: string) =>
+    j<{ servers: McpServerStatus[] }>(`/api/mcps/${encodeURIComponent(name)}`, { method: "DELETE" }),
+
+  toggleMcp: (name: string, enabled: boolean) =>
+    j<{ servers: McpServerStatus[] }>(`/api/mcps/${encodeURIComponent(name)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ enabled }),
+    }),
+
   pips: () => j<Pip[]>("/api/pips"),
 
   createPip: (p: { name?: string; color?: string; model?: string; job?: string; project_id?: string }) =>
@@ -187,20 +209,23 @@ export const api = {
 
   authSignOut: () => j<{ ok: boolean }>("/api/auth/signout", { method: "POST" }),
 
-  billing: () => j<BillingResp>("/api/billing"),
-
-  setLicense: (key: string) =>
-    j<{ license: LicenseSummary }>("/api/billing/license", { method: "PUT", body: JSON.stringify({ key }) }),
-
-  clearLicense: () => j<{ license: LicenseSummary }>("/api/billing/license", { method: "DELETE" }),
-
-  openCheckout: (plan: string, ref?: string) =>
-    j<{ url: string }>("/api/billing/checkout", { method: "POST", body: JSON.stringify({ plan, ref }) }),
-
-  setCheckoutLinks: (links: { spark?: string; pro?: string }) =>
-    j<{ plans: BillingPlan[] }>("/api/billing/links", { method: "PUT", body: JSON.stringify(links) }),
+  googleStart: () => j<{ ok: boolean; url?: string; error?: string }>("/api/auth/google/start", { method: "POST" }),
+  setGoogleConfig: (googleClientId: string, googleClientSecret: string) =>
+    j<{ providers: AuthProvider[] }>("/api/auth/config", {
+      method: "PUT",
+      body: JSON.stringify({ googleClientId, googleClientSecret }),
+    }),
+  setHandle: (handle: string) =>
+    j<{ account: Account }>("/api/auth/handle", { method: "POST", body: JSON.stringify({ handle }) }),
 
   jobs: () => j<{ jobs: Job[] }>("/api/jobs"),
+
+  table: () => j<TableResp>("/api/table"),
+
+  mesh: () => j<MeshResp>("/api/mesh"),
+  launchAgent: (project_id: string, agent: string) =>
+    j<{ run: MeshLaunch }>("/api/mesh/launch", { method: "POST", body: JSON.stringify({ project_id, agent }) }),
+  stopAllAgents: () => j<{ ok: boolean; stopped: number }>("/api/mesh/stop", { method: "POST" }),
 
   startJob: (prompt: string) => j<{ job: Job }>("/api/jobs", { method: "POST", body: JSON.stringify({ prompt }) }),
 

@@ -5,6 +5,11 @@ export interface Todo {
   estimate?: number | null;
   detail?: string | null;
   project_id?: string;
+  /** Interlink: task ids this task is blocked on. Ready iff all are done. */
+  depends_on?: string[];
+  /** Interlink: the agent that claimed this task (set on claim). */
+  owner?: string;
+  claimed_at?: number;
 }
 
 export interface Project {
@@ -110,6 +115,65 @@ export interface Snapshot {
   actions: Record<string, Action[]>;
   events: TimelineEvent[];
   jobs: Job[];
+  agents: Agent[];
+  handoffs: Handoff[];
+  messageEdges: MessageEdge[];
+}
+
+/** A directed agent→agent message edge (for the mesh arrows). */
+export interface MessageEdge {
+  from: string;
+  to: string;
+  count: number;
+  last_ts: number;
+}
+
+/** A provider→provider handoff: work passed from one provider to another. */
+export interface Handoff {
+  from_provider: string;
+  to_provider: string;
+  count: number;
+  last_ts: number;
+}
+
+/** Tachyon Table — a live key/value topic over the ledger. */
+export interface TableTopic {
+  topic: string;
+  type: "number" | "string" | "boolean" | "string[]";
+  value: number | string | boolean | string[];
+}
+
+export interface TableResp {
+  cursor: number;
+  topics: TableTopic[];
+}
+
+/** Tachyon launcher: agents you can start, and the ones currently running. */
+export interface MeshAgent {
+  id: string;
+  label: string;
+  bin: string;
+  dangerous: boolean;
+}
+export interface MeshLaunch {
+  id: string;
+  agent: string;
+  project_id: string;
+  pid: number;
+  started_at: number;
+}
+export interface MeshResp {
+  agents: MeshAgent[];
+  running: MeshLaunch[];
+}
+
+/** An agent connected to the ledger (an MCP client like opencode or Claude Code). */
+export interface Agent {
+  name: string;
+  machine: string;
+  kind: string;
+  calls: number;
+  last_seen: number;
 }
 
 export interface ProviderConfig {
@@ -159,6 +223,8 @@ export interface Pip {
   project_id?: string | null;
   created_at: number;
   ord: number;
+  /** The provider whose run last deputed this pip (its working group). */
+  provider?: string;
 }
 
 export interface JobPreset {
@@ -209,6 +275,8 @@ export interface Account {
   scope: string;
   plan: string;
   since: number;
+  /** Public ptype handle, without the leading @. */
+  handle?: string;
 }
 
 export interface AuthProvider {
@@ -236,30 +304,6 @@ export interface AuthPoll {
   error?: string;
 }
 
-export interface BillingPlan {
-  id: string;
-  name: string;
-  price: string;
-  period: string;
-  pips: number;
-  plugins: boolean;
-  featured?: boolean;
-  checkout: string;
-}
-
-export interface LicenseSummary {
-  present: boolean;
-  plan?: string;
-  sub?: string;
-  exp?: number;
-  verified: boolean;
-}
-
-export interface BillingResp {
-  plans: BillingPlan[];
-  license: LicenseSummary;
-}
-
 export interface ProjectCard {
   id: string;
   title: string;
@@ -271,7 +315,6 @@ export interface ProjectCard {
 
 export type Section =
   | "overview"
-  | "timeline"
   | "talk"
   | "requests"
   | "pips"
@@ -279,5 +322,30 @@ export type Section =
   | "mcps"
   | "providers"
   | "filesystems"
-  | "agents"
-  | "background";
+  | "background"
+  | "tachyon"
+  | "tachyon-ledger"
+  | "tachyon-tasks"
+  | "tachyon-table"
+  | "tachyon-sync";
+
+/** An external MCP server Pip can call (ptype as a client). */
+export interface McpServerStatus {
+  name: string;
+  transport: "stdio" | "http";
+  enabled: boolean;
+  connected: boolean;
+  toolCount: number;
+  tools: string[];
+  error?: string;
+}
+
+export interface McpServerInput {
+  name: string;
+  command?: string;
+  args?: string[];
+  env?: Record<string, string>;
+  url?: string;
+  headers?: Record<string, string>;
+  enabled?: boolean;
+}

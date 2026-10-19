@@ -255,6 +255,10 @@ h1, h2, h3 { font-family: var(--font-accent); font-weight: 300; letter-spacing: 
 .rowline .t { font-size: 14.5px; font-weight: 600; letter-spacing: -0.01em; }
 .rowline .d { font-size: 12.5px; color: var(--muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rowline.done .t { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--faint); }
+
+/* Grid/flex children default to min-width:auto and can push a pane wider than the
+   window (long titles, nowrap details) — let them shrink so nothing overflows. */
+.stack > *, .rows, .rowline, .grid-2 > *, .grid-3 > *, .toolbar > * { min-width: 0; }
 .tick {
   width: 18px; height: 18px; flex: 0 0 auto; border-radius: 6px;
   border: 1px solid var(--hair-2); display: grid; place-items: center; font-size: 11px;
@@ -341,6 +345,40 @@ h1, h2, h3 { font-family: var(--font-accent); font-weight: 300; letter-spacing: 
 [data-theme="sakura"] { --r1: #ffc2d4; --r2: #ffe2a0; --r3: #ffd0e0; --r4: #c3b8ff; --r5: #ff9ec4; --ember: #ff5b8e; }
 [data-theme="tide"]   { --r1: #a6e8ff; --r2: #b7f0c8; --r3: #9ad0ff; --r4: #c3b8ff; --r5: #a6b8ff; --ember: #5aa9ff; }
 [data-theme="mono"]   { --r1: #d8dee8; --r2: #aab2c0; --r3: #cfd6e2; --r4: #8f98a8; --r5: #b7bec9; --ember: #cfd6e2; }
+[data-theme="forest"]   { --r1: #b7f0c8; --r2: #9ef0d8; --r3: #d8f5b0; --r4: #a6e8c0; --r5: #c8f0d8; --ember: #4cd98a; }
+[data-theme="sunset"]   { --r1: #ffb59e; --r2: #ffd0a0; --r3: #ffc2d4; --r4: #ff9ec4; --r5: #ffb0a0; --ember: #ff7a4d; }
+[data-theme="midnight"] { --r1: #a6c8ff; --r2: #b0b8ff; --r3: #8fd8ff; --r4: #9aa0ff; --r5: #c3b8ff; --ember: #6a8bff; }
+[data-theme="sand"]     { --r1: #e8d8b0; --r2: #ffe2a0; --r3: #d8e0b0; --r4: #e8c8a0; --r5: #f0d8b8; --ember: #d8a860; }
+
+/* ---- light mode: paper surfaces shared by every light theme ---- */
+[data-mode="light"] {
+  --bg: #f6f4ee;
+  --bg-2: #ece8de;
+  --ink: #111111;
+  --muted: #4a4a4a;
+  --faint: #8b8b86;
+  --hair: rgba(0, 0, 0, 0.10);
+  --hair-2: rgba(0, 0, 0, 0.16);
+  --glass: rgba(0, 0, 0, 0.03);
+  --glass-2: rgba(0, 0, 0, 0.06);
+  --metal-hi: #ffffff;
+  --metal-lo: #d8d5cc;
+  --chrome-1: rgba(246, 244, 238, 0.88);
+  --chrome-2: rgba(246, 244, 238, 0.6);
+  --composer: rgba(246, 244, 238, 0.8);
+  --scrim: rgba(0, 0, 0, 0.22);
+  --primary-bg: #000000;
+  --primary-ink: #ffffff;
+  --you-bg: #000000;
+  --you-ink: #ffffff;
+  --glow: 0;
+  --mascot-line: #ffffff;
+}
+[data-theme="daylight"]    { --r1: #7cc4ff; --r2: #9ef0d8; --r3: #a6e8ff; --r4: #c3b8ff; --r5: #8fd8ff; --ember: #2a8fd0; }
+[data-theme="paper"]       { --r1: #d8b48a; --r2: #e8c8a0; --r3: #c8d8b0; --r4: #e0b8a0; --r5: #f0d8b8; --ember: #b8863f; }
+[data-theme="aurora-light"]{ --r1: #9ef0d8; --r2: #a6e8ff; --r3: #b7f0c8; --r4: #8fd8ff; --r5: #a6c8ff; --ember: #18b98a; }
+[data-theme="forest-light"]{ --r1: #b7f0c8; --r2: #9ef0d8; --r3: #d8f5b0; --r4: #a6e8c0; --r5: #c8f0d8; --ember: #22a862; }
+[data-theme="sand-light"]  { --r1: #d8b48a; --r2: #e8c8a0; --r3: #c8d8b0; --r4: #e0b8a0; --r5: #f0d8b8; --ember: #a8792f; }
 
 /* ---- Minimal: paper, ink, and a black Pip ---- */
 [data-theme="minimal"] .grain::after { opacity: 0; }
@@ -359,4 +397,21 @@ h1, h2, h3 { font-family: var(--font-accent); font-weight: 300; letter-spacing: 
 [data-theme="minimal"] .pip-stop { stop-color: #000; }
 [data-theme="minimal"] .pip-ink { stroke: #000; }
 [data-theme="minimal"] .pip-eye { fill: var(--bg); }
+
+/* light-mode surface tweaks (apply to every light theme) */
+[data-mode="light"] .grain::after { opacity: 0; }
+[data-mode="light"] .grain::before { opacity: 0.22; }
+[data-mode="light"] .panel,
+[data-mode="light"] .pcard {
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.03) inset, 0 18px 40px -32px rgba(0, 0, 0, 0.4);
+}
+[data-mode="light"] .composer-box { background: rgba(0, 0, 0, 0.02); }
+[data-mode="light"] .pill.ok,
+[data-mode="light"] .pill.warn,
+[data-mode="light"] .pill.err { color: #fff; background: #000; }
+[data-mode="light"] .pill.idle { color: var(--muted); background: transparent; }
+[data-mode="light"] .mention { text-shadow: none; }
+[data-mode="light"] .pip-stop { stop-color: #000; }
+[data-mode="light"] .pip-ink { stroke: #000; }
+[data-mode="light"] .pip-eye { fill: var(--bg); }
 

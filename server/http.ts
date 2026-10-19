@@ -5,18 +5,22 @@ import { chat, chatStream, llmHealth, getProvider, setProvider, listModels, reco
 import { runTodo } from './agent';
 import { toolStream } from './actions';
 import { rootDir, projectDir, tree, reveal, openFile } from './workspace';
-import { handleMcp } from './mcp';
+import { handleMcp, endSession } from './mcp';
+import { addServer as addMcpServer, listServers as listMcpServers, removeServer as removeMcpServer, setEnabled as setMcpEnabled, reload as reloadMcp } from './mcpClient';
+import { listAgents as listMeshAgents, listRunning as listMeshRunning, launch as launchMeshAgent, stopAll as stopMeshAgents } from './mesh';
+import { buildTable, cursorOf } from './table';
 import * as lsp from './lsp';
 import { transcribe } from './stt';
 import { CATALOG, catalogEntry } from './plugins';
 import * as auth from './auth';
-import * as billing from './billing';
 import * as jobs from './jobs';
+import { bus } from './bus';
 
 const CORS = {
   'access-control-allow-origin': '*',
   'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS',
-  'access-control-allow-headers': 'content-type',
+  'access-control-allow-headers': 'content-type, mcp-session-id',
+  'access-control-expose-headers': 'mcp-session-id',
 };
 
 /**
@@ -45,22 +49,145 @@ export function createHandler(store: Store) {
 
     // ptype as an MCP server for agents.
     if (seg[0] === 'mcp' || (seg[0] === 'api' && seg[1] === 'mcp')) {
+      const sid = (req.headers['mcp-session-id'] as string | undefined) || undefined;
+      if (req.method === 'DELETE') {
+        if (sid) endSession(sid);
+        return send(200, { ok: true });
+      }
       if (req.method !== 'POST') {
         return send(200, { name: 'ptype', transport: 'json-rpc-2.0 over http', tool: 'POST /mcp' });
       }
       const body = await readJson(req);
-      const resp = await handleMcp(store, body as never);
+      const { resp, sessionId } = await handleMcp(store, body as never, sid);
+      const extra = sessionId ? { 'mcp-session-id': sessionId } : {};
       if (resp === null) {
-        res.writeHead(202, CORS);
+        res.writeHead(202, { ...CORS, ...extra });
         res.end();
         return;
       }
-      return send(200, resp);
+      res.writeHead(200, { ...CORS, 'content-type': 'application/json', ...extra });
+      res.end(JSON.stringify(resp));
+      return;
+    }
+
+    // ptype as an MCP *client* — the external servers Pip can call.
+    if (seg[0] === 'api' && seg[1] === 'mcps') {
+      if (req.method === 'POST' && seg[2] === 'reload') {
+        await reloadMcp();
+        return send(200, { servers: await listMcpServers() });
+      }
+      if (req.method === 'GET' && seg.length === 2) {
+        return send(200, { servers: await listMcpServers() });
+      }
+      if (req.method === 'POST' && seg.length === 2) {
+        const body = (await readJson(req)) as {
+          name?: string;
+          command?: string;
+          args?: unknown;
+          env?: Record<string, string>;
+          url?: string;
+          headers?: Record<string, string>;
+          enabled?: boolean;
+        };
+        const name = String(body?.name ?? '').trim();
+        if (!/^[a-z0-9_-]{1,40}$/i.test(name)) return send(400, { error: 'name must be letters, digits, - or _' });
+        const command = typeof body?.command === 'string' ? body.command.trim() : '';
+        const url = typeof body?.url === 'string' ? body.url.trim() : '';
+        if (!command && !url) return send(400, { error: 'command or url required' });
+        await addMcpServer({
+          name,
+          enabled: body?.enabled !== false,
+          command: command || undefined,
+          args: Array.isArray(body?.args) ? body.args.map(String) : undefined,
+          env: body?.env && typeof body.env === 'object' ? body.env : undefined,
+          url: url || undefined,
+          headers: body?.headers && typeof body.headers === 'object' ? body.headers : undefined,
+        });
+        return send(201, { servers: await listMcpServers() });
+      }
+      const name = seg[2] ? decodeURIComponent(seg[2]) : '';
+      if (name && req.method === 'DELETE') {
+        await removeMcpServer(name);
+        return send(200, { servers: await listMcpServers() });
+      }
+      if (name && req.method === 'PATCH') {
+        const body = (await readJson(req)) as { enabled?: boolean };
+        await setMcpEnabled(name, body?.enabled !== false);
+        return send(200, { servers: await listMcpServers() });
+      }
+      return send(405, { error: 'method not allowed' });
+    }
+
+    // Tachyon launcher — start a real agent process that joins the mesh.
+    if (seg[0] === 'api' && seg[1] === 'mesh') {
+      if (req.method === 'GET' && seg.length === 2) {
+        return send(200, { agents: listMeshAgents(), running: listMeshRunning() });
+      }
+      if (req.method === 'POST' && seg[2] === 'launch') {
+        const body = (await readJson(req)) as { project_id?: string; agent?: string };
+        try {
+          return send(200, { run: launchMeshAgent(store, String(body?.project_id ?? ''), String(body?.agent ?? '')) });
+        } catch (e) {
+          return send(400, { error: (e as Error).message });
+        }
+      }
+      if (req.method === 'POST' && seg[2] === 'stop') {
+        const stopped = stopMeshAgents();
+        store.addEvent({ kind: 'mesh', title: `stopped ${stopped} agent${stopped === 1 ? '' : 's'}` });
+        return send(200, { ok: true, stopped });
+      }
+    }
+
+    // Tachyon Table — our NetworkTables-like live key/value view over the ledger.
+    if (seg[0] === 'api' && seg[1] === 'table') {
+      const topics = buildTable(store);
+      if (seg.length === 2) {
+        const prefix = url.searchParams.get('prefix');
+        const list = prefix ? topics.filter((t) => t.topic.startsWith(prefix)) : topics;
+        return send(200, { cursor: cursorOf(store), topics: list });
+      }
+      const topic = '/' + seg.slice(2).join('/');
+      const hit = topics.find((t) => t.topic === topic);
+      if (!hit) return send(404, { error: 'no such topic', topic });
+      return send(200, hit);
     }
 
     try {
       if (seg[0] === 'api' && seg[1] === 'health' && req.method === 'GET') {
         return send(200, { ok: true });
+      }
+
+      // Live change stream: the engine pings whenever the ledger changes, so
+      // surfaces can refresh on push instead of polling.
+      if (seg[0] === 'api' && seg[1] === 'events' && req.method === 'GET') {
+        res.writeHead(200, {
+          ...CORS,
+          'content-type': 'text/event-stream',
+          'cache-control': 'no-cache, no-transform',
+          connection: 'keep-alive',
+        });
+        res.write('retry: 3000\n\n');
+        const onChange = () => {
+          try {
+            res.write(`data: {"t":${Date.now()}}\n\n`);
+          } catch {
+            /* client gone */
+          }
+        };
+        bus.on('change', onChange);
+        const hb = setInterval(() => {
+          try {
+            res.write(': ping\n\n');
+          } catch {
+            /* client gone */
+          }
+        }, 15000);
+        req.on('close', () => {
+          bus.off('change', onChange);
+          clearInterval(hb);
+          res.end();
+        });
+        return;
       }
 
       if (seg[0] === 'api' && seg[1] === 'config') {
@@ -159,8 +286,11 @@ export function createHandler(store: Store) {
           return send(200, { account: auth.account(store) ?? null, providers: auth.providers(store) });
         }
         if (seg[2] === 'config' && req.method === 'PUT') {
-          const body = (await readJson(req)) as { githubClientId?: string };
-          auth.setClientId(store, body?.githubClientId ?? '');
+          const body = (await readJson(req)) as { githubClientId?: string; googleClientId?: string; googleClientSecret?: string };
+          if (body?.githubClientId !== undefined) auth.setClientId(store, body.githubClientId);
+          if (body?.googleClientId !== undefined || body?.googleClientSecret !== undefined) {
+            auth.setGoogleConfig(store, body?.googleClientId ?? '', body?.googleClientSecret ?? '');
+          }
           return send(200, { providers: auth.providers(store) });
         }
         if (seg[2] === 'device' && seg[3] === 'start' && req.method === 'POST') {
@@ -193,36 +323,40 @@ export function createHandler(store: Store) {
           if (who) store.addEvent({ kind: 'auth', title: `signed out @${who.login}`, detail: who.provider });
           return send(200, { ok: true });
         }
-        return send(405, { error: 'method not allowed' });
-      }
-
-      if (seg[0] === 'api' && seg[1] === 'billing') {
-        if (req.method === 'GET' && seg.length === 2) {
-          return send(200, { plans: billing.plans(store), license: billing.summary(store) });
+        if (seg[2] === 'google' && seg[3] === 'start' && req.method === 'POST') {
+          const started = auth.beginGoogle(store);
+          if ('error' in started) return send(400, { error: started.error });
+          auth.openUrl(started.url);
+          return send(200, { ok: true, url: started.url });
         }
-        if (seg[2] === 'license') {
-          if (req.method === 'PUT') {
-            const body = (await readJson(req)) as { key?: string };
-            const s = billing.setKey(store, body?.key ?? '');
-            store.addEvent({ kind: 'billing', title: s.present ? `license key on file (${s.plan ?? 'unknown'})` : 'license key cleared' });
-            return send(200, { license: s });
+        if (seg[2] === 'google' && seg[3] === 'callback' && req.method === 'GET') {
+          const code = url.searchParams.get('code') ?? '';
+          const state = url.searchParams.get('state') ?? '';
+          try {
+            const r = await auth.googleCallback(store, code, state);
+            if (r.ok && r.account) {
+              store.addEvent({ kind: 'auth', title: `signed in as @${r.account.handle ?? r.account.login}`, detail: 'google' });
+            }
+            res.writeHead(200, { ...CORS, 'content-type': 'text/html; charset=utf-8' });
+            res.end(
+              auth.callbackPage(
+                r.ok,
+                r.ok ? `You're signed in as @${r.account?.handle ?? ''}. You can close this tab.` : r.error ?? 'Something went wrong.',
+              ),
+            );
+            return;
+          } catch (err) {
+            res.writeHead(200, { ...CORS, 'content-type': 'text/html; charset=utf-8' });
+            res.end(auth.callbackPage(false, (err as Error).message));
+            return;
           }
-          if (req.method === 'DELETE') {
-            return send(200, { license: billing.clearKey(store) });
-          }
         }
-        if (seg[2] === 'checkout' && req.method === 'POST') {
-          const body = (await readJson(req)) as { plan?: string; ref?: string };
-          const r = billing.openCheckout(store, String(body?.plan ?? ''), body?.ref);
-          if (r.error) return send(400, { error: r.error });
-          return send(200, { url: r.url });
-        }
-        if (seg[2] === 'links' && req.method === 'PUT') {
-          const body = (await readJson(req)) as { spark?: string; pro?: string };
-          if (typeof body?.spark === 'string') billing.setCheckout(store, 'spark', body.spark);
-          if (typeof body?.pro === 'string') billing.setCheckout(store, 'pro', body.pro);
-          store.addEvent({ kind: 'billing', title: 'checkout links updated' });
-          return send(200, { plans: billing.plans(store) });
+        if (seg[2] === 'handle' && req.method === 'POST') {
+          const body = (await readJson(req)) as { handle?: string };
+          const acct = auth.setHandle(store, body?.handle ?? '');
+          if (!acct) return send(400, { error: 'pick a handle — letters, numbers, - or _' });
+          store.addEvent({ kind: 'auth', title: `handle set to @${acct.handle}` });
+          return send(200, { account: acct });
         }
         return send(405, { error: 'method not allowed' });
       }

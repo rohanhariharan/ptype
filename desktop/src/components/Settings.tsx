@@ -3,13 +3,21 @@ import { api } from "../lib/api";
 import type { EngineState } from "../lib/useEngine";
 import { useModels } from "../lib/useEngine";
 
-export const THEMES = [
-  { id: "ember", name: "Ember", colors: ["#ffb59e", "#ffe2a0", "#b7f0c8", "#a6e8ff", "#c3b8ff"] },
-  { id: "aurora", name: "Aurora", colors: ["#9ef0d8", "#a6e8ff", "#b7f0c8", "#8fd8ff", "#a6c8ff"] },
-  { id: "sakura", name: "Sakura", colors: ["#ffc2d4", "#ffe2a0", "#ffd0e0", "#c3b8ff", "#ff9ec4"] },
-  { id: "tide", name: "Tide", colors: ["#a6e8ff", "#b7f0c8", "#9ad0ff", "#c3b8ff", "#a6b8ff"] },
-  { id: "mono", name: "Mono", colors: ["#d8dee8", "#aab2c0", "#cfd6e2", "#8f98a8", "#b7bec9"] },
-  { id: "minimal", name: "Minimal", colors: ["#ffffff", "#f7f5ef", "#111111", "#f7f5ef", "#111111"] },
+export const THEMES: { id: string; name: string; mode: "dark" | "light"; colors: string[] }[] = [
+  // dark
+  { id: "ember", name: "Ember", mode: "dark", colors: ["#ffb59e", "#ffe2a0", "#b7f0c8", "#a6e8ff", "#c3b8ff"] },
+  { id: "aurora", name: "Aurora", mode: "dark", colors: ["#9ef0d8", "#a6e8ff", "#b7f0c8", "#8fd8ff", "#a6c8ff"] },
+  { id: "sakura", name: "Sakura", mode: "dark", colors: ["#ffc2d4", "#ffe2a0", "#ffd0e0", "#c3b8ff", "#ff9ec4"] },
+  { id: "tide", name: "Tide", mode: "dark", colors: ["#a6e8ff", "#b7f0c8", "#9ad0ff", "#c3b8ff", "#a6b8ff"] },
+  { id: "sunset", name: "Sunset", mode: "dark", colors: ["#ffb59e", "#ffd0a0", "#ffc2d4", "#ff9ec4", "#ffb0a0"] },
+  { id: "midnight", name: "Midnight", mode: "dark", colors: ["#a6c8ff", "#b0b8ff", "#8fd8ff", "#9aa0ff", "#c3b8ff"] },
+  // light
+  { id: "daylight", name: "Daylight", mode: "light", colors: ["#7cc4ff", "#9ef0d8", "#a6e8ff", "#c3b8ff", "#8fd8ff"] },
+  { id: "paper", name: "Paper", mode: "light", colors: ["#d8b48a", "#e8c8a0", "#c8d8b0", "#e0b8a0", "#f0d8b8"] },
+  { id: "aurora-light", name: "Aurora Light", mode: "light", colors: ["#9ef0d8", "#a6e8ff", "#b7f0c8", "#8fd8ff", "#a6c8ff"] },
+  { id: "forest-light", name: "Forest Light", mode: "light", colors: ["#b7f0c8", "#9ef0d8", "#d8f5b0", "#a6e8c0", "#c8f0d8"] },
+  { id: "sand-light", name: "Sand Light", mode: "light", colors: ["#d8b48a", "#e8c8a0", "#c8d8b0", "#e0b8a0", "#f0d8b8"] },
+  { id: "minimal", name: "Minimal", mode: "light", colors: ["#ffffff", "#f7f5ef", "#111111", "#f7f5ef", "#111111"] },
 ];
 
 const KINDS = ["ollama", "openai", "anthropic"];
@@ -45,9 +53,6 @@ export default function Settings({
   const [apiKey, setApiKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
-  const [sparkLink, setSparkLink] = useState("");
-  const [proLink, setProLink] = useState("");
-  const [linksNote, setLinksNote] = useState<string | null>(null);
 
   useEffect(() => setUrl(base), [base]);
   useEffect(() => {
@@ -55,16 +60,6 @@ export default function Settings({
     setPurl(provider.url);
     setModel(provider.model);
   }, [provider.kind, provider.url, provider.model]);
-
-  useEffect(() => {
-    void api
-      .billing()
-      .then((b) => {
-        setSparkLink(b.plans.find((p) => p.id === "spark")?.checkout ?? "");
-        setProLink(b.plans.find((p) => p.id === "pro")?.checkout ?? "");
-      })
-      .catch(() => {});
-  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -83,19 +78,6 @@ export default function Settings({
       setNote("model endpoint updated");
     } catch (e) {
       setNote(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function saveLinks() {
-    setBusy(true);
-    setLinksNote(null);
-    try {
-      await api.setCheckoutLinks({ spark: sparkLink, pro: proLink });
-      setLinksNote("checkout links saved");
-    } catch (e) {
-      setLinksNote(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
@@ -167,41 +149,6 @@ export default function Settings({
 
           <div className="hr" />
 
-          {/* checkout links --------------------------------------------- */}
-          <div className="set-block">
-            <span className="kicker">Checkout links</span>
-            <div className="set-note">
-              Stripe Payment Links opened by the Account modal's Upgrade buttons. Paste the public <span className="mono">https://buy.stripe.com/…</span> URLs.
-              Set the same values as <span className="mono">NEXT_PUBLIC_STRIPE_SPARK</span> / <span className="mono">_PRO</span> for the website.
-            </div>
-            <div className="set-row">
-              <span className="mono faint" style={{ width: 56 }}>Spark</span>
-              <input
-                className="input mono"
-                style={{ flex: 1, minWidth: 240, fontSize: 12.5 }}
-                placeholder="https://buy.stripe.com/…"
-                value={sparkLink}
-                onChange={(e) => setSparkLink(e.target.value)}
-              />
-            </div>
-            <div className="set-row">
-              <span className="mono faint" style={{ width: 56 }}>Pro</span>
-              <input
-                className="input mono"
-                style={{ flex: 1, minWidth: 240, fontSize: 12.5 }}
-                placeholder="https://buy.stripe.com/…"
-                value={proLink}
-                onChange={(e) => setProLink(e.target.value)}
-              />
-            </div>
-            <div className="set-row">
-              <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => void saveLinks()}>Save</button>
-              {linksNote ? <span className="set-note">{linksNote}</span> : null}
-            </div>
-          </div>
-
-          <div className="hr" />
-
           {/* appearance -------------------------------------------------- */}
           <div className="set-block">
             <span className="kicker">Appearance</span>
@@ -211,12 +158,13 @@ export default function Settings({
                   <button
                     className={`theme-swatch ${theme === t.id ? "on" : ""}`}
                     onClick={() => onTheme(t.id)}
-                    aria-label={`${t.name} theme`}
+                    aria-label={`${t.name} — ${t.mode} theme`}
                   >
                     <span
-                      className="fill"
+                      className="half grad"
                       style={{ background: `conic-gradient(from 0deg, ${t.colors.join(", ")}, ${t.colors[0]})` }}
                     />
+                    <span className={`half mode ${t.mode}`} />
                   </button>
                   <span className="theme-name">{t.name}</span>
                 </div>
