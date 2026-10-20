@@ -22,12 +22,20 @@ export const THEMES: { id: string; name: string; mode: "dark" | "light"; colors:
 
 const KINDS = ["ollama", "openai", "anthropic"];
 
+const LAYOUTS: { id: string; name: string; note: string }[] = [
+  { id: "comfortable", name: "Comfortable", note: "cards, soft depth" },
+  { id: "ledger", name: "Ledger", note: "rows, hairlines, compact" },
+  { id: "broadsheet", name: "Broadsheet", note: "editorial grid, rules" },
+];
+
 export default function Settings({
   engine,
   base,
   onBase,
   theme,
   onTheme,
+  layout,
+  onLayout,
   onModels,
   onClose,
 }: {
@@ -36,6 +44,8 @@ export default function Settings({
   onBase: (url: string) => void;
   theme: string;
   onTheme: (id: string) => void;
+  layout: string;
+  onLayout: (id: string) => void;
   onModels: () => void;
   onClose: () => void;
 }) {
@@ -144,6 +154,31 @@ export default function Settings({
                 Connect a model…
               </button>
               <span className="set-note">local (Ollama) or hosted (OpenAI / Anthropic)</span>
+            </div>
+          </div>
+
+          <div className="hr" />
+
+          {/* layout ------------------------------------------------------ */}
+          <div className="set-block">
+            <span className="kicker">Layout</span>
+            <div className="set-note">
+              Same data, three shells. This is a live design lab — flip it and see which one feels right.
+            </div>
+            <div className="set-row" style={{ gap: 8, flexWrap: "wrap" }}>
+              {LAYOUTS.map((l) => (
+                <button
+                  key={l.id}
+                  className={`btn btn-sm${layout === l.id ? " btn-primary" : ""}`}
+                  onClick={() => onLayout(l.id)}
+                  title={l.note}
+                >
+                  {l.name}
+                </button>
+              ))}
+            </div>
+            <div className="set-note">
+              {LAYOUTS.find((l) => l.id === layout)?.note ?? ""}
             </div>
           </div>
 

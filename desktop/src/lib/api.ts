@@ -10,6 +10,12 @@ import type {
   JobPreset,
   McpServerInput,
   McpServerStatus,
+  MemoryEntry,
+  MemoryLevel,
+  MemoryLevelRow,
+  RagGraph,
+  RagResult,
+  RagStatus,
   MeshLaunch,
   MeshResp,
   ModelsResp,
@@ -168,6 +174,34 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify({ enabled }),
     }),
+
+  ragStatus: () => j<RagStatus>("/api/rag/status"),
+
+  ragGraph: () => j<RagGraph>("/api/rag/graph"),
+
+  ragIndex: () => j<RagStatus>("/api/rag/index", { method: "POST" }),
+
+  ragQuery: (text: string, k = 6) =>
+    j<{ results: RagResult[] }>("/api/rag/query", { method: "POST", body: JSON.stringify({ text, k }) }),
+
+  memoryLevels: () => j<{ levels: MemoryLevelRow[] }>("/api/memory/levels"),
+
+  setMemoryLevel: (agent: string, level: MemoryLevel) =>
+    j<{ levels: MemoryLevelRow[] }>("/api/memory/levels", {
+      method: "PUT",
+      body: JSON.stringify({ agent, level }),
+    }),
+
+  memoryList: (query = "") =>
+    j<{ memories: MemoryEntry[] }>(`/api/memory${query ? `?query=${encodeURIComponent(query)}` : ""}`),
+
+  memoryGet: (id: string) =>
+    j<{ memory: MemoryEntry }>(`/api/memory/${encodeURIComponent(id)}`),
+
+  memoryWrite: (text: string, scope: "global" | "project" | "agent" = "global") =>
+    j<{ memory: MemoryEntry }>("/api/memory", { method: "POST", body: JSON.stringify({ text, scope }) }),
+
+  memoryDelete: (id: string) => j<{ ok: boolean }>(`/api/memory/${encodeURIComponent(id)}`, { method: "DELETE" }),
 
   pips: () => j<Pip[]>("/api/pips"),
 

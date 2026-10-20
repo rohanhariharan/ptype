@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import type { Section } from "../lib/types";
-import MarkSimple from "./MarkSimple";
+import MotifMark from "./MotifMark";
 
 interface NavItem {
   id: Section;
@@ -104,8 +104,7 @@ export default function Sidebar({
     <aside className="side">
       <div className="side-head">
         <span className="side-brand">
-          <MarkSimple className="side-logo" />
-          <span className="side-name">ptype</span>
+          <MotifMark size={30} className="side-logo" />
         </span>
         <button
           className="side-collapse"
@@ -135,15 +134,15 @@ export default function Sidebar({
 
       <Accordion title="memory" icon={Icons.brain} open={open.memory} onToggle={() => toggle("memory")}>
         <nav className="nav">
-          <a className="soon">
+          <a className={active === "vector-databases" ? "active" : ""} onClick={() => onSelect("vector-databases")}>
             <span className="ic">{Icons.vectors}</span>
             <span className="lbl">Vector Databases</span>
-            <span className="soon-tag">soon</span>
+            <span className="soon-tag">preview</span>
           </a>
-          <a className="soon">
+          <a className={active === "rag" ? "active" : ""} onClick={() => onSelect("rag")}>
             <span className="ic">{Icons.rag}</span>
             <span className="lbl">RAG</span>
-            <span className="soon-tag">soon</span>
+            <span className="soon-tag">preview</span>
           </a>
         </nav>
       </Accordion>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
-import type { McpServerStatus } from "../lib/types";
+import type { McpServerStatus, MemoryLevel, MemoryLevelRow } from "../lib/types";
 import type { EngineState } from "../lib/useEngine";
 
 const TOOLS = [
@@ -21,6 +21,8 @@ export default function MCPs({ engine }: { engine: EngineState }) {
   const [note, setNote] = useState<string | null>(null);
 
   const [servers, setServers] = useState<McpServerStatus[]>([]);
+  const [levels, setLevels] = useState<MemoryLevelRow[]>([]);
+  const [levelNote, setLevelNote] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [transport, setTransport] = useState<"stdio" | "http">("stdio");
   const [command, setCommand] = useState("");
@@ -37,9 +39,33 @@ export default function MCPs({ engine }: { engine: EngineState }) {
     }
   }
 
+  async function loadLevels() {
+    try {
+      const r = await api.memoryLevels();
+      setLevels(r.levels);
+    } catch {
+      /* engine may be starting */
+    }
+  }
+
   useEffect(() => {
     void loadServers();
+    void loadLevels();
   }, []);
+
+  async function changeLevel(agent: string, level: MemoryLevel) {
+    setBusy(true);
+    setLevelNote(null);
+    try {
+      const r = await api.setMemoryLevel(agent, level);
+      setLevels(r.levels);
+      setLevelNote(`${agent} → ${level}`);
+    } catch (e) {
+      setLevelNote(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function consult(tool: string) {
     try {
@@ -214,6 +240,44 @@ export default function MCPs({ engine }: { engine: EngineState }) {
             ))}
           </div>
         )}
+      </section>
+
+      <section className="stack">
+        <div className="toolbar">
+          <h2 style={{ fontSize: 22 }}>Memory access</h2>
+          <span style={{ flex: 1 }} />
+          <button className="btn btn-sm" disabled={busy} onClick={() => void loadLevels()}>Refresh</button>
+        </div>
+        <p className="muted" style={{ fontSize: 13, marginTop: -6 }}>
+          <b>superbot</b> — rwcd · <b>subbot</b> — rwc · <b>nobot</b> — r
+        </p>
+        {levels.length === 0 ? (
+          <div className="panel empty">No agents yet — connect one and its level appears here.</div>
+        ) : (
+          <div className="rows">
+            {levels.map((row) => (
+              <div className="rowline" key={row.agent}>
+                <span className="tool-tag">{row.agent}</span>
+                <div className="grow">
+                  <div className="d" style={{ marginTop: 0 }}>
+                    {row.level === "superbot" ? "read · write · create · delete" : row.level === "subbot" ? "read · write · create" : "read only"}
+                  </div>
+                </div>
+                <select
+                  className="input select"
+                  value={row.level}
+                  disabled={busy}
+                  onChange={(e) => void changeLevel(row.agent, e.target.value as MemoryLevel)}
+                >
+                  <option value="superbot">superbot</option>
+                  <option value="subbot">subbot</option>
+                  <option value="nobot">nobot</option>
+                </select>
+              </div>
+            ))}
+          </div>
+        )}
+        {levelNote ? <div className="faint" style={{ fontSize: 12.5 }}>{levelNote}</div> : null}
       </section>
 
       <section className="stack">

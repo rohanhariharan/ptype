@@ -323,6 +323,8 @@ export type Section =
   | "providers"
   | "filesystems"
   | "background"
+  | "vector-databases"
+  | "rag"
   | "tachyon"
   | "tachyon-ledger"
   | "tachyon-tasks"
@@ -348,4 +350,60 @@ export interface McpServerInput {
   url?: string;
   headers?: Record<string, string>;
   enabled?: boolean;
+}
+
+/** Local RAG (real index over the project workspaces). */
+export type RagKind = "index" | "source" | "chunk" | "memory";
+export interface RagNode {
+  id: string;
+  label: string;
+  kind: RagKind;
+  group?: string;
+}
+export interface RagEdge {
+  a: string;
+  b: string;
+}
+export interface RagStatus {
+  chunks: number;
+  files: number;
+  projects: number;
+  model: string;
+  embedded: boolean;
+  lastIndexed: string | null;
+}
+export interface RagResult {
+  path: string;
+  rel: string;
+  project: string;
+  start: number;
+  end: number;
+  text: string;
+  score: number;
+  chunkId: string;
+}
+export interface RagGraph {
+  nodes: RagNode[];
+  edges: RagEdge[];
+  status: RagStatus;
+}
+
+/** Memory: what agents remember, with a per-agent access level. */
+export type MemoryLevel = "superbot" | "subbot" | "nobot";
+export interface MemoryLevelRow {
+  agent: string;
+  level: MemoryLevel;
+}
+export interface MemoryEntry {
+  id: string;
+  scope: "global" | "project" | "agent";
+  project_id: string | null;
+  agent: string | null;
+  kind: string;
+  text: string;
+  source: string;
+  file: string | null;
+  pinned: number;
+  created_at: number;
+  updated_at: number;
 }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import Sidebar from "./components/Sidebar";
 import Settings from "./components/Settings";
 import { THEMES } from "./components/Settings";
@@ -15,16 +16,19 @@ import MCPs from "./panes/MCPs";
 import Providers from "./panes/Providers";
 import Filesystems from "./panes/Filesystems";
 import Background from "./panes/Background";
+import VectorDatabases from "./panes/VectorDatabases";
+import RAG from "./panes/RAG";
 import Mesh from "./panes/tachyon/Mesh";
 import Ledger from "./panes/tachyon/Ledger";
 import Tasks from "./panes/tachyon/Tasks";
 import TachyonTable from "./panes/tachyon/Table";
 import TachyonSync from "./panes/tachyon/Sync";
 
-const ORDER: Section[] = ["overview", "talk", "requests", "pips", "plugins", "mcps", "providers", "filesystems", "background", "tachyon", "tachyon-ledger", "tachyon-tasks", "tachyon-table", "tachyon-sync"];
+const ORDER: Section[] = ["overview", "talk", "requests", "pips", "plugins", "mcps", "providers", "filesystems", "background", "vector-databases", "rag", "tachyon", "tachyon-ledger", "tachyon-tasks", "tachyon-table", "tachyon-sync"];
 
 const THEME_KEY = "ptype.theme";
 const SIDEBAR_KEY = "ptype.sidebar";
+const LAYOUT_KEY = "ptype.layout.v2";
 
 export default function App() {
   const engine = useEngine();
@@ -33,8 +37,11 @@ export default function App() {
   const [settings, setSettings] = useState(false);
   const [theme, setTheme] = useState(() => localStorage.getItem(THEME_KEY) || "ember");
   const [sidebar, setSidebar] = useState(() => localStorage.getItem(SIDEBAR_KEY) !== "0");
+  const [layout, setLayout] = useState(() => localStorage.getItem(LAYOUT_KEY) || "ledger");
   const [modelOpen, setModelOpen] = useState(false);
   const modelPrompted = useRef(false);
+  const [finishedBadge, setFinishedBadge] = useState(0);
+  const finishedCursor = useRef<number | null>(null);
 
   // First run: ask where the model should run — but only when nothing answers
   // at the default. If Ollama is up, there's nothing to ask about.
@@ -50,6 +57,11 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem(SIDEBAR_KEY, sidebar ? "1" : "0");
   }, [sidebar]);
+
+  useEffect(() => {
+    document.documentElement.dataset.layout = layout;
+    localStorage.setItem(LAYOUT_KEY, layout);
+  }, [layout]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -81,6 +93,35 @@ export default function App() {
     } as Partial<Record<Section, number>>;
   }, [engine.snapshot]);
 
+  // Native app badge: +1 for every task that finishes while the console is open.
+  useEffect(() => {
+    const events = engine.snapshot?.events;
+    if (!events || events.length === 0) return;
+    const maxId = events.reduce((m, e) => Math.max(m, e.id), 0);
+    if (finishedCursor.current === null) {
+      finishedCursor.current = maxId;
+      return;
+    }
+    if (maxId <= finishedCursor.current) return;
+    const count = events.filter(
+      (e) => e.id > finishedCursor.current! && e.kind === "task" && e.title.startsWith("finished "),
+    ).length;
+    finishedCursor.current = maxId;
+    if (count > 0 && active !== "requests") setFinishedBadge((n) => n + count);
+  }, [engine.snapshot, active]);
+
+  useEffect(() => {
+    try {
+      void getCurrentWindow().setBadgeCount(finishedBadge > 0 ? finishedBadge : undefined).catch(() => {});
+    } catch {
+      /* browser preview — no native window */
+    }
+  }, [finishedBadge]);
+
+  useEffect(() => {
+    if (active === "requests") setFinishedBadge(0);
+  }, [active]);
+
   function commitBase(url: string) {
     setBase(url);
     setBaseUrl(url);
@@ -107,6 +148,8 @@ export default function App() {
         {active === "providers" && <Providers engine={engine} />}
         {active === "filesystems" && <Filesystems engine={engine} />}
         {active === "background" && <Background engine={engine} />}
+        {active === "vector-databases" && <VectorDatabases />}
+        {active === "rag" && <RAG />}
         {active === "tachyon" && <Mesh engine={engine} />}
         {active === "tachyon-ledger" && <Ledger engine={engine} />}
         {active === "tachyon-tasks" && <Tasks engine={engine} />}
@@ -126,6 +169,8 @@ export default function App() {
           onBase={commitBase}
           theme={theme}
           onTheme={setTheme}
+          layout={layout}
+          onLayout={setLayout}
           onModels={() => {
             setSettings(false);
             setModelOpen(true);

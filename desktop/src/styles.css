@@ -13,8 +13,7 @@
 /* ---------------------------------------------------- sidebar toggle --- */
 .side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; }
 .side-brand { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
-.side-logo { width: 22px; height: 22px; flex: 0 0 auto; }
-.side-name { font-family: var(--font-accent); font-size: 20px; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); }
+.side-logo { width: 30px; height: 30px; flex: 0 0 auto; }
 .side-collapse {
   display: grid; place-items: center;
   width: 32px; height: 32px; border-radius: 9px;
@@ -27,7 +26,6 @@
 /* collapsed = icon rail (icons only) */
 .shell.side-collapsed .side { padding-left: 12px; padding-right: 12px; }
 .shell.side-collapsed .side-head { flex-direction: column; justify-content: center; gap: 6px; }
-.shell.side-collapsed .side-name { display: none; }
 .shell.side-collapsed .nav a,
 .shell.side-collapsed .side-settings,
 .shell.side-collapsed .acct,

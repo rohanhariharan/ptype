@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "ptype",
-  "version": "1.0.0",
+  "productName": "Motif",
+  "version": "1.0.1",
   "identifier": "ai.ptype.console",
   "build": {
     "frontendDist": "../dist",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "ptype",
+        "title": "Motif",
         "width": 1240,
         "height": 860,
         "minWidth": 960,
@@ -38,17 +38,30 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "resources": ["resources/server.mjs"],
-    "externalBin": ["binaries/ptype-engine"],
+    "resources": [
+      "resources/server.mjs"
+    ],
+    "externalBin": [
+      "binaries/ptype-engine"
+    ],
     "macOS": {
       "minimumSystemVersion": "11.0",
       "signingIdentity": "-",
       "entitlements": "entitlements.plist",
       "dmg": {
         "background": "dmg/background.png",
-        "windowSize": { "width": 660, "height": 400 },
-        "appPosition": { "x": 180, "y": 170 },
-        "applicationFolderPosition": { "x": 480, "y": 170 }
+        "windowSize": {
+          "width": 660,
+          "height": 400
+        },
+        "appPosition": {
+          "x": 180,
+          "y": 170
+        },
+        "applicationFolderPosition": {
+          "x": 480,
+          "y": 170
+        }
       }
     }
   }

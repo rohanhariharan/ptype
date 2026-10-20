@@ -415,3 +415,151 @@ h1, h2, h3 { font-family: var(--font-accent); font-weight: 300; letter-spacing: 
 [data-mode="light"] .pip-ink { stroke: #000; }
 [data-mode="light"] .pip-eye { fill: var(--bg); }
 
+
+/* ================================================================= layout lab
+   Comfortable is the original card shell. Ledger and Broadsheet strip the
+   containers so type, rules and space carry the hierarchy instead.          */
+
+/* ---------------------------------------------------------------- ledger -- */
+[data-layout="ledger"] .panel {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+[data-layout="ledger"] .panel.pad { padding: 0; }
+[data-layout="ledger"] .page-title { font-size: 26px; }
+[data-layout="ledger"] .grid-3,
+[data-layout="ledger"] .grid-2 {
+  gap: 0;
+  border-top: 1px solid var(--hair);
+}
+[data-layout="ledger"] .grid-3 > .panel,
+[data-layout="ledger"] .grid-2 > .panel {
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--hair);
+  border-right: 1px solid var(--hair);
+}
+[data-layout="ledger"] .grid-3 > .panel:last-child,
+[data-layout="ledger"] .grid-2 > .panel:nth-child(2n) { border-right: 0; }
+[data-layout="ledger"] .rows { gap: 0; border-top: 1px solid var(--hair); }
+[data-layout="ledger"] .rowline,
+[data-layout="ledger"] .rows > .panel {
+  border: 0;
+  border-bottom: 1px solid var(--hair);
+  border-radius: 0;
+  background: transparent;
+  padding: 11px 2px;
+}
+[data-layout="ledger"] .rowline:hover { background: transparent; border-color: var(--hair); }
+[data-layout="ledger"] .toolbar h2,
+[data-layout="ledger"] .toolbar h2.rainbow-text {
+  font-family: var(--font-mono);
+  font-size: 11.5px !important;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+[data-layout="ledger"] .rainbow-text {
+  background: none;
+  -webkit-text-fill-color: currentColor;
+  color: var(--faint);
+}
+[data-layout="ledger"] .stat-v {
+  font-family: var(--font-mono);
+  font-size: 23px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+[data-layout="ledger"] .kicker { font-size: 10.5px; letter-spacing: 0.18em; }
+[data-layout="ledger"] .bar { border-radius: 0; height: 3px; border: 0; background: var(--hair); }
+[data-layout="ledger"] .btn { border-radius: 6px; padding: 6px 10px; font-size: 12px; }
+[data-layout="ledger"] .empty {
+  border: 0;
+  border-bottom: 1px solid var(--hair);
+  border-radius: 0;
+  background: transparent;
+  padding: 14px 0;
+}
+
+/* ------------------------------------------------------------- broadsheet -- */
+[data-layout="broadsheet"] .panel {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+[data-layout="broadsheet"] .panel.pad { padding: 0; }
+[data-layout="broadsheet"] .page-title { font-size: 46px; letter-spacing: -0.02em; }
+[data-layout="broadsheet"] .toolbar h2,
+[data-layout="broadsheet"] .toolbar h2.rainbow-text {
+  font-family: var(--font-accent);
+  font-size: 32px !important;
+  font-weight: 400;
+  letter-spacing: -0.015em;
+}
+[data-layout="broadsheet"] .rainbow-text {
+  background: none;
+  -webkit-text-fill-color: currentColor;
+  color: var(--ink);
+}
+[data-layout="broadsheet"] .grid-3,
+[data-layout="broadsheet"] .grid-2 {
+  gap: 0;
+  border-top: 2px solid var(--ink);
+  border-bottom: 1px solid var(--hair);
+}
+[data-layout="broadsheet"] .grid-3 > .panel,
+[data-layout="broadsheet"] .grid-2 > .panel {
+  padding: 18px 20px;
+  border-right: 1px solid var(--hair);
+}
+[data-layout="broadsheet"] .grid-3 > .panel:last-child,
+[data-layout="broadsheet"] .grid-2 > .panel:nth-child(2n) { border-right: 0; }
+[data-layout="broadsheet"] .stat-v {
+  font-family: var(--font-accent);
+  font-weight: 300;
+  font-size: 54px;
+  letter-spacing: -0.03em;
+}
+[data-layout="broadsheet"] .kicker { color: var(--ink); font-size: 11px; letter-spacing: 0.2em; }
+[data-layout="broadsheet"] .rows { gap: 0; border-top: 1px solid var(--hair); }
+[data-layout="broadsheet"] .rowline,
+[data-layout="broadsheet"] .rows > .panel {
+  border: 0;
+  border-bottom: 1px solid var(--hair);
+  border-radius: 0;
+  background: transparent;
+  padding: 16px 0;
+}
+[data-layout="broadsheet"] .rowline:hover { background: transparent; }
+[data-layout="broadsheet"] .rows > .panel b,
+[data-layout="broadsheet"] .rowline .t {
+  font-family: var(--font-accent);
+  font-size: 21px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+[data-layout="broadsheet"] .bar { border-radius: 0; height: 3px; border: 0; background: var(--hair); }
+[data-layout="broadsheet"] .empty {
+  border: 0;
+  border-bottom: 1px solid var(--hair);
+  border-radius: 0;
+  background: transparent;
+  padding: 18px 0;
+}
+
+/* keep the timeline caption consistent with the shell */
+[data-layout="ledger"] .tl-card,
+[data-layout="broadsheet"] .tl-card {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+}
