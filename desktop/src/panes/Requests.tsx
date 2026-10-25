@@ -2,25 +2,45 @@ import { useMemo, useState } from "react";
 import { api } from "../lib/api";
 import type { EngineState } from "../lib/useEngine";
 import type { Project, Todo } from "../lib/types";
+import ResultPath from "../components/ResultPath";
 
 interface Item extends Todo {
   project: Project;
 }
 
-export default function Requests({ engine }: { engine: EngineState }) {
+export default function Requests({
+  engine,
+  focusProject,
+  onClearFocus,
+  paused = false,
+  onAskPip,
+}: {
+  engine: EngineState;
+  focusProject?: string | null;
+  onClearFocus?: () => void;
+  paused?: boolean;
+  onAskPip?: (prompt: string) => void;
+}) {
   const projects = engine.snapshot?.projects ?? [];
   const [running, setRunning] = useState<string | null>(null);
-  const [result, setResult] = useState<{ id: string; text: string } | null>(null);
+  const [result, setResult] = useState<{ id: string; title: string; text: string } | null>(null);
   const [newTitle, setNewTitle] = useState("");
   const [newProject, setNewProject] = useState("");
+  const [resultPath, setResultPath] = useState("");
+  const [query, setQuery] = useState("");
   const [err, setErr] = useState<string | null>(null);
 
   const all: Item[] = useMemo(
     () => projects.flatMap((p) => p.todos.map((t) => ({ ...t, project: p }))),
     [projects],
   );
-  const pending = all.filter((t) => t.state !== "done");
-  const done = all.filter((t) => t.state === "done");
+  const focused = focusProject ? projects.find((p) => p.id === focusProject) : undefined;
+  const scoped = focusProject ? all.filter((t) => t.project.id === focusProject) : all;
+  const needle = query.trim().toLowerCase();
+  const matches = (t: Item) =>
+    !needle || `${t.title} ${t.project.title} ${t.owner ?? ""}`.toLowerCase().includes(needle);
+  const pending = scoped.filter((t) => t.state !== "done").filter(matches);
+  const done = scoped.filter((t) => t.state === "done").filter(matches);
 
   async function run(todo: Item) {
     setRunning(todo.id);
@@ -29,7 +49,11 @@ export default function Requests({ engine }: { engine: EngineState }) {
     try {
       const out = await api.run(todo.id);
       const msgs = out.thread.messages;
-      setResult({ id: todo.id, text: msgs.length ? msgs[msgs.length - 1].text : "done." });
+      setResult({
+        id: todo.id,
+        title: todo.title,
+        text: msgs.length ? msgs[msgs.length - 1].text : "done.",
+      });
       engine.refresh();
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
@@ -40,10 +64,12 @@ export default function Requests({ engine }: { engine: EngineState }) {
 
   async function addRequest() {
     const title = newTitle.trim();
-    if (!title) return;
+    const path = resultPath.trim();
+    if (!title || !path) return;
     try {
-      await api.createRequests([{ project_id: newProject || projects[0]?.id || "", title }]);
+      await api.createRequests([{ project_id: newProject || projects[0]?.id || "", title, result_path: path }]);
       setNewTitle("");
+      setResultPath("");
       engine.refresh();
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
@@ -52,7 +78,14 @@ export default function Requests({ engine }: { engine: EngineState }) {
 
   return (
     <div className="page-inner stack">
-      <h1 className="page-title">Requests</h1>
+      <div className="toolbar" style={{ alignItems: "center" }}>
+        <h1 className="page-title">Requests</h1>
+        {focused ? (
+          <button className="pill ok" onClick={onClearFocus} title="Show every project">
+            {focused.title} · show all ✕
+          </button>
+        ) : null}
+      </div>
 
       <div className="panel pad stack sm">
         <div className="toolbar">
@@ -63,11 +96,74 @@ export default function Requests({ engine }: { engine: EngineState }) {
               <option key={p.id} value={p.id}>{p.title}</option>
             ))}
           </select>
-          <button className="btn btn-primary btn-sm" onClick={() => void addRequest()} disabled={!newTitle.trim() || projects.length === 0}>Add</button>
+          <button className="btn btn-primary btn-sm" onClick={() => void addRequest()} disabled={!newTitle.trim() || !resultPath.trim() || projects.length === 0}>Add</button>
         </div>
+        <div className="toolbar">
+          <input
+            className="input grow"
+            style={{ flex: 1 }}
+            value={resultPath}
+            onChange={(e) => setResultPath(e.target.value)}
+            placeholder="Result path — file or folder, required"
+            aria-label="Result path"
+          />
+          <button
+            className="btn btn-sm"
+            disabled={!newTitle.trim()}
+            onClick={() => {
+              const project = projects.find((p) => p.id === (newProject || projects[0]?.id));
+              const prompt = `Suggest one file or folder path for the request "${newTitle.trim() || "this request"}" in the project "${project?.title ?? ""}". Reply with only the path.`;
+              onAskPip?.(prompt);
+            }}
+            title="Ask Pip where this result should live"
+          >
+            Ask Pip
+          </button>
+        </div>
+        <span className="faint" style={{ fontSize: 12 }}>
+          Required. A file or folder where the finished work should land.
+        </span>
+      </div>
+
+      <div className="toolbar">
+        <input
+          className="input grow"
+          style={{ flex: 1 }}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Filter requests…"
+          aria-label="Filter requests"
+        />
+        <span className="faint" style={{ fontSize: 12.5 }}>{pending.length} pending</span>
+        {paused ? <span className="pill warn">paused</span> : null}
+        <button
+          className="btn btn-sm"
+          disabled={!pending.length || running !== null || paused}
+          onClick={() => void run(pending[0])}
+          title={paused ? "Resume work in Run control to start this" : "Run the first pending request"}
+        >
+          {running && pending.some((t) => t.id === running) ? "running…" : "Run next"}
+        </button>
       </div>
 
       {err ? <div className="panel pad" style={{ color: "var(--ember)" }}>{err}</div> : null}
+
+      {result ? (
+        <div className="panel pad stack sm">
+          <div className="toolbar">
+            <span className="kicker">pip finished</span>
+            <span className="pill ok">done</span>
+            <span className="spacer" style={{ flex: 1 }} />
+            <button className="btn-icon" onClick={() => setResult(null)} aria-label="Dismiss result">
+              ✕
+            </button>
+          </div>
+          <div style={{ fontSize: 14.5, fontWeight: 600 }}>{result.title}</div>
+          <div className="muted" style={{ fontSize: 13, lineHeight: 1.55, whiteSpace: "pre-wrap", maxHeight: 220, overflow: "auto" }}>
+            {result.text}
+          </div>
+        </div>
+      ) : null}
 
       <section className="stack">
         <div className="toolbar">
@@ -75,7 +171,9 @@ export default function Requests({ engine }: { engine: EngineState }) {
           <span className="pill idle">{pending.length}</span>
         </div>
         {pending.length === 0 ? (
-          <div className="panel empty">Nothing pending. Ask Pip in <b>Talk</b> to create work.</div>
+          <div className="panel empty">
+            {query.trim() ? "No pending requests match that filter." : <>Nothing pending. Ask Pip in <b>Talk</b> to create work.</>}
+          </div>
         ) : (
           <div className="rows">
             {pending.map((t) => (
@@ -84,9 +182,14 @@ export default function Requests({ engine }: { engine: EngineState }) {
                 <div className="grow">
                   <div className="t">{t.title}</div>
                   <div className="d">{t.project.title}{t.estimate ? ` · est ${t.estimate}` : ""}</div>
-                  {result?.id === t.id ? <div className="d" style={{ color: "var(--r3)", whiteSpace: "normal" }}>{result.text}</div> : null}
+                  <ResultPath path={t.result_path} />
                 </div>
-                <button className="btn btn-sm" disabled={running !== null} onClick={() => void run(t)}>
+                <button
+                  className="btn btn-sm"
+                  disabled={running !== null || paused}
+                  onClick={() => void run(t)}
+                  title={paused ? "Resume work in Run control to start this" : "Run this request"}
+                >
                   {running === t.id ? "running…" : "Run agent"}
                 </button>
               </div>
@@ -101,7 +204,9 @@ export default function Requests({ engine }: { engine: EngineState }) {
           <span className="pill ok">{done.length}</span>
         </div>
         {done.length === 0 ? (
-          <div className="panel empty">No completed tasks yet.</div>
+          <div className="panel empty">
+            {query.trim() ? "No completed requests match that filter." : "No completed tasks yet."}
+          </div>
         ) : (
           <div className="rows">
             {done.map((t) => (
@@ -110,6 +215,7 @@ export default function Requests({ engine }: { engine: EngineState }) {
                 <div className="grow">
                   <div className="t">{t.title}</div>
                   <div className="d">{t.project.title}</div>
+                  <ResultPath path={t.result_path} />
                 </div>
               </div>
             ))}

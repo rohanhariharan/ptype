@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { Section } from "../lib/types";
 import MotifMark from "./MotifMark";
+import SidebarSettings, { type SidebarEntryMeta } from "./SidebarSettings";
 
 interface NavItem {
   id: Section;
@@ -47,6 +48,54 @@ const ITEMS: NavItem[] = [
   { id: "background", label: "Background", icon: Icons.background },
 ];
 
+const GROUPS = [
+  { id: "memory", label: "memory", icon: Icons.brain },
+  { id: "plugins", label: "plugins", icon: Icons.puzzle },
+  { id: "tachyon", label: "tachyon", icon: Icons.tachyon },
+];
+
+const ITEM_BY_ID = new Map<string, NavItem>(ITEMS.map((item) => [item.id, item]));
+const GROUP_BY_ID = new Map<string, (typeof GROUPS)[number]>(GROUPS.map((group) => [group.id, group]));
+const META: SidebarEntryMeta[] = [
+  ...ITEMS.map((item) => ({ id: item.id, label: item.label, kind: "section" as const })),
+  ...GROUPS.map((group) => ({ id: group.id, label: group.label, kind: "group" as const })),
+];
+const META_BY_ID = new Map(META.map((entry) => [entry.id, entry]));
+const DEFAULT_ORDER = ["overview", "talk", "requests", "pips"];
+const LEGACY_DEFAULT_ORDER = [
+  "overview", "talk", "requests", "pips", "mcps", "providers", "filesystems",
+  "background", "memory", "plugins", "tachyon",
+];
+const ORDER_KEY = "ptype.sidebar.order.v2";
+const LEGACY_ORDER_KEY = "ptype.sidebar.order.v1";
+
+function parseOrder(raw: string | null): string[] | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return null;
+    return parsed.filter((id): id is string => typeof id === "string" && META_BY_ID.has(id));
+  } catch {
+    return null;
+  }
+}
+
+function readOrder(): string[] {
+  try {
+    const current = parseOrder(localStorage.getItem(ORDER_KEY));
+    if (current) return current;
+    const legacy = parseOrder(localStorage.getItem(LEGACY_ORDER_KEY));
+    if (legacy) {
+      const isOldDefault = legacy.length === LEGACY_DEFAULT_ORDER.length &&
+        legacy.every((id, i) => id === LEGACY_DEFAULT_ORDER[i]);
+      if (!isOldDefault) return legacy;
+    }
+    return DEFAULT_ORDER;
+  } catch {
+    return DEFAULT_ORDER;
+  }
+}
+
 function Accordion({
   title,
   icon,
@@ -88,51 +137,45 @@ export default function Sidebar({
   onSettings,
   onRefresh,
   onToggleSidebar,
+  onCommand,
+  onControl,
+  onNewRequest,
   badges,
+  online,
+  checking,
+  model,
+  paused,
 }: {
   active: Section;
   onSelect: (s: Section) => void;
   onSettings: () => void;
   onRefresh: () => void;
   onToggleSidebar: () => void;
+  onCommand: () => void;
+  onControl: () => void;
+  onNewRequest: () => void;
   badges: Partial<Record<Section, number>>;
+  online: boolean;
+  checking: boolean;
+  model?: string;
+  paused?: boolean;
 }) {
   const [open, setOpen] = useState<Record<string, boolean>>({ memory: false, plugins: false, tachyon: true });
+  const [order, setOrder] = useState<string[]>(readOrder);
+  const [customizerOpen, setCustomizerOpen] = useState(false);
   const toggle = (key: string) => setOpen((o) => ({ ...o, [key]: !o[key] }));
 
-  return (
-    <aside className="side">
-      <div className="side-head">
-        <span className="side-brand">
-          <MotifMark size={30} className="side-logo" />
-        </span>
-        <button
-          className="side-collapse"
-          onClick={onToggleSidebar}
-          title="Toggle sidebar"
-          aria-label="Toggle sidebar"
-        >
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M15 6l-6 6 6 6" />
-          </svg>
-        </button>
-      </div>
+  useEffect(() => {
+    try {
+      localStorage.setItem(ORDER_KEY, JSON.stringify(order));
+    } catch {
+      /* storage unavailable — keep the in-memory order for this session */
+    }
+  }, [order]);
 
-      <nav className="nav">
-        {ITEMS.map((it) => (
-          <a
-            key={it.id}
-            className={active === it.id ? "active" : ""}
-            onClick={() => onSelect(it.id)}
-          >
-            <span className="ic">{it.icon}</span>
-            <span className="lbl">{it.label}</span>
-            {badges[it.id] ? <span className="badge">{badges[it.id]}</span> : null}
-          </a>
-        ))}
-      </nav>
-
-      <Accordion title="memory" icon={Icons.brain} open={open.memory} onToggle={() => toggle("memory")}>
+  function groupBody(id: string) {
+    if (id === "memory") {
+      return (
         <nav className="nav">
           <a className={active === "vector-databases" ? "active" : ""} onClick={() => onSelect("vector-databases")}>
             <span className="ic">{Icons.vectors}</span>
@@ -145,9 +188,10 @@ export default function Sidebar({
             <span className="soon-tag">preview</span>
           </a>
         </nav>
-      </Accordion>
-
-      <Accordion title="plugins" icon={Icons.puzzle} open={open.plugins} onToggle={() => toggle("plugins")}>
+      );
+    }
+    if (id === "plugins") {
+      return (
         <nav className="nav">
           <a className={active === "plugins" ? "active" : ""} onClick={() => onSelect("plugins")}>
             <span className="ic">{Icons.puzzle}</span>
@@ -160,35 +204,145 @@ export default function Sidebar({
             <span className="soon-tag">soon</span>
           </a>
         </nav>
-      </Accordion>
+      );
+    }
+    return (
+      <nav className="nav">
+        <a className={active === "tachyon" ? "active" : ""} onClick={() => onSelect("tachyon")}>
+          <span className="ic">{Icons.mesh}</span>
+          <span className="lbl">Mesh</span>
+        </a>
+        <a className={active === "tachyon-ledger" ? "active" : ""} onClick={() => onSelect("tachyon-ledger")}>
+          <span className="ic">{Icons.ledger}</span>
+          <span className="lbl">Ledger</span>
+        </a>
+        <a className={active === "tachyon-tasks" ? "active" : ""} onClick={() => onSelect("tachyon-tasks")}>
+          <span className="ic">{Icons.tasks}</span>
+          <span className="lbl">Tasks</span>
+        </a>
+        <a className={active === "tachyon-table" ? "active" : ""} onClick={() => onSelect("tachyon-table")}>
+          <span className="ic">{Icons.table}</span>
+          <span className="lbl">Table</span>
+        </a>
+        <a className="soon">
+          <span className="ic">{Icons.sync}</span>
+          <span className="lbl">Sync</span>
+          <span className="soon-tag">soon</span>
+        </a>
+      </nav>
+    );
+  }
 
-      <Accordion title="tachyon" icon={Icons.tachyon} open={open.tachyon} onToggle={() => toggle("tachyon")}>
-        <nav className="nav">
-          <a className={active === "tachyon" ? "active" : ""} onClick={() => onSelect("tachyon")}>
-            <span className="ic">{Icons.mesh}</span>
-            <span className="lbl">Mesh</span>
-          </a>
-          <a className={active === "tachyon-ledger" ? "active" : ""} onClick={() => onSelect("tachyon-ledger")}>
-            <span className="ic">{Icons.ledger}</span>
-            <span className="lbl">Ledger</span>
-          </a>
-          <a className={active === "tachyon-tasks" ? "active" : ""} onClick={() => onSelect("tachyon-tasks")}>
-            <span className="ic">{Icons.tasks}</span>
-            <span className="lbl">Tasks</span>
-          </a>
-          <a className={active === "tachyon-table" ? "active" : ""} onClick={() => onSelect("tachyon-table")}>
-            <span className="ic">{Icons.table}</span>
-            <span className="lbl">Table</span>
-          </a>
-          <a className="soon">
-            <span className="ic">{Icons.sync}</span>
-            <span className="lbl">Sync</span>
-            <span className="soon-tag">soon</span>
-          </a>
-        </nav>
-      </Accordion>
+  return (
+    <>
+      <aside className="side">
+      <div className="side-head">
+        <span className="side-brand">
+          <MotifMark size={30} className="side-logo" />
+        </span>
+        <span className="side-head-actions">
+          <button
+            className="side-tune"
+            onClick={() => setCustomizerOpen(true)}
+            title="Customize sidebar"
+            aria-label="Customize sidebar"
+          >
+            <svg viewBox="0 0 24 24" width="17" height="17" {...s}>
+              <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
+              <circle cx="16" cy="7" r="2.1" />
+              <circle cx="8" cy="17" r="2.1" />
+            </svg>
+          </button>
+          <button
+            className="side-collapse"
+            onClick={onToggleSidebar}
+            title="Toggle sidebar"
+            aria-label="Toggle sidebar"
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M15 6l-6 6 6 6" />
+            </svg>
+          </button>
+        </span>
+      </div>
+
+      <button className="side-command" onClick={onCommand} title="Jump to… (⌘K)">
+        <span className="ic">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
+            <circle cx="11" cy="11" r="6.5" />
+            <path d="m16 16 4 4" />
+          </svg>
+        </span>
+        <span className="lbl">Jump to…</span>
+        <span className="keycap side-key">⌘K</span>
+      </button>
+
+      <div className="side-scroll">
+        <div className="nav side-nav">
+          {order.map((id) => {
+            const entry = META_BY_ID.get(id);
+            if (!entry) return null;
+            if (entry.kind === "group") {
+              const group = GROUP_BY_ID.get(id);
+              if (!group) return null;
+              return (
+                <Accordion
+                  key={id}
+                  title={group.label}
+                  icon={group.icon}
+                  open={!!open[id]}
+                  onToggle={() => toggle(id)}
+                >
+                  {groupBody(id)}
+                </Accordion>
+              );
+            }
+            const item = ITEM_BY_ID.get(id);
+            if (!item) return null;
+            return (
+              <a
+                key={id}
+                className={active === item.id ? "active" : ""}
+                onClick={() => onSelect(item.id)}
+              >
+                <span className="ic">{item.icon}</span>
+                <span className="lbl">{item.label}</span>
+                {badges[item.id] ? <span className="badge">{badges[item.id]}</span> : null}
+              </a>
+            );
+          })}
+          {order.length === 0 ? (
+            <div className="acc-empty">No sidebar items. Use Customize to add some.</div>
+          ) : null}
+        </div>
+      </div>
 
       <div className="side-foot" style={{ display: "grid", gap: 4 }}>
+        <div
+          className="side-status"
+          title={`${online ? (paused ? "Work paused" : "Engine online") : checking ? "Connecting to engine" : "Engine offline"}${model ? ` · ${model}` : ""}`}
+        >
+          <span className="lbl">{checking ? "connecting…" : online ? (paused ? "work paused" : "engine online") : "engine offline"}</span>
+          <span className="side-model mono">{model || "no model"}</span>
+        </div>
+        <button className="side-settings" onClick={onControl} title="Run control">
+          <span className="ic">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3Z" />
+              <path d="M10 9v6M14 9v6" />
+            </svg>
+          </span>
+          <span className="lbl">Control</span>
+        </button>
+        <button className="side-settings" onClick={onNewRequest} title="New request (⌘N)">
+          <span className="ic">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+          </span>
+          <span className="lbl">New request</span>
+          <span className="keycap side-key">⌘N</span>
+        </button>
         <button className="side-settings" onClick={onRefresh}>
           <span className="ic">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
@@ -208,6 +362,18 @@ export default function Sidebar({
           <span className="lbl">Settings</span>
         </button>
       </div>
-    </aside>
+
+      </aside>
+
+      {customizerOpen ? (
+        <SidebarSettings
+          entries={META}
+          order={order}
+          defaultOrder={DEFAULT_ORDER}
+          onChange={setOrder}
+          onClose={() => setCustomizerOpen(false)}
+        />
+      ) : null}
+    </>
   );
 }

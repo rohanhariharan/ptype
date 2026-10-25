@@ -15,7 +15,8 @@ export default function VectorDatabases() {
     setBusy(true);
     setNote(null);
     try {
-      setStatus(await api.ragIndex());
+      const out = await api.ragIndex();
+      setStatus(out.status);
       setNote("index rebuilt");
     } catch (e) {
       setNote(e instanceof Error ? e.message : String(e));

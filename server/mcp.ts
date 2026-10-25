@@ -5,6 +5,7 @@ import { awaitMessage, awaitTask } from './ledger';
 import { agentCode, agentForCode, formatWire, parseWire, roster as rosterCodes, OPS } from './wire';
 import { projectDir } from './workspace';
 import * as lsp from './lsp';
+import * as memory from './memory';
 import type { Store } from './store';
 
 /**
@@ -37,14 +38,15 @@ const TOOLS = [
   },
   {
     name: 'create_request',
-    description: 'Create a new request (task) in a project. Returns the new task id.',
+    description: 'Create a new request (task) in a project. Every request must name a result file or folder. Returns the new task id.',
     inputSchema: {
       type: 'object',
       properties: {
         title: { type: 'string', description: 'The concrete piece of work.' },
         project_id: { type: 'string', description: 'Target project id (optional; defaults to the first project).' },
+        result_path: { type: 'string', description: 'File or folder where the finished work should land.' },
       },
-      required: ['title'],
+      required: ['title', 'result_path'],
     },
     annotations: { title: 'Create request', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
@@ -94,8 +96,9 @@ const TOOLS = [
         title: { type: 'string', description: 'The work.' },
         project_id: { type: 'string', description: 'Target project id (optional; defaults to the first project).' },
         depends_on: { type: 'array', items: { type: 'string' }, description: 'Task ids this task is blocked on.' },
+        result_path: { type: 'string', description: 'File or folder where the finished work should land.' },
       },
-      required: ['title'],
+      required: ['title', 'result_path'],
     },
     annotations: { title: 'Create task', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
@@ -207,6 +210,68 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: { title: 'Roster', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
+  {
+    name: 'memory_create',
+    description:
+      'Create a new memory as a markdown file (scope: global, project or agent). Text may be full markdown; `file` names the readable part of the .md file. Requires create access (subbot or superbot).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        text: { type: 'string', description: 'The markdown to remember — headings, lists, code fences and links are kept as written.' },
+        scope: { type: 'string', enum: ['global', 'project', 'agent'] },
+        project_id: { type: 'string', description: 'Project id when scope is project.' },
+        kind: { type: 'string', description: 'fact | preference | decision | note' },
+        file: { type: 'string', description: 'Optional readable file name, e.g. "auth-decisions". Written as <name>-<id>.md in the scope directory.' },
+        conversation_id: { type: 'string', description: 'Optional conversation / thread id this memory came from.' },
+        conversation_title: { type: 'string', description: 'Optional human label for that conversation.' },
+      },
+      required: ['text'],
+    },
+    annotations: { title: 'Create memory', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  },
+  {
+    name: 'memory_write',
+    description:
+      'Update an existing memory by id (text, kind or pinned). Requires write access (subbot or superbot).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'The memory id to update.' },
+        text: { type: 'string' },
+        kind: { type: 'string' },
+        pinned: { type: 'boolean' },
+        file: { type: 'string', description: 'Optional new readable file name; the memory is re-written as <name>-<id>.md.' },
+      },
+      required: ['id'],
+    },
+    annotations: { title: 'Update memory', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: 'memory_read',
+    description:
+      'Recall memories, optionally filtered by a query or scope. Available at every level (nobot, subbot, superbot).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string' },
+        scope: { type: 'string', enum: ['global', 'project', 'agent'] },
+        project_id: { type: 'string' },
+        limit: { type: 'number' },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: 'Recall', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: 'memory_delete',
+    description: 'Forget a memory by id. Requires the superbot level.',
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'string', description: 'The memory id to delete.' } },
+      required: ['id'],
+    },
+    annotations: { title: 'Forget', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+  },
 ];
 
 interface RpcRequest {
@@ -265,17 +330,26 @@ async function callTool(store: Store, name: string | undefined, args: Record<str
     case 'list_requests': {
       const rows = store
         .projects()
-        .flatMap((p) => p.todos.filter((t) => t.state !== 'done').map((t) => `${t.id} [${t.state}] ${t.title} (${p.id})`));
+        .flatMap((p) =>
+          p.todos
+            .filter((t) => t.state !== 'done')
+            .map((t) => `${t.id} [${t.state}] ${t.title} (${p.id}) → ${t.result_path ?? 'no result path'}`),
+        );
       return rows.join('\n') || 'nothing pending';
     }
     case 'create_request': {
       const title = String(args.title ?? '').trim();
       if (!title) return 'title required';
-      const t = store.createRequest(String(args.project_id ?? ''), title);
-      return `created ${t.id}: ${t.title}`;
+      const resultPath = String(args.result_path ?? '').trim();
+      if (!resultPath) return 'result_path required (a file or folder)';
+      const t = store.createRequest(String(args.project_id ?? ''), title, undefined, resultPath);
+      return `created ${t.id}: ${t.title} → ${resultPath}`;
     }
     case 'run_task': {
       const id = String(args.todo_id ?? '');
+      const found = store.todo(id);
+      if (!found) return `task ${id} not found`;
+      if (!found.todo.result_path?.trim()) return `task ${id} has no result path; set one before running it`;
       const thread = await runTodo(store, id, { provider: agent || 'ptype' });
       if (!thread) return `task ${id} not found`;
       const last = thread.messages[thread.messages.length - 1];
@@ -323,7 +397,9 @@ async function callTool(store: Store, name: string | undefined, args: Record<str
       const title = String(args.title ?? '').trim();
       if (!title) return 'title required';
       const deps = Array.isArray(args.depends_on) ? (args.depends_on as string[]) : [];
-      const t = store.createTask(String(args.project_id ?? ''), title, deps);
+      const resultPath = String(args.result_path ?? '').trim();
+      if (!resultPath) return 'result_path required (a file or folder)';
+      const t = store.createTask(String(args.project_id ?? ''), title, deps, resultPath);
       const s = store.task(t.id)!;
       return `${t.id}: ${t.title} [${s.interlink}]`;
     }
@@ -441,6 +517,36 @@ async function callTool(store: Store, name: string | undefined, args: Record<str
       return `codes: ${JSON.stringify(rosterCodes(store))}\nops: ${Object.entries(OPS)
         .map(([k, v]) => `${k}=${v}`)
         .join(' ')}`;
+    }
+    case 'memory_create': {
+      const level = memory.levelOf(store, agent);
+      if (!memory.can(level, 'create')) return `denied: memory_create needs create access (you are ${level})`;
+      const m = memory.create(store, agent, args);
+      return `created ${m.id} (${m.file ?? 'no file'}): ${m.text}`;
+    }
+    case 'memory_write': {
+      const level = memory.levelOf(store, agent);
+      if (!memory.can(level, 'write')) return `denied: memory_write needs write access (you are ${level})`;
+      const m = memory.update(store, String(args.id ?? ''), args);
+      return m ? `updated ${m.id} (${m.file ?? 'no file'}): ${m.text}` : 'not found';
+    }
+    case 'memory_read': {
+      const level = memory.levelOf(store, agent);
+      if (!memory.can(level, 'read')) return `denied: memory_read needs read access (you are ${level})`;
+      const found = memory.recall(store, agent, args);
+      return found.length
+        ? found
+            .map(
+              (m) =>
+                `${m.id} [${m.scope}${m.project_id ? ` ${m.project_id}` : ''}]${m.file ? ` ${m.file}` : ''} ${m.text}`,
+            )
+            .join('\n')
+        : 'no memories';
+    }
+    case 'memory_delete': {
+      const level = memory.levelOf(store, agent);
+      if (!memory.can(level, 'delete')) return `denied: memory_delete needs superbot (you are ${level})`;
+      return memory.forget(store, String(args.id ?? '')) ? 'forgotten' : 'not found';
     }
     default:
       throw new Error(`unknown tool: ${name}`);

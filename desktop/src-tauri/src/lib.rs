@@ -71,7 +71,7 @@ fn which(name: &str, extra: &[PathBuf]) -> Option<PathBuf> {
 /// The bundled engine binary (Tauri `externalBin`). It is a self-contained
 /// Node runtime with the server compiled in, so the user needs no Node install.
 /// Falls back to a `node server.mjs` dev launch if the binary isn't there.
-fn find_engine(app: &tauri::AppHandle) -> Option<PathBuf> {
+fn find_engine(_app: &tauri::AppHandle) -> Option<PathBuf> {
     let mut dirs: Vec<PathBuf> = Vec::new();
     if let Ok(exe) = env::current_exe() {
         if let Some(d) = exe.parent() {

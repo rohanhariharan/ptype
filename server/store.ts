@@ -3,6 +3,7 @@ import { notify } from './bus';
 import { announce, announceMessage, taskState } from './ledger';
 import { SAMPLE_PROJECTS } from './data';
 import { DEFAULT_PRESETS, DEFAULT_PROMPT_ROOT, renderPrompt, slug } from './prompts';
+import { projectDir } from './workspace';
 import type { CatalogPlugin, Plugin } from './plugins';
 import type { ActionKind, AgentAction, Job, JobMessage, JobPreset, JobStatus, Pip, Project, Seed, SeedKind, Thread, ThreadMessage } from '../os';
 
@@ -26,6 +27,7 @@ CREATE TABLE IF NOT EXISTS todos (
   id TEXT PRIMARY KEY, project_id TEXT NOT NULL, ord INTEGER NOT NULL,
   title TEXT NOT NULL, detail TEXT, estimate INTEGER, slot INTEGER,
   state TEXT NOT NULL, tested_by TEXT,
+  result_path TEXT NOT NULL DEFAULT '',
   depends_on TEXT NOT NULL DEFAULT '[]', owner TEXT, claimed_at INTEGER
 );
 CREATE TABLE IF NOT EXISTS seeds (
@@ -156,6 +158,7 @@ interface TodoRow {
   slot: number | null;
   state: string;
   tested_by: string | null;
+  result_path: string;
   depends_on: string;
   owner: string | null;
   claimed_at: number | null;
@@ -228,6 +231,24 @@ export class Store {
     this.migrate();
     this.seedIfEmpty();
     this.seedPresets();
+    this.backfillResultPaths();
+  }
+
+  /** The raw handle, for feature modules (RAG) that own their own tables. */
+  database(): DatabaseSync {
+    return this.db;
+  }
+
+  /** Every request needs a destination. Older rows and sample rows get their
+   *  project's real workspace folder until someone gives them a tighter path. */
+  private backfillResultPaths() {
+    for (const project of this.projects()) {
+      if (project.todos.every((todo) => todo.result_path)) continue;
+      const fallback = projectDir(project.title);
+      this.db
+        .prepare("UPDATE todos SET result_path = ? WHERE project_id = ? AND (result_path IS NULL OR result_path = '')")
+        .run(fallback, project.id);
+    }
   }
 
   /** First run: lay down the stock job presets and the prompt root. */
@@ -266,6 +287,7 @@ export class Store {
     if (!tnames.has('depends_on')) this.db.exec("ALTER TABLE todos ADD COLUMN depends_on TEXT NOT NULL DEFAULT '[]'");
     if (!tnames.has('owner')) this.db.exec('ALTER TABLE todos ADD COLUMN owner TEXT');
     if (!tnames.has('claimed_at')) this.db.exec('ALTER TABLE todos ADD COLUMN claimed_at INTEGER');
+    if (!tnames.has('result_path')) this.db.exec("ALTER TABLE todos ADD COLUMN result_path TEXT NOT NULL DEFAULT ''");
   }
 
   private seedIfEmpty() {
@@ -373,6 +395,7 @@ export class Store {
           slot: t.slot ?? undefined,
           state: t.state as Project['todos'][number]['state'],
           tested_by: t.tested_by ?? undefined,
+          result_path: t.result_path || undefined,
           depends_on: JSON.parse(t.depends_on || '[]') as string[],
           owner: t.owner ?? undefined,
           claimed_at: t.claimed_at ?? undefined,
@@ -929,7 +952,7 @@ export class Store {
     return t ? { ...t, interlink: taskState(t, byId) } : undefined;
   }
 
-  createTask(projectId: string, title: string, dependsOn: string[] = []): Project['todos'][number] {
+  createTask(projectId: string, title: string, dependsOn: string[] = [], resultPath?: string): Project['todos'][number] {
     const project = this.resolveProject(projectId);
     if (!project) {
       const all = this.projects();
@@ -943,11 +966,12 @@ export class Store {
     const ord = (this.db.prepare('SELECT COUNT(*) AS n FROM todos WHERE project_id = ?').get(project.id) as { n: number }).n;
     const id = `t${count + 1}`;
     const deps = dependsOn.filter(Boolean);
+    const target = resultPath?.trim() || projectDir(project.title);
     this.db
       .prepare(
-        'INSERT INTO todos (id, project_id, ord, title, detail, estimate, slot, state, tested_by, depends_on) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO todos (id, project_id, ord, title, detail, estimate, slot, state, tested_by, depends_on, result_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       )
-      .run(id, project.id, ord, title, null, null, null, 'timely', null, JSON.stringify(deps));
+      .run(id, project.id, ord, title, null, null, null, 'timely', null, JSON.stringify(deps), target);
     this.db
       .prepare('INSERT INTO threads (id, todo_id, title, context_used, context_limit) VALUES (?, ?, ?, ?, ?)')
       .run(`thread-${id}`, id, title, 0, 8000);
@@ -1042,7 +1066,7 @@ export class Store {
   }
 
   /** Create a new request (task) in a project, with its own thread. */
-  createRequest(projectId: string, title: string, estimate?: number): Project['todos'][number] {
+  createRequest(projectId: string, title: string, estimate?: number, resultPath?: string): Project['todos'][number] {
     const project = this.resolveProject(projectId);
     if (!project) {
       const all = this.projects();
@@ -1055,9 +1079,10 @@ export class Store {
     const count = (this.db.prepare('SELECT COUNT(*) AS n FROM todos').get() as { n: number }).n;
     const ord = (this.db.prepare('SELECT COUNT(*) AS n FROM todos WHERE project_id = ?').get(project.id) as { n: number }).n;
     const id = `r${count + 1}`;
+    const target = resultPath?.trim() || projectDir(project.title);
     this.db
-      .prepare('INSERT INTO todos (id, project_id, ord, title, detail, estimate, slot, state, tested_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(id, project.id, ord, title, null, estimate ?? null, null, 'timely', null);
+      .prepare('INSERT INTO todos (id, project_id, ord, title, detail, estimate, slot, state, tested_by, result_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(id, project.id, ord, title, null, estimate ?? null, null, 'timely', null, target);
     this.db
       .prepare('INSERT INTO threads (id, todo_id, title, context_used, context_limit) VALUES (?, ?, ?, ?, ?)')
       .run(`thread-${id}`, id, title, 0, 8000);
@@ -1067,7 +1092,7 @@ export class Store {
     this.addEvent({ kind: 'request', title: `created a request titled “${title}”`, project_id: project.id, todo_id: id });
     // A request with no dependencies is ready — let the conductor see it.
     announce({ kind: 'task.ready', task_id: id });
-    return { id, title, state: 'timely', estimate: estimate ?? undefined };
+    return { id, title, state: 'timely', estimate: estimate ?? undefined, result_path: target };
   }
 
   consultMCP(name: string) {

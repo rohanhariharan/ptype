@@ -5,6 +5,8 @@ export interface Todo {
   estimate?: number | null;
   detail?: string | null;
   project_id?: string;
+  /** Where the finished work should land: a file or folder path. */
+  result_path?: string;
   /** Interlink: task ids this task is blocked on. Ready iff all are done. */
   depends_on?: string[];
   /** Interlink: the agent that claimed this task (set on claim). */
@@ -212,6 +214,8 @@ export interface NewRequest {
   project_id: string;
   title: string;
   estimate?: number;
+  /** File or folder where the finished work should land. */
+  result_path: string;
 }
 
 export interface Pip {
@@ -225,6 +229,40 @@ export interface Pip {
   ord: number;
   /** The provider whose run last deputed this pip (its working group). */
   provider?: string;
+}
+
+export interface PathInfo {
+  path: string;
+  name: string;
+  exists: boolean;
+  isDir: boolean;
+  isFile: boolean;
+  bytes: number;
+  kind: "file" | "folder" | "missing";
+}
+
+/** One controlled task run (the engine's in-memory run registry). */
+export type RunStatus = "queued" | "running" | "done" | "error" | "stopped";
+
+export interface Run {
+  id: string;
+  todo_id: string;
+  project_id: string;
+  title: string;
+  status: RunStatus;
+  started_at: number;
+  updated_at: number;
+  stop_requested: boolean;
+  error?: string;
+}
+
+export interface ControlState {
+  paused: boolean;
+  pausedAt?: number;
+  runs: Run[];
+  activeRuns: number;
+  activeJobs: number;
+  activeAgents: number;
 }
 
 export interface JobPreset {
@@ -364,6 +402,15 @@ export interface RagEdge {
   a: string;
   b: string;
 }
+export interface RagProgress {
+  running: boolean;
+  phase: "idle" | "scanning" | "chunking" | "embedding" | "done" | "error";
+  done: number;
+  total: number;
+  startedAt: number | null;
+  finishedAt: number | null;
+  error?: string;
+}
 export interface RagStatus {
   chunks: number;
   files: number;
@@ -371,6 +418,7 @@ export interface RagStatus {
   model: string;
   embedded: boolean;
   lastIndexed: string | null;
+  progress: RagProgress;
 }
 export interface RagResult {
   path: string;
@@ -403,6 +451,8 @@ export interface MemoryEntry {
   text: string;
   source: string;
   file: string | null;
+  conversation_id: string | null;
+  conversation_title: string | null;
   pinned: number;
   created_at: number;
   updated_at: number;

@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { chat } from './llm';
 import * as workspace from './workspace';
 import * as tools from './tools';
+import * as memory from './memory';
 import * as lsp from './lsp';
 import { depute, roster } from './depute';
 import type { Store } from './store';
@@ -36,6 +37,9 @@ interface ToolCall {
   line?: number;
   col?: number;
   files?: Array<{ path?: string; content?: string }>;
+  text?: string;
+  kind?: string;
+  file?: string;
 }
 
 const workerSystem = `You are ptype's worker: a careful engineer who accomplishes a task by writing REAL files into a workspace and running commands.
@@ -50,9 +54,11 @@ Reply with ONE JSON object per turn and nothing else. Tools:
 {"tool":"references","path":"src/app.ts","line":12,"col":5}
 {"tool":"symbols","path":"src/app.ts"}
 {"tool":"hover","path":"src/app.ts","line":12,"col":5}
+{"tool":"remember","text":"markdown fact or decision","kind":"fact|decision|note","file":"optional-short-name"}
 {"tool":"test","cmd":"node test.js","summary":"what was verified"}
 {"tool":"finish","summary":"done","test":"node test.js"}
 Path is relative to the workspace, and line/col are 1-based. diagnostics returns REAL compiler errors from the language server — after writing code, call diagnostics and fix every error before you finish. Honor the project brief above — never invent unrelated work. Prefer one write_files call that creates everything you need, then check it, then finish.
+When you learn a durable fact, constraint or decision that a future run should know, call remember. Its text is markdown and is saved as a real .md memory file the person can read and edit — keep it short and factual, not a diary.
 Allowed commands: node, python3, ls, cat, grep, wc, echo, mkdir, git, head, tail. No network.`;
 
 function workerPrompt(goal: string, history: string[]): string {
@@ -141,11 +147,18 @@ export function prose(text: string): string {
 export async function runTodo(
   store: Store,
   todoId: string,
-  opts: { model?: string; persona?: string; emit?: (ev: EmitEvent) => void; provider?: string } = {},
+  opts: {
+    model?: string;
+    persona?: string;
+    emit?: (ev: EmitEvent) => void;
+    provider?: string;
+    signal?: AbortSignal;
+  } = {},
 ): Promise<Thread | undefined> {
   const found = store.todo(todoId);
   if (!found) return undefined;
   const { todo, project } = found;
+  const aborted = () => opts.signal?.aborted === true;
   const dir = workspace.projectDir(project.title);
   mkdirSync(dir, { recursive: true });
 
@@ -185,8 +198,13 @@ export async function runTodo(
   let written: string[] = [];
   let attempts = 0;
   let failure = '';
+  let stopped = false;
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS && !pass; attempt++) {
+    if (aborted()) {
+      stopped = true;
+      break;
+    }
     attempts = attempt;
     // A rejected attempt is fed its own failure back, so the next pass fixes
     // that problem instead of starting over.
@@ -204,14 +222,22 @@ export async function runTodo(
     summary = '';
 
   for (let step = 0; step < MAX_STEPS && !finished; step++) {
+    if (aborted()) {
+      stopped = true;
+      break;
+    }
     const t0 = Date.now();
     let reply = '';
     try {
-      reply = (await chat({ prompt: workerPrompt(goal, history), system: worker, numPredict: 500, model })).trim();
+      reply = (await chat({ prompt: workerPrompt(goal, history), system: worker, uncapped: true, model, signal: opts.signal })).trim();
     } catch {
       /* offline */
     }
     const ms = Date.now() - t0;
+    if (aborted()) {
+      stopped = true;
+      break;
+    }
     const call = extractToolCall(reply);
     // A thought step: the model's reasoning (often empty) + how long it took.
     store.addAction(todoId, 'think', prose(reply), { tool: 'Thought', ms });
@@ -315,6 +341,29 @@ export async function runTodo(
         }
         break;
       }
+      case 'remember': {
+        const text = (call.text ?? '').trim();
+        if (!text) {
+          history.push('remember needs text');
+          break;
+        }
+        const m = memory.create(store, builder?.name || 'worker', {
+          text,
+          scope: 'project',
+          project_id: project.id,
+          kind: call.kind,
+          file: call.file,
+          conversation_id: todo.id,
+          conversation_title: todo.title,
+        });
+        store.addAction(todoId, 'write', `remembered “${text.replace(/\s+/g, ' ').slice(0, 60)}”`, {
+          tool: 'Remember',
+          args: m.file ?? m.id,
+          result: 'ok',
+        });
+        history.push(`remembered ${m.id} → ${m.file ?? 'memory file'}`);
+        break;
+      }
       case 'finish': {
         finished = true;
         summary = call.summary ?? 'done';
@@ -325,6 +374,12 @@ export async function runTodo(
         history.push(`unknown tool: ${call.tool}`);
     }
   }
+
+    if (stopped) break;
+    if (aborted()) {
+      stopped = true;
+      break;
+    }
 
     // ---- objective gate: only THIS attempt's work counts ----
     let verdict: { pass: boolean; detail: string };
@@ -360,11 +415,22 @@ export async function runTodo(
       continue;
     }
 
+    if (aborted()) {
+      stopped = true;
+      break;
+    }
+
     // The tester pip confirms the work; if it flags it, the next attempt gets
     // that note as its brief. Objective checks still have the final say.
     if (team.tester) {
       const testerSystem = store.renderJobPrompt(team.tester.job, { file: dir, hash: projHash });
-      const review = await reviewWork(dir, written, { name: team.tester.name, model: team.tester.model, system: testerSystem }, { task: todo.title, testCmd, passed: true });
+      const review = await reviewWork(
+        dir,
+        written,
+        { name: team.tester.name, model: team.tester.model, system: testerSystem },
+        { task: todo.title, testCmd, passed: true },
+        opts.signal,
+      );
       store.addAction(todoId, 'test', `${team.tester.name} (tester) → ${review.pass ? 'pass' : 'fail'}${review.note ? `: ${review.note}` : ''}`);
       store.addEvent({
         kind: 'pip',
@@ -383,8 +449,26 @@ export async function runTodo(
       }
     }
 
+    if (aborted()) {
+      stopped = true;
+      break;
+    }
     pass = true;
     detail = verdict.detail;
+  }
+
+  if (stopped) {
+    store.addAction(todoId, 'think', 'stopped by the person');
+    store.addMessage(todoId, 'agent', 'Stopped by the person. The task is still open.');
+    store.addEvent({
+      kind: 'system',
+      title: `stopped “${todo.title}”`,
+      detail: 'run stopped by the person',
+      project_id: project.id,
+      todo_id: todoId,
+    });
+    store.bumpContext(todoId, 420);
+    return store.thread(todoId);
   }
 
   if (!pass) detail = failure || detail || 'no usable attempt';
@@ -426,6 +510,7 @@ async function reviewWork(
   files: string[],
   tester: { name: string; model: string; system: string },
   ctx: { task: string; testCmd: string; passed: boolean },
+  signal?: AbortSignal,
 ): Promise<{ pass: boolean; note: string }> {
   let sample = '';
   for (const f of files.slice(0, 5)) {
@@ -441,6 +526,7 @@ async function reviewWork(
       system: `${tester.system}\n\nReply with PASS or FAIL on the first line, then one short sentence.`,
       prompt: `Task: ${ctx.task}\nCommand: ${ctx.testCmd ? `${ctx.testCmd} → exit ${ctx.passed ? 0 : 'non-zero'}` : '(none)'}\nFiles:\n${sample.slice(0, 5000) || '(none produced)'}`,
       numPredict: 80,
+      signal,
     });
     const pass = /^\s*pass\b/i.test(text);
     const note = text.replace(/^\s*(pass|fail)\b[:\-\s]*/i, '').split('\n')[0].trim().slice(0, 140);

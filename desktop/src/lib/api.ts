@@ -4,6 +4,7 @@ import type {
   AuthProvider,
   AuthResp,
   Config,
+  ControlState,
   DeviceInfo,
   DeviceStart,
   Job,
@@ -14,18 +15,21 @@ import type {
   MemoryLevel,
   MemoryLevelRow,
   RagGraph,
+  RagProgress,
   RagResult,
   RagStatus,
   MeshLaunch,
   MeshResp,
   ModelsResp,
   NewRequest,
+  PathInfo,
   Pip,
   Plugin,
   PluginsResp,
   PresetsResp,
   ProjectCard,
   ProviderConfig,
+  Run,
   Snapshot,
   TableResp,
   ThreadDetail,
@@ -75,23 +79,25 @@ async function j<T>(path: string, init?: RequestInit): Promise<T> {
 
 type StreamEvent = {
   token?: string;
-  action?: { name?: string; label: string };
+  action?: { name?: string; label: string; memory?: MemoryEntry; sources?: RagResult[] };
   status?: string;
   think?: string;
   card?: ProjectCard;
   diff?: { path: string; before: string; after: string };
+  sources?: RagResult[];
+  stopped?: boolean;
   error?: string;
 };
 
-/** POST to the engine's SSE stream and hand each event to `onEvent`. */
-async function openStream(body: unknown, onEvent: (ev: StreamEvent) => void, signal?: AbortSignal): Promise<void> {
-  const res = await fetch(getBase() + "/api/llm/stream", {
+/** POST to an engine SSE endpoint and hand each event to `onEvent`. */
+async function openSse(path: string, body: unknown, onEvent: (ev: StreamEvent) => void, signal?: AbortSignal): Promise<void> {
+  const res = await fetch(getBase() + path, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
     signal,
   });
-  if (!res.ok || !res.body) throw new Error(`llm: ${res.status} ${res.statusText}`);
+  if (!res.ok || !res.body) throw new Error(`stream: ${res.status} ${res.statusText}`);
   const reader = res.body.getReader();
   const dec = new TextDecoder();
   let buf = "";
@@ -115,6 +121,10 @@ async function openStream(body: unknown, onEvent: (ev: StreamEvent) => void, sig
       onEvent(ev);
     }
   }
+}
+
+async function openStream(body: unknown, onEvent: (ev: StreamEvent) => void, signal?: AbortSignal): Promise<void> {
+  return openSse("/api/llm/stream", body, onEvent, signal);
 }
 
 export const api = {
@@ -179,10 +189,33 @@ export const api = {
 
   ragGraph: () => j<RagGraph>("/api/rag/graph"),
 
-  ragIndex: () => j<RagStatus>("/api/rag/index", { method: "POST" }),
+  ragIndex: () =>
+    j<{ started: boolean; progress: RagProgress; status: RagStatus }>("/api/rag/index", { method: "POST" }),
 
-  ragQuery: (text: string, k = 6) =>
-    j<{ results: RagResult[] }>("/api/rag/query", { method: "POST", body: JSON.stringify({ text, k }) }),
+  ragQuery: (text: string, k = 6, project?: string) =>
+    j<{ results: RagResult[] }>("/api/rag/query", { method: "POST", body: JSON.stringify({ text, k, project }) }),
+
+  ragAsk: (
+    question: string,
+    opts: {
+      project?: string;
+      k?: number;
+      onSources: (sources: RagResult[]) => void;
+      onToken: (token: string) => void;
+      onError?: (message: string) => void;
+      signal?: AbortSignal;
+    },
+  ): Promise<void> =>
+    openSse(
+      "/api/rag/ask",
+      { question, project: opts.project, k: opts.k },
+      (ev) => {
+        if (ev.sources) opts.onSources(ev.sources);
+        if (ev.token) opts.onToken(ev.token);
+        if (ev.error) opts.onError?.(ev.error);
+      },
+      opts.signal,
+    ),
 
   memoryLevels: () => j<{ levels: MemoryLevelRow[] }>("/api/memory/levels"),
 
@@ -222,6 +255,12 @@ export const api = {
 
   thread: (todoId: string) => j<ThreadDetail>(`/api/threads/${encodeURIComponent(todoId)}`),
 
+  pathInfo: (path: string) => j<PathInfo>(`/api/path?path=${encodeURIComponent(path)}`),
+  revealPath: (path: string) =>
+    j<{ ok: boolean }>("/api/path/reveal", { method: "POST", body: JSON.stringify({ path }) }),
+  openPath: (path: string) =>
+    j<{ ok: boolean }>("/api/path/open", { method: "POST", body: JSON.stringify({ path }) }),
+
   workspace: (projectId: string) => j<WorkspaceListing>(`/api/workspace/${encodeURIComponent(projectId)}`),
 
   revealFile: (projectId: string, path: string) =>
@@ -253,6 +292,18 @@ export const api = {
     j<{ account: Account }>("/api/auth/handle", { method: "POST", body: JSON.stringify({ handle }) }),
 
   jobs: () => j<{ jobs: Job[] }>("/api/jobs"),
+
+  /** The engine's live run registry + pause switch. */
+  runs: () => j<{ runs: Run[]; paused: boolean }>("/api/runs"),
+  startRun: (todoId: string) =>
+    j<{ run: Run }>("/api/runs", { method: "POST", body: JSON.stringify({ todoId }) }),
+  stopRun: (id: string) =>
+    j<{ run: Run }>(`/api/runs/${encodeURIComponent(id)}/stop`, { method: "POST" }),
+  control: () => j<ControlState>("/api/control"),
+  pauseAll: () => j<{ paused: boolean; stoppedRuns: number; stoppedJobs: number; stoppedAgents: number }>("/api/control/pause", { method: "POST" }),
+  resumeAll: () => j<{ paused: boolean }>("/api/control/resume", { method: "POST" }),
+  stopAll: () => j<{ ok: boolean; stoppedRuns: number; stoppedJobs: number; stoppedAgents: number }>("/api/control/stop-all", { method: "POST" }),
+  stopAllJobs: () => j<{ ok: boolean; stopped: number }>("/api/jobs/stop-all", { method: "POST" }),
 
   table: () => j<TableResp>("/api/table"),
 
@@ -312,17 +363,28 @@ export const api = {
     opts: {
       system?: string;
       automode?: boolean;
+      thinking?: number;
+      conversation?: { id: string; title: string };
       onToken: (t: string) => void;
-      onAction: (a: { name?: string; label: string }) => void;
+      onAction: (a: { name?: string; label: string; memory?: MemoryEntry; sources?: RagResult[] }) => void;
       onStatus?: (s: string) => void;
       onThink?: (t: string) => void;
       onCard?: (c: ProjectCard) => void;
       onDiff?: (d: { path: string; before: string; after: string }) => void;
+      onStopped?: () => void;
       signal?: AbortSignal;
     },
   ): Promise<void> =>
     openStream(
-      { messages, system: opts.system, tools: true, automode: !!opts.automode, name: "Pip" },
+      {
+        messages,
+        system: opts.system,
+        tools: true,
+        automode: !!opts.automode,
+        thinking: opts.thinking,
+        conversation: opts.conversation,
+        name: "Pip",
+      },
       (ev) => {
         if (ev.error) throw new Error(ev.error);
         if (ev.status) opts.onStatus?.(ev.status);
@@ -330,6 +392,7 @@ export const api = {
         if (ev.token) opts.onToken(ev.token);
         if (ev.card) opts.onCard?.(ev.card);
         if (ev.diff) opts.onDiff?.(ev.diff);
+        if (ev.stopped) opts.onStopped?.();
         if (ev.action) opts.onAction(ev.action);
       },
       opts.signal,

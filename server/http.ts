@@ -2,11 +2,13 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Store } from './store';
 import type { SeedInput } from './store';
 import { chat, chatStream, llmHealth, getProvider, setProvider, listModels, recommendedModels, contextLength, generateTitle, isConfigured, type ChatRequest } from './llm';
-import { runTodo } from './agent';
 import { toolStream } from './actions';
-import { rootDir, projectDir, tree, reveal, openFile } from './workspace';
+import { rootDir, projectDir, tree, reveal, openFile, pathInfo, revealPath, openPath } from './workspace';
 import { handleMcp, endSession } from './mcp';
 import { addServer as addMcpServer, listServers as listMcpServers, removeServer as removeMcpServer, setEnabled as setMcpEnabled, reload as reloadMcp } from './mcpClient';
+import * as rag from './rag';
+import * as memory from './memory';
+import * as files from './files';
 import { listAgents as listMeshAgents, listRunning as listMeshRunning, launch as launchMeshAgent, stopAll as stopMeshAgents } from './mesh';
 import { buildTable, cursorOf } from './table';
 import * as lsp from './lsp';
@@ -14,7 +16,14 @@ import { transcribe } from './stt';
 import { CATALOG, catalogEntry } from './plugins';
 import * as auth from './auth';
 import * as jobs from './jobs';
+import * as runs from './runs';
+import * as control from './control';
 import { bus } from './bus';
+
+function memoryProjectBase(store: Store, id: string): string | undefined {
+  const p = store.resolveProject(id);
+  return p ? projectDir(p.title) : undefined;
+}
 
 const CORS = {
   'access-control-allow-origin': '*',
@@ -118,12 +127,168 @@ export function createHandler(store: Store) {
       return send(405, { error: 'method not allowed' });
     }
 
+    // Local RAG: index the workspaces, retrieve, and draw the backlink graph.
+    if (seg[0] === 'api' && seg[1] === 'rag') {
+      if (req.method === 'GET' && seg[2] === 'status') {
+        return send(200, rag.status(store));
+      }
+      if (req.method === 'GET' && seg[2] === 'graph') {
+        return send(200, rag.graph(store));
+      }
+      if (req.method === 'POST' && seg[2] === 'index') {
+        const wasRunning = rag.indexProgress().running;
+        const progress = rag.startIndex(store);
+        if (!wasRunning) store.addEvent({ kind: 'rag', title: 'indexing project workspaces' });
+        return send(202, { started: !wasRunning, progress, status: rag.status(store) });
+      }
+      if (req.method === 'POST' && seg[2] === 'query') {
+        const body = (await readJson(req)) as { text?: string; k?: number; project?: string };
+        const text = (body?.text ?? '').trim();
+        if (!text) return send(400, { error: 'text required' });
+        return send(200, { results: await rag.query(store, text, body?.k ?? 6, body?.project) });
+      }
+      if (req.method === 'POST' && seg[2] === 'ask') {
+        const body = (await readJson(req)) as { question?: string; project?: string; k?: number };
+        const question = (body?.question ?? '').trim();
+        if (!question) return send(400, { error: 'question required' });
+        const results = await rag.query(store, question, Math.min(12, body?.k ?? 6), body?.project);
+        res.writeHead(200, {
+          ...CORS,
+          'content-type': 'text/event-stream',
+          'cache-control': 'no-cache',
+          connection: 'keep-alive',
+        });
+        const ac = new AbortController();
+        const onClose = () => {
+          if (!res.writableEnded) ac.abort();
+        };
+        res.on('close', onClose);
+        const hb = setInterval(() => {
+          try {
+            res.write(': keep-alive\n\n');
+          } catch {
+            /* client gone */
+          }
+        }, 8000);
+        const write = (ev: unknown) => {
+          try {
+            res.write(`data: ${JSON.stringify(ev)}\n\n`);
+          } catch {
+            ac.abort();
+          }
+        };
+        try {
+          write({ sources: results });
+          if (!results.length) {
+            write({ error: 'No passages matched this question. Try reindexing or a different phrase.' });
+          } else {
+            const context = results
+              .map((r, i) => `[${i + 1}] ${r.project} · ${r.rel}:${r.start}-${r.end}\n${r.text}`)
+              .join('\n\n');
+            const system = `You answer questions about the person's project files. Use ONLY the passages below. Cite every claim with [n] matching the passage number. If the passages do not answer the question, say so plainly. Be concise.\n\nPassages:\n${context}`;
+            for await (const token of chatStream({ prompt: question, system, signal: ac.signal })) {
+              if (ac.signal.aborted) break;
+              write({ token });
+            }
+          }
+        } catch (err) {
+          if (!ac.signal.aborted) write({ error: (err as Error).message });
+        } finally {
+          clearInterval(hb);
+          res.off('close', onClose);
+        }
+        if (!res.destroyed) {
+          try {
+            res.write('data: [DONE]\n\n');
+            res.end();
+          } catch {
+            /* client gone */
+          }
+        }
+        return;
+      }
+      return send(405, { error: 'method not allowed' });
+    }
+
+    // Filesystem browser for the chat path picker.
+    if (seg[0] === 'api' && seg[1] === 'fs') {
+      if (req.method === 'GET' && seg.length === 2) {
+        const path = url.searchParams.get('path') ?? '~';
+        const base = url.searchParams.get('project_id')
+          ? memoryProjectBase(store, url.searchParams.get('project_id')!)
+          : undefined;
+        return send(200, files.browse(path, base));
+      }
+      return send(405, { error: 'method not allowed' });
+    }
+
+    // Memory: the store agents read/write, plus the per-agent access levels.
+    if (seg[0] === 'api' && seg[1] === 'memory') {
+      if (seg[2] === 'levels') {
+        if (req.method === 'GET') return send(200, { levels: memory.levels(store) });
+        if (req.method === 'PUT') {
+          const body = (await readJson(req)) as { agent?: string; level?: string };
+          const agent = String(body?.agent ?? '').trim();
+          if (!agent) return send(400, { error: 'agent required' });
+          try {
+            const level = memory.setLevel(store, agent, String(body?.level ?? ''));
+            return send(200, { levels: memory.levels(store), agent, level });
+          } catch (err) {
+            return send(400, { error: (err as Error).message });
+          }
+        }
+        return send(405, { error: 'method not allowed' });
+      }
+      if (req.method === 'GET' && seg.length === 2) {
+        const query = url.searchParams.get('query') ?? '';
+        const scope = url.searchParams.get('scope') ?? '';
+        const projectId = url.searchParams.get('project_id') ?? '';
+        return send(200, { memories: memory.list(store, { query, scope, project_id: projectId }) });
+      }
+      if (req.method === 'POST' && seg.length === 2) {
+        const body = (await readJson(req)) as {
+          text?: string;
+          scope?: string;
+          project_id?: string;
+          kind?: string;
+          file?: string;
+          conversation_id?: string;
+          conversation_title?: string;
+        };
+        try {
+          const m = memory.create(store, 'user', body);
+          return send(201, { memory: m });
+        } catch (err) {
+          return send(400, { error: (err as Error).message });
+        }
+      }
+      const id = seg[2] ? decodeURIComponent(seg[2]) : '';
+      if (id && req.method === 'GET') {
+        const m = memory.get(store, id);
+        return m ? send(200, { memory: m }) : send(404, { error: 'not found' });
+      }
+      if (id && req.method === 'PATCH') {
+        const body = (await readJson(req)) as { text?: string; kind?: string; pinned?: boolean };
+        try {
+          const m = memory.update(store, id, body);
+          return m ? send(200, { memory: m }) : send(404, { error: 'not found' });
+        } catch (err) {
+          return send(400, { error: (err as Error).message });
+        }
+      }
+      if (id && req.method === 'DELETE') {
+        return send(200, { ok: memory.forget(store, id) });
+      }
+      return send(405, { error: 'method not allowed' });
+    }
+
     // Tachyon launcher — start a real agent process that joins the mesh.
     if (seg[0] === 'api' && seg[1] === 'mesh') {
       if (req.method === 'GET' && seg.length === 2) {
         return send(200, { agents: listMeshAgents(), running: listMeshRunning() });
       }
       if (req.method === 'POST' && seg[2] === 'launch') {
+        if (control.isPaused()) return send(423, { error: 'Motif is paused — resume control to start new work' });
         const body = (await readJson(req)) as { project_id?: string; agent?: string };
         try {
           return send(200, { run: launchMeshAgent(store, String(body?.project_id ?? ''), String(body?.agent ?? '')) });
@@ -188,6 +353,80 @@ export function createHandler(store: Store) {
           res.end();
         });
         return;
+      }
+
+      // Control plane: what is running, and the one switch that stops it all.
+      if (seg[0] === 'api' && seg[1] === 'control') {
+        if (req.method === 'GET' && seg.length === 2) {
+          const liveRuns = runs.active();
+          const liveJobs = store.jobs().filter((j) => j.status === 'running' || j.status === 'queued');
+          return send(200, {
+            paused: control.isPaused(),
+            pausedAt: control.pausedAt() || undefined,
+            runs: liveRuns,
+            activeRuns: liveRuns.length,
+            activeJobs: liveJobs.length,
+            activeAgents: listMeshRunning().length,
+          });
+        }
+        if (req.method === 'POST' && seg[2] === 'pause') {
+          control.setPaused(true);
+          const stoppedRuns = runs.stopAll();
+          const stoppedJobs = jobs.stopAll(store);
+          const stoppedAgents = stopMeshAgents();
+          store.addEvent({
+            kind: 'system',
+            title: 'paused all work',
+            detail: `${stoppedRuns} run${stoppedRuns === 1 ? '' : 's'} · ${stoppedJobs} job${stoppedJobs === 1 ? '' : 's'} · ${stoppedAgents} agent${stoppedAgents === 1 ? '' : 's'} stopped`,
+          });
+          return send(200, { paused: true, stoppedRuns, stoppedJobs, stoppedAgents });
+        }
+        if (req.method === 'POST' && seg[2] === 'resume') {
+          control.setPaused(false);
+          store.addEvent({ kind: 'system', title: 'resumed control' });
+          return send(200, { paused: false });
+        }
+        if (req.method === 'POST' && seg[2] === 'stop-all') {
+          const stoppedRuns = runs.stopAll();
+          const stoppedJobs = jobs.stopAll(store);
+          const stoppedAgents = stopMeshAgents();
+          store.addEvent({
+            kind: 'system',
+            title: 'stopped all work',
+            detail: `${stoppedRuns} run${stoppedRuns === 1 ? '' : 's'} · ${stoppedJobs} job${stoppedJobs === 1 ? '' : 's'} · ${stoppedAgents} agent${stoppedAgents === 1 ? '' : 's'} stopped`,
+          });
+          return send(200, { ok: true, stoppedRuns, stoppedJobs, stoppedAgents });
+        }
+        return send(405, { error: 'method not allowed' });
+      }
+
+      if (seg[0] === 'api' && seg[1] === 'runs') {
+        if (req.method === 'GET' && seg.length === 2) {
+          return send(200, { runs: runs.list(), paused: control.isPaused() });
+        }
+        if (req.method === 'POST' && seg.length === 2) {
+          const body = (await readJson(req)) as { todoId?: string; model?: string; persona?: string };
+          if (!body?.todoId) return send(400, { error: 'todoId required' });
+          try {
+            const started = runs.startRun(store, body.todoId, { model: body.model, persona: body.persona });
+            return send(202, { run: started.run });
+          } catch (e) {
+            return send(423, { error: (e as Error).message });
+          }
+        }
+        if (seg[2] === 'stop-all' && req.method === 'POST') {
+          return send(200, { ok: true, stopped: runs.stopAll() });
+        }
+        const runId = seg[2] ? decodeURIComponent(seg[2]) : '';
+        if (runId && seg[3] === 'stop' && req.method === 'POST') {
+          const run = runs.stop(runId);
+          return run ? send(200, { run }) : send(404, { error: 'run not found' });
+        }
+        if (runId && req.method === 'GET') {
+          const run = runs.get(runId);
+          return run ? send(200, { run }) : send(404, { error: 'run not found' });
+        }
+        return send(405, { error: 'method not allowed' });
       }
 
       if (seg[0] === 'api' && seg[1] === 'config') {
@@ -275,8 +514,17 @@ export function createHandler(store: Store) {
           if (!next) return send(409, { error: `${pip.name} has nothing to do` });
           store.addEvent({ kind: 'pip', title: `${pip.name} started “${next.t.title}”`, detail: pip.model || 'default model', project_id: next.p.id, todo_id: next.t.id });
           const persona = pip.job ? `${pip.name} — ${pip.job}` : `${pip.name}, a ptype worker.`;
-          const thread = await runTodo(store, next.t.id, { model: pip.model || undefined, persona });
-          return send(200, { pip, thread, snapshot: store.snapshot() });
+          try {
+            const started = runs.startRun(store, next.t.id, { model: pip.model || undefined, persona });
+            const thread = await started.done;
+            if (!thread) {
+              const run = runs.get(started.run.id);
+              return send(500, { error: run?.error ?? 'run failed' });
+            }
+            return send(200, { pip, thread, run: runs.get(started.run.id), snapshot: store.snapshot() });
+          } catch (e) {
+            return send(423, { error: (e as Error).message });
+          }
         }
         return send(405, { error: 'method not allowed' });
       }
@@ -373,6 +621,11 @@ export function createHandler(store: Store) {
           store.addEvent({ kind: 'job', title: 'started a background chat', detail: prompt.slice(0, 100) });
           return send(201, { job: store.job(id) });
         }
+        if (seg[2] === 'stop-all' && req.method === 'POST') {
+          const stopped = jobs.stopAll(store);
+          store.addEvent({ kind: 'job', title: `stopped ${stopped} background chat${stopped === 1 ? '' : 's'}` });
+          return send(200, { ok: true, stopped });
+        }
         const jobId = seg[2] ? decodeURIComponent(seg[2]) : '';
         if (jobId && seg[3] === 'stop' && req.method === 'POST') {
           jobs.stopJob(store, jobId);
@@ -414,6 +667,29 @@ export function createHandler(store: Store) {
           const gone = store.plugin(pluginId);
           if (!store.removePlugin(pluginId)) return send(404, { error: 'plugin not found' });
           if (gone) store.addEvent({ kind: 'plugin', title: `removed “${gone.name}”`, detail: gone.category });
+          return send(200, { ok: true });
+        }
+        return send(405, { error: 'method not allowed' });
+      }
+
+      // Inspect and reveal a request's declared result path. This is deliberately
+      // read-only: the result path names the destination, it does not create it.
+      if (seg[0] === 'api' && seg[1] === 'path') {
+        if (req.method === 'GET' && seg.length === 2) {
+          const target = url.searchParams.get('path') ?? '';
+          if (!target.trim()) return send(400, { error: 'path required' });
+          return send(200, pathInfo(target));
+        }
+        if (req.method === 'POST' && seg[2] === 'reveal') {
+          const body = (await readJson(req)) as { path?: string };
+          if (!body?.path?.trim()) return send(400, { error: 'path required' });
+          revealPath(body.path);
+          return send(200, { ok: true });
+        }
+        if (req.method === 'POST' && seg[2] === 'open') {
+          const body = (await readJson(req)) as { path?: string };
+          if (!body?.path?.trim()) return send(400, { error: 'path required' });
+          openPath(body.path);
           return send(200, { ok: true });
         }
         return send(405, { error: 'method not allowed' });
@@ -501,7 +777,11 @@ export function createHandler(store: Store) {
           return send(ok ? 200 : 503, { ok });
         }
         if (seg[2] === 'stream' && req.method === 'POST') {
-          const input = (await readJson(req)) as ChatRequest & { tools?: boolean; automode?: boolean };
+          const input = (await readJson(req)) as ChatRequest & {
+            tools?: boolean;
+            automode?: boolean;
+            conversation?: { id?: string; title?: string };
+          };
           if (!input?.prompt && !(input?.messages && input.messages.length)) return send(400, { error: 'prompt or messages required' });
           res.writeHead(200, {
             ...CORS,
@@ -516,23 +796,46 @@ export function createHandler(store: Store) {
               /* client gone */
             }
           }, 8000);
+          // The Stop button aborts the fetch. Abort the model call and every
+          // running tool too, so the agent does not keep working after the
+          // person has said stop.
+          const ac = new AbortController();
+          const onClose = () => {
+            if (!res.writableEnded) ac.abort();
+          };
+          res.on('close', onClose);
           try {
             if (input.tools) {
-              for await (const ev of toolStream(store, input)) {
+              for await (const ev of toolStream(store, { ...input, signal: ac.signal })) {
+                if (ac.signal.aborted) break;
                 res.write(`data: ${JSON.stringify(ev)}\n\n`);
               }
             } else {
-              for await (const token of chatStream(normalize(input))) {
+              for await (const token of chatStream({ ...normalize(input), signal: ac.signal })) {
+                if (ac.signal.aborted) break;
                 res.write(`data: ${JSON.stringify({ token })}\n\n`);
               }
             }
           } catch (err) {
-            res.write(`data: ${JSON.stringify({ error: (err as Error).message })}\n\n`);
+            if (!ac.signal.aborted) {
+              try {
+                res.write(`data: ${JSON.stringify({ error: (err as Error).message })}\n\n`);
+              } catch {
+                /* client gone */
+              }
+            }
           } finally {
             clearInterval(hb);
+            res.off('close', onClose);
           }
-          res.write('data: [DONE]\n\n');
-          res.end();
+          if (!res.destroyed) {
+            try {
+              res.write('data: [DONE]\n\n');
+              res.end();
+            } catch {
+              /* client gone */
+            }
+          }
           return;
         }
         if (req.method === 'POST') {
@@ -570,9 +873,17 @@ export function createHandler(store: Store) {
       if (req.method === 'POST' && seg[3] === 'run') {
         const body = (await readJson(req)) as { todoId?: string };
         if (!body?.todoId) return send(400, { error: 'todoId required' });
-        const thread = await runTodo(store, body.todoId);
-        if (!thread) return send(404, { error: 'task not found' });
-        return send(200, { thread, snapshot: store.snapshot() });
+        try {
+          const started = runs.startRun(store, body.todoId);
+          const thread = await started.done;
+          if (!thread) {
+            const run = runs.get(started.run.id);
+            return send(500, { error: run?.error ?? 'run failed' });
+          }
+          return send(200, { thread, run: runs.get(started.run.id), snapshot: store.snapshot() });
+        } catch (e) {
+          return send(423, { error: (e as Error).message });
+        }
       }
       if (req.method === 'POST' && seg[3] === 'query') {
         const body = await readJson(req);
@@ -583,12 +894,14 @@ export function createHandler(store: Store) {
         const body = (await readJson(req)) as {
           project_id?: string;
           title?: string;
-          requests?: Array<{ project_id?: string; title?: string; estimate?: number }>;
+          result_path?: string;
+          requests?: Array<{ project_id?: string; title?: string; estimate?: number; result_path?: string }>;
         };
-        const list = body.requests ?? [{ project_id: body.project_id, title: body.title }];
-        const created = list
-          .filter((r) => r.title && r.title.trim())
-          .map((r) => store.createRequest(r.project_id ?? '', r.title!.trim(), r.estimate));
+        const list = body.requests ?? [{ project_id: body.project_id, title: body.title, result_path: body.result_path }];
+        const named = list.filter((r) => r.title && r.title.trim());
+        const missing = named.find((r) => !r.result_path || !r.result_path.trim());
+        if (missing) return send(400, { error: 'result_path required for every request (a file or folder path)' });
+        const created = named.map((r) => store.createRequest(r.project_id ?? '', r.title!.trim(), r.estimate, r.result_path!.trim()));
         return send(201, { created });
       }
       if (req.method === 'POST' && seg[3] === 'mcp') {
@@ -613,6 +926,7 @@ function normalize(input: ChatRequest): ChatRequest {
     context: input.context,
     system: input.system,
     messages: input.messages,
+    thinking: input.thinking,
   };
 }
 

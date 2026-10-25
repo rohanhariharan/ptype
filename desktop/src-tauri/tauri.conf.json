@@ -1,8 +1,8 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Motif",
-  "version": "1.0.1",
-  "identifier": "ai.ptype.console",
+  "version": "1.1.0",
+  "identifier": "ai.ptype.motif",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:5180",

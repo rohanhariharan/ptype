@@ -48,8 +48,7 @@ export default function Table({ engine }: { engine: EngineState }) {
     <div className="page-inner stack">
       <div className="page-head">
         <h1 className="page-title">Table</h1>
-        <span className="muted" style={{ fontSize: 12.5, display: "inline-flex", alignItems: "center", gap: 6 }}>
-          <span style={{ width: 7, height: 7, borderRadius: 99, background: "var(--ember)", display: "inline-block" }} />
+        <span className="muted" style={{ fontSize: 12.5 }}>
           live · {topics.length} topics · cursor {cursor}
         </span>
       </div>

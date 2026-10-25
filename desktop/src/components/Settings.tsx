@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import type { EngineState } from "../lib/useEngine";
 import { useModels } from "../lib/useEngine";
+import { LegalDocument } from "./Legal";
 
 export const THEMES: { id: string; name: string; mode: "dark" | "light"; colors: string[] }[] = [
   // dark
@@ -23,10 +24,12 @@ export const THEMES: { id: string; name: string; mode: "dark" | "light"; colors:
 const KINDS = ["ollama", "openai", "anthropic"];
 
 const LAYOUTS: { id: string; name: string; note: string }[] = [
-  { id: "comfortable", name: "Comfortable", note: "cards, soft depth" },
+  { id: "comfortable", name: "Comfortable", note: "cards and soft depth" },
   { id: "ledger", name: "Ledger", note: "rows, hairlines, compact" },
-  { id: "broadsheet", name: "Broadsheet", note: "editorial grid, rules" },
+  { id: "broadsheet", name: "Broadsheet", note: "editorial grid and rules" },
 ];
+
+type Section = "general" | "model" | "appearance" | "legal";
 
 export default function Settings({
   engine,
@@ -56,6 +59,7 @@ export default function Settings({
     model: engine.config?.model ?? "",
   };
 
+  const [section, setSection] = useState<Section>("general");
   const [url, setUrl] = useState(base);
   const [kind, setKind] = useState(provider.kind);
   const [purl, setPurl] = useState(provider.url);
@@ -63,6 +67,7 @@ export default function Settings({
   const [apiKey, setApiKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
 
   useEffect(() => setUrl(base), [base]);
   useEffect(() => {
@@ -85,7 +90,7 @@ export default function Settings({
       setApiKey("");
       reload();
       engine.refresh();
-      setNote("model endpoint updated");
+      setNote("Model endpoint updated.");
     } catch (e) {
       setNote(e instanceof Error ? e.message : String(e));
     } finally {
@@ -93,118 +98,210 @@ export default function Settings({
     }
   }
 
+  async function resetEverything() {
+    try {
+      await api.clearAll();
+      setConfirmReset(false);
+      setNote("All projects cleared.");
+      engine.refresh();
+    } catch (e) {
+      setNote(e instanceof Error ? e.message : String(e));
+    }
+  }
+
   const modelOnline = (models?.models.length ?? 0) > 0;
+  const darkThemes = THEMES.filter((t) => t.mode === "dark");
+  const lightThemes = THEMES.filter((t) => t.mode === "light");
+
+  function themes(list: typeof THEMES) {
+    return (
+      <div className="settings-themes">
+        {list.map((t) => (
+          <div key={t.id} className="theme-cell">
+            <button
+              className={`theme-swatch ${theme === t.id ? "on" : ""}`}
+              onClick={() => onTheme(t.id)}
+              aria-label={`${t.name} — ${t.mode} theme`}
+            >
+              <span
+                className="half grad"
+                style={{ background: `conic-gradient(from 0deg, ${t.colors.join(", ")}, ${t.colors[0]})` }}
+              />
+              <span className={`half mode ${t.mode}`} />
+            </button>
+            <span className="theme-name">{t.name}</span>
+          </div>
+        ))}
+      </div>
+    );
+  }
 
   return (
     <div className="modal-backdrop" onMouseDown={onClose}>
-      <div className="modal panel" onMouseDown={(e) => e.stopPropagation()}>
-        <div className="modal-head">
+      <div className="modal panel settings-modal" onMouseDown={(e) => e.stopPropagation()}>
+        <div className="settings-head">
           <h2>Settings</h2>
           <span className="spacer" style={{ flex: 1 }} />
-          <button className="btn-icon" onClick={onClose} aria-label="Close">✕</button>
+          <button className="btn-icon" onClick={onClose} aria-label="Close settings">
+            ✕
+          </button>
         </div>
 
-        <div className="modal-body">
-          {/* connection ------------------------------------------------- */}
-          <div className="set-block">
-            <span className="kicker">Connection</span>
-            <div className="set-row">
-              <span className={`led ${engine.online ? "on" : "off"}`} />
-              <span className={`pill ${engine.online ? "ok" : "err"}`}>{engine.online ? "online" : "offline"}</span>
-              <span className="set-note">ptype engine on this machine</span>
+        <div className="settings-body">
+          <nav className="settings-nav" aria-label="Settings sections">
+            <button className={section === "general" ? "on" : ""} onClick={() => setSection("general")}>
+              General
+            </button>
+            <button className={section === "model" ? "on" : ""} onClick={() => setSection("model")}>
+              Model
+            </button>
+            <button className={section === "appearance" ? "on" : ""} onClick={() => setSection("appearance")}>
+              Appearance
+            </button>
+            <button className={section === "legal" ? "on" : ""} onClick={() => setSection("legal")}>
+              Legal
+            </button>
+            <div className="settings-version">
+              Motif 1.1.0
+              <span>local-first</span>
             </div>
-            <div className="set-row">
-              <input
-                className="input mono"
-                style={{ flex: 1, minWidth: 240, fontSize: 12.5 }}
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && onBase(url)}
-              />
-              <button className="btn btn-primary btn-sm" onClick={() => onBase(url)}>Save</button>
-            </div>
-          </div>
+          </nav>
 
-          <div className="hr" />
+          <div className="settings-pane">
+            {section === "general" ? (
+              <>
+                <section className="settings-section">
+                  <h3>Engine</h3>
+                  <p className="settings-desc">The local ptype engine Motif talks to.</p>
+                  <div className="settings-status">
+                    <span className={`pill ${engine.online ? "ok" : "err"}`}>{engine.online ? "online" : "offline"}</span>
+                    <span className="settings-note">{engine.online ? "connected on this machine" : "no answer from the engine"}</span>
+                  </div>
+                  <div className="settings-field">
+                    <label htmlFor="settings-base">Base URL</label>
+                    <div className="settings-inline">
+                      <input
+                        id="settings-base"
+                        className="input mono"
+                        value={url}
+                        onChange={(e) => setUrl(e.target.value)}
+                        onKeyDown={(e) => e.key === "Enter" && onBase(url)}
+                      />
+                      <button className="btn btn-sm" onClick={() => onBase(url)}>Save</button>
+                    </div>
+                  </div>
+                </section>
 
-          {/* model endpoint --------------------------------------------- */}
-          <div className="set-block">
-            <span className="kicker">Model endpoint</span>
-            <div className="set-row">
-              <span className={`led ${modelOnline ? "on" : "off"}`} />
-              <span className={`pill ${modelOnline ? "ok" : "err"}`}>{modelOnline ? "reachable" : "unreachable"}</span>
-              <span className="mono" style={{ fontSize: 12.5, color: "var(--r4)" }}>{provider.kind}:{provider.url}</span>
-              <span className="set-note">· {provider.model || "no model"}</span>
-            </div>
-            <div className="set-row">
-              <select className="input select" value={kind} onChange={(e) => setKind(e.target.value)}>
-                {KINDS.map((k) => <option key={k} value={k}>{k}</option>)}
-              </select>
-              <input className="input" style={{ flex: 1, minWidth: 200 }} placeholder="base url" value={purl} onChange={(e) => setPurl(e.target.value)} />
-              <select className="input select" style={{ flex: 1, minWidth: 160 }} value={model} onChange={(e) => setModel(e.target.value)}>
-                {!models?.models.includes(model) && model ? <option value={model}>{model}</option> : null}
-                {(models?.models ?? []).map((m) => <option key={m} value={m}>{m}</option>)}
-              </select>
-              <input className="input" type="password" style={{ width: 150 }} placeholder="api key" value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
-              <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => void applyProvider()}>Apply</button>
-            </div>
-            {note ? <div className="set-note">{note}</div> : null}
-            <div className="set-row">
-              <button className="btn btn-sm" onClick={onModels}>
-                Connect a model…
-              </button>
-              <span className="set-note">local (Ollama) or hosted (OpenAI / Anthropic)</span>
-            </div>
-          </div>
+                <div className="settings-rule" />
 
-          <div className="hr" />
+                <section className="settings-section">
+                  <h3>Layout</h3>
+                  <p className="settings-desc">Same data, three ways to hold it. Changes are live.</p>
+                  <div className="settings-layouts">
+                    {LAYOUTS.map((l) => (
+                      <button
+                        key={l.id}
+                        className={`settings-layout${layout === l.id ? " on" : ""}`}
+                        onClick={() => onLayout(l.id)}
+                      >
+                        <strong>{l.name}</strong>
+                        <span>{l.note}</span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
 
-          {/* layout ------------------------------------------------------ */}
-          <div className="set-block">
-            <span className="kicker">Layout</span>
-            <div className="set-note">
-              Same data, three shells. This is a live design lab — flip it and see which one feels right.
-            </div>
-            <div className="set-row" style={{ gap: 8, flexWrap: "wrap" }}>
-              {LAYOUTS.map((l) => (
-                <button
-                  key={l.id}
-                  className={`btn btn-sm${layout === l.id ? " btn-primary" : ""}`}
-                  onClick={() => onLayout(l.id)}
-                  title={l.note}
-                >
-                  {l.name}
-                </button>
-              ))}
-            </div>
-            <div className="set-note">
-              {LAYOUTS.find((l) => l.id === layout)?.note ?? ""}
-            </div>
-          </div>
+                <div className="settings-rule" />
 
-          <div className="hr" />
+                <section className="settings-section">
+                  <h3>Data</h3>
+                  <p className="settings-desc">Projects, requests and the timeline live on this machine. Clearing them cannot be undone.</p>
+                  {confirmReset ? (
+                    <div className="settings-inline">
+                      <button className="btn btn-sm" onClick={() => setConfirmReset(false)}>Cancel</button>
+                      <button className="btn btn-sm" style={{ color: "var(--ember)" }} onClick={() => void resetEverything()}>
+                        Clear everything
+                      </button>
+                    </div>
+                  ) : (
+                    <button className="btn btn-sm" onClick={() => setConfirmReset(true)}>Clear all projects</button>
+                  )}
+                </section>
+              </>
+            ) : null}
 
-          {/* appearance -------------------------------------------------- */}
-          <div className="set-block">
-            <span className="kicker">Appearance</span>
-            <div className="themes">
-              {THEMES.map((t) => (
-                <div key={t.id} className="theme-cell">
-                  <button
-                    className={`theme-swatch ${theme === t.id ? "on" : ""}`}
-                    onClick={() => onTheme(t.id)}
-                    aria-label={`${t.name} — ${t.mode} theme`}
-                  >
-                    <span
-                      className="half grad"
-                      style={{ background: `conic-gradient(from 0deg, ${t.colors.join(", ")}, ${t.colors[0]})` }}
-                    />
-                    <span className={`half mode ${t.mode}`} />
-                  </button>
-                  <span className="theme-name">{t.name}</span>
-                </div>
-              ))}
-            </div>
+            {section === "model" ? (
+              <>
+                <section className="settings-section">
+                  <h3>Model endpoint</h3>
+                  <p className="settings-desc">Where Pip sends its turns. Local Ollama, or a hosted API.</p>
+                  <div className="settings-status">
+                    <span className={`pill ${modelOnline ? "ok" : "err"}`}>{modelOnline ? "reachable" : "unreachable"}</span>
+                    <span className="settings-note">{provider.model || "no model selected"}</span>
+                  </div>
+
+                  <div className="settings-grid">
+                    <label className="settings-field">
+                      <span>Provider</span>
+                      <select className="input select" value={kind} onChange={(e) => setKind(e.target.value)}>
+                        {KINDS.map((k) => <option key={k} value={k}>{k}</option>)}
+                      </select>
+                    </label>
+                    <label className="settings-field">
+                      <span>Model</span>
+                      <select className="input select" value={model} onChange={(e) => setModel(e.target.value)}>
+                        {!models?.models.includes(model) && model ? <option value={model}>{model}</option> : null}
+                        {(models?.models ?? []).map((m) => <option key={m} value={m}>{m}</option>)}
+                      </select>
+                    </label>
+                    <label className="settings-field span-2">
+                      <span>Base URL</span>
+                      <input className="input mono" value={purl} onChange={(e) => setPurl(e.target.value)} />
+                    </label>
+                    <label className="settings-field span-2">
+                      <span>API key</span>
+                      <input
+                        className="input"
+                        type="password"
+                        value={apiKey}
+                        onChange={(e) => setApiKey(e.target.value)}
+                        placeholder={provider.kind === "ollama" ? "not needed for local Ollama" : "optional"}
+                      />
+                    </label>
+                  </div>
+
+                  <div className="settings-actions">
+                    <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => void applyProvider()}>
+                      {busy ? "applying…" : "Apply changes"}
+                    </button>
+                    {note ? <span className="settings-note">{note}</span> : null}
+                  </div>
+                </section>
+
+                <div className="settings-rule" />
+
+                <section className="settings-section">
+                  <h3>Connect a model</h3>
+                  <p className="settings-desc">Pick an endpoint and model without editing fields by hand.</p>
+                  <button className="btn btn-sm" onClick={onModels}>Open model setup…</button>
+                </section>
+              </>
+            ) : null}
+
+            {section === "appearance" ? (
+              <>
+                <section className="settings-section">
+                  <h3>Theme</h3>
+                  <p className="settings-desc">The Motif palette. Dark and light each carry the same structure.</p>
+                  <h4 className="settings-subhead">dark</h4>
+                  {themes(darkThemes)}
+                  <h4 className="settings-subhead">light</h4>
+                  {themes(lightThemes)}
+                </section>
+              </>
+            ) : null}
+
+            {section === "legal" ? <LegalDocument /> : null}
           </div>
         </div>
       </div>

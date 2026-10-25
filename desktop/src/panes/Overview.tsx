@@ -1,214 +1,172 @@
 import { useState } from "react";
 import { api } from "../lib/api";
 import type { EngineState } from "../lib/useEngine";
-import { progress, relTime } from "../lib/useEngine";
-import type { Section } from "../lib/types";
+import { progress } from "../lib/useEngine";
+import type { Project, Section, Todo } from "../lib/types";
 
-/** The glyph language from the old site: ◆ filed · ▶ started · {} wrote · ✓ passed · ⏺ committed. */
-const KIND_ICON: Record<string, string> = {
-  project: "◆",
-  seed: "◆",
-  request: "◆",
-  task: "◆",
-  run: "▶",
-  pip: "▶",
-  agent: "▶",
-  job: "▶",
-  mesh: "▶",
-  retry: "▶",
-  write: "{}",
-  diff: "{}",
-  commit: "⏺",
-  done: "✓",
-  flag: "✕",
-  provider: "◈",
-  mcp: "❖",
-  plugin: "⬢",
-  voice: "◉",
-  auth: "◇",
-  system: "◇",
-  message: "✉",
-};
-const KIND_COLOR: Record<string, string> = {
-  project: "var(--r4)",
-  seed: "var(--r4)",
-  request: "var(--r1)",
-  task: "var(--r1)",
-  run: "var(--r5)",
-  pip: "var(--r5)",
-  agent: "var(--r5)",
-  commit: "var(--r2)",
-  done: "var(--r3)",
-  flag: "var(--ember)",
-  provider: "var(--r5)",
-  mcp: "var(--r5)",
-  plugin: "var(--r4)",
-  voice: "var(--r3)",
-  auth: "var(--r5)",
-  system: "var(--r4)",
-  message: "var(--r4)",
-};
-
-function clock(ts: number): string {
-  return new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+interface Pending extends Todo {
+  project: Project;
 }
 
-export default function Overview({ engine, go }: { engine: EngineState; go: (s: Section) => void }) {
+function clock(ts: number): string {
+  return new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+}
+
+/** The overview is a glance, not a workspace: what is next, where the projects
+ *  stand, and what just happened. Detail lives in Requests, Talk and the
+ *  project pages. */
+export default function Overview({
+  engine,
+  go,
+  onOpenProject,
+  paused = false,
+}: {
+  engine: EngineState;
+  go: (s: Section) => void;
+  onOpenProject: (id: string) => void;
+  paused?: boolean;
+}) {
   const { snapshot } = engine;
   const projects = snapshot?.projects ?? [];
   const events = snapshot?.events ?? [];
-  const [sel, setSel] = useState<number | null>(null);
-  const [confirmClear, setConfirmClear] = useState(false);
+  const [running, setRunning] = useState<string | null>(null);
+  const [runResult, setRunResult] = useState<{ id: string; title: string; text: string } | null>(null);
+  const [runError, setRunError] = useState<string | null>(null);
 
   const allTodos = projects.flatMap((p) => p.todos);
-  const { done, total, pct } = progress(allTodos);
-  const lastEvent = events[events.length - 1];
+  const { done, total } = progress(allTodos);
+  const pending: Pending[] = projects.flatMap((p) =>
+    p.todos.filter((t) => t.state !== "done").map((t) => ({ ...t, project: p })),
+  );
+  const next = pending.slice(0, 3);
+  const recent = events.slice(-5).reverse();
 
-  const recent = events.slice(-14);
-  const active = sel == null ? recent[recent.length - 1] : recent.find((e) => e.id === sel);
-
-  async function clearAll() {
-    await api.clearAll().catch(() => {});
-    setConfirmClear(false);
-    engine.refresh();
+  async function run(todo: Pending) {
+    if (running) return;
+    setRunning(todo.id);
+    setRunError(null);
+    setRunResult(null);
+    try {
+      const out = await api.run(todo.id);
+      const messages = out.thread.messages;
+      setRunResult({
+        id: todo.id,
+        title: todo.title,
+        text: messages.length ? messages[messages.length - 1].text : "done.",
+      });
+      engine.refresh();
+    } catch (e) {
+      setRunError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setRunning(null);
+    }
   }
 
+  // First start: one invitation and one button. Nothing else.
+  if (projects.length === 0 && events.length === 0) {
+    return (
+      <div className="page-inner">
+        <div className="ov ov-first">
+          <h1 className="page-title">Many agents. <em>One pattern.</em></h1>
+          <p>Tell Pip what you want to make. Motif files the work, runs an agent and shows you the pattern as it forms.</p>
+          <button className="btn btn-primary" onClick={() => go("talk")}>Talk to Pip</button>
+        </div>
+      </div>
+    );
+  }
+
+  const resultLine = runResult?.text.trim().split("\n").find(Boolean) ?? "done.";
+
   return (
-    <div className="page-inner stack">
-      <h1 className="page-title">Overview</h1>
+    <div className="page-inner">
+      <div className="ov">
+        <header className="ov-head">
+          <h1 className="page-title">Overview</h1>
+          <span className="ov-meta">
+            {projects.length} project{projects.length === 1 ? "" : "s"} · {done}/{total} done
+            {pending.length ? ` · ${pending.length} open` : ""}
+          </span>
+          {paused ? <span className="pill warn">paused</span> : null}
+        </header>
 
-      <section className="stack">
-        <div className="grid-3">
-          <Stat k="projects" v={String(projects.length)} sub={`${total} task${total === 1 ? "" : "s"}`} />
-          <Stat k="tasks complete" v={`${done}/${total}`} sub={total ? `${pct}% done` : "nothing yet"} />
-          <Stat k="timeline" v={String(events.length)} sub={lastEvent ? relTime(lastEvent.ts) : "quiet"} />
-        </div>
-      </section>
-
-      <section className="stack">
-        <div className="toolbar">
-          <h2 className="rainbow-text" style={{ fontSize: 24 }}>Projects</h2>
-          <span className="spacer" style={{ flex: 1 }} />
-          <button className="btn btn-sm" onClick={() => go("requests")}>All requests →</button>
-          <button className="btn btn-sm" onClick={() => setConfirmClear(true)} disabled={projects.length === 0}>
-            Clear all
-          </button>
-        </div>
-        {projects.length === 0 ? (
-          <div className="panel empty">No projects yet. Ask Pip to create one in <b>Talk</b>.</div>
-        ) : (
-          <div className="rows">
-            {projects.map((p) => {
-              const pr = progress(p.todos);
-              return (
-                <div key={p.id} className="panel hover pad" style={{ display: "grid", gap: 10 }}>
-                  <div className="toolbar" style={{ gap: 10 }}>
-                    <span className="hash">{p.code || p.id.slice(0, 6)}</span>
-                    <b style={{ fontSize: 15 }}>{p.title}</b>
-                    <span className="spacer" style={{ flex: 1 }} />
-                    <span className="muted" style={{ fontSize: 12.5 }}>{pr.done}/{pr.total}</span>
+        <section className="ov-section">
+          <div className="ov-label">Next up</div>
+          {pending.length === 0 ? (
+            <p className="ov-empty">Nothing waiting.</p>
+          ) : (
+            <>
+              <div className="ov-list">
+                {next.map((t) => (
+                  <div className="ov-row" key={t.id}>
+                    <span className="ov-title">{t.title}</span>
+                    {projects.length > 1 ? <span className="ov-tag">{t.project.title}</span> : null}
+                    <button
+                      className="ov-run"
+                      disabled={running !== null || paused}
+                      onClick={() => void run(t)}
+                      title={paused ? "Resume work in Run control to start this" : "Run this request"}
+                    >
+                      {running === t.id ? "running…" : "Run"}
+                    </button>
                   </div>
-                  {p.description ? <p className="muted" style={{ fontSize: 13.5 }}>{p.description}</p> : null}
-                  <div className="bar"><i style={{ width: `${pr.pct}%` }} /></div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      <section className="stack">
-        <div className="toolbar">
-          <h2 className="rainbow-text" style={{ fontSize: 24 }}>Timeline</h2>
-          <span className="spacer" style={{ flex: 1 }} />
-          <span className="muted" style={{ fontSize: 12.5 }}>{events.length} events</span>
-        </div>
-        {events.length === 0 ? (
-          <div className="panel empty">No events yet — the timeline fills as work happens.</div>
-        ) : (
-          <>
-            <div className="panel pad timeline">
-              <div className="tl-scroll">
-                <div className="tl-track">
-                  <div className="tl-line" />
-                  <div className="tl-items" style={{ gridAutoColumns: "minmax(64px, 1fr)" }}>
-                    {recent.map((e) => (
-                      <div className="tl-item" key={e.id}>
-                        <button
-                          className="tl-node"
-                          style={{ ["--k" as string]: KIND_COLOR[e.kind] ?? "var(--r4)", background: "none", border: 0, cursor: "pointer" }}
-                          onClick={() => setSel(e.id)}
-                          title={e.title}
-                        >
-                          {KIND_ICON[e.kind] ?? "•"}
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                ))}
               </div>
-              {active ? (
-                <div className="tl-card" style={{ maxWidth: 520, margin: "14px auto 0" }}>
-                  <div className="l">{active.title}</div>
-                  {active.detail ? <div className="d">{active.detail}</div> : null}
-                  <div className="w">{active.kind} · {relTime(active.ts)}</div>
-                </div>
+              {pending.length > next.length ? (
+                <button className="ov-more" onClick={() => go("requests")}>
+                  +{pending.length - next.length} more <span aria-hidden="true">→</span>
+                </button>
               ) : null}
-            </div>
+            </>
+          )}
 
-            <div className="rows">
-              {[...events].reverse().slice(0, 60).map((e) => (
-                <div className="rowline" key={e.id} style={{ alignItems: "flex-start" }}>
-                  <span
-                    className="mono"
-                    style={{ color: KIND_COLOR[e.kind] ?? "var(--muted)", fontSize: 16, width: 22, textAlign: "center", lineHeight: "1.2" }}
-                  >
-                    {KIND_ICON[e.kind] ?? "•"}
-                  </span>
-                  <div className="grow">
-                    <div className="faint" style={{ fontSize: 11, marginBottom: 2 }}>{clock(e.ts)}</div>
-                    <div className="t">{e.title}</div>
-                    {e.detail ? <div className="d">{e.detail}</div> : null}
-                  </div>
+          {runResult ? (
+            <div className="ov-result">
+              <span className="ov-done">✓</span>
+              <div className="ov-result-body">
+                <b>{runResult.title}</b>
+                <span>{resultLine}</span>
+              </div>
+              <button className="ov-dismiss" onClick={() => setRunResult(null)} aria-label="Dismiss result">✕</button>
+            </div>
+          ) : null}
+          {runError ? <p className="ov-error">{runError}</p> : null}
+        </section>
+
+        <section className="ov-section">
+          <div className="ov-label">Projects</div>
+          {projects.length === 0 ? (
+            <p className="ov-empty">No projects yet. Ask Pip to create one in Talk.</p>
+          ) : (
+            <div className="ov-list">
+              {projects.map((p) => {
+                const pr = progress(p.todos);
+                return (
+                  <button className="ov-row ov-project" key={p.id} onClick={() => onOpenProject(p.id)}>
+                    <span className="ov-code">{p.code || p.id.slice(0, 6)}</span>
+                    <span className="ov-title">{p.title}</span>
+                    <span className="ov-count">{pr.done}/{pr.total}</span>
+                    <span className="ov-arrow" aria-hidden="true">→</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {recent.length ? (
+          <section className="ov-section">
+            <div className="ov-label">Recent</div>
+            <div className="ov-recent">
+              {recent.map((e) => (
+                <div className="ov-event" key={e.id}>
+                  <span className="ov-time">{clock(e.ts)}</span>
+                  <span className="ov-event-title">{e.title}</span>
                 </div>
               ))}
             </div>
-          </>
-        )}
-      </section>
-
-      {confirmClear ? (
-        <div className="modal-backdrop" onClick={() => setConfirmClear(false)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-head">
-              <h3>Clear all projects?</h3>
-            </div>
-            <div className="modal-body">
-              <p style={{ margin: 0, color: "var(--muted)", lineHeight: 1.6 }}>
-                This removes every project, task and the timeline on this machine. It can&apos;t be undone.
-              </p>
-              <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 16 }}>
-                <button className="btn" onClick={() => setConfirmClear(false)}>
-                  Cancel
-                </button>
-                <button className="btn btn-primary" onClick={() => void clearAll()}>
-                  Clear everything
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function Stat({ k, v, sub }: { k: string; v: string; sub: string }) {
-  return (
-    <div className="panel pad" style={{ display: "grid", gap: 4 }}>
-      <div className="kicker">{k}</div>
-      <div className="stat-v">{v}</div>
-      <div className="faint" style={{ fontSize: 12.5 }}>{sub}</div>
+          </section>
+        ) : null}
+      </div>
     </div>
   );
 }

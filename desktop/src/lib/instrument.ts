@@ -1,7 +1,9 @@
 import type { Snapshot } from "./types";
 
 export const talkSystem =
-  "You are Pip, a concise companion that knows the user's projects. Answer in one or two short sentences of plain prose. " +
+  "You are Pip, a concise companion that knows the user's projects. " +
+  "When you are talking, answer in two or three short sentences of plain prose, and close with a natural sentence about what the result means or what is next. " +
+  "When the action rules call for a tool, they take precedence: reply with one JSON object and no prose. " +
   "Never use markdown, headings, bold, bullets, numbering, or code fences. No emoji.";
 
 export const instrumentInstruction = `
@@ -174,7 +176,7 @@ export function stateContext(snap: Snapshot | null, focus = ""): string {
       if (t.state === "done") done++;
       else {
         if (t.state === "overdue") overdue++;
-        open.push(t.title);
+        open.push(t.result_path ? `${t.title} → ${t.result_path}` : t.title);
       }
     }
     const brief = p.description ? ` — ${p.description.slice(0, 200)}` : "";

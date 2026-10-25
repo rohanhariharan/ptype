@@ -1,6 +1,68 @@
 /* ptype console — design tokens lifted from web/app/globals.css so the
    desktop app is the same visual language as the site. */
 
+/* Libre Baskerville — the Motif serif, with a true italic. */
+@font-face {
+  font-family: "Libre Baskerville";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/libre-baskerville-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Libre Baskerville";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/libre-baskerville-400-italic.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Libre Baskerville";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/libre-baskerville-700.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Libre Baskerville";
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/libre-baskerville-700-italic.woff2") format("woff2");
+}
+
+/* Manrope — the interface sans. */
+@font-face {
+  font-family: "Manrope";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("/fonts/manrope-variable.woff2") format("woff2");
+}
+
+/* Akkurat Mono — code, paths and tabular data. Tabular is the bundled fallback. */
+@font-face {
+  font-family: "Tabular";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/tabular-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Tabular";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/tabular-500.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Tabular";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/tabular-600.woff2") format("woff2");
+}
+
 /* Cormorant Light (self-hosted, latin subset) — the ptype accent typeface,
    for display headings, stat figures and the sidebar accordions */
 @font-face {
@@ -40,8 +102,9 @@
 }
 
 :root {
-  --bg: #08090c;
-  --bg-2: #0c0f14;
+  /* the default canvas is a solid, quiet gray — no film grain, no glow */
+  --bg: #1b1c1f;
+  --bg-2: #222429;
   --ink: #eef1f6;
   --muted: #9aa4b4;
   --faint: #616b7c;
@@ -58,17 +121,17 @@
   --r5: #c3b8ff;
   --ember: #ff6a3d;
   --radius: 20px;
-  --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
-  --font-accent: "Cormorant", Georgia, serif;
+  --font-sans: "Manrope", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Akkurat Mono", "AkkuratMono", "Tabular", ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+  --font-accent: "Libre Baskerville", "Cormorant", Georgia, serif;
   --sidebar: 236px;
   --sidebar-rail: 64px;
 
   /* chrome surfaces — themes swap these (dark glass ↔ light paper) */
-  --chrome-1: rgba(8, 9, 12, 0.86);
-  --chrome-2: rgba(8, 9, 12, 0.55);
-  --composer: rgba(8, 9, 12, 0.6);
-  --scrim: rgba(4, 5, 8, 0.6);
+  --chrome-1: rgba(27, 28, 31, 0.9);
+  --chrome-2: rgba(27, 28, 31, 0.62);
+  --composer: rgba(27, 28, 31, 0.72);
+  --scrim: rgba(10, 11, 13, 0.62);
   --primary-bg: linear-gradient(180deg, #f4f7fc, #cfd6e2);
   --primary-ink: #0a0b0e;
   --you-bg: linear-gradient(180deg, #f4f7fc, #cfd6e2);

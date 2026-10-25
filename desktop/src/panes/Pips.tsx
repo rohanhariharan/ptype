@@ -305,10 +305,8 @@ export default function Pips({ engine }: { engine: EngineState }) {
             )}
           </div>
 
-          <div className="pips-dots">
-            {slides.map((s, i) => (
-              <i key={s} className={i === idx ? "on" : ""} />
-            ))}
+          <div className="pips-position">
+            {idx + 1} / {slides.length}
           </div>
 
           {error ? <div style={{ color: "var(--ember)", fontSize: 12.5 }}>{error}</div> : null}

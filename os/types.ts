@@ -5,6 +5,8 @@ export interface Todo {
   title: string;
   detail?: string;
   project_id?: string;
+  /** Where the finished work should land: a file or folder path. */
+  result_path?: string;
   depends_on?: string[];
   estimate?: number;
   slot?: number;

@@ -1,7 +1,7 @@
 import { execFile, execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join, normalize } from 'node:path';
+import { basename, dirname, extname, join, normalize } from 'node:path';
 
 /**
  * Where the agent's work actually lands. Unlike the throwaway sandbox, this is
@@ -36,6 +36,75 @@ export function write(dir: string, name: string, content: string): string {
 export function read(path: string): { bytes: number; text: string } {
   const text = readFileSync(path, 'utf8');
   return { bytes: Buffer.byteLength(text, 'utf8'), text };
+}
+
+function expandPath(input: string): string {
+  const raw = input.trim();
+  if (raw === '~') return homedir();
+  if (raw.startsWith('~/')) return join(homedir(), raw.slice(2));
+  if (raw.startsWith('/')) return raw;
+  return join(homedir(), raw);
+}
+
+export interface PathInfo {
+  path: string;
+  name: string;
+  exists: boolean;
+  isDir: boolean;
+  isFile: boolean;
+  bytes: number;
+  kind: 'file' | 'folder' | 'missing';
+}
+
+/** Read-only inspection of a request's declared result path. */
+export function pathInfo(input: string): PathInfo {
+  const abs = normalize(expandPath(input));
+  const name = basename(abs) || abs;
+  try {
+    const st = statSync(abs);
+    const isDir = st.isDirectory();
+    return {
+      path: abs,
+      name,
+      exists: true,
+      isDir,
+      isFile: st.isFile(),
+      bytes: st.isFile() ? st.size : 0,
+      kind: isDir ? 'folder' : 'file',
+    };
+  } catch {
+    const looksFolder = input.trim().endsWith('/') || !extname(name);
+    return {
+      path: abs,
+      name,
+      exists: false,
+      isDir: false,
+      isFile: false,
+      bytes: 0,
+      kind: looksFolder ? 'folder' : 'file',
+    };
+  }
+}
+
+/** Reveal any declared result path in Finder without requiring a project scope. */
+export function revealPath(input: string): void {
+  const abs = normalize(expandPath(input));
+  if (!existsSync(abs)) {
+    const parent = dirname(abs);
+    if (!existsSync(parent)) return;
+  }
+  const cmd = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'explorer' : 'xdg-open';
+  const args = process.platform === 'darwin' ? ['-R', abs] : [abs];
+  execFile(cmd, args, () => {});
+}
+
+/** Open the result itself with the user's default application. */
+export function openPath(input: string): void {
+  const abs = normalize(expandPath(input));
+  if (!existsSync(abs)) return;
+  const cmd = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'cmd' : 'xdg-open';
+  const args = process.platform === 'win32' ? ['/c', 'start', '', abs] : [abs];
+  execFile(cmd, args, () => {});
 }
 
 export function test(path: string): { pass: boolean; detail: string } {

@@ -62,6 +62,8 @@ export interface ChatRequest {
   prompt: string;
   model?: string;
   numPredict?: number;
+  /** Let the model run to its own output ceiling instead of the short chat cap. */
+  uncapped?: boolean;
   /** The dude's name, so he speaks as himself. */
   name?: string;
   /** Grounding text (e.g. a summary of the user's projects). */
@@ -70,6 +72,61 @@ export interface ChatRequest {
   system?: string;
   /** Full conversation (multi-turn memory). If set, `prompt` is ignored. */
   messages?: Array<{ role: 'user' | 'assistant'; content: string }>;
+  /** Cancels the provider request (the Stop button / a stopped run). */
+  signal?: AbortSignal;
+  /** Thinking level 0..4. Local models get a prompt injection; Anthropic and
+   *  OpenAI use their native reasoning controls. */
+  thinking?: number;
+}
+
+function thinkingLevel(level: number | undefined): number {
+  if (level == null || !Number.isFinite(level)) return 0;
+  return Math.max(0, Math.min(4, Math.round(level)));
+}
+
+function thinkingBudget(level: number | undefined): number {
+  return [1024, 2048, 4096, 8192, 16384][thinkingLevel(level)];
+}
+
+function reasoningEffort(level: number | undefined): 'minimal' | 'low' | 'medium' | 'high' {
+  return ['minimal', 'low', 'medium', 'high', 'high'][thinkingLevel(level)] as 'minimal' | 'low' | 'medium' | 'high';
+}
+
+/** Anthropic requires max_tokens. An uncapped turn uses its usual 8k ceiling;
+ *  a thinking turn still needs room for the budget on top. */
+function anthropicTokens(input: ChatRequest): number {
+  if (input.thinking != null) return Math.max(input.numPredict ?? 1024, thinkingBudget(input.thinking) + 512);
+  return input.uncapped ? 8192 : input.numPredict ?? 1024;
+}
+
+/** OpenAI can omit max_tokens entirely, which lets the model use its own
+ *  ceiling. Reasoning turns still need an explicit budget. */
+function openaiTokens(input: ChatRequest): number | undefined {
+  if (input.thinking != null) return input.uncapped ? 8192 : Math.max(input.numPredict ?? 500, 4096);
+  return input.uncapped ? undefined : input.numPredict ?? 500;
+}
+
+/** Ollama options. Leaving num_predict out is the only "no cap" every backend
+ *  accepts — some cloud models reject -1 as a negative max_tokens. */
+function ollamaOptions(input: ChatRequest, fallback: number): { num_predict?: number; temperature: number } {
+  const opts: { num_predict?: number; temperature: number } = { temperature: 0.7 };
+  if (!input.uncapped) opts.num_predict = input.numPredict ?? fallback;
+  return opts;
+}
+
+function localThinking(level: number | undefined): string {
+  switch (thinkingLevel(level)) {
+    case 0:
+      return 'Before replying, take a brief private moment to consider the request. Do not show the reasoning.';
+    case 1:
+      return 'Think through the request before replying. Consider the right next step, then answer. Do not show the reasoning.';
+    case 2:
+      return 'Think carefully before replying. Check the request against the live state, weigh alternatives, then answer. Do not show the reasoning.';
+    case 3:
+      return 'Take extra care before replying. Explore alternatives, check assumptions and verify the likely outcome. Do not show the reasoning.';
+    default:
+      return 'Operate at maximum care. Explore alternatives, check every assumption against the live state, and verify the outcome before answering. Keep all reasoning private.';
+  }
 }
 
 export function pipSystemPrompt(name = 'Pip', context = ''): string {
@@ -78,13 +135,16 @@ export function pipSystemPrompt(name = 'Pip', context = ''): string {
     `You help the person turn passing thoughts into running projects. You are warm, curious and a little playful.`,
     `Speak in the first person as ${name}, and talk directly to the person as "you". Never mention that you are an AI, a model, or an assistant.`,
     `Keep every reply to one or two short sentences — the screen is tiny. No emoji, no markdown, no lists.`,
+    `When a tool action is needed, the action rules take precedence: reply with one JSON object and no prose.`,
   ];
   if (context) lines.push(`What you know about their projects right now:\n${context}`);
   return lines.join('\n');
 }
 
 function systemOf(input: ChatRequest): string {
-  return input.system ?? pipSystemPrompt(input.name, input.context);
+  const base = input.system ?? pipSystemPrompt(input.name, input.context);
+  if (provider.kind !== 'ollama' || input.thinking == null) return base;
+  return `${base}\n\n${localThinking(input.thinking)}`;
 }
 
 /** The user turns: the provided conversation, or the single prompt. */
@@ -116,10 +176,12 @@ export async function chat(input: ChatRequest): Promise<string> {
     const res = await fetch(`${provider.url}/v1/messages`, {
       method: 'POST',
       headers: headers(),
+      signal: input.signal,
       body: JSON.stringify({
         model,
-        max_tokens: input.numPredict ?? 1024,
-        temperature: 0.7,
+        ...(input.thinking != null
+          ? { thinking: { type: 'enabled', budget_tokens: thinkingBudget(input.thinking) }, max_tokens: anthropicTokens(input) }
+          : { max_tokens: anthropicTokens(input), temperature: 0.7 }),
         system: systemOf(input),
         messages: userMessages(input),
       }),
@@ -137,7 +199,14 @@ export async function chat(input: ChatRequest): Promise<string> {
     const res = await fetch(`${provider.url}/v1/chat/completions`, {
       method: 'POST',
       headers: headers(),
-      body: JSON.stringify({ model, messages: messages(input), max_tokens: input.numPredict ?? 500, temperature: 0.7, stream: false }),
+      signal: input.signal,
+      body: JSON.stringify({
+        model,
+        messages: messages(input),
+        max_tokens: openaiTokens(input),
+        ...(input.thinking != null ? { reasoning_effort: reasoningEffort(input.thinking) } : { temperature: 0.7 }),
+        stream: false,
+      }),
     });
     if (!res.ok) throw new Error(`openai ${res.status} ${res.statusText}`);
     const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
@@ -147,7 +216,8 @@ export async function chat(input: ChatRequest): Promise<string> {
   const res = await fetch(`${provider.url}/api/chat`, {
     method: 'POST',
     headers: headers(),
-    body: JSON.stringify({ model, stream: false, messages: messages(input), options: { num_predict: input.numPredict ?? 500, temperature: 0.7 } }),
+    signal: input.signal,
+    body: JSON.stringify({ model, stream: false, messages: messages(input), options: ollamaOptions(input, 500) }),
   });
   if (!res.ok) throw new Error(`ollama ${res.status} ${res.statusText}`);
   const data = (await res.json()) as { message?: { content?: string } };
@@ -163,18 +233,33 @@ export async function* chatStream(input: ChatRequest): AsyncGenerator<string> {
     kind === 'anthropic' ? `${provider.url}/v1/messages` : kind === 'openai' ? `${provider.url}/v1/chat/completions` : `${provider.url}/api/chat`;
   const body =
     kind === 'anthropic'
-      ? { model, max_tokens: input.numPredict ?? 1024, temperature: 0.7, system: systemOf(input), messages: userMessages(input), stream: true }
+      ? {
+          model,
+          ...(input.thinking != null
+            ? { thinking: { type: 'enabled', budget_tokens: thinkingBudget(input.thinking) }, max_tokens: anthropicTokens(input) }
+            : { max_tokens: anthropicTokens(input), temperature: 0.7 }),
+          system: systemOf(input),
+          messages: userMessages(input),
+          stream: true,
+        }
       : kind === 'openai'
-        ? { model, messages: messages(input), max_tokens: input.numPredict ?? 512, temperature: 0.7, stream: true }
-        : { model, stream: true, messages: messages(input), options: { num_predict: input.numPredict ?? 512, temperature: 0.7 } };
+        ? {
+            model,
+            messages: messages(input),
+            max_tokens: openaiTokens(input),
+            ...(input.thinking != null ? { reasoning_effort: reasoningEffort(input.thinking) } : { temperature: 0.7 }),
+            stream: true,
+          }
+        : { model, stream: true, messages: messages(input), options: ollamaOptions(input, 512) };
 
-  const res = await fetch(endpoint, { method: 'POST', headers: headers(), body: JSON.stringify(body) });
+  const res = await fetch(endpoint, { method: 'POST', headers: headers(), signal: input.signal, body: JSON.stringify(body) });
   if (!res.ok || !res.body) throw new Error(`${kind} ${res.status} ${res.statusText}`);
 
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buf = '';
   for (;;) {
+    if (input.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
     const { value, done } = await reader.read();
     if (done) break;
     buf += decoder.decode(value, { stream: true });
@@ -227,18 +312,33 @@ export async function* streamChunks(input: ChatRequest): AsyncGenerator<StreamCh
     kind === 'anthropic' ? `${provider.url}/v1/messages` : kind === 'openai' ? `${provider.url}/v1/chat/completions` : `${provider.url}/api/chat`;
   const body =
     kind === 'anthropic'
-      ? { model, max_tokens: input.numPredict ?? 1024, temperature: 0.7, system: systemOf(input), messages: userMessages(input), stream: true }
+      ? {
+          model,
+          ...(input.thinking != null
+            ? { thinking: { type: 'enabled', budget_tokens: thinkingBudget(input.thinking) }, max_tokens: anthropicTokens(input) }
+            : { max_tokens: anthropicTokens(input), temperature: 0.7 }),
+          system: systemOf(input),
+          messages: userMessages(input),
+          stream: true,
+        }
       : kind === 'openai'
-        ? { model, messages: messages(input), max_tokens: input.numPredict ?? 512, temperature: 0.7, stream: true }
-        : { model, stream: true, messages: messages(input), options: { num_predict: input.numPredict ?? 512, temperature: 0.7 } };
+        ? {
+            model,
+            messages: messages(input),
+            max_tokens: openaiTokens(input),
+            ...(input.thinking != null ? { reasoning_effort: reasoningEffort(input.thinking) } : { temperature: 0.7 }),
+            stream: true,
+          }
+        : { model, stream: true, messages: messages(input), options: ollamaOptions(input, 512) };
 
-  const res = await fetch(endpoint, { method: 'POST', headers: headers(), body: JSON.stringify(body) });
+  const res = await fetch(endpoint, { method: 'POST', headers: headers(), signal: input.signal, body: JSON.stringify(body) });
   if (!res.ok || !res.body) throw new Error(`${kind} ${res.status} ${res.statusText}`);
 
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buf = '';
   for (;;) {
+    if (input.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
     const { value, done } = await reader.read();
     if (done) break;
     buf += decoder.decode(value, { stream: true });
@@ -350,7 +450,7 @@ export async function listModels(): Promise<string[]> {
 }
 
 /** Turn a plain description into a short project title (2-6 words). */
-export async function generateTitle(description: string): Promise<string> {
+export async function generateTitle(description: string, signal?: AbortSignal): Promise<string> {
   const clean = (description ?? '').replace(/\s+/g, ' ').trim();
   if (!clean) return 'Untitled project';
   try {
@@ -358,6 +458,7 @@ export async function generateTitle(description: string): Promise<string> {
       prompt: `Write a short project title for this project. 2 to 6 words, title case, no quotes, no trailing period, no emoji.\n\nProject: ${clean}`,
       system: 'You name projects. Reply with only the title, nothing else.',
       numPredict: 24,
+      signal,
     });
     const title = text
       .split('\n')[0]

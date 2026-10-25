@@ -1,0 +1,270 @@
+/**
+ * Pip's filesystem access for chat. Reads may walk the home directory (and a
+ * project's workspace); writes are confined to the same roots and refuse the
+ * obvious secret stores. Everything is capped so a huge tree can't bloat a
+ * conversation.
+ */
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, extname, isAbsolute, join, normalize, relative, sep } from 'node:path';
+import { spawnSync } from 'node:child_process';
+
+const HOME = homedir();
+const MAX_ENTRIES = 200;
+const MAX_READ = 240_000;
+const MAX_WRITE = 4_000_000;
+const DENY_WRITE = ['.ssh', '.gnupg', '.aws', '.password-store', 'Library/Keychains'];
+
+function expand(input: string): string {
+  if (input === '~') return HOME;
+  if (input.startsWith('~/')) return join(HOME, input.slice(2));
+  return input;
+}
+
+function roots(base?: string): string[] {
+  return base ? [HOME, base] : [HOME];
+}
+
+function inside(root: string, target: string): boolean {
+  const rel = relative(root, target);
+  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
+}
+
+/** realpath for an existing target; for a new file, realpath its nearest parent. */
+function realish(target: string): string {
+  try {
+    return realpathSync(target);
+  } catch {
+    let parent = dirname(target);
+    while (parent !== dirname(parent) && !existsSync(parent)) parent = dirname(parent);
+    try {
+      return join(realpathSync(parent), relative(parent, target));
+    } catch {
+      return target;
+    }
+  }
+}
+
+export interface Resolved {
+  path: string;
+  root: string;
+}
+
+export function resolvePath(input: string, base?: string): Resolved {
+  const raw = expand(String(input ?? '').trim() || '.');
+  const joined = isAbsolute(raw) ? raw : join(base ?? HOME, raw);
+  const path = normalize(joined);
+  const real = realish(path);
+  const root = roots(base).find((r) => inside(realish(r), real));
+  if (!root) throw new Error(`path is outside the home directory: ${input}`);
+  return { path: real, root };
+}
+
+function denyWrite(target: string, root: string): void {
+  const rel = relative(root, target);
+  for (const d of DENY_WRITE) {
+    if (rel === d || rel.startsWith(d + sep)) throw new Error(`refusing to write inside ${d}`);
+  }
+}
+
+function human(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+export interface FileResult {
+  ok: boolean;
+  output: string;
+  path?: string;
+  before?: string;
+  after?: string;
+}
+
+export function listDir(input: string, base?: string): FileResult {
+  try {
+    const { path } = resolvePath(input, base);
+    const st = statSync(path);
+    if (!st.isDirectory()) return { ok: false, output: `not a directory: ${path}`, path };
+    const entries = readdirSync(path, { withFileTypes: true })
+      .filter((e) => e.name !== '.git')
+      .sort((a, b) => Number(b.isDirectory()) - Number(a.isDirectory()) || a.name.localeCompare(b.name));
+    const shown = entries.slice(0, MAX_ENTRIES).map((e) => {
+      const full = join(path, e.name);
+      if (e.isDirectory()) return `${e.name}/`;
+      try {
+        return `${e.name} (${human(statSync(full).size)})`;
+      } catch {
+        return e.name;
+      }
+    });
+    const more = entries.length > shown.length ? `\n… ${entries.length - shown.length} more` : '';
+    return { ok: true, output: `${path}\n${shown.join('\n')}${more}`, path };
+  } catch (err) {
+    return { ok: false, output: (err as Error).message };
+  }
+}
+
+/** Extract a PDF's text in-process (pdf.js legacy build — no external tool). */
+async function pdfText(path: string): Promise<string> {
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const data = new Uint8Array(readFileSync(path));
+  const doc = await getDocument({ data, useWorkerFetch: false, isEvalSupported: false }).promise;
+  const pages: string[] = [];
+  const last = Math.min(doc.numPages, 200);
+  for (let i = 1; i <= last; i++) {
+    const page = await doc.getPage(i);
+    const content = await page.getTextContent();
+    const text = content.items
+      .map((item) => ('str' in item ? item.str : ''))
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (text) pages.push(`--- page ${i} ---\n${text}`);
+  }
+  const more = doc.numPages > last ? `\n… (${doc.numPages - last} more pages)` : '';
+  return pages.join('\n') + more;
+}
+
+export async function readFile(input: string, base?: string, offset?: unknown, limit?: unknown): Promise<FileResult> {
+  try {
+    const { path } = resolvePath(input, base);
+    const st = statSync(path);
+    if (!st.isDirectory()) {
+      const isPdf = extname(path).toLowerCase() === '.pdf';
+      let text = '';
+      if (isPdf) {
+        try {
+          text = await pdfText(path);
+        } catch (err) {
+          return { ok: false, output: `could not read PDF ${path}: ${(err as Error).message}`, path };
+        }
+      } else {
+        const buf = readFileSync(path);
+        if (buf.subarray(0, 8192).includes(0)) return { ok: false, output: `binary file: ${path}`, path };
+        text = buf.subarray(0, MAX_READ).toString('utf8');
+      }
+      const lines = text.split('\n');
+      const start = Math.max(1, Number(offset ?? 1) || 1);
+      const count = Math.max(1, Math.min(2000, Number(limit ?? 400) || 400));
+      const end = Math.min(lines.length, start + count - 1);
+      const body = lines.slice(start - 1, end).join('\n');
+      const clipped =
+        !isPdf && Buffer.byteLength(text, 'utf8') >= MAX_READ ? '\n… (file truncated at 240 KB)' : '';
+      return {
+        ok: true,
+        output: `${path}${isPdf ? ' (PDF text)' : ''} (lines ${start}-${end} of ${lines.length})\n${body}${clipped}`,
+        path,
+      };
+    }
+    return { ok: false, output: `is a directory — use list_dir: ${path}`, path };
+  } catch (err) {
+    return { ok: false, output: (err as Error).message };
+  }
+}
+
+export function writeFile(input: string, content: unknown, base?: string): FileResult {
+  try {
+    const { path, root } = resolvePath(input, base);
+    denyWrite(path, root);
+    const text = String(content ?? '');
+    if (Buffer.byteLength(text, 'utf8') > MAX_WRITE) {
+      return { ok: false, output: 'content is larger than 4 MB', path };
+    }
+    let before = '';
+    try {
+      before = readFileSync(path, 'utf8');
+    } catch {
+      /* new file */
+    }
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, text, 'utf8');
+    return {
+      ok: true,
+      output: `wrote ${path} (${human(Buffer.byteLength(text, 'utf8'))})`,
+      path,
+      before,
+      after: text,
+    };
+  } catch (err) {
+    return { ok: false, output: (err as Error).message };
+  }
+}
+
+/** Run a shell command with the user's own PATH, from a directory under home. */
+export function runCommand(cmd: unknown, inputPath?: string, base?: string): FileResult {
+  try {
+    const command = String(cmd ?? '').trim();
+    if (!command) return { ok: false, output: 'empty command' };
+    let cwd = base ?? HOME;
+    if (inputPath && inputPath.trim()) {
+      const { path } = resolvePath(inputPath, base);
+      cwd = statSync(path).isDirectory() ? path : dirname(path);
+    }
+    const shell =
+      process.platform === 'win32'
+        ? { file: process.env.ComSpec || 'cmd.exe', args: ['/d', '/s', '/c', command] }
+        : { file: process.env.SHELL || '/bin/sh', args: ['-lc', command] };
+    const res = spawnSync(shell.file, shell.args, {
+      cwd,
+      timeout: 30_000,
+      encoding: 'utf8',
+      maxBuffer: 4 * 1024 * 1024,
+      env: { ...process.env, HOME, LANG: process.env.LANG || 'en_US.UTF-8' },
+    });
+    if (res.error) return { ok: false, output: res.error.message };
+    const out = `${res.stdout ?? ''}${res.stderr ?? ''}`.trim();
+    const clipped = out.length > 30_000 ? `${out.slice(0, 30_000)}\n… (output truncated)` : out;
+    return {
+      ok: (res.status ?? 1) === 0,
+      output: `${cwd}\n$ ${command}\n${clipped || `(exit ${res.status})`}`,
+      path: cwd,
+    };
+  } catch (err) {
+    return { ok: false, output: (err as Error).message };
+  }
+}
+
+export interface BrowseEntry {
+  name: string;
+  path: string;
+  dir: boolean;
+  size?: number;
+}
+
+/** Structured directory listing for the chat path picker. */
+export function browse(
+  input: string,
+  base?: string,
+): { ok: boolean; path?: string; parent?: string | null; entries?: BrowseEntry[]; error?: string } {
+  try {
+    const { path } = resolvePath(input, base);
+    const st = statSync(path);
+    if (!st.isDirectory()) return { ok: false, error: `not a directory: ${path}` };
+    const all = readdirSync(path, { withFileTypes: true }).map((e) => {
+      const full = join(path, e.name);
+      let size: number | undefined;
+      if (!e.isDirectory()) {
+        try {
+          size = statSync(full).size;
+        } catch {
+          /* unreadable */
+        }
+      }
+      return { name: e.name, path: full, dir: e.isDirectory(), size };
+    });
+    all.sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name));
+    const parent = path === HOME ? null : dirname(path);
+    return { ok: true, path, parent, entries: all.slice(0, 300) };
+  } catch (err) {
+    return { ok: false, error: (err as Error).message };
+  }
+}

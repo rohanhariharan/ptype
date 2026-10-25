@@ -206,7 +206,7 @@ export default function Mesh({ engine }: { engine: EngineState }) {
 
       {warn ? (
         <div className="modal-backdrop" onClick={() => setWarn(false)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
+          <div className="modal panel" onClick={(e) => e.stopPropagation()}>
             <div className="modal-head">
               <h3>Start {mesh.agents.find((a) => a.id === agent)?.label ?? agent}</h3>
             </div>
