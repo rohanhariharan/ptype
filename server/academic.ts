@@ -185,6 +185,117 @@ export async function academicSearch(query: string, limit?: number): Promise<Aca
   return reply;
 }
 
+export interface DoiRecord {
+  title: string;
+  authors: string[];
+  year?: number;
+  journal?: string;
+  url: string;
+  doi: string;
+}
+
+const doiCache = new Map<string, { at: number; record: DoiRecord | null }>();
+
+function cleanText(value: unknown): string {
+  return String(value ?? '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function cleanDoi(value: string): string {
+  return String(value ?? '')
+    .trim()
+    .replace(/^https?:\/\/doi\.org\//i, '')
+    .replace(/^doi:\s*/i, '');
+}
+
+/**
+ * Resolve authoritative bibliographic metadata for a DOI.
+ *
+ * The model is not allowed to invent authors or journal names: Research mode
+ * passes its source list through this resolver before the report is written.
+ * OpenAlex is primary; Crossref is the fallback. A network failure returns
+ * null so a report can still be written from the supplied metadata.
+ */
+export async function doiMetadata(doi: string): Promise<DoiRecord | null> {
+  const key = cleanDoi(doi);
+  if (!key) return null;
+  const hit = doiCache.get(key.toLowerCase());
+  if (hit && Date.now() - hit.at < 10 * 60_000) return hit.record;
+
+  let record: DoiRecord | null = null;
+  // Publisher-deposited Crossref metadata is the better source for authors,
+  // year and journal. OpenAlex covers DOIs Crossref does not (notably arXiv).
+  try {
+    const data = (await fetchJson(`https://api.crossref.org/works/${key}`)) as {
+      message?: {
+        title?: string[];
+        author?: Array<{ given?: string; family?: string }>;
+        issued?: { 'date-parts'?: number[][] };
+        'container-title'?: string[];
+        URL?: string;
+        DOI?: string;
+      };
+    };
+    const item = data.message;
+    const title = cleanText(item?.title?.[0]);
+    const authors = (item?.author ?? [])
+      .map((a) => [a.given, a.family].filter(Boolean).join(' ').trim())
+      .filter(Boolean);
+    if (title) {
+      record = {
+        title,
+        authors,
+        year: Number(item?.issued?.['date-parts']?.[0]?.[0]) || undefined,
+        journal: cleanText(item?.['container-title']?.[0]) || undefined,
+        url: doiUrl(item?.DOI ?? key) || String(item?.URL ?? ''),
+        doi: cleanDoi(item?.DOI ?? key) || key,
+      };
+    }
+  } catch {
+    /* fall through to OpenAlex */
+  }
+
+  if (!record) {
+    try {
+      const data = (await fetchJson(
+        `https://api.openalex.org/works/doi:${encodeURIComponent(key)}`,
+      )) as {
+        display_name?: string;
+        publication_year?: number;
+        authorships?: Array<{ author?: { display_name?: string } }>;
+        primary_location?: { landing_page_url?: string; source?: { display_name?: string } | null } | null;
+        doi?: string;
+      };
+      const title = cleanText(data.display_name);
+      const authors = (data.authorships ?? [])
+        .map((a) => String(a.author?.display_name ?? '').trim())
+        .filter(Boolean);
+      if (title) {
+        record = {
+          title,
+          authors,
+          year: Number(data.publication_year) || undefined,
+          journal: cleanText(data.primary_location?.source?.display_name) || undefined,
+          url: data.primary_location?.landing_page_url || doiUrl(key),
+          doi: cleanDoi(data.doi ?? key) || key,
+        };
+      }
+    } catch {
+      /* not resolvable right now */
+    }
+  }
+
+  doiCache.set(key.toLowerCase(), { at: Date.now(), record });
+  return record;
+}
+
 const ACADEMIC_HOSTS = [
   "doi.org",
   "arxiv.org",
