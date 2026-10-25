@@ -1,0 +1,56 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+            web/package-lock.json
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Typecheck the engine
+        run: npm run typecheck
+
+      - name: Build the API bundle
+        run: npm run build:api
+
+      - name: Install desktop dependencies
+        working-directory: desktop
+        run: npm ci
+
+      - name: Build the desktop frontend
+        working-directory: desktop
+        run: npm run build
+
+      - name: Install website dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Build the website
+        working-directory: web
+        env:
+          CI: true
+        run: npm run build

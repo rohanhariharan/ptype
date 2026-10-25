@@ -196,6 +196,12 @@ export interface Config {
   configured?: boolean;
 }
 
+export interface AskQuestion {
+  id: string;
+  question: string;
+  options: string[];
+}
+
 export interface ModelsResp {
   models: string[];
   recommended: string[];
@@ -378,6 +384,18 @@ export interface McpServerStatus {
   toolCount: number;
   tools: string[];
   error?: string;
+}
+
+/** A language server the engine knows about and whether it is installed. */
+export interface LspServerStatus {
+  extensions: string[];
+  command: string;
+  installed: boolean;
+}
+
+export interface LspServersResp {
+  servers: LspServerStatus[];
+  workspace: string;
 }
 
 export interface McpServerInput {

@@ -3,10 +3,12 @@ import { extractToolCall, prose } from './agent';
 import * as runs from './runs';
 import { depute } from './depute';
 import { callMcpTool, mcpTools } from './mcpClient';
+import { openQuestion, type AskQuestion } from './questions';
 import * as memory from './memory';
 import * as rag from './rag';
 import * as files from './files';
-import { projectDir } from './workspace';
+import * as lsp from './lsp';
+import { projectDir, rootDir } from './workspace';
 import type { Store } from './store';
 
 /**
@@ -50,12 +52,31 @@ type Call = {
   cmd?: string;
   offset?: number;
   limit?: number;
+  line?: number;
+  col?: number;
+  /** Questions for ask_user. */
+  questions?: Array<{ id?: string; question?: string; options?: string[] }>;
   /** Arguments for an external MCP tool (`mcp__<server>__<tool>`). */
   args?: Record<string, unknown>;
 };
 
 /** Tools that change the ledger or run work — as opposed to just showing it. */
 const WORK_TOOLS = new Set(['create_project', 'create_request', 'plan', 'run_task']);
+const READ_ONLY_TOOLS = new Set([
+  'show_project',
+  'show_projects',
+  'digest',
+  'search_workspace',
+  'list_dir',
+  'read_file',
+  'diagnostics',
+  'definition',
+  'references',
+  'symbols',
+  'hover',
+  'memory_read',
+]);
+const PLAN_BLOCKED_TOOLS = new Set(['run_task', 'write_file', 'run', 'memory_write', 'memory_delete']);
 
 /** Read-only tools whose result is the answer. After one of these the model
  *  must talk to the person, not reach for another action. This is what stops a
@@ -141,7 +162,7 @@ export async function callAction(
       if (!resultPath) {
         return {
           label: `needs a result path for “${title}”`,
-          result: 'no-op: result_path required; ask the person for a file or folder path before filing it',
+          result: 'no-op: result_path required; use ask_user to ask for a file or folder path before filing it',
         };
       }
       const t = store.createRequest(p.id, title, undefined, resultPath);
@@ -267,6 +288,31 @@ export async function callAction(
         result: r.output,
       };
     }
+    case 'diagnostics': {
+      const dir = projectBase(store, call.project_id) ?? rootDir();
+      const r = await lsp.diagnostics(dir, call.path ?? '');
+      return { label: `diagnostics ${call.path ?? ''}`, result: r.output };
+    }
+    case 'definition': {
+      const dir = projectBase(store, call.project_id) ?? rootDir();
+      const r = await lsp.definition(dir, call.path ?? '', call.line, call.col);
+      return { label: `definition ${call.path ?? ''}:${call.line ?? 1}:${call.col ?? 1}`, result: r.output };
+    }
+    case 'references': {
+      const dir = projectBase(store, call.project_id) ?? rootDir();
+      const r = await lsp.references(dir, call.path ?? '', call.line, call.col);
+      return { label: `references ${call.path ?? ''}:${call.line ?? 1}:${call.col ?? 1}`, result: r.output };
+    }
+    case 'symbols': {
+      const dir = projectBase(store, call.project_id) ?? rootDir();
+      const r = await lsp.symbols(dir, call.path ?? '');
+      return { label: `symbols ${call.path ?? ''}`, result: r.output };
+    }
+    case 'hover': {
+      const dir = projectBase(store, call.project_id) ?? rootDir();
+      const r = await lsp.hover(dir, call.path ?? '', call.line, call.col);
+      return { label: `hover ${call.path ?? ''}:${call.line ?? 1}:${call.col ?? 1}`, result: r.output };
+    }
     case 'run': {
       const base = projectBase(store, call.project_id);
       const r = files.runCommand(call.cmd, call.path, base);
@@ -325,6 +371,32 @@ export async function callAction(
       ];
       return { label: 'read the standup', result: lines.join('\n') };
     }
+    case 'ask_user': {
+      const questions: AskQuestion[] = (Array.isArray(call.questions) ? call.questions : [])
+        .map((q, i) => ({
+          id: String(q.id ?? `q${i + 1}`).trim().slice(0, 40) || `q${i + 1}`,
+          question: String(q.question ?? '').trim().slice(0, 240),
+          options: Array.isArray(q.options)
+            ? q.options.map((o) => String(o).trim()).filter(Boolean).slice(0, 4)
+            : [],
+        }))
+        .filter((q) => q.question)
+        .slice(0, 10);
+      if (!questions.length) {
+        return { label: 'asked nothing', result: 'no-op: ask_user needs at least one question' };
+      }
+      const { id, answers: waiting } = openQuestion(signal);
+      emit?.({ question: { id, questions } });
+      try {
+        const answers = await waiting;
+        return {
+          label: `answered ${questions.length} question${questions.length === 1 ? '' : 's'}`,
+          result: JSON.stringify(answers),
+        };
+      } catch {
+        return { label: 'question cancelled', result: 'cancelled by the person' };
+      }
+    }
     case 'show_project': {
       const data = card(String(call.project_id ?? ''));
       if (!data) return { label: 'no project to show', result: 'no-op' };
@@ -354,31 +426,41 @@ export async function callAction(
 
 export const TOOL_INSTRUCTION = `
 
+Conversation first: if the message is a greeting, an opinion, a general-knowledge question, an explanation, brainstorming, or anything not about the person's projects, files or work, just talk. Do not call any tool — not even ask_user — and do not turn it into a project. Only act when the request is about their work or explicitly asks you to create, file, plan, run, read or change something.
+
 You can ACT, not only talk. Every reply is exactly one of two modes:
 
 ACTION MODE — the person asked you to create, file, plan, run, show, read, explore or write something.
   Reply with ONE JSON object on its own line and NOTHING else: no prose, no markdown fence, no second object.
   The surface runs it and sends the result back; then you either act again or answer.
-  ACTION rules win over every style instruction above about being brief, closing naturally, or answering in two or three sentences.
+  ACTION rules win over every style instruction, including the mode rules at the end, about tone, length, or format.
 
-TALK MODE — a greeting, an opinion, small talk, or a question that needs no tool.
-  Reply in one or two short sentences of plain prose. No JSON.
+TALK MODE — a greeting, an opinion, small talk, a general question, or anything not about their projects.
+  Answer in prose and do not call a tool. Markdown is allowed when it helps. No JSON, no project.
 
 Tool contract. Required fields are marked. Use only these names and fields; never invent a tool.
 - create_project: {"tool":"create_project","description":"<required: what it is, who it is for, what done looks like, intended stack>"}
   The surface derives the name from description and returns a project id. Use that exact id in every later call.
 - create_request: {"tool":"create_request","project_id":"<required>","title":"<required>","result_path":"<required: file or folder where the finished work lands>"}
-  If the person has not named a destination, ask before calling. Never invent one.
+  If the person has not named a destination, call ask_user for it before calling. Never invent one.
 - plan: {"tool":"plan","project_id":"<required>","titles":["<2-5 concrete steps>"],"goal":"<optional>","result_root":"<optional: defaults to the project folder>"}
   project_id and titles are required. goal and result_root are optional. Never omit project_id.
 - run_task: {"tool":"run_task","project_id":"<required>","title":"<optional existing request title>","result_path":"<required only if that title is new>","todo_id":"<optional exact request id>"}
   Use for run / start / finish / complete / do / work on. With no title or todo_id it starts the first open request in that project. Never answer a run request with plan or create_request.
+- ask_user: {"tool":"ask_user","questions":[{"id":"scope","question":"<a decision only the person can make>","options":["<2-4 short choices>"]}]}
+  Use this for every question you ask about their projects or work. 1-10 questions; omit "options" for a free-text answer. In ordinary conversation, just talk. Never put a work question in prose.
 - show_project: {"tool":"show_project","project_id":"<required>"}
 - show_projects: {"tool":"show_projects"}
 - digest: {"tool":"digest"}
 - search_workspace: {"tool":"search_workspace","query":"<required>"}
 - list_dir: {"tool":"list_dir","path":"<required>"}
 - read_file: {"tool":"read_file","path":"<required>"}
+- diagnostics: {"tool":"diagnostics","path":"<required: relative file path>","project_id":"<optional: resolve inside that project's workspace>"}
+  Real language-server diagnostics: compiler errors and warnings, not a guess.
+- definition: {"tool":"definition","path":"<required>","line":"<1-based>","col":"<1-based>","project_id":"<optional>"}
+- references: {"tool":"references","path":"<required>","line":"<1-based>","col":"<1-based>","project_id":"<optional>"}
+- symbols: {"tool":"symbols","path":"<required>","project_id":"<optional>"}
+- hover: {"tool":"hover","path":"<required>","line":"<1-based>","col":"<1-based>","project_id":"<optional>"}
 - write_file: {"tool":"write_file","path":"<required>","content":"<required>","project_id":"<optional: makes path relative to that project>"}
 - run: {"tool":"run","cmd":"<required>","path":"<optional working directory>"}
 - memory_create: {"tool":"memory_create","text":"<required markdown>","scope":"global|project|agent","project_id":"<required when scope is project>","file":"<optional short name>"}
@@ -396,6 +478,7 @@ File rules:
 - Paths may be absolute or start with "~/". A relative path resolves from the home directory, unless you pass a project_id, in which case it resolves inside that project's workspace.
 - Reading, listing and non-destructive shell commands are allowed. Explore before you write: list the directory, read the relevant files, then draft.
 - Use run for find/grep/ls/wc and similar inspection. The shell starts in ~ unless you pass "path". Quote paths with spaces. Never run sudo or destructive commands.
+- Use diagnostics/definition/references/symbols/hover for real language-server answers when a project is open; pass its project_id and a relative path. If the server is missing, the result will say so.
 - read_file extracts text from PDFs automatically; do not say you cannot read a PDF.
 - NEVER write, create, edit or delete a file unless the user explicitly asks for that. If they say "do NOT change any files", only list_dir and read_file.
 - Do not use create_project or create_request to write a document. Writing a file is write_file.
@@ -406,12 +489,25 @@ File rules:
 Action rules:
 - One action per reply. If the person asked for several things, do them one at a time across replies, waiting for each result.
 - Do not put prose in the same reply as the JSON action. After a tool result, answer in prose only when no further action is needed.
+- Whenever you need an answer about their projects or work — a clarification, a choice, a missing detail, or confirmation — call ask_user. Never ask a work question in prose. For ordinary conversation, prefer talking and no tools.
+- Ask with ask_user when a real decision is missing; do not guess, and do not ask for facts you can find in the workspace.
 - Use only project ids from the state above. If the state has no project, create one first.
 - The result of create_project contains the new id; copy it exactly into every follow-up call in the same turn.
 - "plan" takes 2-5 short, concrete titles. A request title names the work, not the project.
 - When a tool result says no-op or explains an error, read it and correct the next call instead of repeating the same call.
 - Never claim you created, filed, planned, ran, read or wrote anything unless you actually emitted that action.`;
 
+
+export type ReplyMode = 'talk' | 'code' | 'plan' | 'explain';
+
+/** The reply mode the person picked. It is deliberately appended last so it
+ *  wins over the generic action rules when they disagree. */
+export const MODE_INSTRUCTION: Record<ReplyMode, string> = {
+  talk: `MODE: Talk. Be conversational and concise. Markdown is welcome when it clarifies: a short list, inline code, or a small fenced block. Do not turn a simple answer into a document.`,
+  code: `MODE: Code. Lead with working code. Use fenced blocks with a language tag. When you touch files, use the tools, cite the exact paths, run the checks, and keep the prose short. Prefer a real diff over a description of one.`,
+  plan: `MODE: Plan. Plan rather than execute. Do not call run_task, write_file, run, memory_write or memory_delete, and do not start any work. You may create a project, file requests and use plan. Break the goal into 2-5 concrete requests, each with a result path. If the person asks you to run it, give them the plan and stop.`,
+  explain: `MODE: Explain. Read and explain; never change anything. Only use show_project, show_projects, digest, search_workspace, list_dir, read_file and memory_read. Do not create, plan, write, run, delete or commit. Answer clearly, cite file paths, and use markdown when it helps. If the person asks for a change, describe it instead of doing it.`,
+};
 
 /** TOOL_INSTRUCTION plus any external MCP tools Pip can call. */
 export async function toolInstruction(): Promise<string> {
@@ -442,12 +538,38 @@ export function runIntent(prompt: string): boolean {
   if (/\?\s*$/.test(raw)) return false;
   if (/^(what|which|who|whom|where|when|why|how|should|can|could|would|do|does|did|is|are|am)\b/i.test(raw)) return false;
   const p = raw.toLowerCase();
+  if (/\b(learn|learning|understand|study|explain|concept|meaning|difference between|opinion|think|feel|joke|story|poem)\b/i.test(p)) return false;
   return /\b(run|start|kick ?off|finish|complete|execute|carry out|get (it|that|them) done|do (it|that|this|the rest|the remaining)|work on|go ahead)\b/.test(p)
     && !/\b(plan|break down|breakdown)\b/.test(p);
 }
 
 function* chunk(s: string) {
   for (const w of s.split(/(\s+)/)) if (w) yield w;
+}
+
+/** Strip code so a ? inside a snippet does not look like a question to the user. */
+function withoutCode(text: string): string {
+  return text.replace(/```[\s\S]*?```/g, ' ').replace(/`[^`]*`/g, ' ').trim();
+}
+
+/** A conservative check for a question aimed at the person: the last line ends
+ *  with ?, or a direct question phrase sits in the final line. */
+function asksUser(text: string): boolean {
+  const clean = withoutCode(text);
+  if (!clean) return false;
+  const lines = clean.split(/\n+/).map((line) => line.trim()).filter(Boolean);
+  const last = lines[lines.length - 1] ?? '';
+  if (/\?\s*$/.test(last)) return true;
+  return last.includes('?') && /\b(do you want|should i|would you like|which one|what would you|can you|could you|shall i|want me to)\b/i.test(last);
+}
+
+function lastQuestion(text: string): string {
+  const clean = withoutCode(text);
+  const lines = clean.split(/\n+/).map((line) => line.trim()).filter(Boolean);
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (lines[i].includes('?')) return lines[i].replace(/^[-*\d.\s]+/, '').slice(0, 240);
+  }
+  return clean.slice(-240);
 }
 
 /** A final prose turn after the tool loop. The model is explicitly told not to
@@ -467,11 +589,12 @@ async function* finalAnswer(
     return;
   }
   let reply = '';
+  const closingHint = `${hint}\nDo not ask the person a question in this reply; end with a statement. Anything you still need should already have been asked with ask_user.`;
   try {
     for await (const c of streamChunks({
       prompt: '',
       system,
-      messages: [...history, { role: 'user', content: hint }],
+      messages: [...history, { role: 'user', content: closingHint }],
       uncapped: true,
       model,
       signal,
@@ -512,6 +635,8 @@ export interface ToolEvent {
   card?: ProjectCardData;
   /** A file write, streamed live so the surface can render a diff. */
   diff?: { path: string; before: string; after: string };
+  /** Pip is waiting for the person to answer these questions. */
+  question?: { id: string; questions: AskQuestion[] };
   /** The person pressed Stop (or the run was stopped). */
   stopped?: boolean;
   error?: string;
@@ -519,6 +644,31 @@ export interface ToolEvent {
 
 /** The tool loop: model → optional action → repeat → final prose. Streams both
  * prose tokens and action events so a surface can show the trajectory live. */
+const WORK_NOUNS = /\b(project|app|repo|repository|workspace|file|folder|task|request|codebase|code|test|build|branch|commit|schema|database|api|cli|script|bug|feature|deploy|ledger)\b/;
+const WORK_VERBS = /\b(create|build|make|implement|add|fix|update|refactor|write|save|plan|run|start|finish|complete|test|debug|deploy|commit|file|search|find|read|open|show|list|remember|forget|delete|rename|move|continue|resume|proceed|work on|next task|next request)\b/;
+const GENERAL_START = /^(what|who|why|how|when|where|which|explain|tell me|what's|what is|how does|how do|can you explain|define|meaning|opinion|think)\b/;
+const LEARNING = /\b(learn|learning|understand|concept|meaning|explain|opinion|think|feel|joke|story|poem)\b/;
+const SHORT_FOLLOW_UP = /^(yes|yeah|yep|ok|okay|sure|go|go ahead|do it|run it|start it|finish it|continue|proceed|please do)[.!]?$/i;
+
+/** Is this message about the person's projects/work, rather than ordinary chat? */
+function isWorkTalk(text: string, store: Store): boolean {
+  const t = (text || '').toLowerCase().trim();
+  if (!t) return false;
+  const genericTitle = new Set(['local', 'first', 'personal', 'spending', 'project', 'system', 'simple', 'small', 'build', 'thing']);
+  for (const p of store.projects()) {
+    if (p.title && t.includes(p.title.toLowerCase())) return true;
+    if (p.code && t.includes(p.code.toLowerCase())) return true;
+    const words = p.title.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 5 && !genericTitle.has(w));
+    if (words.some((w) => t.includes(w))) return true;
+  }
+  if (/\b(work on|next task|next request)\b/.test(t)) return true;
+  const personal = /\b(my|our|this|the|a|an)\s+(project|app|repo|repository|workspace|file|folder|task|request|codebase|code|test|build|branch|commit|schema|database|api|cli|script|bug|feature)\b/.test(t);
+  if (personal) return true;
+  if (LEARNING.test(t)) return false;
+  if (GENERAL_START.test(t)) return false;
+  return WORK_NOUNS.test(t) || WORK_VERBS.test(t);
+}
+
 export async function* toolStream(
   store: Store,
   input: {
@@ -531,21 +681,71 @@ export async function* toolStream(
     signal?: AbortSignal;
     /** 0..4 — local prompt injection or provider-native reasoning. */
     thinking?: number;
+    /** Talk, Code, Plan or Explain — shapes the reply and what tools may run. */
+    mode?: ReplyMode;
+    /** A surface that can render questions is on the other end. */
+    interactive?: boolean;
   },
 ): AsyncGenerator<ToolEvent> {
   const history = input.messages?.length ? [...input.messages] : [{ role: 'user' as const, content: input.prompt ?? '' }];
   const instruction = await toolInstruction();
-  const system = input.system ? `${input.system}${instruction}` : instruction;
-  const answerSystem = input.system ?? system;
+  const mode: ReplyMode =
+    input.mode === 'code' || input.mode === 'plan' || input.mode === 'explain' ? input.mode : 'talk';
+  const modeRules = `If you need an answer about their work, call ask_user; never ask a work question in prose. If this is ordinary conversation, prefer talking and no tools.\n\nThese mode rules shape the prose answer only. When an action is needed, still emit one JSON object and no prose.\n\n${MODE_INSTRUCTION[mode]}`;
+  const base = input.system ? `${input.system}\n\n` : '';
+  const system = `${base}${instruction}\n\n${modeRules}`;
+  const answerSystem = `${base}${modeRules}`;
   const ask = input.prompt ?? input.messages?.at(-1)?.content ?? '';
+  const recent = (input.messages ?? []).slice(0, -1).slice(-6).map((m) => m.content).join(' ');
+  const workContext = isWorkTalk(ask, store) || (SHORT_FOLLOW_UP.test(ask.trim()) && isWorkTalk(recent, store));
   const digestIntent = /\b(digest|standup|stand-up)\b/i.test(ask);
-  const forceRun = !digestIntent && runIntent(ask);
+  const forceRun =
+    mode !== 'plan' && mode !== 'explain' && !digestIntent && (mode !== 'talk' || workContext) && runIntent(ask);
   const aborted = () => input.signal?.aborted === true;
   let ranTask = false;
   let deputed = false;
   const seen = new Set<string>();
   const actionLabels: string[] = [];
   let mustAnswer = false;
+  let questionNudges = 0;
+
+  async function* askFromProse(text: string): AsyncGenerator<ToolEvent, string | null> {
+    const question = lastQuestion(text);
+    if (!question) return null;
+    const pending = openQuestion(input.signal);
+    yield { question: { id: pending.id, questions: [{ id: 'answer', question, options: [] }] } };
+    try {
+      return JSON.stringify(await pending.answers);
+    } catch {
+      return null;
+    }
+  }
+
+  async function* redirectProseQuestion(
+    text: string,
+  ): AsyncGenerator<ToolEvent, 'nudged' | 'answered' | 'stopped' | null> {
+    if (!input.interactive || !asksUser(text) || (mode === 'talk' && !workContext)) return null;
+    if (questionNudges < 2) {
+      questionNudges++;
+      history.push({ role: 'assistant', content: text });
+      history.push({
+        role: 'user',
+        content:
+          'You asked the person a question in prose. Do not do that. Call ask_user with the question (and choices when it is a choice), as one JSON object and no prose.',
+      });
+      mustAnswer = false;
+      return 'nudged';
+    }
+    history.push({ role: 'assistant', content: text });
+    const answer = yield* askFromProse(text);
+    if (answer == null) return 'stopped';
+    history.push({
+      role: 'user',
+      content: `(answer -> ${answer}) Continue; the person answered. Do not ask it again in prose.`,
+    });
+    mustAnswer = false;
+    return 'answered';
+  }
 
   // "@Name" in the message hands the turn to that pip — its model and objective.
   const mentionedPip = (() => {
@@ -602,6 +802,12 @@ export async function* toolStream(
       if (!call) {
         const text = reply.trim();
         if (text) {
+          const redirect = yield* redirectProseQuestion(text);
+          if (redirect === 'nudged' || redirect === 'answered') continue;
+          if (redirect === 'stopped') {
+            yield { stopped: true };
+            return;
+          }
           for (const piece of chunk(text)) yield { token: piece };
         } else if (actionLabels.length) {
           // The search result is already in history. A tool-heavy reasoning turn
@@ -615,7 +821,7 @@ export async function* toolStream(
             mentionedPip?.model || undefined,
             input.signal,
             `Done — ${actionLabels.slice(-3).join('; ')}.`,
-            'The retrieved passages are above. Answer the person now in two or three short sentences, citing the passage numbers. Reply in plain prose only, no JSON and no tool calls.',
+            'The retrieved passages are above. Answer the person now, citing the passage numbers. Use plain prose or markdown if it helps. No JSON and no tool calls.',
             undefined,
           );
         }
@@ -631,11 +837,57 @@ export async function* toolStream(
         mentionedPip?.model || undefined,
         input.signal,
         actionLabels.length ? `Done — ${actionLabels.slice(-3).join('; ')}.` : 'Done.',
-        'Do not call another tool. Answer the person now in two or three short, natural sentences about what the result means and what is next. Reply in plain prose only, no JSON.',
+        'Do not call another tool. Answer the person now about what the result means and what is next. Use plain prose or markdown if it helps. No JSON.',
         undefined,
       );
       return;
     }
+    // Ordinary conversation stays conversation. Block work-changing tools
+    // (and ask_user) when the message is not about the person's projects.
+    if (
+      mode === 'talk' &&
+      !workContext &&
+      call &&
+      (['create_project', 'create_request', 'plan', 'run_task', 'write_file', 'run', 'memory_create', 'memory_write', 'memory_delete', 'ask_user'].includes(call.tool ?? '') ||
+        (call.tool ?? '').startsWith('mcp__'))
+    ) {
+      history.push({ role: 'assistant', content: reply });
+      history.push({
+        role: 'user',
+        content: `(${call.tool} skipped -> this is ordinary conversation, not project work). Answer the person in prose; do not call a tool or turn this into a project.`,
+      });
+      mustAnswer = true;
+      continue;
+    }
+
+    // Questions need a live surface. Background jobs cannot answer them.
+    if (call?.tool === 'ask_user' && !input.interactive) {
+      history.push({
+        role: 'user',
+        content: '(ask_user is unavailable in a background run — continue without asking the person)',
+      });
+      mustAnswer = true;
+      continue;
+    }
+
+    // Enforce the two read-only modes even if the model reaches for a tool.
+    // Plan may file work; Explain may only look.
+    const tool = call?.tool ?? '';
+    const blocked =
+      (mode === 'explain' && call && tool !== 'ask_user' && !READ_ONLY_TOOLS.has(tool)) ||
+      (mode === 'plan' && call && (PLAN_BLOCKED_TOOLS.has(tool) || tool.startsWith('mcp__')));
+    if (blocked && call) {
+      const label = `${mode} mode — skipped ${tool}`;
+      actionLabels.push(label);
+      yield { action: { name: tool, label } };
+      history.push({
+        role: 'user',
+        content: `(${tool} blocked -> ${mode} mode does not allow that action). Answer the person now without calling it.`,
+      });
+      mustAnswer = true;
+      continue;
+    }
+
     // hard bias: if they clearly asked to run the work, don't accept a plan/create
     if (forceRun && !ranTask && (!call || call.tool !== 'run_task')) {
       call = { tool: 'run_task' } as typeof call;
@@ -652,6 +904,12 @@ export async function* toolStream(
     if (!call) {
       const text = reply.trim();
       if (text) {
+        const redirect = yield* redirectProseQuestion(text);
+        if (redirect === 'nudged' || redirect === 'answered') continue;
+        if (redirect === 'stopped') {
+          yield { stopped: true };
+          return;
+        }
         for (const piece of chunk(text)) yield { token: piece };
       } else if (actionLabels.length) {
         for (const piece of chunk(`Done — ${actionLabels.slice(-3).join('; ')}.`)) yield { token: piece };
@@ -677,7 +935,7 @@ export async function* toolStream(
         mentionedPip?.model || undefined,
         input.signal,
         actionLabels.length ? `Done — ${actionLabels.slice(-3).join('; ')}.` : 'Done.',
-        'You already ran that tool. Do not call a tool again. Reply to the person now in two or three short, natural sentences about what happened and what is next. Reply in plain prose only, no JSON.',
+        'You already ran that tool. Do not call a tool again. Reply now about what happened and what is next. Use plain prose or markdown if it helps. No JSON.',
         undefined,
       );
       return;
@@ -729,7 +987,7 @@ export async function* toolStream(
     actionLabels.push(out.label);
     yield { action: { name: call.tool, label: out.label, memory: out.memory, sources: out.sources } };
     if (out.stop) {
-      for (const piece of chunk('Want me to start it? Turn on automode (or say go) and I will.')) yield { token: piece };
+      for (const piece of chunk('Automode is off, so I didn\'t start it. Turn on automode (or say go) and I will.')) yield { token: piece };
       return;
     }
     // Loop: hand the result back so the model takes the NEXT step — several
@@ -739,8 +997,8 @@ export async function* toolStream(
     history.push({
       role: 'user',
       content: mustAnswer
-        ? `(${call.tool} -> ${out.result}) Now answer the person in two or three short, natural sentences about what this means. Do not call another tool.`
-        : `(${call.tool} -> ${out.result}) Take the next step if there is one. When the work is done, reply to the person in two or three short, natural sentences about what changed and what is next. No JSON if you are done.`,
+        ? `(${call.tool} -> ${out.result}) Now answer the person about what this means. Do not call another tool. Use plain prose or markdown if it helps. No JSON.`
+        : `(${call.tool} -> ${out.result}) Take the next step if there is one. When the work is done, reply to the person about what changed and what is next. No JSON if you are done.`,
     });
   }
   yield { status: 'wrapping up' };
@@ -750,7 +1008,7 @@ export async function* toolStream(
     mentionedPip?.model || undefined,
     input.signal,
     actionLabels.length ? `Done — ${actionLabels.slice(-3).join('; ')}.` : 'Done.',
-    'Stop calling tools now. Give the person a short, natural summary in two or three sentences: what happened, what changed, and what needs them next. Reply in plain prose only, no JSON.',
+    'Stop calling tools now. Give the person a short, natural summary: what happened, what changed, and what needs them next. Use plain prose or markdown if it helps. No JSON.',
     undefined,
   );
 }

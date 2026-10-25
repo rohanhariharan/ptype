@@ -104,7 +104,18 @@ export function startRun(
         emit: opts.emit,
         signal: record.controller.signal,
       });
-      record.status = record.controller.signal.aborted ? 'stopped' : 'done';
+      const passed = store.todo(todoId)?.todo.state === 'done';
+      record.status = record.controller.signal.aborted ? 'stopped' : passed ? 'done' : 'error';
+      if (!passed && record.status === 'error') {
+        record.error = thread?.messages.at(-1)?.text ?? 'task did not pass';
+        store.addEvent({
+          kind: 'flag',
+          title: `run flagged on “${found.todo.title}”`,
+          detail: record.error,
+          project_id: found.project.id,
+          todo_id: todoId,
+        });
+      }
       record.updated_at = Date.now();
       prune();
       return thread;

@@ -1,0 +1,61 @@
+name: website
+
+# Rebuild the static website whenever its source changes and push the result to
+# the ptype website repo. Downloads and older assets in that repo are preserved.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "scripts/site-manifest.mjs"
+      - ".github/workflows/website.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      SITE_REPO: rohanhariharan/ptypeai
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Build the website
+        working-directory: web
+        env:
+          CI: true
+        run: |
+          npm ci
+          npm run build
+
+      - name: Publish to the website repo
+        env:
+          TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          if [ -z "${TOKEN}" ]; then
+            echo "::error::RELEASE_TOKEN is not configured"; exit 1
+          fi
+          git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/${SITE_REPO}.git" site
+          cp -R web/out/. site/
+          cd site
+          git config user.name "ptype-bot"
+          git config user.email "bot@ptype.app"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No site changes to publish"
+            exit 0
+          fi
+          git commit -m "site: rebuild from web/"
+          git push

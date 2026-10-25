@@ -34,6 +34,17 @@ const OPTIONS: Array<{ kind: Kind; name: string; blurb: string; url: string; mod
   },
 ];
 
+const OPENROUTER = "https://openrouter.ai/api";
+
+/** OpenRouter is OpenAI-compatible and its free tier needs one free, no-card
+ *  key. The model IDs rotate, so Auto is the stable choice. */
+const FREE_MODELS = [
+  { name: "Auto · free router", model: "openrouter/free", meta: "200K · picks a live free model" },
+  { name: "Nemotron 3 Ultra", model: "nvidia/nemotron-3-ultra-550b-a55b:free", meta: "1M · deep work" },
+  { name: "Laguna S 2.1", model: "poolside/laguna-s-2.1:free", meta: "262K · coding" },
+  { name: "Qwen3.8 27B", model: "qwen/qwen3.8-27b:free", meta: "262K · general" },
+];
+
 export default function ConnectModel({
   config,
   models,
@@ -61,12 +72,25 @@ export default function ConnectModel({
   }, [onClose]);
 
   const opt = OPTIONS.find((o) => o.kind === kind) ?? OPTIONS[0];
+  const storedKey = !!models?.provider.apiKey && models.provider.url === url;
+  const endpointName = url === OPENROUTER ? "OpenRouter · free" : opt.name;
+  const keyNeeded = opt.needsKey && !apiKey && !storedKey;
 
   function pick(k: Kind) {
     const o = OPTIONS.find((x) => x.kind === k) ?? OPTIONS[0];
     setKind(k);
     setUrl(o.url);
     setModel(o.model);
+    setApiKey("");
+    setNote(null);
+    setOk(null);
+  }
+
+  function pickFree(f: (typeof FREE_MODELS)[number]) {
+    setKind("openai");
+    setUrl(OPENROUTER);
+    setModel(f.model);
+    setApiKey("");
     setNote(null);
     setOk(null);
   }
@@ -77,23 +101,18 @@ export default function ConnectModel({
     setOk(null);
     try {
       await api.setProvider({ kind, url, model, apiKey: apiKey || undefined });
-      const m = await api.models();
-      const live = m.models.length > 0;
-      setOk(live);
-      const rec = m.recommended.slice(0, 3);
-      setNote(
-        live
-          ? `connected — ${m.models.length} model${m.models.length === 1 ? "" : "s"} available`
-          : kind === "ollama"
-            ? "saved, but nothing answered on that address. Is Ollama running?"
-            : "saved, but the endpoint didn't list any models. Check the key and URL.",
-      );
-      if (!live && rec.length && !m.models.includes(model)) setNote((n) => `${n}  Try: ${rec.join(", ")}`);
-      onSaved();
+      // Ask the model for one short reply. A public model list is not a test:
+      // OpenRouter lists models without a key, so this must make a real call.
+      const t = await api.testModel();
+      setApiKey("");
+      setOk(true);
+      setNote(`connected — ${t.model} replied in ${t.ms} ms`);
     } catch (e) {
+      setOk(false);
       setNote(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
+      onSaved();
     }
   }
 
@@ -108,8 +127,36 @@ export default function ConnectModel({
 
         <div className="modal-body">
           <p className="muted" style={{ fontSize: 13.5, lineHeight: 1.6, margin: 0 }}>
-            Pip needs a model to think with. Bring your own — local or hosted.
+            Pip needs a model to think with. Pick a free one, or bring your own.
           </p>
+
+          <div className="free-block">
+            <div className="free-head">
+              <span className="kicker">Free models</span>
+              <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer">
+                get a free key ↗
+              </a>
+            </div>
+            <div className="free-grid">
+              {FREE_MODELS.map((f) => (
+                <button
+                  key={f.model}
+                  type="button"
+                  className={`free-card${kind === "openai" && url === OPENROUTER && model === f.model ? " on" : ""}`}
+                  onClick={() => pickFree(f)}
+                >
+                  <span className="free-name">{f.name}</span>
+                  <span className="free-meta">{f.meta}</span>
+                </button>
+              ))}
+            </div>
+            <div className="set-note">
+              OpenRouter’s free tier — no card. One free key opens all of them; the lineup rotates,
+              so <b>Auto</b> is the safe pick.
+            </div>
+          </div>
+
+          <div className="free-or"><span>or bring your own</span></div>
 
           <div className="grid-3">
             {OPTIONS.map((o) => (
@@ -123,7 +170,7 @@ export default function ConnectModel({
           <div className="hr" />
 
           <div className="set-block">
-            <span className="kicker">{opt.name}</span>
+            <span className="kicker">{endpointName}</span>
             <div className="set-row">
               <input
                 className="input mono"
@@ -135,7 +182,7 @@ export default function ConnectModel({
               />
               <input
                 className="input mono"
-                style={{ minWidth: 180, fontSize: 12.5 }}
+                style={{ flex: 1, minWidth: 240, fontSize: 12.5 }}
                 placeholder="model"
                 value={model}
                 onChange={(e) => setModel(e.target.value)}
@@ -143,17 +190,20 @@ export default function ConnectModel({
               />
             </div>
             {opt.needsKey ? (
-              <div className="set-row">
-                <input
-                  className="input"
-                  type="password"
-                  style={{ flex: 1, minWidth: 220 }}
-                  placeholder="api key"
-                  value={apiKey}
-                  onChange={(e) => setApiKey(e.target.value)}
-                  aria-label="api key"
-                />
-              </div>
+              <>
+                <div className="set-row">
+                  <input
+                    className="input"
+                    type="password"
+                    style={{ flex: 1, minWidth: 220 }}
+                    placeholder={url === OPENROUTER ? "OpenRouter API key" : "api key"}
+                    value={apiKey}
+                    onChange={(e) => setApiKey(e.target.value)}
+                    aria-label="api key"
+                  />
+                </div>
+                {storedKey ? <div className="set-note">A key is already stored for this endpoint.</div> : null}
+              </>
             ) : (
               <div className="set-note">
                 Needs <span className="mono">ollama serve</span> running locally —{" "}
@@ -161,7 +211,7 @@ export default function ConnectModel({
               </div>
             )}
             <div className="set-row">
-              <button className="btn btn-primary" disabled={busy} onClick={() => void save()}>
+              <button className="btn btn-primary" disabled={busy || keyNeeded} onClick={() => void save()}>
                 {busy ? "Testing…" : "Save & test"}
               </button>
               {ok === true ? <span className="pill ok">reachable</span> : null}

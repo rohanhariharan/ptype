@@ -3,6 +3,7 @@ import type { Store } from './store';
 import type { SeedInput } from './store';
 import { chat, chatStream, llmHealth, getProvider, setProvider, listModels, recommendedModels, contextLength, generateTitle, isConfigured, type ChatRequest } from './llm';
 import { toolStream } from './actions';
+import { answerQuestion } from './questions';
 import { rootDir, projectDir, tree, reveal, openFile, pathInfo, revealPath, openPath } from './workspace';
 import { handleMcp, endSession } from './mcp';
 import { addServer as addMcpServer, listServers as listMcpServers, removeServer as removeMcpServer, setEnabled as setMcpEnabled, reload as reloadMcp } from './mcpClient';
@@ -441,8 +442,20 @@ export function createHandler(store: Store) {
           });
         }
         if (req.method === 'POST') {
-          const body = (await readJson(req)) as { kind?: string; baseUrl?: string; model?: string; apiKey?: string };
-          const next = setProvider({ kind: body.kind as never, url: body.baseUrl, model: body.model, apiKey: body.apiKey });
+          const body = (await readJson(req)) as {
+            kind?: string;
+            baseUrl?: string;
+            url?: string;
+            model?: string;
+            apiKey?: string;
+          };
+          // The console sends `url`; older callers send `baseUrl`. Accept both.
+          const next = setProvider({
+            kind: body.kind as never,
+            url: body.baseUrl ?? body.url,
+            model: body.model,
+            apiKey: body.apiKey,
+          });
           store.addEvent({ kind: 'provider', title: `provider → ${next.kind}:${next.model}`, detail: next.url });
           return send(200, {
             ...next,
@@ -776,6 +789,33 @@ export function createHandler(store: Store) {
           const ok = await llmHealth();
           return send(ok ? 200 : 503, { ok });
         }
+        if (seg[2] === 'test' && req.method === 'POST') {
+          const t0 = Date.now();
+          try {
+            const sample = await chat({
+              prompt: 'Reply with the single word: ready',
+              numPredict: 128,
+              signal: AbortSignal.timeout(45_000),
+            });
+            return send(200, {
+              ok: true,
+              model: getProvider().model,
+              ms: Date.now() - t0,
+              sample: sample.slice(0, 120),
+            });
+          } catch (err) {
+            return send(502, { ok: false, error: (err as Error).message });
+          }
+        }
+        if (seg[2] === 'answer' && req.method === 'POST') {
+          const body = (await readJson(req)) as { id?: string; answers?: Record<string, string> };
+          if (!body?.id || !body.answers) return send(400, { error: 'id and answers required' });
+          const answers = Object.fromEntries(
+            Object.entries(body.answers).map(([k, v]) => [k, String(v).slice(0, 2000)]),
+          );
+          const ok = answerQuestion(body.id, answers);
+          return send(ok ? 200 : 404, { ok, error: ok ? undefined : 'no open question set' });
+        }
         if (seg[2] === 'stream' && req.method === 'POST') {
           const input = (await readJson(req)) as ChatRequest & {
             tools?: boolean;
@@ -806,7 +846,7 @@ export function createHandler(store: Store) {
           res.on('close', onClose);
           try {
             if (input.tools) {
-              for await (const ev of toolStream(store, { ...input, signal: ac.signal })) {
+              for await (const ev of toolStream(store, { ...input, signal: ac.signal, interactive: true })) {
                 if (ac.signal.aborted) break;
                 res.write(`data: ${JSON.stringify(ev)}\n\n`);
               }
@@ -927,6 +967,7 @@ function normalize(input: ChatRequest): ChatRequest {
     system: input.system,
     messages: input.messages,
     thinking: input.thinking,
+    think: input.think,
   };
 }
 

@@ -1,5 +1,6 @@
 import type {
   Account,
+  AskQuestion,
   AuthPoll,
   AuthProvider,
   AuthResp,
@@ -9,6 +10,7 @@ import type {
   DeviceStart,
   Job,
   JobPreset,
+  LspServersResp,
   McpServerInput,
   McpServerStatus,
   MemoryEntry,
@@ -84,6 +86,7 @@ type StreamEvent = {
   think?: string;
   card?: ProjectCard;
   diff?: { path: string; before: string; after: string };
+  question?: { id: string; questions: AskQuestion[] };
   sources?: RagResult[];
   stopped?: boolean;
   error?: string;
@@ -137,6 +140,13 @@ export const api = {
 
   models: () => j<ModelsResp>("/api/models"),
 
+  /** A real one-shot completion against the active provider — not a model list. */
+  testModel: () =>
+    j<{ ok: boolean; model: string; ms: number; sample: string }>("/api/llm/test", { method: "POST" }),
+
+  answerQuestions: (id: string, answers: Record<string, string>) =>
+    j<{ ok: boolean }>("/api/llm/answer", { method: "POST", body: JSON.stringify({ id, answers }) }),
+
   info: (key = getDeviceKey()) => j<DeviceInfo>(`/api/device/${encodeURIComponent(key)}`),
 
   snapshot: (key = getDeviceKey()) => j<Snapshot>(`/api/device/${encodeURIComponent(key)}/snapshot`),
@@ -172,6 +182,8 @@ export const api = {
     }),
 
   mcps: () => j<{ servers: McpServerStatus[] }>("/api/mcps"),
+
+  lspServers: () => j<LspServersResp>("/api/lsp"),
 
   addMcp: (cfg: McpServerInput) =>
     j<{ servers: McpServerStatus[] }>("/api/mcps", { method: "POST", body: JSON.stringify(cfg) }),
@@ -364,6 +376,7 @@ export const api = {
       system?: string;
       automode?: boolean;
       thinking?: number;
+      mode?: "talk" | "code" | "plan" | "explain";
       conversation?: { id: string; title: string };
       onToken: (t: string) => void;
       onAction: (a: { name?: string; label: string; memory?: MemoryEntry; sources?: RagResult[] }) => void;
@@ -371,6 +384,7 @@ export const api = {
       onThink?: (t: string) => void;
       onCard?: (c: ProjectCard) => void;
       onDiff?: (d: { path: string; before: string; after: string }) => void;
+      onQuestion?: (q: { id: string; questions: AskQuestion[] }) => void;
       onStopped?: () => void;
       signal?: AbortSignal;
     },
@@ -382,6 +396,7 @@ export const api = {
         tools: true,
         automode: !!opts.automode,
         thinking: opts.thinking,
+        mode: opts.mode,
         conversation: opts.conversation,
         name: "Pip",
       },
@@ -392,6 +407,7 @@ export const api = {
         if (ev.token) opts.onToken(ev.token);
         if (ev.card) opts.onCard?.(ev.card);
         if (ev.diff) opts.onDiff?.(ev.diff);
+        if (ev.question) opts.onQuestion?.(ev.question);
         if (ev.stopped) opts.onStopped?.();
         if (ev.action) opts.onAction(ev.action);
       },

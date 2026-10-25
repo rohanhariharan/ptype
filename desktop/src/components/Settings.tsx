@@ -3,23 +3,7 @@ import { api } from "../lib/api";
 import type { EngineState } from "../lib/useEngine";
 import { useModels } from "../lib/useEngine";
 import { LegalDocument } from "./Legal";
-
-export const THEMES: { id: string; name: string; mode: "dark" | "light"; colors: string[] }[] = [
-  // dark
-  { id: "ember", name: "Ember", mode: "dark", colors: ["#ffb59e", "#ffe2a0", "#b7f0c8", "#a6e8ff", "#c3b8ff"] },
-  { id: "aurora", name: "Aurora", mode: "dark", colors: ["#9ef0d8", "#a6e8ff", "#b7f0c8", "#8fd8ff", "#a6c8ff"] },
-  { id: "sakura", name: "Sakura", mode: "dark", colors: ["#ffc2d4", "#ffe2a0", "#ffd0e0", "#c3b8ff", "#ff9ec4"] },
-  { id: "tide", name: "Tide", mode: "dark", colors: ["#a6e8ff", "#b7f0c8", "#9ad0ff", "#c3b8ff", "#a6b8ff"] },
-  { id: "sunset", name: "Sunset", mode: "dark", colors: ["#ffb59e", "#ffd0a0", "#ffc2d4", "#ff9ec4", "#ffb0a0"] },
-  { id: "midnight", name: "Midnight", mode: "dark", colors: ["#a6c8ff", "#b0b8ff", "#8fd8ff", "#9aa0ff", "#c3b8ff"] },
-  // light
-  { id: "daylight", name: "Daylight", mode: "light", colors: ["#7cc4ff", "#9ef0d8", "#a6e8ff", "#c3b8ff", "#8fd8ff"] },
-  { id: "paper", name: "Paper", mode: "light", colors: ["#d8b48a", "#e8c8a0", "#c8d8b0", "#e0b8a0", "#f0d8b8"] },
-  { id: "aurora-light", name: "Aurora Light", mode: "light", colors: ["#9ef0d8", "#a6e8ff", "#b7f0c8", "#8fd8ff", "#a6c8ff"] },
-  { id: "forest-light", name: "Forest Light", mode: "light", colors: ["#b7f0c8", "#9ef0d8", "#d8f5b0", "#a6e8c0", "#c8f0d8"] },
-  { id: "sand-light", name: "Sand Light", mode: "light", colors: ["#d8b48a", "#e8c8a0", "#c8d8b0", "#e0b8a0", "#f0d8b8"] },
-  { id: "minimal", name: "Minimal", mode: "light", colors: ["#ffffff", "#f7f5ef", "#111111", "#f7f5ef", "#111111"] },
-];
+import { BUILTIN_THEMES, loadCustomThemes, saveCustomThemes, slug, themeById, type Theme } from "../lib/themes";
 
 const KINDS = ["ollama", "openai", "anthropic"];
 
@@ -39,6 +23,7 @@ export default function Settings({
   onTheme,
   layout,
   onLayout,
+  initialSection = "general",
   onModels,
   onClose,
 }: {
@@ -49,6 +34,7 @@ export default function Settings({
   onTheme: (id: string) => void;
   layout: string;
   onLayout: (id: string) => void;
+  initialSection?: Section;
   onModels: () => void;
   onClose: () => void;
 }) {
@@ -59,7 +45,7 @@ export default function Settings({
     model: engine.config?.model ?? "",
   };
 
-  const [section, setSection] = useState<Section>("general");
+  const [section, setSection] = useState<Section>(initialSection);
   const [url, setUrl] = useState(base);
   const [kind, setKind] = useState(provider.kind);
   const [purl, setPurl] = useState(provider.url);
@@ -68,6 +54,11 @@ export default function Settings({
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [customThemes, setCustomThemes] = useState<Theme[]>(() => loadCustomThemes());
+  const [customName, setCustomName] = useState("");
+  const [customMode, setCustomMode] = useState<"dark" | "light">(() => themeById(theme)?.mode ?? "dark");
+  const [customColors, setCustomColors] = useState<string[]>(() => [...(themeById(theme)?.colors ?? BUILTIN_THEMES[0].colors)]);
+  const [customNote, setCustomNote] = useState<string | null>(null);
 
   useEffect(() => setUrl(base), [base]);
   useEffect(() => {
@@ -90,6 +81,9 @@ export default function Settings({
       setApiKey("");
       reload();
       engine.refresh();
+      // The context dial and the model chip read engine.models, so refresh that
+      // cache too — otherwise they keep the previous model's window.
+      engine.reloadModels();
       setNote("Model endpoint updated.");
     } catch (e) {
       setNote(e instanceof Error ? e.message : String(e));
@@ -110,10 +104,10 @@ export default function Settings({
   }
 
   const modelOnline = (models?.models.length ?? 0) > 0;
-  const darkThemes = THEMES.filter((t) => t.mode === "dark");
-  const lightThemes = THEMES.filter((t) => t.mode === "light");
+  const darkThemes = [...BUILTIN_THEMES.filter((t) => t.mode === "dark"), ...customThemes.filter((t) => t.mode === "dark")];
+  const lightThemes = [...BUILTIN_THEMES.filter((t) => t.mode === "light"), ...customThemes.filter((t) => t.mode === "light")];
 
-  function themes(list: typeof THEMES) {
+  function themes(list: Theme[]) {
     return (
       <div className="settings-themes">
         {list.map((t) => (
@@ -134,6 +128,33 @@ export default function Settings({
         ))}
       </div>
     );
+  }
+
+  function saveCustomTheme() {
+    const name = customName.trim();
+    if (!name) return;
+    const id = `custom-${slug(name)}-${Date.now().toString(36)}`;
+    const t: Theme = {
+      id,
+      name,
+      mode: customMode,
+      colors: customColors.slice(0, 5),
+      ember: customColors[0],
+      custom: true,
+    };
+    const next = [...loadCustomThemes(), t];
+    saveCustomThemes(next);
+    setCustomThemes(next);
+    onTheme(id);
+    setCustomName("");
+    setCustomNote(`“${name}” saved.`);
+  }
+
+  function deleteCustomTheme(id: string) {
+    const next = loadCustomThemes().filter((t) => t.id !== id);
+    saveCustomThemes(next);
+    setCustomThemes(next);
+    if (theme === id) onTheme("ember");
   }
 
   return (
@@ -297,6 +318,73 @@ export default function Settings({
                   {themes(darkThemes)}
                   <h4 className="settings-subhead">light</h4>
                   {themes(lightThemes)}
+                </section>
+
+                <div className="settings-rule" />
+
+                <section className="settings-section">
+                  <h3>Custom themes</h3>
+                  <p className="settings-desc">
+                    Five accent colours, saved on this machine. Pick a dark or paper surface and name it.
+                  </p>
+                  <div className="custom-theme">
+                    <div className="custom-row">
+                      <input
+                        className="input"
+                        placeholder="Theme name"
+                        value={customName}
+                        onChange={(e) => setCustomName(e.target.value)}
+                        aria-label="Theme name"
+                      />
+                      <div className="custom-mode" role="group" aria-label="Theme mode">
+                        <button className={customMode === "dark" ? "on" : ""} onClick={() => setCustomMode("dark")}>
+                          Dark
+                        </button>
+                        <button className={customMode === "light" ? "on" : ""} onClick={() => setCustomMode("light")}>
+                          Light
+                        </button>
+                      </div>
+                    </div>
+                    <div className="custom-colors">
+                      {customColors.map((c, i) => (
+                        <label key={i}>
+                          <input
+                            type="color"
+                            value={c}
+                            onChange={(e) =>
+                              setCustomColors((cur) => cur.map((x, n) => (n === i ? e.target.value : x)))
+                            }
+                            aria-label={`Accent ${i + 1}`}
+                          />
+                          <span>{i + 1}</span>
+                        </label>
+                      ))}
+                    </div>
+                    <div className="custom-preview" aria-hidden="true">
+                      <span style={{ background: `linear-gradient(90deg, ${customColors.join(", ")})` }} />
+                    </div>
+                    <div className="settings-inline">
+                      <button className="btn btn-primary btn-sm" onClick={saveCustomTheme} disabled={!customName.trim()}>
+                        Save theme
+                      </button>
+                      {customNote ? <span className="settings-note">{customNote}</span> : null}
+                    </div>
+                  </div>
+
+                  {customThemes.length ? (
+                    <div className="custom-list">
+                      {customThemes.map((t) => (
+                        <div className="custom-item" key={t.id}>
+                          <span className="custom-dot" style={{ background: `linear-gradient(90deg, ${t.colors.join(", ")})` }} />
+                          <span>{t.name}</span>
+                          <span className="custom-mode-note">{t.mode}</span>
+                          <button className="btn-icon" onClick={() => deleteCustomTheme(t.id)} aria-label={`Delete ${t.name}`}>
+                            ✕
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
                 </section>
               </>
             ) : null}

@@ -31,9 +31,17 @@ function rel(dir: string, abs: string): string {
 export function writeFile(dir: string, path: string, content: string): ToolResult {
   try {
     const p = resolveIn(dir, path);
+    let text = content ?? '';
+    // Some models emit a Python module docstring with two opening quotes
+    // (""Text..."""), which is a syntax error. Only when the whole file is
+    // clearly that shape: the leading pair is followed by text and the file
+    // closes with a normal triple quote.
+    if (p.endsWith('.py') && /^""[^"]/.test(text) && text.slice(0, 500).includes('"""')) {
+      text = `"""${text.slice(2)}`;
+    }
     mkdirSync(dirname(p), { recursive: true });
-    writeFileSync(p, content ?? '', 'utf8');
-    return { ok: true, output: `wrote ${rel(dir, p)} (${Buffer.byteLength(content ?? '', 'utf8')} bytes)` };
+    writeFileSync(p, text, 'utf8');
+    return { ok: true, output: `wrote ${rel(dir, p)} (${Buffer.byteLength(text, 'utf8')} bytes)` };
   } catch (err) {
     return { ok: false, output: (err as Error).message };
   }
@@ -83,6 +91,12 @@ export function isFile(dir: string, path: string): boolean {
 
 /** Run an allowlisted command in the workspace. */
 export function run(dir: string, cmd: string): ToolResult {
+  if (/[|&;]|\$\(|(^|\s)[<>]/.test(cmd)) {
+    return {
+      ok: false,
+      output: 'run executes one program and its arguments — no &&, |, ;, redirection, $(...) or globs. Use list_dir/read_file; use python3 -m pytest -q for checks.',
+    };
+  }
   const parts = cmd.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return { ok: false, output: 'empty command' };
   const bin = parts[0];
@@ -101,4 +115,19 @@ export function run(dir: string, cmd: string): ToolResult {
   const out = `${res.stdout ?? ''}${res.stderr ?? ''}`.trim().slice(0, 4000);
   if (res.error) return { ok: false, output: `${res.error.message}\n${out}` };
   return { ok: (res.status ?? 1) === 0, output: out || `(exit ${res.status})` };
+}
+
+/** A small, explicit `&&` chain. Models often write "compile && test" as one
+ *  command; running the allowed pieces in order is safer than rejecting the
+ *  whole verification step and burning an attempt. */
+export function runSequence(dir: string, cmd: string): ToolResult {
+  const parts = cmd.split(/\s*&&\s*/).filter(Boolean);
+  if (parts.length <= 1) return run(dir, cmd);
+  const outputs: string[] = [];
+  for (const part of parts) {
+    const r = run(dir, part);
+    outputs.push(`$ ${part}\n${r.output}`);
+    if (!r.ok) return { ok: false, output: outputs.join('\n\n') };
+  }
+  return { ok: true, output: outputs.join('\n\n') };
 }

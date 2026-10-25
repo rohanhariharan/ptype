@@ -9,10 +9,16 @@ import DiffView from "../components/DiffView";
 import ProjectCard from "../components/ProjectCard";
 import Mentions from "../components/Mentions";
 import MotifSpinner from "../components/MotifSpinner";
+import ActionIcon from "../components/ActionIcon";
+import Markdown from "../components/Markdown";
+import AskIsland from "../components/AskIsland";
 import RunDetail from "../components/RunDetail";
 import MemoryPapers from "../components/MemoryPapers";
 import RagSources from "../components/RagSources";
 import type {
+  AskQuestion,
+  LspServerStatus,
+  McpServerStatus,
   MemoryEntry,
   Pip as PipModel,
   ProjectCard as ProjectCardData,
@@ -49,6 +55,15 @@ const TOOL_STATUS: Record<string, string> = {
   depute: "deputing a pip",
   mention: "handing off",
 };
+
+type ReplyMode = "talk" | "code" | "plan" | "explain";
+
+const REPLY_MODES: Array<{ id: ReplyMode; label: string; hint: string }> = [
+  { id: "talk", label: "Talk", hint: "Conversation, answers and light actions." },
+  { id: "code", label: "Code", hint: "Code, files, diffs and checks." },
+  { id: "plan", label: "Plan", hint: "Break work into requests; don't run." },
+  { id: "explain", label: "Explain", hint: "Read and explain; don't change." },
+];
 
 const COMMANDS: Array<{ cmd: string; hint: string }> = [
   { cmd: "/run", hint: "run the next task" },
@@ -171,13 +186,32 @@ export default function Talk({
   const [view, setView] = useState<string>("pip"); // "pip" or a thread's todo_id
   const [threadsOpen, setThreadsOpen] = useState(false);
   const [modeOpen, setModeOpen] = useState(false);
+  const [replyOpen, setReplyOpen] = useState(false);
+  const [replyMode, setReplyMode] = useState<ReplyMode>(() => {
+    const saved = localStorage.getItem("motif.replyMode");
+    return saved === "code" || saved === "plan" || saved === "explain" ? saved : "talk";
+  });
   const [contextOpen, setContextOpen] = useState(false);
+  const [sideOpen, setSideOpen] = useState(false);
+  const [lspServers, setLspServers] = useState<LspServerStatus[]>([]);
+  const [lspWorkspace, setLspWorkspace] = useState("");
+  const [mcpServers, setMcpServers] = useState<McpServerStatus[]>([]);
+  const [sideBusy, setSideBusy] = useState(false);
+  const [sideErr, setSideErr] = useState<string | null>(null);
+  const [questions, setQuestions] = useState<{ id: string; questions: AskQuestion[] } | null>(null);
+  const [qIndex, setQIndex] = useState(0);
+  const [qAnswers, setQAnswers] = useState<Record<string, string>>({});
+  const [qDraft, setQDraft] = useState("");
+  const [qBusy, setQBusy] = useState(false);
+  const [qErr, setQErr] = useState<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
   const chatMenu = useRef<HTMLDivElement>(null);
   const modeMenu = useRef<HTMLDivElement>(null);
+  const replyMenu = useRef<HTMLDivElement>(null);
   const contextMenu = useRef<HTMLDivElement>(null);
   const abort = useRef<AbortController | null>(null);
+  const stopRef = useRef<() => void>(() => {});
   const stopped = useRef(false);
   const autoSent = useRef(false);
   const sourcesRef = useRef<RagResult[]>([]);
@@ -194,6 +228,26 @@ export default function Talk({
     return [...list].sort((a, b) => (b.messages.at(-1)?.ts ?? 0) - (a.messages.at(-1)?.ts ?? 0));
   }, [engine.snapshot]);
   const thread = view === "pip" ? null : threads.find((t) => t.todo_id === view) ?? null;
+
+  const openTodos = useMemo(() => {
+    const rows: Array<{ id: string; title: string; state: string; projectId: string; projectTitle: string; owner?: string }> = [];
+    for (const p of engine.snapshot?.projects ?? []) {
+      for (const t of p.todos) {
+        if (t.state === "done") continue;
+        rows.push({
+          id: t.id,
+          title: t.title,
+          state: t.state,
+          projectId: p.id,
+          projectTitle: p.title,
+          owner: t.owner,
+        });
+      }
+    }
+    return rows;
+  }, [engine.snapshot]);
+  const activeMcps = useMemo(() => mcpServers.filter((s) => s.enabled), [mcpServers]);
+  const installedLsps = useMemo(() => lspServers.filter((s) => s.installed).length, [lspServers]);
 
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
@@ -242,6 +296,55 @@ export default function Talk({
   }, [modeOpen]);
 
   useEffect(() => {
+    localStorage.setItem("motif.replyMode", replyMode);
+  }, [replyMode]);
+
+  useEffect(() => {
+    if (!replyOpen) return;
+    const onPointer = (e: MouseEvent) => {
+      if (!replyMenu.current?.contains(e.target as Node)) setReplyOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setReplyOpen(false);
+    };
+    document.addEventListener("mousedown", onPointer);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointer);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [replyOpen]);
+
+  useEffect(() => {
+    stopRef.current = stopTurn;
+  });
+
+  useEffect(() => {
+    const onTalk = (e: Event) => {
+      const detail = (e as CustomEvent).detail as { action?: string; value?: unknown };
+      if (!detail?.action) return;
+      if (detail.action === "clear") {
+        if (questions) cancelQuestions();
+        else clearConversation();
+      } else if (detail.action === "focus") {
+        window.setTimeout(() => composer.current?.focus(), 0);
+      } else if (detail.action === "stop") {
+        stopRef.current();
+      } else if (detail.action === "mode") {
+        const value = String(detail.value);
+        if (value === "talk" || value === "code" || value === "plan" || value === "explain") setReplyMode(value);
+      } else if (detail.action === "thinking") {
+        const n = Number(detail.value);
+        if (Number.isFinite(n)) setThinking(Math.max(0, Math.min(4, Math.round(n))));
+      } else if (detail.action === "automode") {
+        setAutomode(!!detail.value);
+      }
+    };
+    window.addEventListener("motif:talk", onTalk);
+    return () => window.removeEventListener("motif:talk", onTalk);
+  }, [questions]);
+
+  useEffect(() => {
     if (!contextOpen) return;
     const onPointer = (e: MouseEvent) => {
       if (!contextMenu.current?.contains(e.target as Node)) setContextOpen(false);
@@ -256,6 +359,33 @@ export default function Talk({
       window.removeEventListener("keydown", onKey);
     };
   }, [contextOpen]);
+
+  async function loadSide() {
+    if (!engine.online) return;
+    setSideBusy(true);
+    setSideErr(null);
+    try {
+      const [lsp, mcp] = await Promise.all([api.lspServers(), api.mcps()]);
+      setLspServers(lsp.servers);
+      setLspWorkspace(lsp.workspace);
+      setMcpServers(mcp.servers);
+    } catch (e) {
+      setSideErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSideBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!sideOpen) return;
+    void loadSide();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSideOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sideOpen, engine.online]);
 
   // A prompt handed over from another surface lands in the composer, ready to
   // send. It is consumed immediately so navigating back to Talk is quiet.
@@ -478,6 +608,8 @@ export default function Talk({
 
     setTurns((cur) => [...cur, { role: "you", text: q }]);
     setBusy(true);
+    setQuestions(null);
+    setQErr(null);
     setStatus("thinking");
     setThoughts("");
     setShowThoughts(false);
@@ -491,9 +623,17 @@ export default function Talk({
         system: talkSystem + "\n\n" + state,
         automode,
         thinking,
+        mode: replyMode,
         conversation: conversation.current,
         onStatus: (s) => setStatus(s),
         onThink: (t) => setThoughts((cur) => cur + t),
+        onQuestion: (q) => {
+          setQuestions(q);
+          setQIndex(0);
+          setQAnswers({});
+          setQDraft("");
+          setQErr(null);
+        },
         onCard: (c) => setTurns((cur) => [...cur, { role: "card", text: c.title, card: c }]),
         onDiff: (d) =>
           setTurns((cur) => {
@@ -594,7 +734,7 @@ export default function Talk({
   }
 
   const last = turns[turns.length - 1];
-  const showThinking = busy && !(last?.role === "pip" && last.text.trim()) && !(last?.role === "tool" && last.running);
+  const showThinking = busy && !questions && !(last?.role === "pip" && last.text.trim()) && !(last?.role === "tool" && last.running);
   const activeModel = engine.models?.provider.model ?? engine.config?.model ?? "";
   const providerKind = engine.models?.provider.kind ?? engine.config?.kind ?? "ollama";
   const thinkingLevels =
@@ -625,6 +765,7 @@ export default function Talk({
     setView(next);
     setThreadsOpen(false);
     setModeOpen(false);
+    setReplyOpen(false);
     setContextOpen(false);
   }
 
@@ -640,14 +781,28 @@ export default function Talk({
     setView("pip");
   }
 
+  function toggleReply() {
+    setReplyOpen((v) => !v);
+    setModeOpen(false);
+    setContextOpen(false);
+    setThreadsOpen(false);
+  }
+
+  function chooseMode(mode: ReplyMode) {
+    setReplyMode(mode);
+    setReplyOpen(false);
+  }
+
   function toggleThreads() {
     setThreadsOpen((v) => !v);
     setModeOpen(false);
+    setReplyOpen(false);
     setContextOpen(false);
   }
 
   function toggleMode() {
     setModeOpen((v) => !v);
+    setReplyOpen(false);
     setContextOpen(false);
     setThreadsOpen(false);
   }
@@ -655,12 +810,14 @@ export default function Talk({
   function toggleContext() {
     setContextOpen((v) => !v);
     setModeOpen(false);
+    setReplyOpen(false);
     setThreadsOpen(false);
   }
 
   function startCommands() {
     if (busy) return;
     setModeOpen(false);
+    setReplyOpen(false);
     setContextOpen(false);
     setView("pip");
     setInput("/");
@@ -678,8 +835,56 @@ export default function Talk({
     setView(linked ? linked.todo_id : "pip");
   }
 
+  async function nextQuestion() {
+    if (!questions) return;
+    const q = questions.questions[qIndex];
+    if (!q) return;
+    const value = (q.options.length ? qAnswers[q.id] ?? "" : qDraft).trim();
+    if (!value) return;
+    const next = { ...qAnswers, [q.id]: value };
+    setQAnswers(next);
+    setQErr(null);
+    if (qIndex < questions.questions.length - 1) {
+      setQIndex(qIndex + 1);
+      setQDraft("");
+      return;
+    }
+    setQBusy(true);
+    try {
+      await api.answerQuestions(questions.id, next);
+      setQuestions(null);
+      setQIndex(0);
+      setQAnswers({});
+      setQDraft("");
+    } catch (e) {
+      setQErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setQBusy(false);
+    }
+  }
+
+  function backQuestion() {
+    if (!questions || qIndex === 0) return;
+    const prev = qIndex - 1;
+    const q = questions.questions[prev];
+    const saved = q ? qAnswers[q.id] ?? "" : "";
+    setQIndex(prev);
+    setQDraft(q && (q.options.length === 0 || (!!saved && !q.options.includes(saved))) ? saved : "");
+    setQErr(null);
+  }
+
+  function cancelQuestions() {
+    setQuestions(null);
+    setQIndex(0);
+    setQAnswers({});
+    setQDraft("");
+    setQErr(null);
+    setQBusy(false);
+    stopTurn();
+  }
+
   return (
-    <div className="chat">
+    <div className={`chat${sideOpen ? " side-open" : ""}`}>
       <header className="talk-head">
         <div className="talk-head-left" ref={chatMenu}>
           <button
@@ -730,6 +935,7 @@ export default function Talk({
           ) : null}
         </div>
 
+        <div className="talk-head-right">
         <div className="ctx-wrap" ref={contextMenu}>
           <button
             className={`ctx-dial${contextOpen ? " open" : ""}`}
@@ -781,7 +987,108 @@ export default function Talk({
             </div>
           ) : null}
         </div>
+        <button
+          className={`talk-side-toggle${sideOpen ? " on" : ""}`}
+          onClick={() => setSideOpen((v) => !v)}
+          title="Workspace context"
+          aria-label="Toggle workspace context sidebar"
+          aria-expanded={sideOpen}
+          aria-controls="talk-sidebar"
+        >
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="3.5" y="4.5" width="17" height="15" rx="3" />
+            <path d="M9 4.5v15" />
+          </svg>
+        </button>
+        </div>
       </header>
+
+      {sideOpen ? (
+        <aside className="talk-side" id="talk-sidebar" aria-label="Workspace context">
+          <div className="talk-side-head">
+            <div>
+              <span className="talk-side-kicker">workspace</span>
+              <h2>Context</h2>
+            </div>
+            <div className="talk-side-head-actions">
+              <button className="talk-side-refresh" onClick={() => void loadSide()} disabled={sideBusy} title="Refresh">
+                {sideBusy ? "…" : "↻"}
+              </button>
+              <button className="talk-side-close" onClick={() => setSideOpen(false)} title="Close sidebar" aria-label="Close sidebar">
+                ×
+              </button>
+            </div>
+          </div>
+
+          <div className="talk-side-scroll">
+            {sideErr ? <div className="talk-side-error">{sideErr}</div> : null}
+
+            <section className="talk-side-section">
+              <div className="talk-side-label">
+                <span>Language servers</span>
+                <span>{installedLsps}/{lspServers.length || 0}</span>
+              </div>
+              {lspServers.length ? (
+                lspServers.map((s) => (
+                  <div className="talk-side-item" key={s.command}>
+                    <div className="talk-side-item-body">
+                      <b title={s.command}>{s.command}</b>
+                      <span title={s.extensions.map((e) => `.${e}`).join(" ")}>
+                        {s.extensions.slice(0, 5).map((e) => `.${e}`).join(" ")}
+                        {s.extensions.length > 5 ? ` +${s.extensions.length - 5}` : ""}
+                      </span>
+                    </div>
+                    <em className={s.installed ? "on" : ""}>{s.installed ? "ready" : "missing"}</em>
+                  </div>
+                ))
+              ) : (
+                <p className="talk-side-empty">{sideBusy ? "checking…" : "No language servers configured."}</p>
+              )}
+              {lspWorkspace ? <p className="talk-side-path" title={lspWorkspace}>{lspWorkspace}</p> : null}
+            </section>
+
+            <section className="talk-side-section">
+              <div className="talk-side-label">
+                <span>Active MCPs</span>
+                <span>{activeMcps.length}</span>
+              </div>
+              {activeMcps.length ? (
+                activeMcps.map((s) => (
+                  <div className="talk-side-item" key={s.name}>
+                    <div className="talk-side-item-body">
+                      <b title={s.name}>{s.name}</b>
+                      <span>{s.transport} · {s.toolCount} tool{s.toolCount === 1 ? "" : "s"}</span>
+                    </div>
+                    <em className={s.connected ? "on" : ""}>{s.connected ? "live" : "off"}</em>
+                  </div>
+                ))
+              ) : (
+                <p className="talk-side-empty">No active MCP servers.</p>
+              )}
+            </section>
+
+            <section className="talk-side-section">
+              <div className="talk-side-label">
+                <span>Todo</span>
+                <span>{openTodos.length}</span>
+              </div>
+              {openTodos.length ? (
+                openTodos.map((t) => (
+                  <button className="talk-side-todo" key={t.id} onClick={() => { setSideOpen(false); openProject(t.projectId); }}>
+                    <span className="talk-side-item-body">
+                      <b>{t.title}</b>
+                      <span>{t.projectTitle}{t.owner ? ` · ${t.owner}` : ""}</span>
+                    </span>
+                    <em>{t.state}</em>
+                  </button>
+                ))
+              ) : (
+                <p className="talk-side-empty">No open todos.</p>
+              )}
+            </section>
+          </div>
+        </aside>
+      ) : null}
 
       <div className="chat-scroll" ref={scroller}>
         <div className="chat-column">
@@ -816,7 +1123,7 @@ export default function Talk({
             if (t.role === "tool")
               return (
                 <div key={i} className="action-line">
-                  <span className="arw">→</span>
+                  <ActionIcon tool={t.tool} />
                   <span className="txt">
                     {t.text}
                     {t.running ? <MotifSpinner size={11} /> : null}
@@ -828,7 +1135,7 @@ export default function Talk({
               <div key={i} className={`turn ${t.role}`}>
                 <div className="body">
                   <div className="bubble">
-                    <Mentions text={t.text} />
+                    {t.role === "pip" ? <Markdown text={t.text} /> : <Mentions text={t.text} />}
                     {streaming ? <span className="blink">▍</span> : null}
                   </div>
                   {t.role === "pip" && t.text.trim() && !streaming ? <CopyBtn text={t.text} /> : null}
@@ -838,7 +1145,7 @@ export default function Talk({
           })
         )}
 
-        {showThinking || thoughts ? (
+        {!questions && (showThinking || thoughts) ? (
           <div className={`thinking ${showThoughts ? "open" : ""}`}>
             <button className="ghost-toggle" onClick={() => setShowThoughts((v) => !v)} disabled={!thoughts}>
               {busy ? <MotifSpinner size={16} /> : null}
@@ -854,7 +1161,25 @@ export default function Talk({
       </div>
 
       <div className="composer-wrap">
-        <div className="composer-float">
+        {questions ? (
+          <AskIsland
+            set={questions}
+            index={qIndex}
+            answers={qAnswers}
+            draft={qDraft}
+            busy={qBusy}
+            error={qErr}
+            onDraft={setQDraft}
+            onChoose={(value) => {
+              const q = questions.questions[qIndex];
+              if (q) setQAnswers((current) => ({ ...current, [q.id]: value }));
+            }}
+            onBack={backQuestion}
+            onNext={nextQuestion}
+            onCancel={cancelQuestions}
+          />
+        ) : null}
+        <div className={`composer-float${questions ? " is-hidden" : ""}`}>
           {palette ? (
             <div className="palette">
               {palette.items.map((it, i) => (
@@ -938,6 +1263,37 @@ export default function Talk({
               <span className="model-name">{activeModel || "no model"}</span>
             </button>
 
+            <div className="mode-wrap" ref={replyMenu}>
+              <button
+                className={`mode-chip${replyOpen ? " open" : ""}`}
+                onClick={toggleReply}
+                title="Reply mode"
+                aria-haspopup="dialog"
+                aria-expanded={replyOpen}
+              >
+                {REPLY_MODES.find((m) => m.id === replyMode)?.label ?? "Talk"}
+                <span className="mode-chip-level">▾</span>
+              </button>
+              {replyOpen ? (
+                <div className="mode-popover panel reply-pop" role="dialog" aria-label="Reply mode">
+                  <div className="reply-pop-head">Reply mode</div>
+                  {REPLY_MODES.map((m) => (
+                    <button
+                      key={m.id}
+                      className={`reply-opt${replyMode === m.id ? " on" : ""}`}
+                      onClick={() => chooseMode(m.id)}
+                    >
+                      <span className="reply-opt-main">
+                        <b>{m.label}</b>
+                        <span>{m.hint}</span>
+                      </span>
+                      {replyMode === m.id ? <span className="reply-check">✓</span> : null}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+
             <div className="mode-wrap" ref={modeMenu}>
               <button
                 className={`mode-chip${modeOpen ? " open" : ""}`}
@@ -946,7 +1302,7 @@ export default function Talk({
                 aria-haspopup="dialog"
                 aria-expanded={modeOpen}
               >
-                Mode
+                Thinking
                 <span className="mode-chip-level">{thinkingLabel}</span>
               </button>
 
@@ -1024,7 +1380,7 @@ function ThreadView({ thread, projectId, projectTitle }: { thread: ThreadModel; 
         <div className={`turn ${m.role === "agent" ? "pip" : "you"}`} key={i}>
           <div className="body">
             <div className="bubble">
-              <Mentions text={m.text} />
+              {m.role === "agent" ? <Markdown text={m.text} /> : <Mentions text={m.text} />}
             </div>
           </div>
         </div>

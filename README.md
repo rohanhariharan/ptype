@@ -182,10 +182,11 @@ cd controller && go test ./...
 
 ## Releases
 
-`make dmg` builds a macOS `.app` + `.dmg`; `make exe` cross-compiles a Windows
-`.exe` (zipped). Tag a release (`git tag v0.1.0 && git push --tags`) and the
-GitHub Actions workflow builds both and attaches them to the release. The
-console installs as the `ptype` command.
+Push a `v*` tag (or run the **release** workflow manually) to build Motif for
+macOS Apple silicon, macOS Intel, Windows x64, Linux x64 and Linux arm64. The
+workflow publishes every installer to the website repo (`ptypeai`) and rebuilds
+the site and download manifest. It requires the `RELEASE_TOKEN` repository
+secret. Normal pushes and pull requests run the **ci** workflow.
 
 ---
 

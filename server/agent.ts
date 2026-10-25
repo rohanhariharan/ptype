@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chat } from './llm';
 import * as workspace from './workspace';
@@ -9,13 +9,13 @@ import { depute, roster } from './depute';
 import type { Store } from './store';
 import type { Thread } from '../os';
 
-const MAX_STEPS = 6;
+const MAX_STEPS = 12;
 /** A rejected attempt gets another go — feeding the exact failure back in. */
 const MAX_ATTEMPTS = 3;
 const DIFF_CAP = 8000;
 
-/** Tools that mean the run actually investigated something (a read-only task
- *  can legitimately produce no files). */
+/** Tools that mean the run actually investigated something rather than sitting
+ *  still. Explorations are still not a result: a request must leave real files. */
 const EXPLORE_TOOLS = new Set(['read_file', 'list_dir', 'run', 'diagnostics', 'definition', 'references', 'symbols', 'hover']);
 
 /** A live event a run emits mid-flight (file diffs), forwarded to the stream. */
@@ -25,6 +25,13 @@ export interface EmitEvent {
 
 function clip(s: string): string {
   return s.length > DIFF_CAP ? `${s.slice(0, DIFF_CAP)}\n… (${s.length - DIFF_CAP} more chars)` : s;
+}
+
+/** A model call should never wedge a run forever. Keep the person's stop
+ *  signal, but add a hard ceiling so a dead provider becomes a normal retry. */
+function modelSignal(signal: AbortSignal | undefined, ms = 180_000): AbortSignal {
+  const timeout = AbortSignal.timeout(ms);
+  return signal ? AbortSignal.any([signal, timeout]) : timeout;
 }
 
 interface ToolCall {
@@ -59,10 +66,14 @@ Reply with ONE JSON object per turn and nothing else. Tools:
 {"tool":"finish","summary":"done","test":"node test.js"}
 Path is relative to the workspace, and line/col are 1-based. diagnostics returns REAL compiler errors from the language server — after writing code, call diagnostics and fix every error before you finish. Honor the project brief above — never invent unrelated work. Prefer one write_files call that creates everything you need, then check it, then finish.
 When you learn a durable fact, constraint or decision that a future run should know, call remember. Its text is markdown and is saved as a real .md memory file the person can read and edit — keep it short and factual, not a diary.
-Allowed commands: node, python3, ls, cat, grep, wc, echo, mkdir, git, head, tail. No network.`;
+Allowed commands: node, python3, ls, cat, grep, wc, echo, mkdir, git, head, tail. No network.
+run executes ONE program and its arguments. It is not a shell: no &&, |, ;, redirection, $(...), or globs. Use list_dir and read_file to inspect.
+Explore at most once. Do not list the same directory twice. For an existing project, read the files you will change, then write them.
+Existing tests and fixtures are contracts: never delete or rewrite a passing test or fixture just to make new work pass. Add new test/fixture files; fix the implementation when an old test fails.
+After writing, verify: for Python run "python3 -m pytest -q", or at least "python3 -m compileall -q .". Do not finish without a real verification.`;
 
 function workerPrompt(goal: string, history: string[]): string {
-  return `${goal}\n\nHistory so far:\n${history.slice(-8).join('\n') || '(nothing yet)'}\n\nReply with the next JSON tool call.`;
+  return `${goal}\n\nHistory so far:\n${history.slice(-20).join('\n') || '(nothing yet)'}\n\nReply with the next JSON tool call.`;
 }
 
 /** Extract the first JSON object that names a tool. */
@@ -140,6 +151,42 @@ export function prose(text: string): string {
     .trim();
 }
 
+/** A code-aware check behind the objective gate. Writing files is not enough:
+ *  a Python project must at least compile, and tests run when a tests/ folder
+ *  exists. This is what catches a malformed scaffold on the first attempt. */
+function autoVerify(dir: string): { pass: boolean; detail: string } {
+  const hasPython = (() => {
+    try {
+      if (existsSync(join(dir, 'pyproject.toml')) || existsSync(join(dir, 'requirements.txt'))) return true;
+      return readdirSync(dir, { withFileTypes: true }).some((e) => e.isFile() && e.name.endsWith('.py'));
+    } catch {
+      return false;
+    }
+  })();
+  if (hasPython) {
+    const compile = tools.run(dir, 'python3 -m compileall -q .');
+    if (!compile.ok) return { pass: false, detail: `python compile failed: ${compile.output.slice(0, 700)}` };
+    if (existsSync(join(dir, 'tests'))) {
+      const tests = tools.run(dir, 'python3 -m pytest -q');
+      if (!tests.ok && !/No module named pytest/i.test(tests.output)) {
+        return { pass: false, detail: `pytest failed: ${tests.output.slice(0, 900)}` };
+      }
+      return { pass: true, detail: 'python compile + pytest passed' };
+    }
+    return { pass: true, detail: 'python compile passed' };
+  }
+  try {
+    const js = readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile() && /\.[cm]?js$/.test(e.name));
+    for (const file of js) {
+      const check = tools.run(dir, `node --check ${file.name}`);
+      if (!check.ok) return { pass: false, detail: `node check failed for ${file.name}: ${check.output.slice(0, 500)}` };
+    }
+  } catch {
+    /* non-code workspace */
+  }
+  return { pass: true, detail: 'files written' };
+}
+
 /**
  * Run one task end to end with real tools. The model decides what to do; we
  * execute in the workspace and gate Done behind a real tester.
@@ -184,7 +231,7 @@ export async function runTodo(
 
   const brief = project.description?.trim();
   const who = persona ? `${persona}\n` : '';
-  const goal = `${who}Task: ${todo.title}\nProject: ${project.title}${brief ? `\nProject brief (what the person actually wants): ${brief}` : ''}\nDeliver real, working files into the workspace that satisfy the brief, and verify them.`;
+  const baseGoal = `${who}Task: ${todo.title}\nProject: ${project.title}${brief ? `\nProject brief (what the person actually wants): ${brief}` : ''}\nDeliver real, working files into the workspace that satisfy the brief, and verify them.`;
   // Installed plugins add their working guidance to the worker's system prompt.
   const guidance = store.pluginGuidance();
   const worker = guidance.length
@@ -214,10 +261,14 @@ export async function runTodo(
           `Your previous attempt was rejected: ${failure}`,
           'Fix exactly that problem, keep whatever already works, then finish.',
         ];
+    const snapshot = workspace.digest(dir);
+    const preflight = autoVerify(dir);
+    const turnGoal = `${baseGoal}\n\nPreflight check on the current workspace: ${preflight.pass ? 'pass' : 'FAIL'} — ${preflight.detail}\n\nCurrent workspace files (read-only snapshot — use them instead of listing the same folders):\n${snapshot || '(empty workspace)'}`;
     written = [];
     let finished = false;
     let produced = 0;
     let explored = 0;
+    let verified = false;
     testCmd = '';
     summary = '';
 
@@ -228,14 +279,19 @@ export async function runTodo(
     }
     const t0 = Date.now();
     let reply = '';
+    let callError: Error | null = null;
     try {
-      reply = (await chat({ prompt: workerPrompt(goal, history), system: worker, uncapped: true, model, signal: opts.signal })).trim();
-    } catch {
-      /* offline */
+      reply = (await chat({ prompt: workerPrompt(turnGoal, history), system: worker, numPredict: 8192, think: false, model, signal: modelSignal(opts.signal) })).trim();
+    } catch (e) {
+      callError = e instanceof Error ? e : new Error(String(e));
     }
     const ms = Date.now() - t0;
     if (aborted()) {
       stopped = true;
+      break;
+    }
+    if (callError) {
+      failure = `model call failed: ${callError.message}`;
       break;
     }
     const call = extractToolCall(reply);
@@ -246,6 +302,20 @@ export async function runTodo(
       continue;
     }
     if (EXPLORE_TOOLS.has(call.tool ?? '')) explored++;
+    // After a few no-write probes, close the toolbox. Otherwise a weaker model
+    // can burn every step re-listing the same folders and the attempt fails
+    // with "produced nothing". Writing, testing and finishing stay open.
+    const writingTool = call.tool === 'write_files' || call.tool === 'write_file' || call.tool === 'test' || call.tool === 'finish';
+    if (produced === 0 && explored > 3 && !writingTool) {
+      history.push('Exploration is closed. You already have the workspace snapshot. Reply now with write_files that creates or edits the real files, then run the tests.');
+      store.addAction(todoId, 'think', 'exploration closed — asking the worker to write', { tool: 'Thought' });
+      continue;
+    }
+    if (verified && (call.tool === 'write_files' || call.tool === 'write_file')) {
+      history.push('The current workspace already verifies: tests pass. Do not rewrite it. Reply with finish and a test command.');
+      store.addAction(todoId, 'think', 'verification already passes — asking the worker to finish', { tool: 'Thought' });
+      continue;
+    }
 
     switch (call.tool) {
       case 'write_files': {
@@ -283,13 +353,13 @@ export async function runTodo(
       case 'read_file': {
         const r = tools.readFile(dir, call.path ?? '');
         store.addAction(todoId, 'read', `read ${call.path}`, { tool: 'Read', args: call.path ?? '', result: `${r.output ? r.output.split('\n').length : 0} lines` });
-        history.push(`read_file ${call.path} ->\n${r.output.slice(0, 800)}`);
+        history.push(`read_file ${call.path} ->\n${r.output.slice(0, 4000)}`);
         break;
       }
       case 'list_dir': {
         const r = tools.listDir(dir, call.path ?? '.');
         store.addAction(todoId, 'shell', `listed ${call.path ?? '.'}`, { tool: 'List', args: call.path ?? '.', result: `${r.output.split('\n').filter(Boolean).length} entries` });
-        history.push(`list_dir ->\n${r.output.slice(0, 600)}`);
+        history.push(`list_dir ->\n${r.output.slice(0, 1200)}`);
         break;
       }
       case 'run': {
@@ -330,7 +400,7 @@ export async function runTodo(
         break;
       }
       case 'test': {
-        const r = tools.run(dir, call.cmd ?? '');
+        const r = tools.runSequence(dir, call.cmd ?? '');
         testCmd = call.cmd ?? '';
         store.addAction(todoId, 'test', `tested: ${call.cmd}`, { tool: 'Test', args: call.cmd ?? '', result: r.ok ? 'pass' : 'fail' });
         if (r.ok) {
@@ -373,6 +443,9 @@ export async function runTodo(
       default:
         history.push(`unknown tool: ${call.tool}`);
     }
+    if (produced === 0 && explored >= 3 && step < MAX_STEPS - 1) {
+      history.push('STOP exploring. You have enough context. Write the real files now with write_files, then verify them.');
+    }
   }
 
     if (stopped) break;
@@ -384,15 +457,15 @@ export async function runTodo(
     // ---- objective gate: only THIS attempt's work counts ----
     let verdict: { pass: boolean; detail: string };
     if (testCmd) {
-      const r = tools.run(dir, testCmd);
+      const r = tools.runSequence(dir, testCmd);
       store.addAction(todoId, 'test', `test ${r.ok ? 'passed' : 'failed'}: ${testCmd}`);
       verdict = r.ok
         ? { pass: true, detail: `test passed — ${testCmd}` }
         : { pass: false, detail: `test failed: ${(r.output || testCmd).slice(0, 200)}` };
     } else if (written.length) {
-      verdict = { pass: true, detail: `${written.length} file${written.length === 1 ? '' : 's'} written` };
+      verdict = autoVerify(dir);
     } else if (finished && explored) {
-      verdict = { pass: true, detail: 'read-only task — no files expected' };
+      verdict = { pass: false, detail: 'produced no files — this request needs a real result in the workspace' };
     } else {
       verdict = { pass: false, detail: 'produced nothing and finished nothing' };
     }
@@ -429,7 +502,7 @@ export async function runTodo(
         written,
         { name: team.tester.name, model: team.tester.model, system: testerSystem },
         { task: todo.title, testCmd, passed: true },
-        opts.signal,
+        modelSignal(opts.signal, 120_000),
       );
       store.addAction(todoId, 'test', `${team.tester.name} (tester) → ${review.pass ? 'pass' : 'fail'}${review.note ? `: ${review.note}` : ''}`);
       store.addEvent({
@@ -493,11 +566,22 @@ export async function runTodo(
     todo_id: todoId,
   });
 
-  const hash = workspace.gitCommit(dir, `${todo.id}: ${todo.title} (${pass ? 'tester pass' : 'flagged'})`);
+  const hash = pass ? workspace.gitCommit(dir, `${todo.id}: ${todo.title} (tester pass)`) : '';
   if (hash) {
     store.setProjectGit(project.id, hash);
     store.addAction(todoId, 'write', `committed ${hash} to ${dir}`);
     store.addEvent({ kind: 'commit', title: `committed ${hash}`, detail: dir, project_id: project.id, todo_id: todoId });
+  }
+  if (pass && todo.result_path?.trim()) {
+    try {
+      const copied = workspace.copyToResult(dir, todo.result_path);
+      if (copied) {
+        store.addAction(todoId, 'write', `copied ${copied.files} file${copied.files === 1 ? '' : 's'} to ${copied.path}`);
+        store.addEvent({ kind: 'commit', title: `delivered to ${copied.path}`, detail: copied.path, project_id: project.id, todo_id: todoId });
+      }
+    } catch (err) {
+      store.addAction(todoId, 'write', `could not copy to ${todo.result_path}: ${(err as Error).message}`);
+    }
   }
   store.bumpContext(todoId, 420);
 
@@ -526,6 +610,7 @@ async function reviewWork(
       system: `${tester.system}\n\nReply with PASS or FAIL on the first line, then one short sentence.`,
       prompt: `Task: ${ctx.task}\nCommand: ${ctx.testCmd ? `${ctx.testCmd} → exit ${ctx.passed ? 0 : 'non-zero'}` : '(none)'}\nFiles:\n${sample.slice(0, 5000) || '(none produced)'}`,
       numPredict: 80,
+      think: false,
       signal,
     });
     const pass = /^\s*pass\b/i.test(text);

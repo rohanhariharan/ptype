@@ -1,5 +1,5 @@
 import { execFile, execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, extname, join, normalize } from 'node:path';
 
@@ -159,6 +159,78 @@ export function tree(dir: string, limit = 600): FileEntry[] {
   };
   walk(dir, '');
   return out.sort((a, b) => b.mtime - a.mtime);
+}
+
+const TEXT_EXT = new Set([
+  '.py', '.md', '.txt', '.toml', '.json', '.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx',
+  '.css', '.html', '.yml', '.yaml', '.sh', '.csv', '.ini', '.cfg',
+]);
+
+/** A compact read-only snapshot of the workspace for the model's first turn.
+ *  Small models list directories forever otherwise; giving them the actual
+ *  files up front lets them write on the first or second step. */
+export function digest(dir: string, maxFiles = 18, maxChars = 24_000): string {
+  const parts: string[] = [];
+  let used = 0;
+  for (const entry of tree(dir, maxFiles * 3)) {
+    if (parts.length >= maxFiles || used >= maxChars) break;
+    const ext = extname(entry.path).toLowerCase();
+    if (!TEXT_EXT.has(ext) || entry.bytes > 120_000) continue;
+    let text = '';
+    try {
+      text = readFileSync(join(dir, entry.path), 'utf8');
+    } catch {
+      continue;
+    }
+    const room = Math.min(1_800, maxChars - used);
+    if (room <= 0) break;
+    const body = text.slice(0, room);
+    const block = `--- ${entry.path} (${entry.bytes} bytes) ---\n${body}${text.length > room ? '\n… (truncated)' : ''}`;
+    parts.push(block);
+    used += block.length;
+  }
+  return parts.join('\n\n');
+}
+
+const COPY_SKIP = new Set(['.DS_Store', '__pycache__', '.pytest_cache', 'node_modules', '.venv', '.mypy_cache']);
+
+/** Copy finished work to the path the request promised the person. The agent
+ *  still works in its project folder (the project browser and git history use
+ *  it), but the result path must contain the real artifact too. */
+export function copyToResult(dir: string, resultPath: string): { path: string; files: number } | null {
+  const info = pathInfo(resultPath);
+  const root = normalize(dir);
+  if (normalize(info.path) === root || normalize(info.path).startsWith(root + '/')) return null;
+
+  if (info.kind === 'file') {
+    const source = join(dir, info.name);
+    if (!existsSync(source) || !statSync(source).isFile()) return null;
+    mkdirSync(dirname(info.path), { recursive: true });
+    rmSync(info.path, { force: true });
+    copyFileSync(source, info.path);
+    return { path: info.path, files: 1 };
+  }
+
+  let files = 0;
+  const copyDir = (from: string, to: string) => {
+    mkdirSync(to, { recursive: true });
+    for (const name of readdirSync(from)) {
+      if (COPY_SKIP.has(name)) continue;
+      const src = join(from, name);
+      const dest = join(to, name);
+      const st = statSync(src);
+      if (st.isDirectory()) {
+        copyDir(src, dest);
+      } else if (st.isFile()) {
+        mkdirSync(dirname(dest), { recursive: true });
+        rmSync(dest, { force: true });
+        copyFileSync(src, dest);
+        files++;
+      }
+    }
+  };
+  copyDir(dir, info.path);
+  return { path: info.path, files };
 }
 
 /** Resolve `rel` inside `dir`, refusing anything that escapes it. */

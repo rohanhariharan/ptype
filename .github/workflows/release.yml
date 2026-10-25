@@ -1,38 +1,61 @@
 name: release
 
-# Build native installers for macOS (Apple silicon + Intel) and Windows on every
-# v* tag, then publish them to the ptype website (rohanhariharan/ptypeai → served
-# from ptype.app). The website is the ONLY download source — no GitHub releases
-# are created. Also runnable by hand (workflow_dispatch).
+# Build native installers for macOS (Apple silicon + Intel), Windows x64 and
+# Linux (x64 + arm64), then publish them — with a freshly rebuilt website — to
+# the ptype website repo. The website is the only download source: no GitHub
+# release is created.
 #
 # Requires a repo secret RELEASE_TOKEN: a fine-grained PAT with Contents:
 # read+write on rohanhariharan/ptypeai.
+#
+# Tag v1.2.3 (or run manually with a tag) to publish.
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
     inputs:
       tag:
-        description: "Version tag to publish (e.g. v0.2.4). Manual runs publish as this."
+        description: "Version tag to publish (e.g. v1.2.3)"
         required: true
+        type: string
 
 permissions:
   contents: read
 
+concurrency:
+  group: release-${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
+  cancel-in-progress: false
+
 jobs:
   build:
+    name: ${{ matrix.name }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          # the runner must match the target
-          - platform: macos-latest
+          - name: macOS Apple silicon
+            platform: macos-14
             target: aarch64-apple-darwin
-          - platform: macos-latest
+            bundles: dmg
+          - name: macOS Intel
+            platform: macos-15-intel
             target: x86_64-apple-darwin
-          - platform: windows-latest
+            bundles: dmg
+          - name: Windows x64
+            platform: windows-latest
             target: x86_64-pc-windows-msvc
+            bundles: nsis,msi
+          - name: Linux x64
+            platform: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            bundles: appimage,deb,rpm
+          - name: Linux arm64
+            platform: ubuntu-22.04-arm
+            target: aarch64-unknown-linux-gnu
+            bundles: appimage,deb,rpm
     runs-on: ${{ matrix.platform }}
+    env:
+      TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
 
     steps:
       - uses: actions/checkout@v4
@@ -40,30 +63,60 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
 
-      # ---- the engine: a self-contained binary (Node SEA) + the dev-fallback script ----
-      - name: Build the engine
+      - name: Stamp the release version
+        shell: bash
+        run: node scripts/set-version.mjs "${TAG}"
+
+      - name: Install Linux desktop dependencies
+        if: runner.os == 'Linux'
         run: |
-          npm install
-          npm run build:api
-          node scripts/build-engine.mjs --target ${{ matrix.target }}
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            curl \
+            file \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libssl-dev \
+            libwebkit2gtk-4.1-dev \
+            libxdo-dev \
+            patchelf \
+            rpm \
+            wget \
+            xdg-utils
 
-      - name: Stage the engine script into the app
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Build the API bundle
+        run: npm run build:api
+
+      - name: Stage the API bundle into the app
         shell: bash
         run: cp server/dist/server.mjs desktop/src-tauri/resources/server.mjs
 
-      # ---- the desktop app ----
+      # The engine is a Node SEA binary. Build it on the runner whose CPU
+      # matches the target so process.execPath is the right architecture.
+      - name: Build the engine for this target
+        shell: bash
+        run: npm run build:engine -- --target ${{ matrix.target }}
+
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
 
-      - name: Install desktop deps
+      - name: Install desktop dependencies
         working-directory: desktop
-        run: npm install
+        run: npm ci
 
       - name: Build the app
         working-directory: desktop
-        run: npx tauri build --target ${{ matrix.target }}
+        run: npx tauri build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
 
       - uses: actions/upload-artifact@v4
         with:
@@ -72,42 +125,81 @@ jobs:
             desktop/src-tauri/target/**/release/bundle/**/*.dmg
             desktop/src-tauri/target/**/release/bundle/**/*.exe
             desktop/src-tauri/target/**/release/bundle/**/*.msi
+            desktop/src-tauri/target/**/release/bundle/**/*.AppImage
+            desktop/src-tauri/target/**/release/bundle/**/*.deb
+            desktop/src-tauri/target/**/release/bundle/**/*.rpm
           if-no-files-found: error
 
-  # ---- publish the installers to the website (no GitHub release) ----
   publish:
+    name: Publish installers + website
     needs: build
     runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
+      SITE_REPO: rohanhariharan/ptypeai
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
 
       - uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
 
+      - name: Validate the release tag
+        run: |
+          case "${TAG}" in
+            v[0-9]*) ;;
+            *) echo "::error::A version tag such as v1.2.3 is required"; exit 1 ;;
+          esac
+
       - name: Collect installers
         run: |
           mkdir -p stage
-          find dist -type f \( -name '*.dmg' -o -name '*.exe' -o -name '*.msi' \) -exec cp {} stage/ \;
+          find dist -type f \( \
+            -name '*.dmg' -o -name '*.exe' -o -name '*.msi' -o \
+            -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' \
+          \) -exec cp {} stage/ \;
+          test -n "$(ls -A stage)"
           ls -la stage
 
-      - name: Publish to the website
+      - name: Build the website
+        working-directory: web
+        env:
+          CI: true
+        run: |
+          npm ci
+          npm run build
+
+      - name: Publish to the website repo
         env:
           TOKEN: ${{ secrets.RELEASE_TOKEN }}
-          TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
         run: |
-          git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/rohanhariharan/ptypeai.git" site
+          if [ -z "${TOKEN}" ]; then
+            echo "::error::RELEASE_TOKEN is not configured"; exit 1
+          fi
+          git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/${SITE_REPO}.git" site
+
+          # Refresh the generated site while preserving download history and
+          # site-only files such as CNAME/.nojekyll.
+          cp -R web/out/. site/
+
           mkdir -p "site/downloads/${TAG}"
           cp stage/* "site/downloads/${TAG}/"
           node scripts/site-manifest.mjs site/downloads "${TAG}"
+
           cd site
           git config user.name "ptype-bot"
           git config user.email "bot@ptype.app"
           git add -A
-          git commit -m "release: ${TAG} — installers + manifest"
+          if git diff --cached --quiet; then
+            echo "No site changes to publish"
+            exit 0
+          fi
+          git commit -m "release: ${TAG} — all platforms + website"
           git push

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import Settings from "./components/Settings";
-import { THEMES } from "./components/Settings";
+import { allThemes, themeById } from "./lib/themes";
 import ConnectModel from "./components/ConnectModel";
 import CommandPalette, { type Command } from "./components/CommandPalette";
 import QuickRequest from "./components/QuickRequest";
@@ -28,6 +28,11 @@ import Mesh from "./panes/tachyon/Mesh";
 
 const THEME_KEY = "ptype.theme";
 const LAYOUT_KEY = "ptype.layout.v2";
+const APP_LAYOUTS = [
+  { id: "comfortable", name: "Comfortable" },
+  { id: "ledger", name: "Ledger" },
+  { id: "broadsheet", name: "Broadsheet" },
+] as const;
 
 export default function App() {
   const engine = useEngine();
@@ -62,6 +67,7 @@ export default function App() {
 
   const [base, setBaseUrl] = useState(getBase());
   const [settings, setSettings] = useState(false);
+  const [settingsSection, setSettingsSection] = useState<"general" | "model" | "appearance" | "legal">("general");
   const [commandOpen, setCommandOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [controlOpen, setControlOpen] = useState(false);
@@ -89,10 +95,23 @@ export default function App() {
 
   useEffect(() => {
     const root = document.documentElement;
-    const def = THEMES.find((t) => t.id === theme);
-    if (theme && theme !== "ember") root.dataset.theme = theme;
-    else delete root.dataset.theme;
-    if (def?.mode === "light") root.dataset.mode = "light";
+    const def = themeById(theme);
+    if (!def) {
+      if (theme !== "ember") setTheme("ember");
+      return;
+    }
+    // Built-ins live in theme.css; custom palettes are just five inline vars.
+    for (const key of ["--r1", "--r2", "--r3", "--r4", "--r5", "--ember"]) root.style.removeProperty(key);
+    if (def.custom) {
+      delete root.dataset.theme;
+      def.colors.slice(0, 5).forEach((c, i) => root.style.setProperty(`--r${i + 1}`, c));
+      root.style.setProperty("--ember", def.ember ?? def.colors[0]);
+    } else if (theme && theme !== "ember") {
+      root.dataset.theme = theme;
+    } else {
+      delete root.dataset.theme;
+    }
+    if (def.mode === "light") root.dataset.mode = "light";
     else delete root.dataset.mode;
     localStorage.setItem(THEME_KEY, theme);
   }, [theme]);
@@ -125,6 +144,21 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
       const key = e.key.toLowerCase();
+      // Control+C opens the palette — unless the person is typing or copying
+      // a selection, where it must stay the normal copy shortcut.
+      if (key === "c" && e.ctrlKey && !e.metaKey && !e.shiftKey) {
+        const el = e.target as HTMLElement | null;
+        const typing =
+          !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
+        const selected = window.getSelection()?.toString().trim();
+        if (typing || selected) return;
+        e.preventDefault();
+        setNewTabOpen(false);
+        setQuickOpen(false);
+        setSettings(false);
+        setCommandOpen((v) => !v);
+        return;
+      }
       if (key === "k") {
         e.preventDefault();
         setNewTabOpen(false);
@@ -276,6 +310,42 @@ export default function App() {
     engine.refresh();
   }
 
+  function openSettings(section: "general" | "model" | "appearance" | "legal" = "general") {
+    setSettingsSection(section);
+    setSettings(true);
+  }
+
+  function cycleTab(dir: number) {
+    if (!tabs.length) return;
+    const i = Math.max(0, tabs.findIndex((t) => t.id === activeTabKey));
+    setActiveTabId(tabs[(i + dir + tabs.length) % tabs.length].id);
+  }
+
+  function talkCommand(action: string, value?: string | number | boolean) {
+    const mounted =
+      tabs.find((t) => t.id === activeTabKey && t.section === "talk") ??
+      tabs.find((t) => t.section === "talk");
+    if (mounted) {
+      setActiveTabId(mounted.id);
+      window.setTimeout(() => window.dispatchEvent(new CustomEvent("motif:talk", { detail: { action, value } })), 80);
+      return;
+    }
+    openTab("talk");
+    window.setTimeout(() => window.dispatchEvent(new CustomEvent("motif:talk", { detail: { action, value } })), 140);
+  }
+
+  function cycleTheme(dir = 1) {
+    const list = allThemes();
+    const i = Math.max(0, list.findIndex((t) => t.id === theme));
+    setTheme(list[(i + dir + list.length) % list.length].id);
+  }
+
+  function toggleThemeMode() {
+    const def = themeById(theme);
+    const next = allThemes().find((t) => t.mode !== (def?.mode ?? "dark"));
+    if (next) setTheme(next.id);
+  }
+
   const commands: Command[] = [
     {
       id: "new-tab",
@@ -285,14 +355,6 @@ export default function App() {
       hint: "⌘N",
       run: () => setNewTabOpen(true),
     },
-    ...NAV_COMMANDS.map((nav) => ({
-      id: `go-${nav.id}`,
-      label: `Open ${nav.label}`,
-      group: nav.group,
-      keywords: nav.keywords,
-      hint: activeSection === nav.id ? "open" : undefined,
-      run: () => openTab(nav.id),
-    })),
     {
       id: "new-request",
       label: "New request",
@@ -313,8 +375,30 @@ export default function App() {
       label: "Settings",
       group: "Do",
       keywords: "preferences model theme connection",
-      run: () => setSettings(true),
+      run: () => openSettings("general"),
     },
+    {
+      id: "settings-appearance",
+      label: "Appearance & themes",
+      group: "Do",
+      keywords: "settings colours colors palette custom theme appearance",
+      run: () => openSettings("appearance"),
+    },
+    {
+      id: "settings-model",
+      label: "Model settings",
+      group: "Do",
+      keywords: "settings provider api key endpoint",
+      run: () => openSettings("model"),
+    },
+    ...NAV_COMMANDS.map((nav) => ({
+      id: `go-${nav.id}`,
+      label: `Open ${nav.label}`,
+      group: nav.group,
+      keywords: nav.keywords,
+      hint: activeSection === nav.id ? "open" : undefined,
+      run: () => openTab(nav.id),
+    })),
     {
       id: "control",
       label: "Control center",
@@ -331,6 +415,155 @@ export default function App() {
       run: () => {
         void (paused ? resumeAll() : pauseAll());
       },
+    },
+    {
+      id: "stop-all",
+      label: "Stop all running work",
+      group: "Control",
+      keywords: "stop kill all runs jobs agents abort",
+      run: () => void controlState.stopAll(),
+    },
+    {
+      id: "close-tab",
+      label: "Close current tab",
+      group: "Tabs",
+      keywords: "close window",
+      hint: "⌘W",
+      run: () => {
+        if (activeTabKey) closeTab(activeTabKey);
+      },
+    },
+    {
+      id: "next-tab",
+      label: "Next tab",
+      group: "Tabs",
+      keywords: "switch cycle right",
+      run: () => cycleTab(1),
+    },
+    {
+      id: "prev-tab",
+      label: "Previous tab",
+      group: "Tabs",
+      keywords: "switch cycle left",
+      run: () => cycleTab(-1),
+    },
+    {
+      id: "new-talk-tab",
+      label: "New Talk tab",
+      group: "Tabs",
+      keywords: "talk chat pip new",
+      run: () => openTab("talk", { newTab: true }),
+    },
+    {
+      id: "new-requests-tab",
+      label: "New Requests tab",
+      group: "Tabs",
+      keywords: "requests inbox new",
+      run: () => openTab("requests", { newTab: true }),
+    },
+    ...APP_LAYOUTS.map((l) => ({
+      id: `layout-${l.id}`,
+      label: `Layout: ${l.name}`,
+      group: "Appearance",
+      keywords: `layout ${l.id} density cards rows`,
+      hint: layout === l.id ? "on" : undefined,
+      run: () => setLayout(l.id),
+    })),
+    {
+      id: "theme-mode",
+      label: themeById(theme)?.mode === "light" ? "Switch to a dark theme" : "Switch to a light theme",
+      group: "Appearance",
+      keywords: "theme light dark mode invert",
+      run: toggleThemeMode,
+    },
+    {
+      id: "theme-next",
+      label: "Next theme",
+      group: "Appearance",
+      keywords: "theme palette colour color cycle",
+      run: () => cycleTheme(1),
+    },
+    {
+      id: "theme-prev",
+      label: "Previous theme",
+      group: "Appearance",
+      keywords: "theme palette colour color cycle",
+      run: () => cycleTheme(-1),
+    },
+    ...allThemes().map((t) => ({
+      id: `theme-${t.id}`,
+      label: `Theme: ${t.name}`,
+      group: "Appearance",
+      keywords: `theme palette colour color ${t.mode} ${t.custom ? "custom" : ""}`,
+      hint: theme === t.id ? "on" : undefined,
+      run: () => setTheme(t.id),
+    })),
+    {
+      id: "talk-clear",
+      label: "Talk: Clear conversation",
+      group: "Talk",
+      keywords: "talk chat clear new reset",
+      run: () => talkCommand("clear"),
+    },
+    {
+      id: "talk-focus",
+      label: "Talk: Focus prompt",
+      group: "Talk",
+      keywords: "talk chat composer input focus",
+      run: () => talkCommand("focus"),
+    },
+    {
+      id: "talk-stop",
+      label: "Talk: Stop this turn",
+      group: "Talk",
+      keywords: "talk chat stop abort",
+      run: () => talkCommand("stop"),
+    },
+    {
+      id: "talk-model",
+      label: "Talk: Choose model",
+      group: "Talk",
+      keywords: "talk chat model endpoint provider",
+      run: () => setModelOpen(true),
+    },
+    ...[
+      ["talk", "Talk"],
+      ["code", "Code"],
+      ["plan", "Plan"],
+      ["explain", "Explain"],
+    ].map(([id, label]) => ({
+      id: `talk-mode-${id}`,
+      label: `Talk mode: ${label}`,
+      group: "Talk mode",
+      keywords: `mode ${id} ${label} reply`,
+      run: () => talkCommand("mode", id),
+    })),
+    ...[
+      ["0", "Low"],
+      ["1", "Medium"],
+      ["2", "High"],
+      ["3", "Deep"],
+      ["4", "Max"],
+    ].map(([value, label]) => ({
+      id: `talk-thinking-${value}`,
+      label: `Thinking: ${label}`,
+      group: "Thinking",
+      keywords: `thinking depth reasoning ${label}`,
+      run: () => talkCommand("thinking", Number(value)),
+    })),
+    {
+      id: "talk-automode-on",
+      label: "Automode: On",
+      group: "Thinking",
+      keywords: "automode auto run confirm",
+      run: () => talkCommand("automode", true),
+    },
+    {
+      id: "talk-automode-off",
+      label: "Automode: Off",
+      group: "Thinking",
+      keywords: "automode auto run confirm",
+      run: () => talkCommand("automode", false),
     },
   ];
 
@@ -444,6 +677,7 @@ export default function App() {
           onTheme={setTheme}
           layout={layout}
           onLayout={setLayout}
+          initialSection={settingsSection}
           onModels={() => {
             setSettings(false);
             setModelOpen(true);

@@ -117,6 +117,10 @@ export default function CommandPalette({
             })
           )}
         </div>
+        <div className="cmd-foot">
+          <span>⌘K or Ctrl+C</span>
+          <span>↑↓ select · ↵ run · esc close</span>
+        </div>
       </div>
     </div>
   );

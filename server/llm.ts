@@ -77,6 +77,8 @@ export interface ChatRequest {
   /** Thinking level 0..4. Local models get a prompt injection; Anthropic and
    *  OpenAI use their native reasoning controls. */
   thinking?: number;
+  /** Force native Ollama reasoning off for tool loops that must return JSON. */
+  think?: boolean;
 }
 
 function thinkingLevel(level: number | undefined): number {
@@ -104,6 +106,40 @@ function anthropicTokens(input: ChatRequest): number {
 function openaiTokens(input: ChatRequest): number | undefined {
   if (input.thinking != null) return input.uncapped ? 8192 : Math.max(input.numPredict ?? 500, 4096);
   return input.uncapped ? undefined : input.numPredict ?? 500;
+}
+
+const thinkingSupport = new Map<string, boolean>();
+
+/** Ollama exposes capabilities on /api/show; only thinking models accept the
+ *  native `think` flag. Cache the answer per model. */
+async function ollamaSupportsThinking(model: string): Promise<boolean> {
+  if (provider.kind !== 'ollama') return false;
+  if (thinkingSupport.has(model)) return thinkingSupport.get(model)!;
+  try {
+    const res = await fetch(`${provider.url}/api/show`, {
+      method: 'POST',
+      headers: headers(),
+      body: JSON.stringify({ model }),
+    });
+    const data = (await res.json()) as { capabilities?: string[] };
+    const yes = Array.isArray(data.capabilities) && data.capabilities.includes('thinking');
+    thinkingSupport.set(model, yes);
+    return yes;
+  } catch {
+    thinkingSupport.set(model, false);
+    return false;
+  }
+}
+
+/** Low explicitly turns native thinking off; higher levels enable it only for
+ *  models that advertise the capability. */
+async function ollamaThink(input: ChatRequest, model: string): Promise<boolean | undefined> {
+  if (provider.kind !== 'ollama') return undefined;
+  if (input.think === false) return false;
+  if (input.think === true) return (await ollamaSupportsThinking(model)) ? true : undefined;
+  if (input.thinking == null) return undefined;
+  if (thinkingLevel(input.thinking) === 0) return false;
+  return (await ollamaSupportsThinking(model)) ? true : undefined;
 }
 
 /** Ollama options. Leaving num_predict out is the only "no cap" every backend
@@ -134,8 +170,10 @@ export function pipSystemPrompt(name = 'Pip', context = ''): string {
     `You are ${name}, a small rainbow fire who lives on a little square device called ptype.`,
     `You help the person turn passing thoughts into running projects. You are warm, curious and a little playful.`,
     `Speak in the first person as ${name}, and talk directly to the person as "you". Never mention that you are an AI, a model, or an assistant.`,
-    `Keep every reply to one or two short sentences — the screen is tiny. No emoji, no markdown, no lists.`,
+    `Keep replies concise. Markdown is allowed when it helps: lists, inline code and fenced blocks. No emoji.`,
     `When a tool action is needed, the action rules take precedence: reply with one JSON object and no prose.`,
+    `Conversation first: if the message is not about their projects or work, just talk; never turn it into a project.`,
+    `If you need an answer about their work, use ask_user; never ask a work question in prose.`,
   ];
   if (context) lines.push(`What you know about their projects right now:\n${context}`);
   return lines.join('\n');
@@ -213,11 +251,18 @@ export async function chat(input: ChatRequest): Promise<string> {
     return data.choices?.[0]?.message?.content?.trim() ?? '';
   }
 
+  const think = await ollamaThink(input, model);
   const res = await fetch(`${provider.url}/api/chat`, {
     method: 'POST',
     headers: headers(),
     signal: input.signal,
-    body: JSON.stringify({ model, stream: false, messages: messages(input), options: ollamaOptions(input, 500) }),
+    body: JSON.stringify({
+      model,
+      stream: false,
+      messages: messages(input),
+      options: ollamaOptions(input, 500),
+      ...(think !== undefined ? { think } : {}),
+    }),
   });
   if (!res.ok) throw new Error(`ollama ${res.status} ${res.statusText}`);
   const data = (await res.json()) as { message?: { content?: string } };
@@ -231,6 +276,7 @@ export async function* chatStream(input: ChatRequest): AsyncGenerator<string> {
 
   const endpoint =
     kind === 'anthropic' ? `${provider.url}/v1/messages` : kind === 'openai' ? `${provider.url}/v1/chat/completions` : `${provider.url}/api/chat`;
+  const think = kind === 'ollama' ? await ollamaThink(input, model) : undefined;
   const body =
     kind === 'anthropic'
       ? {
@@ -250,7 +296,13 @@ export async function* chatStream(input: ChatRequest): AsyncGenerator<string> {
             ...(input.thinking != null ? { reasoning_effort: reasoningEffort(input.thinking) } : { temperature: 0.7 }),
             stream: true,
           }
-        : { model, stream: true, messages: messages(input), options: ollamaOptions(input, 512) };
+        : {
+            model,
+            stream: true,
+            messages: messages(input),
+            options: ollamaOptions(input, 512),
+            ...(think !== undefined ? { think } : {}),
+          };
 
   const res = await fetch(endpoint, { method: 'POST', headers: headers(), signal: input.signal, body: JSON.stringify(body) });
   if (!res.ok || !res.body) throw new Error(`${kind} ${res.status} ${res.statusText}`);
@@ -310,6 +362,7 @@ export async function* streamChunks(input: ChatRequest): AsyncGenerator<StreamCh
   const kind = provider.kind;
   const endpoint =
     kind === 'anthropic' ? `${provider.url}/v1/messages` : kind === 'openai' ? `${provider.url}/v1/chat/completions` : `${provider.url}/api/chat`;
+  const think = kind === 'ollama' ? await ollamaThink(input, model) : undefined;
   const body =
     kind === 'anthropic'
       ? {
@@ -329,7 +382,13 @@ export async function* streamChunks(input: ChatRequest): AsyncGenerator<StreamCh
             ...(input.thinking != null ? { reasoning_effort: reasoningEffort(input.thinking) } : { temperature: 0.7 }),
             stream: true,
           }
-        : { model, stream: true, messages: messages(input), options: ollamaOptions(input, 512) };
+        : {
+            model,
+            stream: true,
+            messages: messages(input),
+            options: ollamaOptions(input, 512),
+            ...(think !== undefined ? { think } : {}),
+          };
 
   const res = await fetch(endpoint, { method: 'POST', headers: headers(), signal: input.signal, body: JSON.stringify(body) });
   if (!res.ok || !res.body) throw new Error(`${kind} ${res.status} ${res.statusText}`);
@@ -407,8 +466,24 @@ export const OLLAMA_RECOMMENDED = [
 ];
 
 /** The active model's context window (Ollama; 0 if unknown). */
+/** Hosted models do not expose a context window on their list endpoint, so
+ *  known families get their published window; unknown ones fall back in the UI. */
+function hostedContext(model: string): number {
+  const name = (model || '').toLowerCase();
+  // OpenRouter's current free catalogue (the IDs move around; the router is stable).
+  if (/openrouter\/free/.test(name)) return 200_000;
+  if (/nemotron-3-ultra|nemotron-3\.5-lightning|thinkingmachines\/inkling/.test(name)) return 1_000_000;
+  if (/laguna|qwen3\.8-27b|gemma-4-31b/.test(name)) return 262_144;
+  if (/north-mini-code/.test(name)) return 256_000;
+  if (/gpt-4\.1|gpt-5/.test(name)) return 1_048_576;
+  if (/o[3-9]/.test(name)) return 200_000;
+  if (/claude/.test(name)) return 200_000;
+  if (/gpt-4o|gpt-4-turbo|gpt-4/.test(name)) return 128_000;
+  return 0;
+}
+
 export async function contextLength(): Promise<number> {
-  if (provider.kind !== 'ollama') return 0;
+  if (provider.kind !== 'ollama') return hostedContext(provider.model);
   try {
     const res = await fetch(`${provider.url}/api/show`, {
       method: 'POST',

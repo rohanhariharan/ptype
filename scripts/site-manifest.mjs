@@ -14,13 +14,17 @@ const latest = process.argv[3] ?? '';
 
 function classify(name) {
   const n = name.toLowerCase();
+  const arch = /aarch64|arm64|silicon/.test(n) ? 'arm64' : /x86_64|x64|amd64|intel/.test(n) ? 'x64' : '';
   if (n.endsWith('.dmg')) {
-    if (n.includes('aarch64') || n.includes('arm64') || n.includes('silicon')) return { os: 'macOS', arch: 'Apple silicon' };
-    if (n.includes('x64') || n.includes('x86_64') || n.includes('intel')) return { os: 'macOS', arch: 'Intel' };
+    if (arch === 'arm64') return { os: 'macOS', arch: 'Apple silicon' };
+    if (arch === 'x64') return { os: 'macOS', arch: 'Intel' };
     return { os: 'macOS', arch: '' };
   }
-  if (n.endsWith('.exe')) return { os: 'Windows', arch: 'x64' };
-  if (n.endsWith('.msi')) return { os: 'Windows', arch: 'x64' };
+  if (n.endsWith('.exe')) return { os: 'Windows', arch: arch || 'x64' };
+  if (n.endsWith('.msi')) return { os: 'Windows', arch: arch || 'x64' };
+  if (n.endsWith('.appimage')) return { os: 'Linux', arch: arch || 'x64' };
+  if (n.endsWith('.deb')) return { os: 'Linux', arch: arch || 'x64' };
+  if (n.endsWith('.rpm')) return { os: 'Linux', arch: arch || 'x64' };
   return null;
 }
 
@@ -51,7 +55,10 @@ const releases = tagDirs.map((tag) => {
       size: statSync(join(dir, x.name)).size,
       url: `/downloads/${tag}/${x.name}`,
     }))
-    .sort((a, b) => (a.os === 'macOS' ? 0 : 1) - (b.os === 'macOS' ? 0 : 1) || a.arch.localeCompare(b.arch));
+    .sort((a, b) => {
+      const order = { macOS: 0, Windows: 1, Linux: 2 };
+      return (order[a.os] ?? 9) - (order[b.os] ?? 9) || a.arch.localeCompare(b.arch) || a.name.localeCompare(b.name);
+    });
   return { tag, date: previousDates.get(tag) ?? statSync(dir).mtime.toISOString(), assets };
 });
 
@@ -76,7 +83,19 @@ const manifest = {
   macos_arm64: url((a) => a.os === 'macOS' && /silicon/i.test(a.arch)),
   macos_x64: url((a) => a.os === 'macOS' && /intel/i.test(a.arch)),
   windows_x64:
-    url((a) => a.os === 'Windows' && a.name.endsWith('.exe')) || url((a) => a.os === 'Windows'),
+    url((a) => a.os === 'Windows' && a.arch === 'x64' && a.name.endsWith('.exe')) ||
+    url((a) => a.os === 'Windows' && a.arch === 'x64'),
+  windows_arm64:
+    url((a) => a.os === 'Windows' && a.arch === 'arm64' && a.name.endsWith('.exe')) ||
+    url((a) => a.os === 'Windows' && a.arch === 'arm64'),
+  linux_x64:
+    url((a) => a.os === 'Linux' && a.arch === 'x64' && a.name.endsWith('.AppImage')) ||
+    url((a) => a.os === 'Linux' && a.arch === 'x64' && a.name.endsWith('.deb')) ||
+    url((a) => a.os === 'Linux' && a.arch === 'x64'),
+  linux_arm64:
+    url((a) => a.os === 'Linux' && a.arch === 'arm64' && a.name.endsWith('.AppImage')) ||
+    url((a) => a.os === 'Linux' && a.arch === 'arm64' && a.name.endsWith('.deb')) ||
+    url((a) => a.os === 'Linux' && a.arch === 'arm64'),
   releases,
 };
 
