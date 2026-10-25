@@ -28291,7 +28291,12 @@ async function callAction(store2, call, automode, emit, signal) {
         signal?.removeEventListener("abort", stopRun);
       }
       const finished = get2(started.run.id);
-      if (finished?.status === "error") throw new Error(finished.error ?? "run failed");
+      if (finished?.status === "error") {
+        return {
+          label: `run failed on \u201C${todo2.title}\u201D`,
+          result: `error: ${finished.error ?? "the run did not pass"}`
+        };
+      }
       if (finished?.status === "stopped" || signal?.aborted) {
         return { label: `stopped \u201C${todo2.title}\u201D`, result: "stopped by the person" };
       }
@@ -28920,7 +28925,23 @@ ${input.system ?? ""}` : answerSystem,
       while (buf.length) yield buf.shift();
       if (!done) await new Promise((r) => setTimeout(r, 40));
     }
-    const out = await running2;
+    let out;
+    try {
+      out = await running2;
+    } catch (err) {
+      if (aborted()) {
+        yield { stopped: true };
+        return;
+      }
+      const message = err instanceof Error ? err.message : String(err);
+      actionLabels.push(`failed ${call.tool}`);
+      yield { action: { name: call.tool, label: `${call.tool} failed: ${message.slice(0, 140)}` } };
+      history.push({
+        role: "user",
+        content: `(${call.tool} failed -> ${message}) Do not repeat the same broken call. Explain the failure or take a different next step.`
+      });
+      continue;
+    }
     if (aborted()) {
       yield { stopped: true };
       return;
@@ -32154,6 +32175,10 @@ function openStore(path) {
 }
 
 // server/index.ts
+process.on("unhandledRejection", (reason) => {
+  const detail = reason instanceof Error ? reason.stack ?? reason.message : String(reason);
+  console.error(`ptype: unhandled rejection: ${detail}`);
+});
 var port = Number(process.env.PORT ?? 8787);
 var dbPath = process.env.PTYPE_DB ?? "ptype.db";
 var store = openStore(dbPath);

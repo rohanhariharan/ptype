@@ -4,6 +4,14 @@ import { openStore } from './store';
 import { loadProvider, persistProvider } from './llm';
 import { startConductor } from './mesh';
 
+// A local console should never disappear because an async task was abandoned
+// mid-flight. Log the failure (the engine log catches stderr) and keep the
+// server alive; the run itself already has its own error state.
+process.on('unhandledRejection', (reason) => {
+  const detail = reason instanceof Error ? reason.stack ?? reason.message : String(reason);
+  console.error(`ptype: unhandled rejection: ${detail}`);
+});
+
 const port = Number(process.env.PORT ?? 8787);
 const dbPath = process.env.PTYPE_DB ?? 'ptype.db';
 const store = openStore(dbPath);

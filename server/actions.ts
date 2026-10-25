@@ -218,7 +218,15 @@ export async function callAction(
         signal?.removeEventListener('abort', stopRun);
       }
       const finished = runs.get(started.run.id);
-      if (finished?.status === 'error') throw new Error(finished.error ?? 'run failed');
+      if (finished?.status === 'error') {
+        // A failed run is a normal tool outcome, not an exception. Throwing
+        // here can become an unhandled rejection if the SSE client disconnects
+        // while the run is finishing — which used to take down the engine.
+        return {
+          label: `run failed on “${todo.title}”`,
+          result: `error: ${finished.error ?? 'the run did not pass'}`,
+        };
+      }
       if (finished?.status === 'stopped' || signal?.aborted) {
         return { label: `stopped “${todo.title}”`, result: 'stopped by the person' };
       }
@@ -977,7 +985,23 @@ export async function* toolStream(
       while (buf.length) yield buf.shift() as ToolEvent;
       if (!done) await new Promise((r) => setTimeout(r, 40));
     }
-    const out = await running;
+    let out: ActionOut;
+    try {
+      out = await running;
+    } catch (err) {
+      if (aborted()) {
+        yield { stopped: true };
+        return;
+      }
+      const message = err instanceof Error ? err.message : String(err);
+      actionLabels.push(`failed ${call.tool}`);
+      yield { action: { name: call.tool, label: `${call.tool} failed: ${message.slice(0, 140)}` } };
+      history.push({
+        role: 'user',
+        content: `(${call.tool} failed -> ${message}) Do not repeat the same broken call. Explain the failure or take a different next step.`,
+      });
+      continue;
+    }
     if (aborted()) {
       yield { stopped: true };
       return;
