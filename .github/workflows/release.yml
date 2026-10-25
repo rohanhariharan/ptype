@@ -45,14 +45,16 @@ jobs:
             platform: windows-latest
             target: x86_64-pc-windows-msvc
             bundles: nsis,msi
+          # AppImages are larger than the 100 MB per-file limit on the
+          # static website repo, so Linux ships as deb + rpm.
           - name: Linux x64
             platform: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
-            bundles: appimage,deb,rpm
+            bundles: deb,rpm
           - name: Linux arm64
             platform: ubuntu-22.04-arm
             target: aarch64-unknown-linux-gnu
-            bundles: appimage,deb,rpm
+            bundles: deb,rpm
     runs-on: ${{ matrix.platform }}
     env:
       TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
@@ -125,7 +127,6 @@ jobs:
             desktop/src-tauri/target/**/release/bundle/**/*.dmg
             desktop/src-tauri/target/**/release/bundle/**/*.exe
             desktop/src-tauri/target/**/release/bundle/**/*.msi
-            desktop/src-tauri/target/**/release/bundle/**/*.AppImage
             desktop/src-tauri/target/**/release/bundle/**/*.deb
             desktop/src-tauri/target/**/release/bundle/**/*.rpm
           if-no-files-found: error
