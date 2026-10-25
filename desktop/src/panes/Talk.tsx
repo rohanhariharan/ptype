@@ -24,6 +24,8 @@ import type {
   Pip as PipModel,
   ProjectCard as ProjectCardData,
   RagResult,
+  ResearchConfig,
+  ResearchKind,
   Section,
   Thread as ThreadModel,
 } from "../lib/types";
@@ -54,17 +56,26 @@ const TOOL_STATUS: Record<string, string> = {
   run: "running a command",
   search_workspace: "searching the workspace",
   web_search: "searching the web",
+  academic_search: "searching academic sources",
+  research_write: "writing the research report",
   depute: "deputing a pip",
   mention: "handing off",
 };
 
-type ReplyMode = "talk" | "code" | "plan" | "explain";
+type ReplyMode = "talk" | "code" | "plan" | "explain" | "research";
 
 const REPLY_MODES: Array<{ id: ReplyMode; label: string; hint: string }> = [
   { id: "talk", label: "Talk", hint: "Conversation, answers and light actions." },
   { id: "code", label: "Code", hint: "Code, files, diffs and checks." },
   { id: "plan", label: "Plan", hint: "Break work into requests; don't run." },
   { id: "explain", label: "Explain", hint: "Read and explain; don't change." },
+  { id: "research", label: "Research", hint: "Deep research; writes one .md with sources." },
+];
+
+const RESEARCH_KINDS: Array<{ id: ResearchKind; label: string; hint: string }> = [
+  { id: "academic", label: "Academic sources", hint: "Papers only" },
+  { id: "answer", label: "Answer a problem", hint: "Evidence-backed" },
+  { id: "sources", label: "Gather sources", hint: "Annotated list" },
 ];
 
 const COMMANDS: Array<{ cmd: string; hint: string }> = [
@@ -85,6 +96,7 @@ const COMMANDS: Array<{ cmd: string; hint: string }> = [
   { cmd: "/agents", hint: "open the pip roster" },
   { cmd: "/model", hint: "show the active model and context" },
   { cmd: "/plan", hint: "plan a goal into steps" },
+  { cmd: "/research", hint: "deep research → one .md report" },
   { cmd: "/new", hint: "create a project" },
   { cmd: "/show", hint: "show your projects" },
   { cmd: "/help", hint: "what Pip can do" },
@@ -191,8 +203,14 @@ export default function Talk({
   const [replyOpen, setReplyOpen] = useState(false);
   const [replyMode, setReplyMode] = useState<ReplyMode>(() => {
     const saved = localStorage.getItem("motif.replyMode");
-    return saved === "code" || saved === "plan" || saved === "explain" ? saved : "talk";
+    return saved === "code" || saved === "plan" || saved === "explain" || saved === "research" ? saved : "talk";
   });
+  const [researchKind, setResearchKind] = useState<ResearchKind>(() => {
+    const saved = localStorage.getItem("motif.researchKind");
+    return saved === "academic" || saved === "answer" || saved === "sources" ? saved : "academic";
+  });
+  const [academicOnly, setAcademicOnly] = useState(() => localStorage.getItem("motif.academicOnly") !== "false");
+  const [researchPath, setResearchPath] = useState(() => localStorage.getItem("motif.researchPath") ?? "");
   const [contextOpen, setContextOpen] = useState(false);
   const [sideOpen, setSideOpen] = useState(false);
   const [lspServers, setLspServers] = useState<LspServerStatus[]>([]);
@@ -314,6 +332,18 @@ export default function Talk({
   }, [replyMode]);
 
   useEffect(() => {
+    localStorage.setItem("motif.researchKind", researchKind);
+  }, [researchKind]);
+
+  useEffect(() => {
+    localStorage.setItem("motif.academicOnly", String(academicOnly));
+  }, [academicOnly]);
+
+  useEffect(() => {
+    localStorage.setItem("motif.researchPath", researchPath);
+  }, [researchPath]);
+
+  useEffect(() => {
     if (!replyOpen) return;
     const onPointer = (e: MouseEvent) => {
       if (!replyMenu.current?.contains(e.target as Node)) setReplyOpen(false);
@@ -346,7 +376,7 @@ export default function Talk({
         stopRef.current();
       } else if (detail.action === "mode") {
         const value = String(detail.value);
-        if (value === "talk" || value === "code" || value === "plan" || value === "explain") setReplyMode(value);
+        if (value === "talk" || value === "code" || value === "plan" || value === "explain" || value === "research") setReplyMode(value);
       } else if (detail.action === "thinking") {
         const n = Number(detail.value);
         if (Number.isFinite(n)) setThinking(Math.max(0, Math.min(4, Math.round(n))));
@@ -521,6 +551,11 @@ export default function Talk({
             cue(`stopped ${r.stoppedRuns} run${r.stoppedRuns === 1 ? "" : "s"}, ${r.stoppedJobs} job${r.stoppedJobs === 1 ? "" : "s"}, ${r.stoppedAgents} agent${r.stoppedAgents === 1 ? "" : "s"}`);
             return;
           }
+          case "research": {
+            setReplyMode("research");
+            cue("Research mode — choose a focus and report path above the composer, then ask your question.");
+            return;
+          }
           case "status": {
             const c = await api.control();
             const pending = (engine.snapshot?.projects ?? []).flatMap((p) => p.todos).filter((t) => t.state !== "done").length;
@@ -640,6 +675,7 @@ export default function Talk({
         automode,
         thinking,
         mode: replyMode,
+        research: researchConfig(),
         conversation: conversation.current,
         onStatus: (s) => setStatus(s),
         onThink: (t) => setThoughts((cur) => cur + t),
@@ -812,6 +848,22 @@ export default function Talk({
   function chooseMode(mode: ReplyMode) {
     setReplyMode(mode);
     setReplyOpen(false);
+  }
+
+  function chooseResearchKind(kind: ResearchKind) {
+    setResearchKind(kind);
+    if (kind === "academic") setAcademicOnly(true);
+  }
+
+  /** Research settings travel only with Research turns. */
+  function researchConfig(): ResearchConfig | undefined {
+    if (replyMode !== "research") return undefined;
+    const path = researchPath.trim();
+    return {
+      kind: researchKind,
+      academicOnly: researchKind === "academic" ? true : academicOnly,
+      outputPath: path || undefined,
+    };
   }
 
   function toggleThreads() {
@@ -1217,6 +1269,53 @@ export default function Talk({
                   <span className="ph">{it.hint}</span>
                 </button>
               ))}
+            </div>
+          ) : null}
+
+          {replyMode === "research" ? (
+            <div className="research-strip">
+              <div className="research-strip-row">
+                <span className="research-strip-label">Research</span>
+                <div className="research-kinds" role="group" aria-label="Research focus">
+                  {RESEARCH_KINDS.map((kind) => (
+                    <button
+                      key={kind.id}
+                      className={`research-kind${researchKind === kind.id ? " on" : ""}`}
+                      onClick={() => chooseResearchKind(kind.id)}
+                      title={kind.hint}
+                      disabled={busy}
+                    >
+                      {kind.label}
+                    </button>
+                  ))}
+                </div>
+                {researchKind === "academic" ? (
+                  <span className="research-locked" title="Academic sources always filters to scholarly sources">
+                    scholarly only
+                  </span>
+                ) : (
+                  <label className="research-only" title="Filter the report's sources to scholarly sources">
+                    <input
+                      type="checkbox"
+                      checked={academicOnly}
+                      onChange={(e) => setAcademicOnly(e.target.checked)}
+                      disabled={busy}
+                    />
+                    academic only
+                  </label>
+                )}
+              </div>
+              <div className="research-strip-row">
+                <input
+                  className="research-path"
+                  value={researchPath}
+                  onChange={(e) => setResearchPath(e.target.value)}
+                  placeholder="Report path (optional) — ~/ptype/research/…"
+                  disabled={busy}
+                  aria-label="Research report path"
+                />
+                <span className="research-strip-hint">one .md · every source</span>
+              </div>
             </div>
           ) : null}
 

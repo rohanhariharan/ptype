@@ -569,6 +569,7 @@ export default function App() {
       ["code", "Code"],
       ["plan", "Plan"],
       ["explain", "Explain"],
+      ["research", "Research"],
     ].map(([id, label]) => ({
       id: `talk-mode-${id}`,
       label: `Talk mode: ${label}`,

@@ -96,6 +96,8 @@ const BY_TOOL: Record<string, IconKey> = {
   digest: "newspaper",
   search_workspace: "search",
   web_search: "search",
+  academic_search: "search",
+  research_write: "filePen",
   list_dir: "folderOpen",
   read_file: "fileText",
   write_file: "filePen",

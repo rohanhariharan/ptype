@@ -20,6 +20,7 @@ import type {
   RagProgress,
   RagResult,
   RagStatus,
+  ResearchConfig,
   MeshLaunch,
   MeshResp,
   ModelsResp,
@@ -376,7 +377,8 @@ export const api = {
       system?: string;
       automode?: boolean;
       thinking?: number;
-      mode?: "talk" | "code" | "plan" | "explain";
+      mode?: "talk" | "code" | "plan" | "explain" | "research";
+      research?: ResearchConfig;
       conversation?: { id: string; title: string };
       onToken: (t: string) => void;
       onAction: (a: { name?: string; label: string; memory?: MemoryEntry; sources?: RagResult[] }) => void;
@@ -397,6 +399,7 @@ export const api = {
         automode: !!opts.automode,
         thinking: opts.thinking,
         mode: opts.mode,
+        research: opts.research,
         conversation: opts.conversation,
         name: "Pip",
       },

@@ -24,7 +24,8 @@ const SECTIONS: [string, string][] = [
   ["lsp", "Language servers"],
   ["memory", "Memory"],
   ["search", "Search & RAG"],
-  ["web", "Web search"],
+  ["web", "Web & academic search"],
+  ["research", "Research mode"],
   ["background", "Background & run control"],
   ["mesh", "Tachyon, Interlink & the wire"],
   ["api", "HTTP API & automation"],
@@ -450,6 +451,7 @@ sudo dnf install ./Motif-2.0.0-1.x86_64.rpm`}</Code>
                       ["Code", "Lead with working code; use tools, cite exact paths, run checks, keep prose short."],
                       ["Plan", "Plan instead of execute. May create a project, file requests and use plan; cannot run_task, write_file, run, memory_write or memory_delete."],
                       ["Explain", "Read and explain only. Only show_project, show_projects, digest, search_workspace, list_dir, read_file, memory_read and the LSP read tools are allowed."],
+                      ["Research", "Deep research for academic sources, an evidence-backed answer, or a source collection. Search and read tools only. The turn ends by writing one .md report with every source; prose answers and finish are blocked."],
                     ]}
                   />
                   <h4>What Pip can see</h4>
@@ -463,6 +465,8 @@ sudo dnf install ./Motif-2.0.0-1.x86_64.rpm`}</Code>
                   <p>
                     Pip may take up to 12 steps in a Talk turn. Each step is either prose or one
                     JSON action, never both. After a tool result, Pip continues until it can answer.
+                    Research turns get up to 24 steps with a 10-step search budget: after that,
+                    searching is closed and the model must call <Inline>research_write</Inline>.
                     It can call <Inline>ask_user</Inline> to open the question island instead of
                     asking a work question in prose. Questions support 1–10 items, multiple choice,
                     and a free-text “Something else” answer when a choice is not enough.
@@ -578,6 +582,7 @@ sudo dnf install ./Motif-2.0.0-1.x86_64.rpm`}</Code>
                       ["/agents", "Open Pips."],
                       ["/model", "Show the active provider, model and context."],
                       ["/plan", "Plan the rest of the line into steps/requests."],
+                      ["/research", "Switch Talk to Research mode and show its settings."],
                       ["/new", "Create a project from the rest of the line."],
                       ["/show", "Show your projects."],
                       ["/help", "Explain what Pip can do."],
@@ -959,20 +964,26 @@ POST /api/rag/ask        { "question": "…" }  → SSE tokens + sources
                 </section>
 
                 <section id="web" className={styles.section}>
-                  <h3>Web search</h3>
+                  <h3>Web &amp; academic search</h3>
                   <p>
                     Pip, the worker agent and external MCP agents can search the public web without
                     an API key. The engine tries DuckDuckGo&apos;s HTML endpoint first and Bing&apos;s
                     RSS endpoint as a fallback. It returns a small set of results: title, URL and
                     snippet. It does not fetch or execute the pages.
                   </p>
+                  <p>
+                    <Inline>academic_search</Inline> is the scholarly companion. It queries OpenAlex
+                    first and Crossref as a fallback, returning titles, authors, year, DOI/URL and
+                    abstracts. It is metadata only — not full text.
+                  </p>
                   <Code>{`Pip / worker tool:
 {"tool":"web_search","query":"current Python 3.14 release notes","limit":5}
 
 MCP tool:
 web_search({ "query": "current Python 3.14 release notes", "limit": 5 })
+academic_search({ "query": "retrieval augmented generation evaluation", "limit": 5 })
 
-Limit: 1-8 results, default 5. Cached for two minutes.`}</Code>
+Limit: 1-8 results, default 5. Cached for two to five minutes.`}</Code>
                   <ul>
                     <li>
                       <strong>Use it for current external facts</strong> — release notes, prices,
@@ -1002,6 +1013,81 @@ Limit: 1-8 results, default 5. Cached for two minutes.`}</Code>
                     Because search calls a public endpoint, it is not available offline and may be
                     rate-limited or filtered by the network. This is an intentional, narrow egress
                     path — not a general-purpose browser.
+                  </Warn>
+                </section>
+
+                <section id="research" className={styles.section}>
+                  <h3>Research mode</h3>
+                  <p>
+                    Research is a reply mode in Talk for deep work that should end in a document,
+                    not a chat answer. Pick <strong>Research</strong> in the reply-mode menu, choose
+                    a focus above the composer, then ask the question.
+                  </p>
+                  <Table
+                    head={["Focus", "What the report does"]}
+                    rows={[
+                      ["Academic sources", "Finds scholarly papers on a topic and writes a sourced literature-style report. Academic-only filtering is always on."],
+                      ["Answer a problem", "Answers a specific question with evidence, compares sources, and notes disagreement or uncertainty."],
+                      ["Gather sources", "Collects and annotates sources for a topic without forcing a single answer."],
+                    ]}
+                  />
+                  <p>
+                    <strong>Academic only</strong> filters the final Sources section to scholarly
+                    material: a DOI, arXiv, PubMed/NCBI, a <Inline>.edu</Inline> or{" "}
+                    <Inline>.ac.uk</Inline> host, or a known academic publisher. Non-academic sources
+                    are omitted and the report notes how many were filtered. Selecting the Academic
+                    sources focus forces this filter on.
+                  </p>
+                  <p>
+                    The report path is optional. Leave it empty for{" "}
+                    <Inline>~/ptype/research/&lt;slug&gt;-YYYY-MM-DD-HHMM.md</Inline>, or give a{" "}
+                    <Inline>.md</Inline> file or a folder under your home directory. The file is
+                    written by the engine inside the home directory, never outside it.
+                  </p>
+                  <h4>What the model may do</h4>
+                  <Table
+                    head={["Tool", "Arguments", "What it does"]}
+                    rows={[
+                      ["academic_search", "query, limit?", "OpenAlex then Crossref; returns paper metadata and abstracts."],
+                      ["web_search", "query, limit?", "Current public web results, with the same untrusted-data rules as Talk."],
+                      ["search_workspace / read_file / list_dir", "query or path", "Ground the report in local project material when relevant."],
+                      ["research_write", "title, markdown, sources[]", "Writes the final .md report and appends a canonical Sources section."],
+                    ]}
+                  />
+                  <p>
+                    Searches and local reads are allowed. Work-changing tools — project creation,
+                    requests, plans, file writes, shell commands and memory changes — are blocked.
+                    <Inline>finish</Inline> is blocked too, and the model&apos;s prose is suppressed.
+                    If it tries to end without a report, the engine sends it back to{" "}
+                    <Inline>research_write</Inline>; if the step budget runs out, the turn fails with
+                    a clear error instead of pretending a report exists.
+                  </p>
+                  <Code>{`POST /api/llm/stream
+{
+  "messages": [{ "role": "user", "content": "Compare component-level and end-to-end RAG evaluation." }],
+  "tools": true,
+  "mode": "research",
+  "research": {
+    "kind": "academic",          // "academic" | "answer" | "sources"
+    "academicOnly": true,
+    "outputPath": "~/ptype/research/rag-evaluation.md"
+  }
+}
+
+Tool shape:
+{"tool":"research_write","title":"…","markdown":"… [1] …","sources":[
+  {"title":"…","url":"https://doi.org/…","authors":["…"],"year":2024,"doi":"10.…"}
+]}`}</Code>
+                  <p>
+                    One turn writes one report. The <Inline>markdown</Inline> argument is the report
+                    body with inline <Inline>[n]</Inline> citations; the tool appends the Sources
+                    section from the structured <Inline>sources</Inline> array, so every source you
+                    used has a URL or DOI in one place.
+                  </p>
+                  <Warn>
+                    Research queries leave the machine, just like web search. OpenAlex, Crossref,
+                    DuckDuckGo or Bing see the query text. Never put secrets, private code or
+                    personal data in a scholarly or web query.
                   </Warn>
                 </section>
 
@@ -1257,6 +1343,7 @@ curl -s http://localhost:8787/api/device/dev-demo/requests \\
                   <ul>
                     <li>Prompts, tool results and file excerpts sent to a remote OpenAI-compatible or Anthropic provider.</li>
                     <li>Web-search queries sent to DuckDuckGo or Bing when you use <Inline>web_search</Inline>.</li>
+                    <li>Academic-search queries sent to OpenAlex or Crossref when you use <Inline>academic_search</Inline>.</li>
                     <li>Remote MCP servers you configure, and their own network behavior.</li>
                     <li>Nothing else in the app's normal flow.</li>
                   </ul>

@@ -1,3 +1,13 @@
+export type ResearchKind = "academic" | "answer" | "sources";
+
+/** Talk's Research mode settings. academicOnly filters report sources. */
+export interface ResearchConfig {
+  kind: ResearchKind;
+  academicOnly: boolean;
+  /** Optional .md path or folder; empty uses ~/ptype/research. */
+  outputPath?: string;
+}
+
 export interface Todo {
   id: string;
   title: string;

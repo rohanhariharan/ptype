@@ -6,6 +6,7 @@ import { agentCode, agentForCode, formatWire, parseWire, roster as rosterCodes, 
 import { projectDir } from './workspace';
 import * as lsp from './lsp';
 import { webSearch } from './websearch';
+import { academicSearch } from './academic';
 import * as memory from './memory';
 import type { Store } from './store';
 
@@ -94,6 +95,19 @@ const TOOLS = [
       required: ['query'],
     },
     annotations: { title: 'Web search', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  },
+  {
+    name: 'academic_search',
+    description: 'Search OpenAlex (Crossref fallback) for scholarly papers. Returns title, authors, year, DOI/URL and an abstract. Metadata only; cite the DOI or URL.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'Scholarly search query.' },
+        limit: { type: 'number', description: '1-8 results (default 5).' },
+      },
+      required: ['query'],
+    },
+    annotations: { title: 'Academic search', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
   {
     name: 'get_provider',
@@ -409,6 +423,12 @@ async function callTool(store: Store, name: string | undefined, args: Record<str
       const q = String(args.query ?? '').trim();
       if (!q) return 'query required';
       const r = await webSearch(q, Number(args.limit ?? 5));
+      return r.output;
+    }
+    case 'academic_search': {
+      const q = String(args.query ?? '').trim();
+      if (!q) return 'query required';
+      const r = await academicSearch(q, Number(args.limit ?? 5));
       return r.output;
     }
     case 'get_provider': {
