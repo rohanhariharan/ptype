@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Nav from "@/components/Nav";
 import styles from "../docs/docs.module.css";
-import agent from "./foragents.module.css";
 
 export const metadata: Metadata = {
   title: "For agents · ptype",
@@ -68,28 +67,11 @@ function Table({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
 export default function ForAgentsPage() {
   return (
     <>
-      <Nav />
+      <Nav minimal />
       <main id="top">
-        <section className="section" style={{ paddingTop: 124 }}>
+        <section className="section" style={{ paddingTop: 112 }}>
           <div className="wrap">
-            <p className="kicker">For agents</p>
-            <h2>
-              The shape of the machine. <em>No marketing.</em>
-            </h2>
-            <p className="body">
-              This page is for an external agent, a worker, a script or a human writing one. It is
-              the operational reference for driving ptype/Motif: the MCP endpoint, every tool and
-              its arguments, the HTTP routes, the workspace and run contract, LSP, memory,
-              verification and the rules that keep work honest.
-            </p>
-            <p className={agent.heroMeta}>
-              Engine <Inline>http://localhost:8787</Inline> · MCP{" "}
-              <Inline>http://localhost:8787/mcp</Inline> · plain text{" "}
-              <a href="/foragents.txt">/foragents.txt</a> · site index{" "}
-              <a href="/llms.txt">/llms.txt</a>
-            </p>
-
-            <div className={styles.layout} style={{ marginTop: 40 }}>
+            <div className={styles.layout}>
               <nav className={styles.toc} aria-label="On this page">
                 <span className={styles.tocTitle}>On this page</span>
                 {SECTIONS.map(([id, label]) => (

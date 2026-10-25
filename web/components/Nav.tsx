@@ -29,8 +29,9 @@ export function Mark({ className }: { className?: string }) {
   );
 }
 
-export default function Nav() {
+export default function Nav({ minimal = false }: { minimal?: boolean }) {
   const [open, setOpen] = useState(false);
+  const links = minimal ? LINKS.filter(([href]) => href === "/docs" || href === "/foragents") : LINKS;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
@@ -78,16 +79,18 @@ export default function Nav() {
         </a>
 
         <div className="topnav">
-          {LINKS.map(([href, label]) => (
+          {links.map(([href, label]) => (
             <a key={href} href={href}>
               {label}
             </a>
           ))}
         </div>
 
-        <a className="btn btn-primary btn-sm topbar-cta" href="/downloads">
-          Download
-        </a>
+        {!minimal ? (
+          <a className="btn btn-primary btn-sm topbar-cta" href="/downloads">
+            Download
+          </a>
+        ) : null}
 
         <ThemeToggle />
 
@@ -104,14 +107,16 @@ export default function Nav() {
         </button>
 
         <div className={`nav-menu${open ? " open" : ""}`}>
-          {LINKS.map(([href, label]) => (
+          {links.map(([href, label]) => (
             <a key={href} href={href} onClick={() => setOpen(false)}>
               {label}
             </a>
           ))}
-          <a href="/downloads" onClick={() => setOpen(false)}>
-            Download
-          </a>
+          {!minimal ? (
+            <a href="/downloads" onClick={() => setOpen(false)}>
+              Download
+            </a>
+          ) : null}
         </div>
       </nav>
     </header>

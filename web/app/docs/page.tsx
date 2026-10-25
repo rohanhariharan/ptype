@@ -77,31 +77,11 @@ function Table({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
 export default function DocsPage() {
   return (
     <>
-      <Nav />
+      <Nav minimal />
       <main id="top">
-        <section className="section" style={{ paddingTop: 124 }}>
+        <section className="section" style={{ paddingTop: 112 }}>
           <div className="wrap">
-            <p className="kicker">Docs</p>
-            <h2>
-              The whole machine. <em>Every moving part.</em>
-            </h2>
-            <p className="body">
-              Motif is the desktop console for ptype — a local-first agent that turns a sentence into
-              projects, requests, real files, real checks and git commits. This manual covers the
-              product end to end: first run, the mental model, the agent, every surface, every
-              provider, both directions of MCP, LSP, memory, local search, the HTTP API and the
-              places where the sharp edges are.
-            </p>
-            <p className={styles.leadLinks}>
-              <a className="btn btn-primary" href="/downloads">
-                Download Motif
-              </a>{" "}
-              <a className="btn btn-ghost" href="/foragents">
-                For agents →
-              </a>
-            </p>
-
-            <div className={styles.layout} style={{ marginTop: 40 }}>
+            <div className={styles.layout}>
               <nav className={styles.toc} aria-label="On this page">
                 <span className={styles.tocTitle}>On this page</span>
                 {SECTIONS.map(([id, label]) => (
