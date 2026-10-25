@@ -34,13 +34,13 @@ writeFileSync(cargoPath, cargo.replace(/^version\s*=\s*"[^"]+"/m, `version = "${
 
 const lockPath = 'desktop/src-tauri/Cargo.lock';
 const lock = readFileSync(lockPath, 'utf8');
-if (!/\[\[package\]\]\nname = "ptype"\nversion = "[^"]+"/.test(lock)) {
+if (!/\[\[package\]\]\r?\nname = "ptype"\r?\nversion = "[^"]+"/.test(lock)) {
   console.error(`set-version: could not find ptype package in ${lockPath}`);
   process.exit(1);
 }
 writeFileSync(
   lockPath,
-  lock.replace(/(\[\[package\]\]\nname = "ptype"\nversion = ")[^"]+(")/, `$1${version}$2`),
+  lock.replace(/(\[\[package\]\]\r?\nname = "ptype"\r?\nversion = ")[^"]+(")/, `$1${version}$2`),
 );
 
 console.log(`set-version: ${version}`);
