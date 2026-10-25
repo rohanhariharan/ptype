@@ -1,3 +1,28 @@
+export interface ObsidianIntegration {
+  vaultPath: string;
+  folder: string;
+  enabled: boolean;
+}
+
+export interface NotionIntegration {
+  parentPageId: string;
+  enabled: boolean;
+  hasToken: boolean;
+}
+
+export interface Integrations {
+  obsidian: ObsidianIntegration;
+  notion: NotionIntegration;
+}
+
+export interface IntegrationExport {
+  ok: boolean;
+  target: "obsidian" | "notion";
+  message: string;
+  path?: string;
+  url?: string;
+}
+
 export type ResearchKind = "academic" | "answer" | "sources";
 
 /** Talk's Research mode settings. academicOnly filters report sources. */

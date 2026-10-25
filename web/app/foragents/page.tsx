@@ -275,6 +275,8 @@ mcp-session-id: <uuid>
                       ["GET /api/config", "Provider, model, URL, configured, workspace, MCP URL, context length."],
                       ["POST /api/config", "Switch provider: { kind, url, model, apiKey? }."],
                       ["GET /api/models", "Models, recommended, provider, context length."],
+                      ["GET/POST /api/integrations", "Obsidian vault settings; Notion parent page, enabled flag and token (token is write-only)."],
+                      ["POST /api/integrations/export", "Export a .md report: { target: \"obsidian\"|\"notion\", path, title? }."],
                       ["GET /api/device/:key/snapshot", "Full projects/threads/actions/events/jobs/agents/handoffs state."],
                       ["GET /api/device/:key/projects", "Projects."],
                       ["POST /api/device/:key/projects", "Create: { title, description, dueHours?, bufferHours? }."],
@@ -487,6 +489,7 @@ POST /api/lsp
                       ["Web search", "web_search sends the query to DuckDuckGo/Bing. It returns snippets only; results are untrusted. Never send secrets or private code."],
                       ["Academic search", "academic_search sends the query to OpenAlex/Crossref. It returns paper metadata and abstracts only; cite the DOI or URL."],
                       ["MCP remote servers", "You choose; their network behavior is their own."],
+                      ["Notion export", "Only when you click Notion on a .md report: the report body is sent to api.notion.com using your stored integration token. Obsidian export stays local."],
                       ["Tachyon launches", "opencode/Claude launches use dangerous auto-approve flags and require an explicit confirmation."],
                     ]}
                   />

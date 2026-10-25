@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import type { EngineState } from "../lib/useEngine";
+import type { Integrations } from "../lib/types";
 import { useModels } from "../lib/useEngine";
 import { LegalDocument } from "./Legal";
 import { BUILTIN_THEMES, loadCustomThemes, saveCustomThemes, slug, themeById, type Theme } from "../lib/themes";
@@ -13,7 +14,7 @@ const LAYOUTS: { id: string; name: string; note: string }[] = [
   { id: "broadsheet", name: "Broadsheet", note: "editorial grid and rules" },
 ];
 
-type Section = "general" | "model" | "appearance" | "legal";
+type Section = "general" | "model" | "appearance" | "integrations" | "legal";
 
 export default function Settings({
   engine,
@@ -59,8 +60,32 @@ export default function Settings({
   const [customMode, setCustomMode] = useState<"dark" | "light">(() => themeById(theme)?.mode ?? "dark");
   const [customColors, setCustomColors] = useState<string[]>(() => [...(themeById(theme)?.colors ?? BUILTIN_THEMES[0].colors)]);
   const [customNote, setCustomNote] = useState<string | null>(null);
+  const [integrationBusy, setIntegrationBusy] = useState(false);
+  const [integrationNote, setIntegrationNote] = useState<string | null>(null);
+  const [obsidianVault, setObsidianVault] = useState("");
+  const [obsidianFolder, setObsidianFolder] = useState("Motif");
+  const [obsidianEnabled, setObsidianEnabled] = useState(false);
+  const [notionPageId, setNotionPageId] = useState("");
+  const [notionEnabled, setNotionEnabled] = useState(false);
+  const [notionHasToken, setNotionHasToken] = useState(false);
+  const [notionToken, setNotionToken] = useState("");
+  const [notionClearToken, setNotionClearToken] = useState(false);
 
   useEffect(() => setUrl(base), [base]);
+
+  useEffect(() => {
+    api
+      .integrations()
+      .then((cfg: Integrations) => {
+        setObsidianVault(cfg.obsidian.vaultPath);
+        setObsidianFolder(cfg.obsidian.folder);
+        setObsidianEnabled(cfg.obsidian.enabled);
+        setNotionPageId(cfg.notion.parentPageId);
+        setNotionEnabled(cfg.notion.enabled);
+        setNotionHasToken(cfg.notion.hasToken);
+      })
+      .catch((err) => setIntegrationNote(err instanceof Error ? err.message : String(err)));
+  }, []);
   useEffect(() => {
     setKind(provider.kind);
     setPurl(provider.url);
@@ -89,6 +114,30 @@ export default function Settings({
       setNote(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function saveIntegrations() {
+    setIntegrationBusy(true);
+    setIntegrationNote(null);
+    try {
+      const next = await api.saveIntegrations({
+        obsidian: { vaultPath: obsidianVault, folder: obsidianFolder || "Motif", enabled: obsidianEnabled },
+        notion: {
+          parentPageId: notionPageId,
+          enabled: notionEnabled,
+          token: notionToken.trim() || undefined,
+          clearToken: notionClearToken,
+        },
+      });
+      setNotionHasToken(next.notion.hasToken);
+      setNotionToken("");
+      setNotionClearToken(false);
+      setIntegrationNote("Integrations saved.");
+    } catch (e) {
+      setIntegrationNote(e instanceof Error ? e.message : String(e));
+    } finally {
+      setIntegrationBusy(false);
     }
   }
 
@@ -178,6 +227,9 @@ export default function Settings({
             </button>
             <button className={section === "appearance" ? "on" : ""} onClick={() => setSection("appearance")}>
               Appearance
+            </button>
+            <button className={section === "integrations" ? "on" : ""} onClick={() => setSection("integrations")}>
+              Integrations
             </button>
             <button className={section === "legal" ? "on" : ""} onClick={() => setSection("legal")}>
               Legal
@@ -386,6 +438,126 @@ export default function Settings({
                     </div>
                   ) : null}
                 </section>
+              </>
+            ) : null}
+
+            {section === "integrations" ? (
+              <>
+                <section className="settings-section">
+                  <h3>Integrations</h3>
+                  <p className="settings-desc">
+                    Export finished research reports from the diff view into your notes. Nothing is
+                    sent until you choose Obsidian or Notion on a report.
+                  </p>
+                  <div className="settings-status">
+                    <span className={`pill ${obsidianEnabled ? "ok" : ""}`}>{obsidianEnabled ? "on" : "off"}</span>
+                    <span className="settings-note">Obsidian · local vault</span>
+                    <span className={`pill ${notionEnabled && notionHasToken ? "ok" : ""}`}>
+                      {notionEnabled && notionHasToken ? "on" : "off"}
+                    </span>
+                    <span className="settings-note">Notion · API</span>
+                  </div>
+
+                  <h4 className="settings-subhead">Obsidian</h4>
+                  <div className="settings-grid">
+                    <label className="settings-field span-2">
+                      <span>Vault path</span>
+                      <input
+                        className="input mono"
+                        value={obsidianVault}
+                        onChange={(e) => setObsidianVault(e.target.value)}
+                        placeholder="~/Documents/MyVault"
+                      />
+                    </label>
+                    <label className="settings-field">
+                      <span>Folder inside vault</span>
+                      <input
+                        className="input mono"
+                        value={obsidianFolder}
+                        onChange={(e) => setObsidianFolder(e.target.value)}
+                        placeholder="Motif"
+                      />
+                    </label>
+                    <label className="settings-check">
+                      <input
+                        type="checkbox"
+                        checked={obsidianEnabled}
+                        onChange={(e) => setObsidianEnabled(e.target.checked)}
+                      />
+                      Enable Obsidian export
+                    </label>
+                  </div>
+                  <p className="settings-desc" style={{ marginTop: 10 }}>
+                    Reports are copied as .md files into the folder. The original report stays in
+                    ~/ptype/research.
+                  </p>
+                </section>
+
+                <div className="settings-rule" />
+
+                <section className="settings-section">
+                  <h4 className="settings-subhead" style={{ marginTop: 0 }}>Notion</h4>
+                  <p className="settings-desc">
+                    Create an internal integration, share the parent page with it, then paste the
+                    token here. Motif creates a child page with the report content.
+                  </p>
+                  <div className="settings-grid">
+                    <label className="settings-field span-2">
+                      <span>Parent page ID or URL</span>
+                      <input
+                        className="input mono"
+                        value={notionPageId}
+                        onChange={(e) => setNotionPageId(e.target.value)}
+                        placeholder="https://www.notion.so/… or 32-character page id"
+                      />
+                    </label>
+                    <label className="settings-field span-2">
+                      <span>Integration token</span>
+                      <input
+                        className="input"
+                        type="password"
+                        value={notionToken}
+                        onChange={(e) => {
+                          setNotionToken(e.target.value);
+                          if (e.target.value) setNotionClearToken(false);
+                        }}
+                        placeholder={notionHasToken ? "saved — leave blank to keep" : "secret_…"}
+                      />
+                    </label>
+                    <label className="settings-check">
+                      <input
+                        type="checkbox"
+                        checked={notionEnabled}
+                        onChange={(e) => setNotionEnabled(e.target.checked)}
+                      />
+                      Enable Notion export
+                    </label>
+                    {notionHasToken ? (
+                      <button
+                        className="btn btn-sm"
+                        onClick={() => {
+                          setNotionClearToken(true);
+                          setNotionToken("");
+                          setNotionHasToken(false);
+                          setIntegrationNote("Token will be removed when you save.");
+                        }}
+                      >
+                        Remove token
+                      </button>
+                    ) : null}
+                  </div>
+                  <p className="settings-desc" style={{ marginTop: 10 }}>
+                    The token is stored in the local ptype ledger and never shown again. The parent
+                    page must be shared with the integration.
+                  </p>
+                </section>
+
+                <div className="settings-actions">
+                  <button className="btn btn-primary btn-sm" disabled={integrationBusy} onClick={() => void saveIntegrations()}>
+                    {integrationBusy ? "saving…" : "Save integrations"}
+                  </button>
+                  {integrationNote ? <span className="settings-note">{integrationNote}</span> : null}
+                </div>
               </>
             ) : null}
 

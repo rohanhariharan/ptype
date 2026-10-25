@@ -9,6 +9,8 @@ import type {
   DeviceInfo,
   DeviceStart,
   Job,
+  IntegrationExport,
+  Integrations,
   JobPreset,
   LspServersResp,
   McpServerInput,
@@ -135,6 +137,19 @@ export const api = {
   health: () => j<{ ok: boolean }>("/api/health").then(() => true).catch(() => false),
 
   config: () => j<Config>("/api/config"),
+
+  integrations: () => j<Integrations>("/api/integrations"),
+
+  saveIntegrations: (input: {
+    obsidian?: { vaultPath: string; folder: string; enabled: boolean };
+    notion?: { parentPageId: string; enabled: boolean; token?: string; clearToken?: boolean };
+  }) => j<Integrations>("/api/integrations", { method: "POST", body: JSON.stringify(input) }),
+
+  exportReport: (target: "obsidian" | "notion", path: string, title?: string) =>
+    j<IntegrationExport>("/api/integrations/export", {
+      method: "POST",
+      body: JSON.stringify({ target, path, title }),
+    }),
 
   setProvider: (p: Partial<ProviderConfig>) =>
     j<Config & ProviderConfig>("/api/config", { method: "POST", body: JSON.stringify(p) }),

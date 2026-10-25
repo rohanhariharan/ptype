@@ -19,6 +19,7 @@ import * as auth from './auth';
 import * as jobs from './jobs';
 import * as runs from './runs';
 import * as control from './control';
+import * as integrations from './integrations';
 import { bus } from './bus';
 
 function memoryProjectBase(store: Store, id: string): string | undefined {
@@ -426,6 +427,31 @@ export function createHandler(store: Store) {
         if (runId && req.method === 'GET') {
           const run = runs.get(runId);
           return run ? send(200, { run }) : send(404, { error: 'run not found' });
+        }
+        return send(405, { error: 'method not allowed' });
+      }
+
+      if (seg[0] === 'api' && seg[1] === 'integrations') {
+        if (seg.length === 2 && req.method === 'GET') {
+          return send(200, integrations.getIntegrations(store));
+        }
+        if (seg.length === 2 && req.method === 'POST') {
+          const body = (await readJson(req)) as integrations.IntegrationsInput;
+          const next = integrations.saveIntegrations(store, body ?? {});
+          store.addEvent({ kind: 'integration', title: 'integrations updated' });
+          return send(200, next);
+        }
+        if (seg[2] === 'export' && req.method === 'POST') {
+          const body = (await readJson(req)) as { target?: string; path?: string; title?: string };
+          const result = await integrations.exportReport(store, body ?? {});
+          if (result.ok) {
+            store.addEvent({
+              kind: 'integration',
+              title: `exported report to ${result.target}`,
+              detail: result.path || result.url,
+            });
+          }
+          return send(result.ok ? 200 : 400, result);
         }
         return send(405, { error: 'method not allowed' });
       }

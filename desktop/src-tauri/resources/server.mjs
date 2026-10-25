@@ -3268,7 +3268,7 @@ var init_pdf = __esm({
           var defineProperty = Object.defineProperty;
           var stringSlice = uncurryThis("".slice);
           var replace = uncurryThis("".replace);
-          var join11 = uncurryThis([].join);
+          var join12 = uncurryThis([].join);
           var CONFIGURABLE_LENGTH = DESCRIPTORS && !fails(function() {
             return defineProperty(function() {
             }, "length", { value: 8 }).length !== 8;
@@ -3295,7 +3295,7 @@ var init_pdf = __esm({
             }
             var state = enforceInternalState(value);
             if (!hasOwn(state, "source")) {
-              state.source = join11(TEMPLATE, typeof name == "string" ? name : "");
+              state.source = join12(TEMPLATE, typeof name == "string" ? name : "");
             }
             return value;
           };
@@ -17286,9 +17286,9 @@ var init_pdf = __esm({
       static _hasPopupData({
         titleObj,
         contentsObj,
-        richText
+        richText: richText2
       }) {
-        return !!(titleObj?.str || contentsObj?.str || richText?.str);
+        return !!(titleObj?.str || contentsObj?.str || richText2?.str);
       }
       get _isEditable() {
         return this.data.isEditable;
@@ -18902,7 +18902,7 @@ var init_pdf = __esm({
         titleObj,
         modificationDate,
         contentsObj,
-        richText,
+        richText: richText2,
         parent,
         rect,
         parentRect,
@@ -18911,7 +18911,7 @@ var init_pdf = __esm({
         this.#container = container;
         this.#titleObj = titleObj;
         this.#contentsObj = contentsObj;
-        this.#richText = richText;
+        this.#richText = richText2;
         this.#parent = parent;
         this.#color = color;
         this.#rect = rect;
@@ -18981,9 +18981,9 @@ var init_pdf = __esm({
         this.#container.append(popup);
       }
       get #html() {
-        const richText = this.#richText;
+        const richText2 = this.#richText;
         const contentsObj = this.#contentsObj;
-        if (richText?.str && (!contentsObj?.str || contentsObj.str === richText.str)) {
+        if (richText2?.str && (!contentsObj?.str || contentsObj.str === richText2.str)) {
           return this.#richText.html || null;
         }
         return null;
@@ -31002,6 +31002,261 @@ async function run3(store2, id, prompt, opts) {
   }
 }
 
+// server/integrations.ts
+import { existsSync as existsSync6, readFileSync as readFileSync8, statSync as statSync6 } from "node:fs";
+import { basename as basename4, extname as extname5, join as join11 } from "node:path";
+var OBSIDIAN_KEY = "integrations.obsidian";
+var NOTION_KEY = "integrations.notion";
+function readJson(store2, key, fallback) {
+  try {
+    const raw = store2.getSetting(key);
+    if (!raw) return fallback;
+    return { ...fallback, ...JSON.parse(raw) };
+  } catch {
+    return fallback;
+  }
+}
+function storedObsidian(store2) {
+  return readJson(store2, OBSIDIAN_KEY, { vaultPath: "", folder: "Motif", enabled: false });
+}
+function storedNotion(store2) {
+  return readJson(store2, NOTION_KEY, { token: "", parentPageId: "", enabled: false });
+}
+function getIntegrations(store2) {
+  const obsidian = storedObsidian(store2);
+  const notion = storedNotion(store2);
+  return {
+    obsidian,
+    notion: {
+      parentPageId: notion.parentPageId,
+      enabled: notion.enabled,
+      hasToken: !!notion.token
+    }
+  };
+}
+function cleanFolder(value) {
+  return String(value ?? "").split(/[\\/]+/).map((part) => part.trim()).filter((part) => part && part !== "." && part !== "..").join("/");
+}
+function notionPageId(value) {
+  const raw = String(value ?? "").trim();
+  if (!raw) return "";
+  const hex = raw.replace(/-/g, "").match(/[0-9a-f]{32}/i)?.[0];
+  if (!hex) return raw;
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+function saveIntegrations(store2, input) {
+  const prevObsidian = storedObsidian(store2);
+  const prevNotion = storedNotion(store2);
+  const obsidian = {
+    vaultPath: String(input.obsidian?.vaultPath ?? prevObsidian.vaultPath).trim(),
+    folder: cleanFolder(input.obsidian?.folder ?? prevObsidian.folder) || "Motif",
+    enabled: input.obsidian?.enabled ?? prevObsidian.enabled
+  };
+  const notion = {
+    token: input.notion?.clearToken ? "" : input.notion?.token !== void 0 ? String(input.notion.token).trim() : prevNotion.token,
+    parentPageId: notionPageId(input.notion?.parentPageId ?? prevNotion.parentPageId),
+    enabled: input.notion?.enabled ?? prevNotion.enabled
+  };
+  store2.putSetting(OBSIDIAN_KEY, JSON.stringify(obsidian));
+  store2.putSetting(NOTION_KEY, JSON.stringify(notion));
+  return getIntegrations(store2);
+}
+function readReport(input) {
+  const resolved = resolvePath(input);
+  if (!existsSync6(resolved.path) || !statSync6(resolved.path).isFile()) {
+    throw new Error(`report not found: ${input}`);
+  }
+  if (extname5(resolved.path).toLowerCase() !== ".md") {
+    throw new Error("only .md reports can be exported");
+  }
+  const content = readFileSync8(resolved.path, "utf8");
+  if (Buffer.byteLength(content, "utf8") > 4e6) throw new Error("report is larger than 4 MB");
+  const heading = content.match(/^#\s+(.+)$/m)?.[1]?.trim();
+  const title = (heading || basename4(resolved.path, extname5(resolved.path))).slice(0, 2e3);
+  return { path: resolved.path, content, title };
+}
+function exportObsidian(store2, path, content) {
+  const cfg = storedObsidian(store2);
+  if (!cfg.enabled) throw new Error("Obsidian export is off \u2014 enable it in Settings \u2192 Integrations");
+  if (!cfg.vaultPath) throw new Error("Obsidian vault path is not set");
+  const vault = resolvePath(cfg.vaultPath);
+  if (!existsSync6(vault.path) || !statSync6(vault.path).isDirectory()) {
+    throw new Error(`Obsidian vault not found: ${cfg.vaultPath}`);
+  }
+  const target = join11(vault.path, cfg.folder, basename4(path));
+  const r = writeFile2(target, content);
+  if (!r.ok) throw new Error(r.output);
+  return {
+    ok: true,
+    target: "obsidian",
+    message: `Saved to Obsidian: ${r.path}`,
+    path: r.path
+  };
+}
+function richText(text2) {
+  const chunks = [];
+  for (let i = 0; i < text2.length; i += 2e3) {
+    chunks.push({ type: "text", text: { content: text2.slice(i, i + 2e3) } });
+  }
+  return chunks.length ? chunks : [{ type: "text", text: { content: "" } }];
+}
+function textBlock(type, text2) {
+  return { object: "block", type, [type]: { rich_text: richText(text2) } };
+}
+function codeBlock(text2, language) {
+  return { object: "block", type: "code", code: { rich_text: richText(text2), language } };
+}
+var NOTION_LANGS = {
+  ts: "typescript",
+  tsx: "typescript",
+  js: "javascript",
+  jsx: "javascript",
+  py: "python",
+  sh: "shell",
+  bash: "shell",
+  zsh: "shell",
+  md: "markdown",
+  json: "json",
+  yaml: "yaml",
+  yml: "yaml",
+  html: "html",
+  css: "css",
+  sql: "sql",
+  go: "go",
+  rust: "rust",
+  java: "java"
+};
+function markdownBlocks(markdown) {
+  const lines = markdown.replace(/\r\n/g, "\n").split("\n");
+  const blocks = [];
+  let paragraph = [];
+  let code = null;
+  let codeLang = "plain text";
+  const flush = () => {
+    if (!paragraph.length) return;
+    blocks.push(textBlock("paragraph", paragraph.join(" ").trim()));
+    paragraph = [];
+  };
+  for (const line of lines) {
+    if (code) {
+      if (/^```/.test(line)) {
+        blocks.push(codeBlock(code.join("\n"), codeLang));
+        code = null;
+      } else {
+        code.push(line);
+      }
+      continue;
+    }
+    if (/^```/.test(line)) {
+      flush();
+      code = [];
+      codeLang = NOTION_LANGS[line.replace(/^```/, "").trim().toLowerCase()] || "plain text";
+      continue;
+    }
+    if (!line.trim()) {
+      flush();
+      continue;
+    }
+    const heading = /^(#{1,3})\s+(.*)$/.exec(line);
+    if (heading) {
+      flush();
+      const type = heading[1].length === 1 ? "heading_1" : heading[1].length === 2 ? "heading_2" : "heading_3";
+      blocks.push(textBlock(type, heading[2].trim()));
+      continue;
+    }
+    if (/^-{3,}$/.test(line.trim())) {
+      flush();
+      blocks.push({ object: "block", type: "divider", divider: {} });
+      continue;
+    }
+    const quote = /^>\s?(.*)$/.exec(line);
+    if (quote) {
+      flush();
+      blocks.push(textBlock("quote", quote[1].trim()));
+      continue;
+    }
+    const bullet = /^[-*]\s+(.*)$/.exec(line);
+    if (bullet) {
+      flush();
+      blocks.push(textBlock("bulleted_list_item", bullet[1].trim()));
+      continue;
+    }
+    const numbered = /^\d+[.)]\s+(.*)$/.exec(line);
+    if (numbered) {
+      flush();
+      blocks.push(textBlock("numbered_list_item", numbered[1].trim()));
+      continue;
+    }
+    paragraph.push(line.trim());
+  }
+  if (code) blocks.push(codeBlock(code.join("\n"), codeLang));
+  flush();
+  return blocks.length ? blocks : [textBlock("paragraph", "(empty report)")];
+}
+async function notionFetch(token, path, init) {
+  const res = await fetch(`https://api.notion.com${path}`, {
+    ...init,
+    signal: AbortSignal.timeout(25e3),
+    headers: {
+      authorization: `Bearer ${token}`,
+      "notion-version": "2022-06-28",
+      "content-type": "application/json",
+      ...init.headers || {}
+    }
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const detail = data.message || data.code || `${res.status} ${res.statusText}`;
+    throw new Error(`Notion: ${detail}`);
+  }
+  return data;
+}
+async function exportNotion(store2, content, title) {
+  const cfg = storedNotion(store2);
+  if (!cfg.enabled) throw new Error("Notion export is off \u2014 enable it in Settings \u2192 Integrations");
+  if (!cfg.token) throw new Error("Notion token is not set");
+  if (!cfg.parentPageId) throw new Error("Notion parent page ID is not set");
+  const blocks = markdownBlocks(content);
+  const page = await notionFetch(cfg.token, "/v1/pages", {
+    method: "POST",
+    body: JSON.stringify({
+      parent: { page_id: cfg.parentPageId },
+      properties: { title: { title: [{ type: "text", text: { content: title } }] } },
+      children: blocks.slice(0, 100)
+    })
+  });
+  const id = String(page.id ?? "");
+  if (!id) throw new Error("Notion created no page id");
+  for (let i = 100; i < blocks.length; i += 100) {
+    await notionFetch(cfg.token, `/v1/blocks/${id}/children`, {
+      method: "PATCH",
+      body: JSON.stringify({ children: blocks.slice(i, i + 100) })
+    });
+  }
+  return {
+    ok: true,
+    target: "notion",
+    message: "Created a Notion page.",
+    url: `https://www.notion.so/${id.replace(/-/g, "")}`
+  };
+}
+async function exportReport(store2, input) {
+  const target = input.target === "notion" ? "notion" : input.target === "obsidian" ? "obsidian" : null;
+  if (!target) return { ok: false, target: "obsidian", message: "target must be obsidian or notion" };
+  try {
+    const path = String(input.path ?? "").trim();
+    if (!path) throw new Error("report path required");
+    const report = readReport(path);
+    return target === "obsidian" ? exportObsidian(store2, report.path, report.content) : await exportNotion(store2, report.content, String(input.title ?? report.title).trim() || report.title);
+  } catch (err) {
+    return {
+      ok: false,
+      target,
+      message: err instanceof Error ? err.message : String(err)
+    };
+  }
+}
+
 // server/bus.ts
 import { EventEmitter as EventEmitter2 } from "node:events";
 var bus = new EventEmitter2();
@@ -31043,7 +31298,7 @@ function createHandler(store2) {
       if (req.method !== "POST") {
         return send(200, { name: "ptype", transport: "json-rpc-2.0 over http", tool: "POST /mcp" });
       }
-      const body = await readJson(req);
+      const body = await readJson2(req);
       const { resp, sessionId } = await handleMcp(store2, body, sid);
       const extra = sessionId ? { "mcp-session-id": sessionId } : {};
       if (resp === null) {
@@ -31064,7 +31319,7 @@ function createHandler(store2) {
         return send(200, { servers: await listServers() });
       }
       if (req.method === "POST" && seg.length === 2) {
-        const body = await readJson(req);
+        const body = await readJson2(req);
         const name2 = String(body?.name ?? "").trim();
         if (!/^[a-z0-9_-]{1,40}$/i.test(name2)) return send(400, { error: "name must be letters, digits, - or _" });
         const command = typeof body?.command === "string" ? body.command.trim() : "";
@@ -31087,7 +31342,7 @@ function createHandler(store2) {
         return send(200, { servers: await listServers() });
       }
       if (name && req.method === "PATCH") {
-        const body = await readJson(req);
+        const body = await readJson2(req);
         await setEnabled(name, body?.enabled !== false);
         return send(200, { servers: await listServers() });
       }
@@ -31107,13 +31362,13 @@ function createHandler(store2) {
         return send(202, { started: !wasRunning, progress, status: status(store2) });
       }
       if (req.method === "POST" && seg[2] === "query") {
-        const body = await readJson(req);
+        const body = await readJson2(req);
         const text2 = (body?.text ?? "").trim();
         if (!text2) return send(400, { error: "text required" });
         return send(200, { results: await query(store2, text2, body?.k ?? 6, body?.project) });
       }
       if (req.method === "POST" && seg[2] === "ask") {
-        const body = await readJson(req);
+        const body = await readJson2(req);
         const question = (body?.question ?? "").trim();
         if (!question) return send(400, { error: "question required" });
         const results = await query(store2, question, Math.min(12, body?.k ?? 6), body?.project);
@@ -31188,7 +31443,7 @@ ${context}`;
       if (seg[2] === "levels") {
         if (req.method === "GET") return send(200, { levels: levels(store2) });
         if (req.method === "PUT") {
-          const body = await readJson(req);
+          const body = await readJson2(req);
           const agent = String(body?.agent ?? "").trim();
           if (!agent) return send(400, { error: "agent required" });
           try {
@@ -31207,7 +31462,7 @@ ${context}`;
         return send(200, { memories: list(store2, { query: query2, scope, project_id: projectId }) });
       }
       if (req.method === "POST" && seg.length === 2) {
-        const body = await readJson(req);
+        const body = await readJson2(req);
         try {
           const m = create(store2, "user", body);
           return send(201, { memory: m });
@@ -31221,7 +31476,7 @@ ${context}`;
         return m ? send(200, { memory: m }) : send(404, { error: "not found" });
       }
       if (id && req.method === "PATCH") {
-        const body = await readJson(req);
+        const body = await readJson2(req);
         try {
           const m = update(store2, id, body);
           return m ? send(200, { memory: m }) : send(404, { error: "not found" });
@@ -31240,7 +31495,7 @@ ${context}`;
       }
       if (req.method === "POST" && seg[2] === "launch") {
         if (isPaused()) return send(423, { error: "Motif is paused \u2014 resume control to start new work" });
-        const body = await readJson(req);
+        const body = await readJson2(req);
         try {
           return send(200, { run: launch(store2, String(body?.project_id ?? ""), String(body?.agent ?? "")) });
         } catch (e) {
@@ -31347,7 +31602,7 @@ ${context}`;
           return send(200, { runs: list2(), paused: isPaused() });
         }
         if (req.method === "POST" && seg.length === 2) {
-          const body = await readJson(req);
+          const body = await readJson2(req);
           if (!body?.todoId) return send(400, { error: "todoId required" });
           try {
             const started = startRun(store2, body.todoId, { model: body.model, persona: body.persona });
@@ -31370,6 +31625,30 @@ ${context}`;
         }
         return send(405, { error: "method not allowed" });
       }
+      if (seg[0] === "api" && seg[1] === "integrations") {
+        if (seg.length === 2 && req.method === "GET") {
+          return send(200, getIntegrations(store2));
+        }
+        if (seg.length === 2 && req.method === "POST") {
+          const body = await readJson2(req);
+          const next = saveIntegrations(store2, body ?? {});
+          store2.addEvent({ kind: "integration", title: "integrations updated" });
+          return send(200, next);
+        }
+        if (seg[2] === "export" && req.method === "POST") {
+          const body = await readJson2(req);
+          const result2 = await exportReport(store2, body ?? {});
+          if (result2.ok) {
+            store2.addEvent({
+              kind: "integration",
+              title: `exported report to ${result2.target}`,
+              detail: result2.path || result2.url
+            });
+          }
+          return send(result2.ok ? 200 : 400, result2);
+        }
+        return send(405, { error: "method not allowed" });
+      }
       if (seg[0] === "api" && seg[1] === "config") {
         const host = req.headers.host ?? "localhost:8787";
         if (req.method === "GET") {
@@ -31382,7 +31661,7 @@ ${context}`;
           });
         }
         if (req.method === "POST") {
-          const body = await readJson(req);
+          const body = await readJson2(req);
           const next = setProvider({
             kind: body.kind,
             url: body.baseUrl ?? body.url,
@@ -31411,7 +31690,7 @@ ${context}`;
       if (seg[0] === "api" && seg[1] === "lsp") {
         if (req.method === "GET") return send(200, { servers: availableServers(), workspace: rootDir() });
         if (req.method === "POST") {
-          const body = await readJson(req);
+          const body = await readJson2(req);
           if (!body?.path) return send(400, { error: "path required" });
           const project = body.project_id ? store2.project(body.project_id) : void 0;
           const dir = project ? projectDir(project.title) : rootDir();
@@ -31423,7 +31702,7 @@ ${context}`;
       if (seg[0] === "api" && seg[1] === "pips") {
         if (req.method === "GET" && seg.length === 2) return send(200, store2.pips());
         if (req.method === "POST" && seg.length === 2) {
-          const body = await readJson(req);
+          const body = await readJson2(req);
           try {
             return send(201, store2.createPip(body));
           } catch (err) {
@@ -31432,7 +31711,7 @@ ${context}`;
         }
         const id = seg[2] ? decodeURIComponent(seg[2]) : "";
         if (id && req.method === "PUT" && seg.length === 3) {
-          const body = await readJson(req);
+          const body = await readJson2(req);
           const pip = store2.updatePip(id, body);
           return pip ? send(200, pip) : send(404, { error: "pip not found" });
         }
@@ -31465,7 +31744,7 @@ ${context}`;
           return send(200, { account: account(store2) ?? null, providers: providers(store2) });
         }
         if (seg[2] === "config" && req.method === "PUT") {
-          const body = await readJson(req);
+          const body = await readJson2(req);
           if (body?.githubClientId !== void 0) setClientId(store2, body.githubClientId);
           if (body?.googleClientId !== void 0 || body?.googleClientSecret !== void 0) {
             setGoogleConfig(store2, body?.googleClientId ?? "", body?.googleClientSecret ?? "");
@@ -31531,7 +31810,7 @@ ${context}`;
           }
         }
         if (seg[2] === "handle" && req.method === "POST") {
-          const body = await readJson(req);
+          const body = await readJson2(req);
           const acct = setHandle(store2, body?.handle ?? "");
           if (!acct) return send(400, { error: "pick a handle \u2014 letters, numbers, - or _" });
           store2.addEvent({ kind: "auth", title: `handle set to @${acct.handle}` });
@@ -31544,7 +31823,7 @@ ${context}`;
           return send(200, { jobs: store2.jobs() });
         }
         if (req.method === "POST" && seg.length === 2) {
-          const body = await readJson(req);
+          const body = await readJson2(req);
           const prompt = (body?.prompt ?? "").trim();
           if (!prompt) return send(400, { error: "prompt required" });
           const id = startJob(store2, prompt);
@@ -31577,7 +31856,7 @@ ${context}`;
           return send(200, { plugins: store2.plugins(), catalog: CATALOG });
         }
         if (req.method === "POST" && seg.length === 2) {
-          const body = await readJson(req);
+          const body = await readJson2(req);
           const entry = body?.id ? catalogEntry(body.id) : void 0;
           if (!entry) return send(404, { error: "plugin not in the marketplace" });
           const plugin = store2.installPlugin(entry);
@@ -31586,7 +31865,7 @@ ${context}`;
         }
         const pluginId = seg[2] ? decodeURIComponent(seg[2]) : "";
         if (pluginId && req.method === "PUT" && seg.length === 3) {
-          const body = await readJson(req);
+          const body = await readJson2(req);
           const plugin = store2.setPluginEnabled(pluginId, !!body?.enabled);
           if (!plugin) return send(404, { error: "plugin not found" });
           store2.addEvent({ kind: "plugin", title: `${body?.enabled ? "enabled" : "disabled"} \u201C${plugin.name}\u201D`, detail: plugin.category });
@@ -31607,13 +31886,13 @@ ${context}`;
           return send(200, pathInfo(target));
         }
         if (req.method === "POST" && seg[2] === "reveal") {
-          const body = await readJson(req);
+          const body = await readJson2(req);
           if (!body?.path?.trim()) return send(400, { error: "path required" });
           revealPath(body.path);
           return send(200, { ok: true });
         }
         if (req.method === "POST" && seg[2] === "open") {
-          const body = await readJson(req);
+          const body = await readJson2(req);
           if (!body?.path?.trim()) return send(400, { error: "path required" });
           openPath(body.path);
           return send(200, { ok: true });
@@ -31634,7 +31913,7 @@ ${context}`;
           return send(200, { dir, files: tree(dir) });
         }
         if (req.method === "POST" && (seg[3] === "reveal" || seg[3] === "open")) {
-          const body = await readJson(req);
+          const body = await readJson2(req);
           if (!body?.path) return send(400, { error: "path required" });
           try {
             if (seg[3] === "reveal") reveal(dir, body.path);
@@ -31651,16 +31930,16 @@ ${context}`;
           return send(200, { root: store2.promptRoot(), presets: store2.presets(), pluginPresets: store2.pluginPresets() });
         }
         if (seg[2] === "root" && req.method === "PUT") {
-          const body = await readJson(req);
+          const body = await readJson2(req);
           return send(200, { root: store2.setPromptRoot(body?.root ?? "") });
         }
         if (req.method === "POST" && seg.length === 2) {
-          const body = await readJson(req);
+          const body = await readJson2(req);
           if (!body?.label?.trim()) return send(400, { error: "label required" });
           return send(201, store2.createPreset(body.label, body.prompt ?? ""));
         }
         if (seg[2] && req.method === "PUT" && seg.length === 3) {
-          const body = await readJson(req);
+          const body = await readJson2(req);
           const preset = store2.updatePreset(decodeURIComponent(seg[2]), body);
           return preset ? send(200, preset) : send(404, { error: "preset not found" });
         }
@@ -31713,7 +31992,7 @@ ${context}`;
           }
         }
         if (seg[2] === "answer" && req.method === "POST") {
-          const body = await readJson(req);
+          const body = await readJson2(req);
           if (!body?.id || !body.answers) return send(400, { error: "id and answers required" });
           const answers = Object.fromEntries(
             Object.entries(body.answers).map(([k, v]) => [k, String(v).slice(0, 2e3)])
@@ -31722,7 +32001,7 @@ ${context}`;
           return send(ok ? 200 : 404, { ok, error: ok ? void 0 : "no open question set" });
         }
         if (seg[2] === "stream" && req.method === "POST") {
-          const input = await readJson(req);
+          const input = await readJson2(req);
           if (!input?.prompt && !(input?.messages && input.messages.length)) return send(400, { error: "prompt or messages required" });
           res.writeHead(200, {
             ...CORS,
@@ -31780,7 +32059,7 @@ ${context}`;
           return;
         }
         if (req.method === "POST") {
-          const input = await readJson(req);
+          const input = await readJson2(req);
           if (!input?.prompt && !(input?.messages && input.messages.length)) return send(400, { error: "prompt or messages required" });
           const t0 = Date.now();
           try {
@@ -31801,7 +32080,7 @@ ${context}`;
       if (req.method === "GET" && seg[3] === "seeds") return send(200, store2.listSeeds(key));
       if (req.method === "GET" && seg[3] === "snapshot") return send(200, store2.snapshot());
       if (req.method === "POST" && seg[3] === "projects") {
-        const body = await readJson(req);
+        const body = await readJson2(req);
         const description = (body?.description ?? "").trim();
         const rawTitle = (body?.title ?? "").trim();
         if (!description && !rawTitle) return send(400, { error: "description required" });
@@ -31810,7 +32089,7 @@ ${context}`;
         return send(201, { project });
       }
       if (req.method === "POST" && seg[3] === "run") {
-        const body = await readJson(req);
+        const body = await readJson2(req);
         if (!body?.todoId) return send(400, { error: "todoId required" });
         try {
           const started = startRun(store2, body.todoId);
@@ -31825,12 +32104,12 @@ ${context}`;
         }
       }
       if (req.method === "POST" && seg[3] === "query") {
-        const body = await readJson(req);
+        const body = await readJson2(req);
         const seed = store2.addSeed(key, body);
         return send(201, seed);
       }
       if (req.method === "POST" && seg[3] === "requests") {
-        const body = await readJson(req);
+        const body = await readJson2(req);
         const list3 = body.requests ?? [{ project_id: body.project_id, title: body.title, result_path: body.result_path }];
         const named = list3.filter((r) => r.title && r.title.trim());
         const missing = named.find((r) => !r.result_path || !r.result_path.trim());
@@ -31839,7 +32118,7 @@ ${context}`;
         return send(201, { created });
       }
       if (req.method === "POST" && seg[3] === "mcp") {
-        const body = await readJson(req);
+        const body = await readJson2(req);
         if (!body?.name) return send(400, { error: "name required" });
         store2.consultMCP(body.name);
         return send(200, { ok: true });
@@ -31863,7 +32142,7 @@ function normalize5(input) {
     think: input.think
   };
 }
-function readJson(req) {
+function readJson2(req) {
   return new Promise((resolve, reject) => {
     let data = "";
     req.on("data", (chunk2) => {

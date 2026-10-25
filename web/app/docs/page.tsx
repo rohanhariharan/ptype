@@ -1201,6 +1201,8 @@ B t1,t2        batch`}</Code>
                       ["GET /api/health", "Liveness."],
                       ["GET/POST /api/config", "Read/switch provider, model, URL, key."],
                       ["GET /api/models", "Model list, recommended, provider, context length."],
+                      ["GET/POST /api/integrations", "Read/save Obsidian vault and Notion parent-page settings."],
+                      ["POST /api/integrations/export", "Export a .md report to Obsidian or Notion: { target, path, title? }."],
                       ["GET /api/device/:key/snapshot", "Projects, threads, actions, events, jobs, agents, handoffs."],
                       ["POST /api/device/:key/projects", "Create a project."],
                       ["POST /api/device/:key/requests", "Create one or many requests; result_path required."],
@@ -1255,6 +1257,25 @@ curl -s http://localhost:8787/api/device/dev-demo/requests \\
                     a dark or light surface; they are stored in localStorage and can be deleted.
                     Layouts are independent from themes.
                   </p>
+                  <h4>Integrations</h4>
+                  <p>
+                    Settings → Integrations connects a local Obsidian vault and/or a Notion
+                    workspace. Obsidian export copies a finished <Inline>.md</Inline> report into the
+                    configured vault folder. Notion export creates a child page under the configured
+                    parent page. The Obsidian path and Notion page/token are stored in the local
+                    ptype ledger; the token is never returned to the surface.
+                  </p>
+                  <p>
+                    Every Markdown diff in Talk, Runs and Background gets <strong>Obsidian</strong> and
+                    <strong>Notion</strong> buttons. Notion requires an internal integration token and
+                    the parent page must be shared with that integration. The report body is sent to
+                    Notion only when you click export.
+                  </p>
+                  <Code>{`GET  /api/integrations
+POST /api/integrations
+POST /api/integrations/export
+  { "target": "obsidian", "path": "~/ptype/research/report.md" }
+  { "target": "notion",   "path": "~/ptype/research/report.md" }`}</Code>
                   <h4>Legal</h4>
                   <p>
                     Terms and privacy policy are available in Settings → Legal. ptype is
@@ -1346,6 +1367,7 @@ curl -s http://localhost:8787/api/device/dev-demo/requests \\
                     <li>Prompts, tool results and file excerpts sent to a remote OpenAI-compatible or Anthropic provider.</li>
                     <li>Web-search queries sent to DuckDuckGo or Bing when you use <Inline>web_search</Inline>.</li>
                     <li>Academic-search queries sent to OpenAlex or Crossref when you use <Inline>academic_search</Inline>.</li>
+                    <li>Report content sent to Notion when you click the Notion export button; Obsidian export stays on this machine.</li>
                     <li>Remote MCP servers you configure, and their own network behavior.</li>
                     <li>Nothing else in the app's normal flow.</li>
                   </ul>

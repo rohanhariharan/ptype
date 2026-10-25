@@ -67,7 +67,7 @@ export default function App() {
 
   const [base, setBaseUrl] = useState(getBase());
   const [settings, setSettings] = useState(false);
-  const [settingsSection, setSettingsSection] = useState<"general" | "model" | "appearance" | "legal">("general");
+  const [settingsSection, setSettingsSection] = useState<"general" | "model" | "appearance" | "integrations" | "legal">("general");
   const [commandOpen, setCommandOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [controlOpen, setControlOpen] = useState(false);
@@ -348,7 +348,7 @@ export default function App() {
     engine.refresh();
   }
 
-  function openSettings(section: "general" | "model" | "appearance" | "legal" = "general") {
+  function openSettings(section: "general" | "model" | "appearance" | "integrations" | "legal" = "general") {
     setSettingsSection(section);
     setSettings(true);
   }
@@ -428,6 +428,13 @@ export default function App() {
       group: "Do",
       keywords: "settings provider api key endpoint",
       run: () => openSettings("model"),
+    },
+    {
+      id: "settings-integrations",
+      label: "Obsidian & Notion integrations",
+      group: "Do",
+      keywords: "settings obsidian notion export integrations vault",
+      run: () => openSettings("integrations"),
     },
     ...NAV_COMMANDS.map((nav) => ({
       id: `go-${nav.id}`,
