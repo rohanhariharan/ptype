@@ -422,7 +422,10 @@ export async function callAction(
                 .split(/\s*,\s*/)
                 .filter(Boolean),
           year: source.year ? String(source.year) : '',
-          doi: String(source.doi ?? '').trim(),
+          doi: String(source.doi ?? '')
+            .trim()
+            .replace(/^https?:\/\/doi\.org\//i, '')
+            .replace(/^doi:\s*/i, ''),
         }))
         .filter((source) => source.title && (source.url || source.doi));
       if (!raw.length) {
@@ -456,7 +459,9 @@ export async function callAction(
       ].join('\n');
       const requested = (research.outputPath ?? '').trim();
       const folder = requested && !/\.md$/i.test(requested) ? requested : requested ? dirname(requested) : join(rootDir(), 'research');
-      const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+      const now = new Date();
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
       const name = `${projectSlug(title)}-${stamp}.md`;
       const path = requested && /\.md$/i.test(requested) ? requested : join(folder, name);
       const r = files.writeFile(path, report);

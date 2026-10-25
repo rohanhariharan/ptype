@@ -553,6 +553,13 @@ export default function Talk({
           }
           case "research": {
             setReplyMode("research");
+            if (rest) {
+              setInput(rest);
+              setPalette(null);
+              setErr(null);
+              setTurns((cur) => [...cur, { role: "cue", text: "Research mode — set the focus and report path above the composer, then send." }]);
+              return;
+            }
             cue("Research mode — choose a focus and report path above the composer, then ask your question.");
             return;
           }

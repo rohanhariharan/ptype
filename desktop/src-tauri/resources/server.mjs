@@ -28801,7 +28801,7 @@ ${r.text.slice(0, 1600)}`).join("\n\n"),
         url: String(source.url ?? "").trim(),
         authors: Array.isArray(source.authors) ? source.authors.map(String).filter(Boolean) : String(source.authors ?? "").split(/\s*,\s*/).filter(Boolean),
         year: source.year ? String(source.year) : "",
-        doi: String(source.doi ?? "").trim()
+        doi: String(source.doi ?? "").trim().replace(/^https?:\/\/doi\.org\//i, "").replace(/^doi:\s*/i, "")
       })).filter((source) => source.title && (source.url || source.doi));
       if (!raw.length) {
         return { label: "research report needs sources", result: "no-op: include at least one source with a title and URL/DOI" };
@@ -28837,7 +28837,9 @@ ${clean}`;
       ].join("\n");
       const requested = (research.outputPath ?? "").trim();
       const folder = requested && !/\.md$/i.test(requested) ? requested : requested ? dirname5(requested) : join9(rootDir(), "research");
-      const stamp = (/* @__PURE__ */ new Date()).toISOString().slice(0, 16).replace(/[:T]/g, "-");
+      const now2 = /* @__PURE__ */ new Date();
+      const pad = (n) => String(n).padStart(2, "0");
+      const stamp = `${now2.getFullYear()}-${pad(now2.getMonth() + 1)}-${pad(now2.getDate())}-${pad(now2.getHours())}${pad(now2.getMinutes())}`;
       const name = `${projectSlug(title)}-${stamp}.md`;
       const path = requested && /\.md$/i.test(requested) ? requested : join9(folder, name);
       const r = writeFile2(path, report);
