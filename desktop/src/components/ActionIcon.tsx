@@ -95,6 +95,7 @@ const BY_TOOL: Record<string, IconKey> = {
   run: "terminal",
   digest: "newspaper",
   search_workspace: "search",
+  web_search: "search",
   list_dir: "folderOpen",
   read_file: "fileText",
   write_file: "filePen",

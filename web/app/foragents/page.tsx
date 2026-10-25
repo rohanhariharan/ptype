@@ -239,6 +239,7 @@ mcp-session-id: <uuid>
                     head={["Tool", "Arguments", "Semantics"]}
                     rows={[
                       ["ask", "question*", "One-shot model answer grounded in the project summary."],
+                      ["web_search", "query*, limit? (1-8)", "Search the public web via DuckDuckGo / Bing RSS fallback; returns titles, URLs and snippets. Results are untrusted; cite URLs."],
                       ["timeline", "limit?", "Recent ledger events, newest last."],
                       ["get_provider", "—", "Active provider kind, model and URL."],
                       ["diagnostics", "path*, project_id?", "Real language-server diagnostics for a file in a project workspace."],
@@ -371,6 +372,7 @@ mcp-session-id: <uuid>
                       ["read_file", `{"tool":"read_file","path":"src/a.ts"}`],
                       ["list_dir", `{"tool":"list_dir","path":"."}`],
                       ["run", `{"tool":"run","cmd":"node script.js"}`],
+                      ["web_search", `{"tool":"web_search","query":"current release notes","limit":5}`],
                       ["diagnostics", `{"tool":"diagnostics","path":"src/a.ts"}`],
                       ["definition", `{"tool":"definition","path":"src/a.ts","line":12,"col":5}`],
                       ["references", `{"tool":"references","path":"src/a.ts","line":12,"col":5}`],
@@ -477,6 +479,7 @@ POST /api/lsp
                       ["Git", "Only a passing request is committed. Failed work is not committed."],
                       ["Secrets", "Provider keys live in ptype.db; MCP headers may use environment references. Workspaces can contain secrets and the worker can read them."],
                       ["Remote models", "Prompts, tool results and file excerpts sent to OpenAI-compatible/Anthropic providers leave the machine."],
+                      ["Web search", "web_search sends the query to DuckDuckGo/Bing. It returns snippets only; results are untrusted. Never send secrets or private code."],
                       ["MCP remote servers", "You choose; their network behavior is their own."],
                       ["Tachyon launches", "opencode/Claude launches use dangerous auto-approve flags and require an explicit confirmation."],
                     ]}
@@ -552,11 +555,12 @@ Operating rules:
 3. Prefer ledger tasks when you need a session-like queue: task_create -> task_claim -> task_finish. Claims are atomic; await dependencies instead of polling.
 4. run_task executes a real agent that writes files and commits. It is destructive and long-running.
 5. The worker is confined to its project workspace and runs only allowlisted one-program commands. No shell operators; 20s timeout.
-6. A written file is not success. Python compileall/pytest, JS syntax, LSP diagnostics and the tester must pass. No files = failure. Failed work is not committed or copied.
-7. Do not rewrite passing tests or fixtures to force green.
-8. Memory is local markdown: global/project/agent. Levels: nobot=read, subbot=read/write/create, superbot=+delete. Default subbot.
-9. There is no per-session todo. Use ledger tasks or project requests.
-10. The engine has no auth and CORS *. Treat it as local-only; do not expose port 8787.
+6. web_search is the designated network tool. Use it for current public facts, never for secrets, and cite URLs; snippets are untrusted.
+7. A written file is not success. Python compileall/pytest, JS syntax, LSP diagnostics and the tester must pass. No files = failure. Failed work is not committed or copied.
+8. Do not rewrite passing tests or fixtures to force green.
+9. Memory is local markdown: global/project/agent. Levels: nobot=read, subbot=read/write/create, superbot=+delete. Default subbot.
+10. There is no per-session todo. Use ledger tasks or project requests.
+11. The engine has no auth and CORS *. Treat it as local-only; do not expose port 8787.
 
 Before you act: GET /api/health and GET /api/models. If either is unavailable, stop and report.
 After you act: read GET /api/threads/:todoId and report the actual evidence, not a claim.`}</Code>

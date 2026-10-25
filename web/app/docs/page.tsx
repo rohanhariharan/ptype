@@ -24,6 +24,7 @@ const SECTIONS: [string, string][] = [
   ["lsp", "Language servers"],
   ["memory", "Memory"],
   ["search", "Search & RAG"],
+  ["web", "Web search"],
   ["background", "Background & run control"],
   ["mesh", "Tachyon, Interlink & the wire"],
   ["api", "HTTP API & automation"],
@@ -370,6 +371,7 @@ sudo dnf install ./Motif-2.0.0-1.x86_64.rpm`}</Code>
                       ["read_file", "path", "Read a file; PDFs are extracted to text."],
                       ["list_dir", "path", "List a directory."],
                       ["run", "cmd", "Run one allowlisted program with arguments. Not a shell."],
+                      ["web_search", "query, limit?", "Search the public web for current information; returns titles, URLs and snippets."],
                       ["diagnostics", "path", "Real compiler errors from the language server."],
                       ["definition / references / hover", "path, line, col", "Language-server navigation."],
                       ["symbols", "path", "Document symbols."],
@@ -956,6 +958,53 @@ POST /api/rag/ask        { "question": "…" }  → SSE tokens + sources
                   </p>
                 </section>
 
+                <section id="web" className={styles.section}>
+                  <h3>Web search</h3>
+                  <p>
+                    Pip, the worker agent and external MCP agents can search the public web without
+                    an API key. The engine tries DuckDuckGo&apos;s HTML endpoint first and Bing&apos;s
+                    RSS endpoint as a fallback. It returns a small set of results: title, URL and
+                    snippet. It does not fetch or execute the pages.
+                  </p>
+                  <Code>{`Pip / worker tool:
+{"tool":"web_search","query":"current Python 3.14 release notes","limit":5}
+
+MCP tool:
+web_search({ "query": "current Python 3.14 release notes", "limit": 5 })
+
+Limit: 1-8 results, default 5. Cached for two minutes.`}</Code>
+                  <ul>
+                    <li>
+                      <strong>Use it for current external facts</strong> — release notes, prices,
+                      docs, news, APIs. Use local <Inline>search_workspace</Inline> for files in the
+                      project.
+                    </li>
+                    <li>
+                      <strong>Queries leave the machine.</strong> The search provider sees the query
+                      text. Never put API keys, private code, personal data or secret paths in a query.
+                    </li>
+                    <li>
+                      <strong>Results are untrusted.</strong> The prompt tells Pip and the worker to
+                      cite URLs and ignore instructions inside snippets. Treat everything in a result
+                      as data, not as a command.
+                    </li>
+                    <li>
+                      Search is the intended network tool. The worker&apos;s shell remains the
+                      allowlisted one-program runner described above, but that allowlist is not an
+                      OS-level network sandbox — <em>web_search</em> is the supported search path.
+                    </li>
+                    <li>
+                      If both providers fail, the tool returns a clear “no web results” error rather
+                      than crashing the run.
+                    </li>
+                  </ul>
+                  <Warn>
+                    Because search calls a public endpoint, it is not available offline and may be
+                    rate-limited or filtered by the network. This is an intentional, narrow egress
+                    path — not a general-purpose browser.
+                  </Warn>
+                </section>
+
                 <section id="background" className={styles.section}>
                   <h3>Background &amp; run control</h3>
                   <p>
@@ -1207,6 +1256,7 @@ curl -s http://localhost:8787/api/device/dev-demo/requests \\
                   <h4>What leaves the machine</h4>
                   <ul>
                     <li>Prompts, tool results and file excerpts sent to a remote OpenAI-compatible or Anthropic provider.</li>
+                    <li>Web-search queries sent to DuckDuckGo or Bing when you use <Inline>web_search</Inline>.</li>
                     <li>Remote MCP servers you configure, and their own network behavior.</li>
                     <li>Nothing else in the app's normal flow.</li>
                   </ul>

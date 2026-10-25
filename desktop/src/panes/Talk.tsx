@@ -53,6 +53,7 @@ const TOOL_STATUS: Record<string, string> = {
   write_file: "writing a file",
   run: "running a command",
   search_workspace: "searching the workspace",
+  web_search: "searching the web",
   depute: "deputing a pip",
   mention: "handing off",
 };
