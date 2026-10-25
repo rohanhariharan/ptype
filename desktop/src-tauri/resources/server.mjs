@@ -28836,6 +28836,9 @@ ${clean}`;
         ""
       ].join("\n");
       const requested = (research.outputPath ?? "").trim();
+      if (requested && /\.[a-z0-9]+$/i.test(requested) && !/\.md$/i.test(requested)) {
+        return { label: "research report path must end in .md", result: "no-op: use a .md file or a folder path" };
+      }
       const folder = requested && !/\.md$/i.test(requested) ? requested : requested ? dirname5(requested) : join9(rootDir(), "research");
       const now2 = /* @__PURE__ */ new Date();
       const pad = (n) => String(n).padStart(2, "0");
