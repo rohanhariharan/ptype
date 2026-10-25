@@ -40,6 +40,8 @@ export default function Home() {
             <span>© 2026 ptype · a local-first AI</span>
             <span>
               <a href="/downloads">Downloads</a> ·{" "}
+              <a href="/docs">Docs</a> ·{" "}
+              <a href="/foragents">For agents</a> ·{" "}
               <a href="https://legal.ptype.app">Legal</a> ·{" "}
               <a href="mailto:hello@ptype.app">Contact</a>
             </span>

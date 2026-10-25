@@ -9,6 +9,7 @@ const LINKS: [string, string][] = [
   ["/tachyon", "Tachyon"],
   ["/memory", "Memory"],
   ["/docs", "Docs"],
+  ["/foragents", "For agents"],
 ];
 
 export function Mark({ className }: { className?: string }) {

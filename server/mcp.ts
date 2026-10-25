@@ -342,7 +342,9 @@ async function callTool(store: Store, name: string | undefined, args: Record<str
       if (!title) return 'title required';
       const resultPath = String(args.result_path ?? '').trim();
       if (!resultPath) return 'result_path required (a file or folder)';
-      const t = store.createRequest(String(args.project_id ?? ''), title, undefined, resultPath);
+      const project = args.project_id ? store.resolveProject(String(args.project_id)) : store.projects()[0];
+      if (!project) return args.project_id ? `no project matches “${String(args.project_id)}”` : 'no projects';
+      const t = store.createRequest(project.id, title, undefined, resultPath);
       return `created ${t.id}: ${t.title} → ${resultPath}`;
     }
     case 'run_task': {
@@ -379,12 +381,12 @@ async function callTool(store: Store, name: string | undefined, args: Record<str
       const path = String(args.path ?? '').trim();
       if (!path) return 'path required';
       const ref = args.project_id ? String(args.project_id) : undefined;
-      const project = store.resolveProject(ref);
+      const project = ref ? store.resolveProject(ref) : store.projects()[0];
       if (!project) {
         const all = store.projects();
         return ref
           ? `no project matches “${ref}” — use one of: ${all.map((p) => `${p.id} (${p.title})`).join(', ')}`
-          : 'project_id required';
+          : 'no projects';
       }
       const r = await lsp.diagnostics(projectDir(project.title), path);
       return r.output;
@@ -399,7 +401,9 @@ async function callTool(store: Store, name: string | undefined, args: Record<str
       const deps = Array.isArray(args.depends_on) ? (args.depends_on as string[]) : [];
       const resultPath = String(args.result_path ?? '').trim();
       if (!resultPath) return 'result_path required (a file or folder)';
-      const t = store.createTask(String(args.project_id ?? ''), title, deps, resultPath);
+      const project = args.project_id ? store.resolveProject(String(args.project_id)) : store.projects()[0];
+      if (!project) return args.project_id ? `no project matches “${String(args.project_id)}”` : 'no projects';
+      const t = store.createTask(project.id, title, deps, resultPath);
       const s = store.task(t.id)!;
       return `${t.id}: ${t.title} [${s.interlink}]`;
     }
