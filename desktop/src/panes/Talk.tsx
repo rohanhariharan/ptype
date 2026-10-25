@@ -254,6 +254,18 @@ export default function Talk({
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
   }, [turns, status]);
 
+  // Create/resume the audio context on the first real gesture, so the finish
+  // chime can still play when the turn ends much later (including auto-sends).
+  useEffect(() => {
+    const prime = () => primeChatDoneSound();
+    window.addEventListener("pointerdown", prime, { once: true });
+    window.addEventListener("keydown", prime, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", prime);
+      window.removeEventListener("keydown", prime);
+    };
+  }, []);
+
   // The draft grows with the person's text, up to half the window, then scrolls
   // inside the field instead of pushing the transcript off the screen.
   useEffect(() => {
