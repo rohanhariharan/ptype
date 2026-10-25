@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import { getCurrentWindow, UserAttentionType } from "@tauri-apps/api/window";
 import Settings from "./components/Settings";
 import { allThemes, themeById } from "./lib/themes";
 import ConnectModel from "./components/ConnectModel";
@@ -220,7 +220,45 @@ export default function App() {
   }, [finishedBadge]);
 
   useEffect(() => {
-    if (activeSection === "requests") setFinishedBadge(0);
+    if (activeSection === "requests" || activeSection === "talk") setFinishedBadge(0);
+  }, [activeSection]);
+
+  // A finished Talk turn: chime in Talk, then ask for attention at the dock
+  // (and add to the badge) when the person is elsewhere or the app is hidden.
+  useEffect(() => {
+    const onChatFinished = () => {
+      const focused = document.visibilityState === "visible" && document.hasFocus();
+      if (!focused || activeSection !== "talk") setFinishedBadge((n) => n + 1);
+      if (!focused) {
+        try {
+          void getCurrentWindow().requestUserAttention(UserAttentionType.Informational).catch(() => {});
+        } catch {
+          /* browser preview — no native window */
+        }
+      }
+    };
+    window.addEventListener("motif:chat-finished", onChatFinished);
+    return () => window.removeEventListener("motif:chat-finished", onChatFinished);
+  }, [activeSection]);
+
+  // Returning to the app with Talk or Requests in front clears the unread badge.
+  useEffect(() => {
+    const clear = () => {
+      if (
+        document.visibilityState === "visible" &&
+        document.hasFocus() &&
+        (activeSection === "talk" || activeSection === "requests")
+      ) {
+        setFinishedBadge(0);
+      }
+    };
+    window.addEventListener("focus", clear);
+    document.addEventListener("visibilitychange", clear);
+    clear();
+    return () => {
+      window.removeEventListener("focus", clear);
+      document.removeEventListener("visibilitychange", clear);
+    };
   }, [activeSection]);
 
   function nextTabId(): string {

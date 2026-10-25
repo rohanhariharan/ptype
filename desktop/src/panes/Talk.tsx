@@ -3,6 +3,7 @@ import { api } from "../lib/api";
 import type { EngineState } from "../lib/useEngine";
 import { stateContext, talkSystem } from "../lib/instrument";
 import { projectFor, projectRecord, relTime } from "../lib/useEngine";
+import { playChatDoneSound, primeChatDoneSound } from "../lib/chatSound";
 import Mark from "../components/Mark";
 import Pip from "../components/Pip";
 import DiffView from "../components/DiffView";
@@ -617,6 +618,8 @@ export default function Talk({
     sourcesRef.current = [];
     pipId.current = null;
     abort.current = new AbortController();
+    primeChatDoneSound();
+    let completed = false;
 
     try {
       await api.streamTools([...hist, { role: "user", content: q }], {
@@ -709,6 +712,7 @@ export default function Talk({
       if (sourcesRef.current.length && !stopped.current) {
         setTurns((cur) => [...cur, { role: "sources", text: "", sources: [...sourcesRef.current] }]);
       }
+      completed = true;
     } catch (e) {
       if (!(e instanceof DOMException && e.name === "AbortError")) {
         setErr(e instanceof Error ? e.message : String(e));
@@ -717,6 +721,10 @@ export default function Talk({
       setBusy(false);
       setTurns((cur) => cur.map((t) => (t.role === "tool" && t.running ? { ...t, running: false } : t)));
       engine.refresh();
+      if (completed && !stopped.current && !abort.current?.signal.aborted) {
+        playChatDoneSound();
+        window.dispatchEvent(new CustomEvent("motif:chat-finished"));
+      }
     }
   }
 
