@@ -29118,7 +29118,7 @@ async function* toolStream(store2, input) {
   const research = mode === "research" ? {
     kind: input.research?.kind === "academic" || input.research?.kind === "answer" || input.research?.kind === "sources" ? input.research.kind : "sources",
     academicOnly: input.research?.kind === "academic" ? true : !!input.research?.academicOnly,
-    outputPath: input.research?.outputPath
+    outputPath: typeof input.research?.outputPath === "string" ? input.research.outputPath : void 0
   } : void 0;
   const researchRules = research ? `
 

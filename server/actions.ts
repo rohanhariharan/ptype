@@ -11,8 +11,7 @@ import * as files from './files';
 import * as lsp from './lsp';
 import { webSearch } from './websearch';
 import { academicSearch, isAcademicSource } from './academic';
-import { projectSlug } from './workspace';
-import { projectDir, rootDir } from './workspace';
+import { projectDir, projectSlug, rootDir } from './workspace';
 import type { Store } from './store';
 
 /**
@@ -843,7 +842,7 @@ export async function* toolStream(
               ? input.research.kind
               : 'sources',
           academicOnly: input.research?.kind === 'academic' ? true : !!input.research?.academicOnly,
-          outputPath: input.research?.outputPath,
+          outputPath: typeof input.research?.outputPath === 'string' ? input.research.outputPath : undefined,
         }
       : undefined;
   const researchRules = research
