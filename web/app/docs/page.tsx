@@ -1082,7 +1082,9 @@ Tool shape:
                     One turn writes one report. The <Inline>markdown</Inline> argument is the report
                     body with inline <Inline>[n]</Inline> citations; the tool appends the Sources
                     section from the structured <Inline>sources</Inline> array, so every source you
-                    used has a URL or DOI in one place.
+                    used has a URL or DOI in one place. DOIs are resolved against Crossref first and
+                    OpenAlex as a fallback, so the Sources section uses authoritative author, year
+                    and journal metadata instead of whatever the model typed.
                   </p>
                   <Warn>
                     Research queries leave the machine, just like web search. OpenAlex, Crossref,

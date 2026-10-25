@@ -256,6 +256,10 @@ mcp-session-id: <uuid>
                     toolset and the worker agent. An external agent can run its own language server
                     or use ptype diagnostics.
                   </Note>
+                  <Note>
+                    Research mode&apos;s <Inline>research_write</Inline> is Talk-only. External
+                    agents can call <Inline>academic_search</Inline> and write their own report.
+                  </Note>
                 </section>
 
                 <section id="http" className={styles.section}>
