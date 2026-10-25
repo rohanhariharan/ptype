@@ -1,11 +1,17 @@
 use std::env;
+use std::fs::OpenOptions;
 use std::net::{TcpStream, ToSocketAddrs};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
 use tauri::Manager;
+
+/// The engine watchdog runs for the life of the app. It only exits when the
+/// app is quitting, so a crashed sidecar cannot leave Talk with "Load failed".
+static SUPERVISE: AtomicBool = AtomicBool::new(true);
 
 /// Holds the engine child process we spawned (if any) so quitting the app
 /// doesn't leave an orphaned `node` running.
@@ -145,7 +151,84 @@ fn quiet(mut cmd: Command) -> Command {
     cmd
 }
 
-/// Bring up Ollama and the ptype engine if they aren't already running.
+/// Start the bundled engine if nothing is already listening on its port.
+/// Returns true when this app now owns a child process.
+fn start_engine(app: &tauri::AppHandle) -> bool {
+    let log = |m: &str| {
+        let _ = m;
+        #[cfg(debug_assertions)]
+        println!("ptype · {m}");
+    };
+
+    if port_open("localhost:8787") {
+        log("engine already running on :8787");
+        return false;
+    }
+
+    let dir = data_dir();
+    let log_file = || {
+        OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(dir.join("engine.log"))
+            .ok()
+    };
+
+    // Preferred: the bundled engine binary — runs with no Node.js installed.
+    if let Some(engine) = find_engine(app) {
+        let mut c = Command::new(&engine);
+        c.stdin(Stdio::null()).stdout(Stdio::null());
+        if let Some(file) = log_file() {
+            c.stderr(Stdio::from(file));
+        } else {
+            c.stderr(Stdio::null());
+        }
+        c.current_dir(&dir)
+            .env("PORT", "8787")
+            .env("PTYPE_DB", dir.join("ptype.db"));
+        match c.spawn() {
+            Ok(child) => {
+                log(&format!("started engine binary (pid {}) → :8787", child.id()));
+                *app.state::<Sidecar>().0.lock().unwrap() = Some(child);
+                return true;
+            }
+            Err(e) => log(&format!("engine binary failed to start ({e}); trying node")),
+        }
+    }
+
+    // Dev fallback: node + the script resource.
+    let Some(engine) = engine_path(app) else {
+        log("engine missing");
+        return false;
+    };
+    let Some(node) = which("node", &[]) else {
+        log("no engine binary and no node — cannot start the engine");
+        return false;
+    };
+    let mut c = Command::new(node);
+    c.arg(&engine).stdin(Stdio::null()).stdout(Stdio::null());
+    if let Some(file) = log_file() {
+        c.stderr(Stdio::from(file));
+    } else {
+        c.stderr(Stdio::null());
+    }
+    c.current_dir(&dir)
+        .env("PORT", "8787")
+        .env("PTYPE_DB", dir.join("ptype.db"));
+    match c.spawn() {
+        Ok(child) => {
+            log(&format!("started engine (pid {}) → :8787", child.id()));
+            *app.state::<Sidecar>().0.lock().unwrap() = Some(child);
+            true
+        }
+        Err(e) => {
+            log(&format!("could not start engine: {e}"));
+            false
+        }
+    }
+}
+
+/// Bring up Ollama (optional) and the ptype engine if they aren't already running.
 fn start_services(app: &tauri::AppHandle) {
     let log = |m: &str| {
         let _ = m;
@@ -167,50 +250,7 @@ fn start_services(app: &tauri::AppHandle) {
         log("no local model server — pick a provider in the console if needed");
     }
 
-    if port_open("localhost:8787") {
-        log("engine already running on :8787 (not ours; left running on quit)");
-        return;
-    }
-
-    let dir = data_dir();
-
-    // Preferred: the bundled engine binary — runs with no Node.js installed.
-    if let Some(engine) = find_engine(app) {
-        let mut c = quiet(Command::new(&engine));
-        c.current_dir(&dir)
-            .env("PORT", "8787")
-            .env("PTYPE_DB", dir.join("ptype.db"));
-        match c.spawn() {
-            Ok(child) => {
-                log(&format!("started engine binary (pid {}) → :8787", child.id()));
-                *app.state::<Sidecar>().0.lock().unwrap() = Some(child);
-                return;
-            }
-            Err(e) => log(&format!("engine binary failed to start ({e}); trying node")),
-        }
-    }
-
-    // Dev fallback: node + the script resource.
-    let Some(engine) = engine_path(app) else {
-        log("engine missing");
-        return;
-    };
-    let Some(node) = which("node", &[]) else {
-        log("no engine binary and no node — cannot start the engine");
-        return;
-    };
-    let mut c = quiet(Command::new(node));
-    c.arg(&engine)
-        .current_dir(&dir)
-        .env("PORT", "8787")
-        .env("PTYPE_DB", dir.join("ptype.db"));
-    match c.spawn() {
-        Ok(child) => {
-            log(&format!("started engine (pid {}) → :8787", child.id()));
-            *app.state::<Sidecar>().0.lock().unwrap() = Some(child);
-        }
-        Err(e) => log(&format!("could not start engine: {e}")),
-    }
+    start_engine(app);
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -227,6 +267,21 @@ pub fn run() {
             }
             let handle = app.handle().clone();
             std::thread::spawn(move || start_services(&handle));
+
+            // A dead engine used to leave the whole console showing "Load
+            // failed" until the app was restarted. Recover it in the background.
+            let watch = app.handle().clone();
+            std::thread::spawn(move || {
+                while SUPERVISE.load(Ordering::Relaxed) {
+                    std::thread::sleep(Duration::from_secs(5));
+                    if !SUPERVISE.load(Ordering::Relaxed) {
+                        break;
+                    }
+                    if !port_open("localhost:8787") {
+                        let _ = start_engine(&watch);
+                    }
+                }
+            });
             Ok(())
         })
         .build(tauri::generate_context!())
@@ -235,6 +290,7 @@ pub fn run() {
     app.run(|app_handle, event| {
         // Only stop the engine if we started it ourselves.
         if let tauri::RunEvent::Exit = event {
+            SUPERVISE.store(false, Ordering::Relaxed);
             if let Some(mut child) = app_handle.state::<Sidecar>().0.lock().unwrap().take() {
                 let _ = child.kill();
             }

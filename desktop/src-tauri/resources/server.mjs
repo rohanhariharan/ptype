@@ -29355,7 +29355,9 @@ async function callTool(store2, name, args, agent = "") {
       if (!title) return "title required";
       const resultPath = String(args.result_path ?? "").trim();
       if (!resultPath) return "result_path required (a file or folder)";
-      const t = store2.createRequest(String(args.project_id ?? ""), title, void 0, resultPath);
+      const project = args.project_id ? store2.resolveProject(String(args.project_id)) : store2.projects()[0];
+      if (!project) return args.project_id ? `no project matches \u201C${String(args.project_id)}\u201D` : "no projects";
+      const t = store2.createRequest(project.id, title, void 0, resultPath);
       return `created ${t.id}: ${t.title} \u2192 ${resultPath}`;
     }
     case "run_task": {
@@ -29388,10 +29390,10 @@ Question: ${q}`, system: "You are ptype. Answer concisely in one or two sentence
       const path = String(args.path ?? "").trim();
       if (!path) return "path required";
       const ref = args.project_id ? String(args.project_id) : void 0;
-      const project = store2.resolveProject(ref);
+      const project = ref ? store2.resolveProject(ref) : store2.projects()[0];
       if (!project) {
         const all = store2.projects();
-        return ref ? `no project matches \u201C${ref}\u201D \u2014 use one of: ${all.map((p) => `${p.id} (${p.title})`).join(", ")}` : "project_id required";
+        return ref ? `no project matches \u201C${ref}\u201D \u2014 use one of: ${all.map((p) => `${p.id} (${p.title})`).join(", ")}` : "no projects";
       }
       const r = await diagnostics(projectDir(project.title), path);
       return r.output;
@@ -29406,7 +29408,9 @@ Question: ${q}`, system: "You are ptype. Answer concisely in one or two sentence
       const deps = Array.isArray(args.depends_on) ? args.depends_on : [];
       const resultPath = String(args.result_path ?? "").trim();
       if (!resultPath) return "result_path required (a file or folder)";
-      const t = store2.createTask(String(args.project_id ?? ""), title, deps, resultPath);
+      const project = args.project_id ? store2.resolveProject(String(args.project_id)) : store2.projects()[0];
+      if (!project) return args.project_id ? `no project matches \u201C${String(args.project_id)}\u201D` : "no projects";
+      const t = store2.createTask(project.id, title, deps, resultPath);
       const s = store2.task(t.id);
       return `${t.id}: ${t.title} [${s.interlink}]`;
     }
