@@ -476,7 +476,7 @@ function shellPage(title = 'motif.local', created = Date.now()) {
   .action-circle.type-globe { --accent: var(--r4); }
   .action-circle.type-memory { --accent: var(--r5); }
   .action-circle.type-home { --accent: #0a0b0e; background: linear-gradient(180deg, #f4f7fc, #cfd6e2); border-color: rgba(255,255,255,.35); color: #0a0b0e; }
-  .action-circle.focused { border-color: var(--accent, #fff); box-shadow: 0 0 0 2px var(--accent, #fff), 0 0 34px color-mix(in srgb, var(--accent, #fff) 32%, transparent), 0 18px 32px -20px rgba(0,0,0,.9); transform: scale(1.04); }
+  .action-circle.focused { border-color: var(--accent, #fff); box-shadow: 0 0 0 2px var(--accent, #fff), 0 0 42px color-mix(in srgb, var(--accent, #fff) 38%, transparent), 0 18px 32px -20px rgba(0,0,0,.9); transform: scale(1.06); filter: brightness(1.12); }
   .action-circle.type-home.focused { box-shadow: 0 0 0 2px #fff, 0 0 38px rgba(255,255,255,.24); }
   .action-tip {
     position: absolute; z-index: 5; left: 50%; transform: translate(-50%, -100%);
@@ -619,9 +619,9 @@ function shellPage(title = 'motif.local', created = Date.now()) {
     };
     var types = ['read', 'write', 'shell', 'search', 'test', 'git', 'globe', 'memory'];
     var roomCreated = new Date(ROOM_CREATED).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
-    var actions = [{ id: 'home', type: 'home', x: 0, y: 0, size: 72, label: 'room created ' + roomCreated }];
-    var ringSizes = [70, 70, 69, 69, 68, 68];
-    var spacing = 70;
+    var actions = [{ id: 'home', type: 'home', x: 0, y: 0, size: 88, label: 'room created ' + roomCreated }];
+    var ringSizes = [86, 86, 85, 85, 84, 84];
+    var spacing = 90;
     var n = 0;
     for (var q = -6; q <= 6; q++) {
       var rMin = Math.max(-6, -q - 6);
