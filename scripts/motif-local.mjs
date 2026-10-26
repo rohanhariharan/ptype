@@ -48,7 +48,7 @@ if (accessCode.length !== 6) {
 }
 
 const sessions = new Map();
-const shared = { messages: [] };
+const shared = { created: Date.now(), messages: [] };
 
 function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -356,7 +356,8 @@ function page(body, title = 'motif.local', extraClass = '') {
 </html>`;
 }
 
-function shellPage(title = 'motif.local') {
+function shellPage(title = 'motif.local', created = Date.now()) {
+  const createdIso = new Date(created).toISOString();
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -452,6 +453,42 @@ function shellPage(title = 'motif.local') {
   .placeholder-icon { display: grid; place-items: center; width: 54px; height: 54px; border: 1px solid var(--hair-2); border-radius: 16px; background: var(--glass); color: var(--faint); }
   .placeholder h3 { margin: 2px 0 0; color: var(--ink); font-size: 15px; font-weight: 500; }
   .placeholder p { margin: 0; color: var(--faint); font-size: 12px; line-height: 1.55; }
+  .actions-pane { position: relative; height: calc(100vh - 56px); overflow: hidden; background: radial-gradient(ellipse at center, rgba(166,232,255,.035), transparent 58%); touch-action: none; }
+  .actions-viewport { position: absolute; inset: 0; overflow: hidden; cursor: grab; touch-action: none; }
+  .actions-viewport.dragging { cursor: grabbing; }
+  .actions-world { position: absolute; left: 50%; top: 50%; width: 0; height: 0; will-change: transform; }
+  .action-circle {
+    position: absolute; display: grid; place-items: center;
+    border: 1px solid rgba(255,255,255,.12); border-radius: 50%;
+    background: radial-gradient(circle at 34% 26%, rgba(255,255,255,.13), rgba(255,255,255,.025));
+    color: var(--accent, var(--r4));
+    box-shadow: 0 1px 0 rgba(255,255,255,.06) inset, 0 18px 32px -20px rgba(0,0,0,.9);
+    transition: box-shadow .2s ease, border-color .2s ease, transform .2s ease;
+    user-select: none;
+  }
+  .action-circle svg { width: 42%; height: 42%; }
+  .action-circle.type-read { --accent: var(--r4); }
+  .action-circle.type-write { --accent: var(--r1); }
+  .action-circle.type-shell { --accent: var(--r3); }
+  .action-circle.type-search { --accent: var(--r5); }
+  .action-circle.type-test { --accent: var(--r3); }
+  .action-circle.type-git { --accent: var(--r2); }
+  .action-circle.type-globe { --accent: var(--r4); }
+  .action-circle.type-memory { --accent: var(--r5); }
+  .action-circle.type-home { --accent: #0a0b0e; background: linear-gradient(180deg, #f4f7fc, #cfd6e2); border-color: rgba(255,255,255,.35); color: #0a0b0e; }
+  .action-circle.focused { border-color: var(--accent, #fff); box-shadow: 0 0 0 2px var(--accent, #fff), 0 0 34px color-mix(in srgb, var(--accent, #fff) 32%, transparent), 0 18px 32px -20px rgba(0,0,0,.9); transform: scale(1.04); }
+  .action-circle.type-home.focused { box-shadow: 0 0 0 2px #fff, 0 0 38px rgba(255,255,255,.24); }
+  .action-tip {
+    position: absolute; z-index: 5; left: 50%; transform: translate(-50%, -100%);
+    max-width: min(340px, calc(100vw - 40px));
+    padding: 7px 10px; border-radius: 8px;
+    background: #eef1f6; color: #0a0b0e;
+    font: 11px/1.4 var(--font-sans); text-align: center; white-space: nowrap;
+    box-shadow: 0 10px 24px -12px rgba(0,0,0,.9);
+    opacity: 0; pointer-events: none; transition: opacity .18s ease;
+  }
+  .action-tip.on { opacity: 1; }
+  .actions-hint { position: absolute; z-index: 4; left: 50%; bottom: 18px; transform: translateX(-50%); color: var(--faint); font: 9px var(--font-mono); letter-spacing: .08em; pointer-events: none; }
   .chat-pane { display: flex; flex-direction: column; width: min(760px, 100%); min-height: calc(100vh - 56px); margin: 0 auto; padding: 26px 24px 22px; }
   .chat-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
   .chat-head h2 { margin: 0; font-family: var(--font-accent); font-size: 27px; font-style: italic; font-weight: 400; letter-spacing: -.02em; }
@@ -488,6 +525,7 @@ function shellPage(title = 'motif.local') {
 <main class="tabview" id="view"></main>
 <script>
 (function () {
+  var ROOM_CREATED = ${JSON.stringify(createdIso)};
   var TABS = [
     { id: 'actions', label: 'Actions', hint: 'every action, one circle', icon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="6" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="18" cy="12" r="2.2"/></svg>' },
     { id: 'messages', label: 'Messages', hint: 'TAP and normal messages', icon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 12a8 8 0 0 1-8 8H5l-2 2V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8Z"/></svg>' },
@@ -500,6 +538,7 @@ function shellPage(title = 'motif.local') {
   var view = document.getElementById('view');
   var menu = document.getElementById('tabMenu');
   var chatPoll = null;
+  var actionsTeardown = null;
 
   function tabMeta(id) { return TABS.filter(function (t) { return t.id === id; })[0]; }
 
@@ -544,7 +583,173 @@ function shellPage(title = 'motif.local') {
       '<div class="footline">human chat · no AI yet · session ends automatically</div></div>';
   }
 
+  function actionIcon(type) {
+    var icons = {
+      read: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5h6a3 3 0 0 1 3 3V21H7a3 3 0 0 0-3 3V4.5Z"/><path d="M20 4.5h-6a3 3 0 0 0-3 3V21h6a3 3 0 0 1 3 3V4.5Z"/></svg>',
+      write: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+      shell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 7 5 5-5 5"/><path d="M12 17h8"/></svg>',
+      search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>',
+      test: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="m8 12 2.5 2.5L16 9"/></svg>',
+      git: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="12" r="2"/><path d="M6 7v10M8 12h8"/></svg>',
+      globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.5 2.3 3.8 5 3.8 8s-1.3 5.7-3.8 8c-2.5-2.3-3.8-5-3.8-8S9.5 6.3 12 4Z"/></svg>',
+      memory: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 4a3 3 0 0 0-3 3v1a3 3 0 0 0 0 6v1a3 3 0 0 0 3 3h1V4H9Z"/><path d="M15 4a3 3 0 0 1 3 3v1a3 3 0 0 1 0 6v1a3 3 0 0 1-3 3h-1V4h1Z"/><path d="M10 8h4M10 12h4M10 16h4"/></svg>',
+      home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3.5 11 8.5-7 8.5 7"/><path d="M5.5 9.5V21h13V9.5"/><path d="M9.5 21v-6h5v6"/></svg>'
+    };
+    return icons[type] || icons.search;
+  }
+
+  function actionsHtml() {
+    return '<div class="actions-pane"><div class="actions-viewport" id="actionsViewport">' +
+      '<div class="actions-world" id="actionsWorld"></div>' +
+      '<div class="action-tip" id="actionTip"></div>' +
+      '<div class="actions-hint">drag or scroll to explore</div>' +
+      '</div></div>';
+  }
+
+  function buildActions() {
+    var labels = {
+      read: ['read src/app.tsx', 'read src/lib/api.ts', 'read package.json', 'read README.md', 'read src/styles.css', 'read server/http.ts'],
+      write: ['wrote src/room.tsx', 'wrote styles/actions.css', 'wrote src/room-state.ts', 'wrote README.md', 'wrote tests/room.spec.ts', 'wrote src/tabs.ts'],
+      shell: ['ran npm test', 'ran npm run build', 'ran git diff', 'ran tsc --noEmit', 'ran npm run lint', 'ran curl /health'],
+      search: ['searched “session expiry”', 'searched “room events”', 'searched “cursor stream”', 'searched “TAP request”', 'searched “preview proxy”', 'searched “handle registry”'],
+      test: ['verified 24 tests', 'verified room snapshot', 'verified reconnect', 'verified cursor snap', 'verified tab shell', 'verified guest join'],
+      git: ['committed room layout', 'checked branch room-ui', 'committed action grid', 'reviewed diff', 'committed start page', 'checked worktree'],
+      globe: ['fetched design reference', 'checked local preview', 'fetched Notion page', 'checked LAN address', 'fetched font', 'checked link'],
+      memory: ['remembered room scope', 'read host decision', 'wrote session note', 'read project brief', 'remembered code scope', 'read prior room']
+    };
+    var types = ['read', 'write', 'shell', 'search', 'test', 'git', 'globe', 'memory'];
+    var roomCreated = new Date(ROOM_CREATED).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+    var actions = [{ id: 'home', type: 'home', x: 0, y: 0, size: 88, label: 'room created ' + roomCreated }];
+    var n = 0;
+    for (var ring = 1; ring <= 4; ring++) {
+      var count = ring * 6;
+      var radius = 120 + (ring - 1) * 105;
+      var size = 64 - (ring - 1) * 10;
+      for (var j = 0; j < count; j++) {
+        var type = types[n % types.length];
+        var label = labels[type][n % labels[type].length];
+        var angle = (j / count) * Math.PI * 2 + (ring % 2 ? 0 : Math.PI / count);
+        actions.push({ id: 'a' + n, type: type, x: Math.cos(angle) * radius, y: Math.sin(angle) * radius, size: size, label: label });
+        n++;
+      }
+    }
+    return actions;
+  }
+
+  function initActions() {
+    var viewport = document.getElementById('actionsViewport');
+    var world = document.getElementById('actionsWorld');
+    var tip = document.getElementById('actionTip');
+    if (!viewport || !world || !tip) return;
+    var actions = buildActions();
+    var nodes = {};
+    world.innerHTML = actions.map(function (a) {
+      return '<div class="action-circle type-' + a.type + '" data-id="' + a.id + '" role="img" aria-label="' + a.label.replace(/"/g, '&quot;') + '" style="width:' + a.size + 'px;height:' + a.size + 'px;left:' + (a.x - a.size / 2) + 'px;top:' + (a.y - a.size / 2) + 'px">' + actionIcon(a.type) + '</div>';
+    }).join('');
+    Array.prototype.forEach.call(world.children, function (node) { nodes[node.getAttribute('data-id')] = node; });
+    var dx = 0, dy = 0, focused = null, raf = 0, timer = 0, dragging = false;
+    var startX = 0, startY = 0, startDx = 0, startDy = 0;
+    function apply() { world.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0)'; }
+    function hideTip() { tip.classList.remove('on'); }
+    function showTip(a) {
+      tip.textContent = a.label;
+      tip.style.top = (viewport.clientHeight / 2 - a.size / 2 - 14) + 'px';
+      tip.classList.add('on');
+    }
+    function focus(a) {
+      if (focused && nodes[focused.id]) nodes[focused.id].classList.remove('focused');
+      focused = a;
+      if (nodes[a.id]) nodes[a.id].classList.add('focused');
+    }
+    function animateTo(tx, ty, done) {
+      var sx = dx, sy = dy, start = performance.now();
+      if (raf) cancelAnimationFrame(raf);
+      function step(now) {
+        var t = Math.min(1, (now - start) / 280);
+        var e = 1 - Math.pow(1 - t, 3);
+        dx = sx + (tx - sx) * e;
+        dy = sy + (ty - sy) * e;
+        apply();
+        if (t < 1) raf = requestAnimationFrame(step);
+        else { raf = 0; if (done) done(); }
+      }
+      raf = requestAnimationFrame(step);
+    }
+    function snap() {
+      hideTip();
+      var wx = -dx, wy = -dy;
+      var best = actions[0], bestD = Infinity;
+      actions.forEach(function (a) {
+        var d = (a.x - wx) * (a.x - wx) + (a.y - wy) * (a.y - wy);
+        if (d < bestD) { bestD = d; best = a; }
+      });
+      focus(best);
+      animateTo(-best.x, -best.y, function () { showTip(best); });
+    }
+    function onWheel(e) {
+      e.preventDefault();
+      hideTip();
+      dx -= e.deltaX;
+      dy -= e.deltaY;
+      apply();
+      clearTimeout(timer);
+      timer = setTimeout(snap, 140);
+    }
+    function onDown(e) {
+      if (e.button != null && e.button !== 0) return;
+      dragging = true;
+      startX = e.clientX; startY = e.clientY; startDx = dx; startDy = dy;
+      hideTip();
+      viewport.classList.add('dragging');
+      try { viewport.setPointerCapture(e.pointerId); } catch (_) {}
+    }
+    function onMove(e) {
+      if (!dragging) return;
+      dx = startDx + (e.clientX - startX);
+      dy = startDy + (e.clientY - startY);
+      apply();
+    }
+    function onUp(e) {
+      if (!dragging) return;
+      dragging = false;
+      viewport.classList.remove('dragging');
+      try { viewport.releasePointerCapture(e.pointerId); } catch (_) {}
+      snap();
+    }
+    function onResize() {
+      if (!focused) return;
+      dx = -focused.x; dy = -focused.y; apply(); showTip(focused);
+    }
+    Array.prototype.forEach.call(world.children, function (node) {
+      node.addEventListener('click', function () {
+        var a = actions.filter(function (x) { return x.id === node.getAttribute('data-id'); })[0];
+        if (!a) return;
+        hideTip(); focus(a); animateTo(-a.x, -a.y, function () { showTip(a); });
+      });
+    });
+    viewport.addEventListener('wheel', onWheel, { passive: false });
+    viewport.addEventListener('pointerdown', onDown);
+    viewport.addEventListener('pointermove', onMove);
+    viewport.addEventListener('pointerup', onUp);
+    viewport.addEventListener('pointercancel', onUp);
+    window.addEventListener('resize', onResize);
+    apply();
+    focus(actions[0]);
+    showTip(actions[0]);
+    actionsTeardown = function () {
+      viewport.removeEventListener('wheel', onWheel);
+      viewport.removeEventListener('pointerdown', onDown);
+      viewport.removeEventListener('pointermove', onMove);
+      viewport.removeEventListener('pointerup', onUp);
+      viewport.removeEventListener('pointercancel', onUp);
+      window.removeEventListener('resize', onResize);
+      if (raf) cancelAnimationFrame(raf);
+      clearTimeout(timer);
+    };
+  }
+
   function render() {
+    if (actionsTeardown) { actionsTeardown(); actionsTeardown = null; }
     renderTabs();
     if (!active) {
       view.innerHTML = startHtml();
@@ -552,10 +757,11 @@ function shellPage(title = 'motif.local') {
     }
     var meta = tabMeta(active);
     if (active === 'messages') view.innerHTML = messagesHtml();
-    else if (active === 'actions') view.innerHTML = placeholder('Actions', 'Every action will appear here as a circle in the order it happened.', TABS[0].icon);
+    else if (active === 'actions') view.innerHTML = actionsHtml();
     else if (active === 'diffs') view.innerHTML = placeholder('Diffs', 'Files touched by the agents will appear here, with live cursors while they edit.', TABS[2].icon);
     else view.innerHTML = placeholder(meta.label, 'The live preview or code result will appear here.', meta.icon);
     if (active === 'messages') initChat();
+    if (active === 'actions') initActions();
   }
 
   function openTab(id) {
@@ -748,7 +954,7 @@ const server = createServer(async (req, res) => {
     const s = sessionOf(req);
     if (!s) return redirect(res, '/');
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-    res.end(shellPage('motif.local · room'));
+    res.end(shellPage('motif.local · room', shared.created));
     return;
   }
 
@@ -810,6 +1016,7 @@ const server = createServer(async (req, res) => {
     if (url.pathname === '/api/owner/clear' && req.method === 'POST') {
       sessions.clear();
       shared.messages = [];
+      shared.created = Date.now();
       console.log('owner cleared guest sessions and chat');
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ ok: true }));
