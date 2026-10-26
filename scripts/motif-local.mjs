@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Tiny LAN prototype: claim motif.local over Bonjour/mDNS and serve the first
- * guest screen. This is deliberately not part of the app yet.
+ * Tiny LAN prototype: claim motif.local over Bonjour/mDNS and serve the guest
+ * entry screen. This is deliberately not part of the app yet.
  *
  *   node scripts/motif-local.mjs
  *
@@ -46,36 +46,138 @@ function page(body, title = 'motif.local') {
 <style>
   :root { color-scheme: light; }
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 56px 22px; background: #f5f4f0; color: #181817;
+  body { min-height: 100vh; margin: 0; padding: 32px 22px; background: #f5f4f0; color: #181817;
+         display: grid; place-items: center;
          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-  main { width: min(680px, 100%); margin: 0 auto; }
-  header { display: flex; align-items: baseline; gap: 10px; margin-bottom: 42px; }
-  header strong { font-size: 18px; letter-spacing: -.02em; }
-  header span { color: #777; font-size: 13px; }
-  h1 { margin: 0 0 10px; font-size: clamp(34px, 7vw, 56px); font-weight: 500; letter-spacing: -.045em; line-height: .98; }
-  h2 { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
-  p { margin: 0 0 14px; color: #5f5e5a; line-height: 1.55; font-size: 15px; }
-  .eyebrow { margin-bottom: 12px; color: #777; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
-  .card { margin-top: 26px; padding: 22px; border: 1px solid #d8d6ce; border-radius: 14px; background: #fff; }
-  label { display: block; margin-bottom: 7px; color: #777; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; }
-  .row { display: flex; gap: 8px; }
-  input { flex: 1; min-width: 0; padding: 12px 13px; border: 1px solid #d8d6ce; border-radius: 9px; background: #fbfaf7; color: #181817; font: 16px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .06em; outline: none; }
-  input:focus { border-color: #181817; }
-  button { padding: 12px 16px; border: 0; border-radius: 9px; background: #181817; color: #fff; font: 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; cursor: pointer; }
-  button:hover { background: #333; }
-  .hint { margin-top: 11px; margin-bottom: 0; color: #888; font-size: 12px; }
-  .empty { margin-top: 45px; padding-top: 22px; border-top: 1px solid #d8d6ce; }
-  .empty p { margin-bottom: 0; }
-  footer { margin-top: 50px; color: #888; font-size: 11px; }
+  .wrap { width: min(360px, 100%); display: grid; justify-items: center; text-align: center; }
+  .logo-box {
+    width: 74px; height: 74px; display: grid; place-items: center;
+    border: 1px solid #d8d6ce; border-radius: 22px; background: #fff;
+    box-shadow: 0 10px 30px -20px rgba(0,0,0,.35);
+  }
+  .motif { display: grid; grid-template-columns: repeat(3, 6px); grid-template-rows: repeat(3, 6px); gap: 3px; }
+  .motif span { display: block; border-radius: 1.5px; animation: pulse 2.6s ease-in-out infinite; }
+  .motif span:nth-child(1) { background: #ff8e8e; animation-delay: 0s; }
+  .motif span:nth-child(2) { background: #ffc58e; animation-delay: .12s; }
+  .motif span:nth-child(3) { background: #ffe88e; animation-delay: .24s; }
+  .motif span:nth-child(4) { background: #b8f1c0; animation-delay: .36s; }
+  .motif span:nth-child(5) { background: #a9e7f2; animation-delay: .48s; }
+  .motif span:nth-child(6) { background: #b8d4ff; animation-delay: .6s; }
+  .motif span:nth-child(7) { background: #d9b8ff; animation-delay: .72s; }
+  .motif span:nth-child(8) { background: #f3b4dc; animation-delay: .84s; }
+  .motif span:nth-child(9) { background: #ffb8a8; animation-delay: .96s; }
+  @keyframes pulse {
+    0%, 100% { transform: scale(.55); opacity: .28; }
+    45% { transform: scale(1); opacity: 1; }
+  }
+  .kicker { margin: 24px 0 14px; color: #777; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 10px; letter-spacing: .14em; text-transform: uppercase; }
+  .qr { width: 164px; height: 164px; border: 1px solid #e0ded7; border-radius: 16px; background: #fff;
+        padding: 7px; image-rendering: pixelated; }
+  .qr canvas { display: block; width: 100%; height: 100%; border-radius: 10px; }
+  .code { display: flex; justify-content: center; gap: 6px; margin-top: 22px; }
+  .code input {
+    width: 43px; height: 52px; padding: 0; border: 1px solid #d8d6ce; border-radius: 10px;
+    background: #fff; color: #181817; text-align: center; outline: none;
+    font: 22px ui-monospace, SFMono-Regular, Menlo, monospace; text-transform: uppercase;
+    caret-color: #181817;
+  }
+  .code input:focus { border-color: #181817; box-shadow: 0 0 0 2px rgba(24,24,23,.08); }
+  .join {
+    margin-top: 14px; padding: 11px 22px; border: 0; border-radius: 9px;
+    background: #181817; color: #fff; cursor: pointer;
+    font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  .join:hover { background: #333; }
+  .hint { max-width: 290px; margin: 13px 0 0; color: #888; font-size: 11.5px; line-height: 1.5; }
+  .foot { margin-top: 34px; color: #999; font-size: 10.5px; }
+  .back { margin-top: 22px; color: #777; font-size: 12px; }
   a { color: inherit; }
 </style>
 </head>
 <body>
-<main>
-  <header><strong>motif</strong><span>local network</span></header>
+<div class="wrap">
+  <div class="logo-box" aria-label="Motif">
+    <div class="motif" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+  </div>
   ${body}
-  <footer>motif.local · no account required · the host can end your session at any time</footer>
-</main>
+  <div class="foot">motif.local · local network</div>
+</div>
+<script>
+(function () {
+  var canvas = document.getElementById('qr');
+  if (!canvas) return;
+  var ctx = canvas.getContext('2d');
+  var n = 21, pad = 9, cell = (canvas.width - pad * 2) / n;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#181817';
+  function inFinder(x, y) {
+    return (x < 7 && y < 7) || (x >= n - 7 && y < 7) || (x < 7 && y >= n - 7);
+  }
+  function finder(x0, y0) {
+    for (var y = 0; y < 7; y++) {
+      for (var x = 0; x < 7; x++) {
+        var edge = x === 0 || y === 0 || x === 6 || y === 6;
+        var core = x >= 2 && x <= 4 && y >= 2 && y <= 4;
+        if (edge || core) ctx.fillRect(pad + (x0 + x) * cell, pad + (y0 + y) * cell, cell + .2, cell + .2);
+      }
+    }
+  }
+  for (var y = 0; y < n; y++) {
+    for (var x = 0; x < n; x++) {
+      if (inFinder(x, y)) continue;
+      if (Math.random() < 0.43) ctx.fillRect(pad + x * cell, pad + y * cell, cell + .2, cell + .2);
+    }
+  }
+  finder(0, 0);
+  finder(n - 7, 0);
+  finder(0, n - 7);
+})();
+(function () {
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('#codeBoxes input'));
+  var hidden = document.getElementById('codeValue');
+  var form = document.getElementById('joinForm');
+  if (!boxes.length || !hidden || !form) return;
+  function sync() { hidden.value = boxes.map(function (b) { return b.value; }).join(''); }
+  boxes.forEach(function (box, i) {
+    box.addEventListener('input', function () {
+      box.value = box.value.replace(/[^a-z0-9]/gi, '').slice(-1).toUpperCase();
+      if (box.value && i < boxes.length - 1) boxes[i + 1].focus();
+      sync();
+    });
+    box.addEventListener('keydown', function (e) {
+      if (e.key === 'Backspace' && !box.value && i > 0) {
+        boxes[i - 1].focus();
+        boxes[i - 1].value = '';
+        sync();
+        e.preventDefault();
+      } else if (e.key === 'ArrowLeft' && i > 0) {
+        boxes[i - 1].focus();
+        e.preventDefault();
+      } else if (e.key === 'ArrowRight' && i < boxes.length - 1) {
+        boxes[i + 1].focus();
+        e.preventDefault();
+      }
+    });
+    box.addEventListener('paste', function (e) {
+      e.preventDefault();
+      var text = (e.clipboardData || window.clipboardData).getData('text').replace(/[^a-z0-9]/gi, '').slice(0, boxes.length);
+      boxes.forEach(function (b, j) { b.value = (text[j] || '').toUpperCase(); });
+      sync();
+      boxes[Math.min(text.length, boxes.length - 1)].focus();
+    });
+  });
+  form.addEventListener('submit', function (e) {
+    sync();
+    if (hidden.value.length !== boxes.length) {
+      e.preventDefault();
+      var empty = boxes.find(function (b) { return !b.value; });
+      if (empty) empty.focus();
+    }
+  });
+})();
+</script>
 </body>
 </html>`;
 }
@@ -89,36 +191,34 @@ const server = createServer((req, res) => {
   }
 
   if (url.pathname === '/join') {
-    const code = url.searchParams.get('code') || '';
+    const code = (url.searchParams.get('code') || '').trim().toUpperCase();
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     res.end(page(`
-      <p class="eyebrow">access code</p>
-      <h1>Code received.</h1>
-      <p>${code ? `The code <strong>${esc(code)}</strong> was read.` : 'No code was entered.'} Guest sessions and the shared agent chat are the next wire-up.</p>
-      <p><a href="/">Back</a></p>
+      <p class="kicker">access code</p>
+      <h1 style="margin:0;font-size:30px;font-weight:500;letter-spacing:-.04em;">Code received.</h1>
+      <p class="hint" style="margin-top:10px;">${code ? `The code <strong>${esc(code)}</strong> was read.` : 'No code was entered.'} Guest sessions and the shared agent chat are the next wire-up.</p>
+      <p class="back"><a href="/">Back</a></p>
     `, 'motif.local · join'));
     return;
   }
 
   res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
   res.end(page(`
-    <p class="eyebrow">shared on this network</p>
-    <h1>Join a shared agent.</h1>
-    <p>Ask the host for an access code. You do not need an account.</p>
-
-    <form class="card" method="get" action="/join">
-      <label for="code">Access code</label>
-      <div class="row">
-        <input id="code" name="code" placeholder="8-character code" autocomplete="off" autocapitalize="characters" spellcheck="false" autofocus maxlength="12">
-        <button type="submit">Join</button>
+    <p class="kicker">shared on this network</p>
+    <div class="qr"><canvas id="qr" width="210" height="210" aria-label="QR placeholder"></canvas></div>
+    <form method="get" action="/join" id="joinForm">
+      <input type="hidden" name="code" id="codeValue">
+      <div class="code" id="codeBoxes">
+        <input aria-label="Code character 1" maxlength="1" inputmode="text" autocomplete="off" autofocus>
+        <input aria-label="Code character 2" maxlength="1" inputmode="text" autocomplete="off">
+        <input aria-label="Code character 3" maxlength="1" inputmode="text" autocomplete="off">
+        <input aria-label="Code character 4" maxlength="1" inputmode="text" autocomplete="off">
+        <input aria-label="Code character 5" maxlength="1" inputmode="text" autocomplete="off">
+        <input aria-label="Code character 6" maxlength="1" inputmode="text" autocomplete="off">
       </div>
-      <p class="hint">One-time code · the host approves the session · expires automatically</p>
+      <button class="join" type="submit">Join</button>
+      <p class="hint">Enter the six-character code from the host. One-time use · the host can end the session.</p>
     </form>
-
-    <section class="empty">
-      <h2>Shared here</h2>
-      <p>No agents are sharing yet. Ask someone to open Motif and share one.</p>
-    </section>
   `));
 });
 
