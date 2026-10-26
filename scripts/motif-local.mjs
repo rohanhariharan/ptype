@@ -8,6 +8,7 @@
  * Serves on port 80 so the bare http://motif.local/ URL works. Set PORT to
  * override (for example PORT=8788 when another service owns 80).
  */
+import { readFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
@@ -44,56 +45,102 @@ function page(body, title = 'motif.local') {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <style>
-  :root { color-scheme: light; }
-  * { box-sizing: border-box; }
-  body { min-height: 100vh; margin: 0; padding: 32px 22px; background: #f5f4f0; color: #181817;
-         display: grid; place-items: center;
-         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-  .wrap { width: min(360px, 100%); display: grid; justify-items: center; text-align: center; }
-  .logo-box {
-    width: 74px; height: 74px; display: grid; place-items: center;
-    border: 1px solid #d8d6ce; border-radius: 22px; background: #fff;
-    box-shadow: 0 10px 30px -20px rgba(0,0,0,.35);
-  }
-  .motif { display: grid; grid-template-columns: repeat(3, 6px); grid-template-rows: repeat(3, 6px); gap: 3px; }
-  .motif span { display: block; border-radius: 1.5px; animation: pulse 2.6s ease-in-out infinite; }
-  .motif span:nth-child(1) { background: #ff8e8e; animation-delay: 0s; }
-  .motif span:nth-child(2) { background: #ffc58e; animation-delay: .12s; }
-  .motif span:nth-child(3) { background: #ffe88e; animation-delay: .24s; }
-  .motif span:nth-child(4) { background: #b8f1c0; animation-delay: .36s; }
-  .motif span:nth-child(5) { background: #a9e7f2; animation-delay: .48s; }
-  .motif span:nth-child(6) { background: #b8d4ff; animation-delay: .6s; }
-  .motif span:nth-child(7) { background: #d9b8ff; animation-delay: .72s; }
-  .motif span:nth-child(8) { background: #f3b4dc; animation-delay: .84s; }
-  .motif span:nth-child(9) { background: #ffb8a8; animation-delay: .96s; }
-  @keyframes pulse {
-    0%, 100% { transform: scale(.55); opacity: .28; }
-    45% { transform: scale(1); opacity: 1; }
-  }
-  .kicker { margin: 24px 0 14px; color: #777; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-            font-size: 10px; letter-spacing: .14em; text-transform: uppercase; }
-  .qr { width: 164px; height: 164px; border: 1px solid #e0ded7; border-radius: 16px; background: #fff;
-        padding: 7px; image-rendering: pixelated; }
-  .qr canvas { display: block; width: 100%; height: 100%; border-radius: 10px; }
-  .code { display: flex; justify-content: center; gap: 6px; margin-top: 22px; }
-  .code input {
-    width: 43px; height: 52px; padding: 0; border: 1px solid #d8d6ce; border-radius: 10px;
-    background: #fff; color: #181817; text-align: center; outline: none;
-    font: 22px ui-monospace, SFMono-Regular, Menlo, monospace; text-transform: uppercase;
-    caret-color: #181817;
-  }
-  .code input:focus { border-color: #181817; box-shadow: 0 0 0 2px rgba(24,24,23,.08); }
-  .join {
-    margin-top: 14px; padding: 11px 22px; border: 0; border-radius: 9px;
-    background: #181817; color: #fff; cursor: pointer;
-    font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  }
-  .join:hover { background: #333; }
-  .hint { max-width: 290px; margin: 13px 0 0; color: #888; font-size: 11.5px; line-height: 1.5; }
-  .foot { margin-top: 34px; color: #999; font-size: 10.5px; }
-  .back { margin-top: 22px; color: #777; font-size: 12px; }
-  a { color: inherit; }
-</style>
+    :root {
+      color-scheme: dark;
+      --bg: #1b1c1f;
+      --bg-2: #222429;
+      --ink: #eef1f6;
+      --muted: #9aa4b4;
+      --faint: #616b7c;
+      --hair: rgba(255,255,255,.08);
+      --hair-2: rgba(255,255,255,.14);
+      --glass: rgba(255,255,255,.045);
+      --glass-2: rgba(255,255,255,.07);
+      --r1: #ffb59e;
+      --r2: #ffe2a0;
+      --r3: #b7f0c8;
+      --r4: #a6e8ff;
+      --r5: #c3b8ff;
+      --font-sans: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      --font-mono: "Tabular", ui-monospace, "SF Mono", Menlo, monospace;
+    }
+    @font-face { font-family: "Manrope"; src: url("/fonts/manrope-variable.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+    @font-face { font-family: "Tabular"; src: url("/fonts/tabular-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+    * { box-sizing: border-box; }
+    body {
+      min-height: 100vh; margin: 0; padding: 28px;
+      display: grid; place-items: center;
+      background: var(--bg); color: var(--ink);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap {
+      width: min(392px, 100%);
+      padding: 34px 30px 20px;
+      display: grid; justify-items: center; text-align: center;
+      border: 1px solid var(--hair-2);
+      border-radius: 24px;
+      background: linear-gradient(180deg, rgba(34,36,41,.96), rgba(20,21,25,.98));
+      box-shadow: 0 1px 0 rgba(255,255,255,.06) inset, 0 34px 80px -40px rgba(0,0,0,.95);
+    }
+    .logo-box {
+      width: 64px; height: 64px; display: grid; place-items: center;
+      border: 1px solid var(--hair-2); border-radius: 18px; background: var(--glass);
+      box-shadow: 0 1px 0 rgba(255,255,255,.06) inset;
+    }
+    .motif { display: grid; grid-template-columns: repeat(3, 7px); grid-template-rows: repeat(3, 7px); gap: 4px; }
+    .motif span { display: block; border-radius: 1.5px; animation: pulse 2.6s ease-in-out infinite; }
+    .motif span:nth-child(1) { background: var(--r1); animation-delay: 0s; }
+    .motif span:nth-child(2) { background: var(--r2); animation-delay: .12s; }
+    .motif span:nth-child(3) { background: var(--r3); animation-delay: .24s; }
+    .motif span:nth-child(4) { background: var(--r4); animation-delay: .36s; }
+    .motif span:nth-child(5) { background: var(--r5); animation-delay: .48s; }
+    .motif span:nth-child(6) { background: var(--r1); animation-delay: .6s; }
+    .motif span:nth-child(7) { background: var(--r2); animation-delay: .72s; }
+    .motif span:nth-child(8) { background: var(--r3); animation-delay: .84s; }
+    .motif span:nth-child(9) { background: var(--r4); animation-delay: .96s; }
+    @keyframes pulse {
+      0%, 100% { transform: scale(.55); opacity: .28; }
+      45% { transform: scale(1); opacity: 1; }
+    }
+    .kicker {
+      margin: 22px 0 14px; color: var(--faint);
+      font-family: var(--font-mono); font-size: 9.5px;
+      letter-spacing: .14em; text-transform: uppercase;
+    }
+    .qr {
+      width: 156px; height: 156px; padding: 7px;
+      border: 1px solid var(--hair-2); border-radius: 14px; background: #fff;
+      image-rendering: pixelated;
+    }
+    .qr canvas { display: block; width: 100%; height: 100%; border-radius: 9px; }
+    .code { display: flex; justify-content: center; gap: 6px; margin-top: 22px; }
+    .code input {
+      width: 43px; height: 52px; padding: 0;
+      border: 1px solid var(--hair-2); border-radius: 10px;
+      background: var(--glass); color: var(--ink); text-align: center; outline: none;
+      font: 22px var(--font-mono); text-transform: uppercase;
+      transition: border-color .16s ease, box-shadow .16s ease, background .16s ease;
+    }
+    .code input:focus { border-color: var(--r4); background: var(--glass-2); box-shadow: 0 0 0 2px rgba(166,232,255,.12); }
+    .join {
+      margin-top: 14px; padding: 11px 22px; border: 0; border-radius: 9px;
+      background: linear-gradient(180deg, #f4f7fc, #cfd6e2); color: #0a0b0e;
+      cursor: pointer; font: 600 13px var(--font-sans);
+      box-shadow: 0 1px 0 rgba(255,255,255,.5) inset, 0 10px 22px -12px rgba(0,0,0,.8);
+    }
+    .join:hover { filter: brightness(1.04); }
+    .hint { max-width: 286px; margin: 13px 0 0; color: var(--muted); font-size: 11.5px; line-height: 1.55; }
+    .foot {
+      width: 100%; margin-top: 30px; padding-top: 14px;
+      border-top: 1px solid var(--hair);
+      color: var(--faint); font-family: var(--font-mono);
+      font-size: 9px; letter-spacing: .04em;
+    }
+    .back { margin-top: 20px; color: var(--muted); font-size: 12px; }
+    h1 { color: var(--ink); }
+    a { color: inherit; }
+  </style>
 </head>
 <body>
 <div class="wrap">
@@ -184,6 +231,24 @@ function page(body, title = 'motif.local') {
 
 const server = createServer((req, res) => {
   const url = new URL(req.url || '/', `http://${req.headers.host || 'motif.local'}`);
+  if (url.pathname.startsWith('/fonts/')) {
+    const name = url.pathname.slice('/fonts/'.length);
+    if (!/^[a-z0-9-]+\.woff2$/.test(name)) {
+      res.writeHead(404);
+      res.end('not found');
+      return;
+    }
+    try {
+      const file = new URL(`../desktop/public/fonts/${name}`, import.meta.url);
+      const bytes = readFileSync(file);
+      res.writeHead(200, { 'content-type': 'font/woff2', 'cache-control': 'public, max-age=86400' });
+      res.end(bytes);
+    } catch {
+      res.writeHead(404);
+      res.end('not found');
+    }
+    return;
+  }
   if (url.pathname === '/health') {
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end(JSON.stringify({ ok: true, host, ip, port }));
