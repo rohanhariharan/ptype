@@ -109,19 +109,10 @@ function page(body, title = 'motif.local', extraClass = '') {
   .chat .logo-box { justify-self: center; width: 52px; height: 52px; border-radius: 15px; }
   .motif { display: grid; grid-template-columns: repeat(3, 7px); grid-template-rows: repeat(3, 7px); gap: 4px; }
   .chat .motif { grid-template-columns: repeat(3, 5px); grid-template-rows: repeat(3, 5px); gap: 3px; }
-  .motif span { display: block; border-radius: 1.5px; animation: pulse 2.6s ease-in-out infinite; }
-  .motif span:nth-child(1) { background: var(--r1); animation-delay: 0s; }
-  .motif span:nth-child(2) { background: var(--r2); animation-delay: .12s; }
-  .motif span:nth-child(3) { background: var(--r3); animation-delay: .24s; }
-  .motif span:nth-child(4) { background: var(--r4); animation-delay: .36s; }
-  .motif span:nth-child(5) { background: var(--r5); animation-delay: .48s; }
-  .motif span:nth-child(6) { background: var(--r1); animation-delay: .6s; }
-  .motif span:nth-child(7) { background: var(--r2); animation-delay: .72s; }
-  .motif span:nth-child(8) { background: var(--r3); animation-delay: .84s; }
-  .motif span:nth-child(9) { background: var(--r4); animation-delay: .96s; }
-  @keyframes pulse {
-    0%, 100% { transform: scale(.55); opacity: .28; }
-    45% { transform: scale(1); opacity: 1; }
+  .motif span { display: block; border-radius: 1.5px; background: #fff; animation: logo-pulse 2.4s ease-in-out infinite; }
+  @keyframes logo-pulse {
+    0%, 100% { background-color: #fff; }
+    50% { background-color: var(--r4); }
   }
   .kicker { margin: 22px 0 14px; color: var(--faint); font-family: var(--font-mono); font-size: 9.5px; letter-spacing: .14em; text-transform: uppercase; }
   .chat .kicker { justify-self: center; margin: 16px 0 4px; }
@@ -365,6 +356,301 @@ function page(body, title = 'motif.local', extraClass = '') {
 </html>`;
 }
 
+function shellPage(title = 'motif.local') {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)}</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #1b1c1f;
+    --ink: #eef1f6;
+    --muted: #9aa4b4;
+    --faint: #616b7c;
+    --hair: rgba(255,255,255,.08);
+    --hair-2: rgba(255,255,255,.14);
+    --glass: rgba(255,255,255,.045);
+    --glass-2: rgba(255,255,255,.07);
+    --r4: #a6e8ff;
+    --font-sans: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    --font-mono: "Tabular", ui-monospace, "SF Mono", Menlo, monospace;
+    --font-accent: "Libre Baskerville", Georgia, serif;
+  }
+  @font-face { font-family: "Manrope"; src: url("/fonts/manrope-variable.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+  @font-face { font-family: "Tabular"; src: url("/fonts/tabular-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+  @font-face { font-family: "Libre Baskerville"; src: url("/fonts/libre-baskerville-400-italic.woff2") format("woff2"); font-style: italic; font-weight: 400; font-display: swap; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+  button { font: inherit; }
+  .tabbar {
+    position: fixed; inset: 0 0 auto 0; z-index: 40;
+    height: 56px; display: flex; align-items: center; gap: 6px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--hair);
+    background: rgba(27,28,31,.92);
+    backdrop-filter: blur(18px) saturate(150%);
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+  }
+  .brand { display: inline-flex; align-items: center; gap: 7px; margin-right: 6px; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: -.02em; }
+  .brand i { width: 13px; height: 13px; display: block; border-radius: 4px; background: linear-gradient(135deg, #fff, var(--r4)); box-shadow: 0 0 10px rgba(166,232,255,.3); }
+  .tabs { display: flex; align-items: center; gap: 3px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    display: inline-flex; align-items: center; gap: 8px; flex: 0 0 auto;
+    height: 32px; padding: 0 8px 0 11px;
+    border: 1px solid transparent; border-radius: 9px;
+    background: none; color: var(--muted); cursor: pointer; font-size: 12px;
+  }
+  .tab:hover { color: var(--ink); background: var(--glass); }
+  .tab.on { color: var(--ink); background: var(--glass-2); border-color: var(--hair-2); }
+  .tab-x { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; color: var(--faint); font-size: 14px; line-height: 1; }
+  .tab-x:hover { color: var(--ink); background: var(--glass); }
+  .tab-plus { display: grid; place-items: center; width: 32px; height: 32px; flex: 0 0 auto; border: 1px solid transparent; border-radius: 9px; background: none; color: var(--faint); font-size: 19px; cursor: pointer; }
+  .tab-plus:hover, .tab-plus.on { color: var(--ink); background: var(--glass); border-color: var(--hair); }
+  .bar-spacer { flex: 1; }
+  .bar-leave { border: 0; background: none; color: var(--faint); font: 10px var(--font-mono); cursor: pointer; padding: 7px 4px; }
+  .bar-leave:hover { color: var(--ink); }
+  .tabmenu {
+    position: fixed; z-index: 80; top: 52px; left: 14px; width: min(330px, calc(100vw - 28px));
+    padding: 8px; border: 1px solid var(--hair-2); border-radius: 16px;
+    background: linear-gradient(180deg, rgba(34,36,41,.98), rgba(20,21,25,.99));
+    box-shadow: 0 1px 0 rgba(255,255,255,.06) inset, 0 26px 70px -28px rgba(0,0,0,.95);
+  }
+  .tabmenu[hidden] { display: none; }
+  .tabmenu-head { padding: 6px 8px 9px; color: var(--faint); font: 9px var(--font-mono); letter-spacing: .13em; text-transform: uppercase; }
+  .tabmenu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 8px; border: 0; border-radius: 10px; background: none; color: var(--muted); text-align: left; cursor: pointer; }
+  .tabmenu button:hover { color: var(--ink); background: var(--glass-2); }
+  .tabmenu .mi { display: grid; place-items: center; width: 22px; height: 22px; color: var(--faint); flex: 0 0 auto; }
+  .tabmenu button:hover .mi { color: var(--ink); }
+  .tabmenu b { display: block; color: var(--ink); font-size: 12px; font-weight: 500; }
+  .tabmenu small { display: block; margin-top: 2px; color: var(--faint); font-size: 10px; }
+  .tabview { min-height: 100vh; padding-top: 56px; }
+  .start-page { min-height: calc(100vh - 56px); display: grid; place-items: center; padding: 26px; }
+  .start-stack { display: grid; justify-items: center; text-align: center; gap: 16px; width: min(620px, 100%); }
+  .motif-pulse { display: grid; grid-template-columns: repeat(3, 22px); grid-template-rows: repeat(3, 22px); gap: 6px; }
+  .motif-pulse span { display: block; border-radius: 0; background: #fff; animation: logo-pulse 2.4s ease-in-out infinite; }
+  .motif-pulse span:nth-child(2n) { animation-delay: -.24s; }
+  .motif-pulse span:nth-child(3n) { animation-delay: -.48s; }
+  @keyframes logo-pulse {
+    0%, 100% { background-color: #fff; }
+    50% { background-color: var(--r4); }
+  }
+  .start-new { display: inline-flex; align-items: center; gap: 7px; margin-top: 4px; padding: 7px 10px; border: 1px solid var(--hair); border-radius: 9px; background: var(--glass); color: var(--faint); font: 10px var(--font-mono); cursor: pointer; }
+  .start-new:hover { color: var(--ink); border-color: var(--hair-2); background: var(--glass-2); }
+  .start-stack h1 { margin: 8px 0 0; color: var(--ink); font-family: var(--font-accent); font-size: clamp(27px, 3.4vw, 38px); font-style: italic; font-weight: 400; line-height: 1.15; letter-spacing: -.02em; }
+  .start-sub { max-width: 42ch; margin: 0; color: var(--faint); font-size: 12.5px; line-height: 1.6; }
+  .pane { min-height: calc(100vh - 56px); padding: 30px 24px 38px; }
+  .pane-inner { width: min(980px, 100%); margin: 0 auto; }
+  .pane-head { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; margin-bottom: 22px; }
+  .pane-head h2 { margin: 0; font-family: var(--font-accent); font-size: 30px; font-style: italic; font-weight: 400; letter-spacing: -.02em; }
+  .pane-head span { color: var(--faint); font: 9px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; }
+  .placeholder { display: grid; justify-items: center; gap: 12px; max-width: 380px; margin: 18vh auto 0; text-align: center; }
+  .placeholder-icon { display: grid; place-items: center; width: 54px; height: 54px; border: 1px solid var(--hair-2); border-radius: 16px; background: var(--glass); color: var(--faint); }
+  .placeholder h3 { margin: 2px 0 0; color: var(--ink); font-size: 15px; font-weight: 500; }
+  .placeholder p { margin: 0; color: var(--faint); font-size: 12px; line-height: 1.55; }
+  .chat-pane { display: flex; flex-direction: column; width: min(760px, 100%); min-height: calc(100vh - 56px); margin: 0 auto; padding: 26px 24px 22px; }
+  .chat-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .chat-head h2 { margin: 0; font-family: var(--font-accent); font-size: 27px; font-style: italic; font-weight: 400; letter-spacing: -.02em; }
+  .chat-head span { color: var(--faint); font: 9px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; }
+  .messages { display: flex; flex-direction: column; gap: 9px; flex: 1; width: 100%; min-height: 120px; overflow-y: auto; margin: 20px 0 14px; padding: 2px; }
+  .empty { color: var(--faint); font-size: 12.5px; text-align: center; margin: 24px 0; }
+  .msg { max-width: 86%; padding: 10px 12px; border-radius: 13px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.55; }
+  .msg.user { align-self: flex-end; background: linear-gradient(180deg,#f4f7fc,#cfd6e2); color: #0a0b0e; }
+  .msg.agent { align-self: flex-start; border: 1px solid var(--hair); background: var(--glass); color: var(--ink); }
+  .msg small { display: block; margin-top: 3px; opacity: .55; font: 9px var(--font-mono); }
+  .chat-form { display: flex; gap: 8px; width: 100%; align-items: flex-end; }
+  .chat-form textarea { flex: 1; min-width: 0; height: 46px; max-height: 150px; resize: none; padding: 12px 13px; border: 1px solid var(--hair-2); border-radius: 11px; background: var(--glass); color: var(--ink); font: 13.5px/1.45 var(--font-sans); outline: none; }
+  .chat-form textarea:focus { border-color: var(--r4); background: var(--glass-2); }
+  .chat-form button { height: 46px; padding: 0 18px; border: 0; border-radius: 11px; background: linear-gradient(180deg,#f4f7fc,#cfd6e2); color: #0a0b0e; font: 600 13px var(--font-sans); cursor: pointer; }
+  .chat-form button:disabled { opacity: .45; cursor: default; }
+  .footline { margin-top: 12px; color: var(--faint); font: 9px var(--font-mono); letter-spacing: .04em; }
+  @media (max-width: 620px) {
+    .brand { display: none; }
+    .pane { padding: 22px 15px 30px; }
+    .chat-pane { padding: 20px 15px 16px; }
+    .start-stack h1 { font-size: 27px; }
+  }
+</style>
+</head>
+<body>
+<header class="tabbar">
+  <span class="brand"><i></i>motif <span style="color:var(--faint);font-weight:400">local</span></span>
+  <div class="tabs" id="tabs"></div>
+  <button class="tab-plus" id="newTab" type="button" aria-label="New tab">+</button>
+  <span class="bar-spacer"></span>
+  <button class="bar-leave" id="leave" type="button">leave</button>
+</header>
+<nav class="tabmenu" id="tabMenu" hidden aria-label="New tab"></nav>
+<main class="tabview" id="view"></main>
+<script>
+(function () {
+  var TABS = [
+    { id: 'actions', label: 'Actions', hint: 'every action, one circle', icon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="6" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="18" cy="12" r="2.2"/></svg>' },
+    { id: 'messages', label: 'Messages', hint: 'TAP and normal messages', icon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 12a8 8 0 0 1-8 8H5l-2 2V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8Z"/></svg>' },
+    { id: 'diffs', label: 'Diffs', hint: 'files touched and live cursors', icon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 2h8l4 4v16H6z"/><path d="M14 2v5h5M9 12h6M9 16h6"/></svg>' },
+    { id: 'result', label: 'Result', hint: 'live preview or code', icon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>' }
+  ];
+  var tabs = [];
+  var active = null;
+  var tabsEl = document.getElementById('tabs');
+  var view = document.getElementById('view');
+  var menu = document.getElementById('tabMenu');
+  var chatPoll = null;
+
+  function tabMeta(id) { return TABS.filter(function (t) { return t.id === id; })[0]; }
+
+  function renderTabs() {
+    tabsEl.innerHTML = tabs.map(function (t) {
+      return '<button class="tab' + (active === t.id ? ' on' : '') + '" data-tab="' + t.id + '" type="button">' +
+        '<span>' + t.label + '</span><span class="tab-x" data-close="' + t.id + '" aria-label="Close ' + t.label + '">×</span></button>';
+    }).join('');
+  }
+
+  function renderMenu() {
+    menu.innerHTML = '<div class="tabmenu-head">new tab</div>' + TABS.map(function (t) {
+      return '<button data-tab="' + t.id + '" type="button"><span class="mi">' + t.icon + '</span><span><b>' + t.label + '</b><small>' + t.hint + '</small></span></button>';
+    }).join('');
+  }
+
+  function toggleMenu(force) {
+    var next = force == null ? menu.hidden : force;
+    menu.hidden = !next;
+    document.getElementById('newTab').classList.toggle('on', !!next);
+  }
+
+  function startHtml() {
+    return '<div class="start-page"><div class="start-stack">' +
+      '<div class="motif-pulse" aria-hidden="true">' + Array.from({ length: 9 }, function () { return '<span></span>'; }).join('') + '</div>' +
+      '<button class="start-new" id="startNew" type="button">+ new tab</button>' +
+      '<h1>Ready to see what the agents are doing?</h1>' +
+      '<p class="start-sub">Open a tab to watch actions, messages, diffs, and the result.</p>' +
+      '</div></div>';
+  }
+
+  function placeholder(title, copy, icon) {
+    return '<div class="pane"><div class="pane-inner"><div class="pane-head"><h2>' + title + '</h2><span>waiting for activity</span></div>' +
+      '<div class="placeholder"><div class="placeholder-icon">' + icon + '</div><h3>' + title + '</h3><p>' + copy + '</p></div></div></div>';
+  }
+
+  function messagesHtml() {
+    return '<div class="chat-pane">' +
+      '<div class="chat-head"><h2>Messages</h2><span>shared room</span></div>' +
+      '<div class="messages" id="messages"><p class="empty">Say hello.</p></div>' +
+      '<form class="chat-form" id="chatForm" data-side="guest"><textarea id="prompt" placeholder="Message the room…" rows="1" autofocus></textarea><button id="send" type="submit">Send</button></form>' +
+      '<div class="footline">human chat · no AI yet · session ends automatically</div></div>';
+  }
+
+  function render() {
+    renderTabs();
+    if (!active) {
+      view.innerHTML = startHtml();
+      return;
+    }
+    var meta = tabMeta(active);
+    if (active === 'messages') view.innerHTML = messagesHtml();
+    else if (active === 'actions') view.innerHTML = placeholder('Actions', 'Every action will appear here as a circle in the order it happened.', TABS[0].icon);
+    else if (active === 'diffs') view.innerHTML = placeholder('Diffs', 'Files touched by the agents will appear here, with live cursors while they edit.', TABS[2].icon);
+    else view.innerHTML = placeholder(meta.label, 'The live preview or code result will appear here.', meta.icon);
+    if (active === 'messages') initChat();
+  }
+
+  function openTab(id) {
+    if (!tabs.some(function (t) { return t.id === id; })) tabs.push(tabMeta(id));
+    active = id;
+    toggleMenu(false);
+    render();
+    if (id === 'messages') loadChat();
+  }
+
+  function closeTab(id) {
+    var i = tabs.findIndex(function (t) { return t.id === id; });
+    if (i < 0) return;
+    tabs.splice(i, 1);
+    if (active === id) active = tabs.length ? tabs[Math.max(0, i - 1)].id : null;
+    render();
+  }
+
+  function emptyChat(log) {
+    var e = document.querySelector('.messages .empty');
+    if (e) e.remove();
+  }
+
+  function renderChat(messages) {
+    var log = document.getElementById('messages');
+    if (!log) return;
+    var atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 50;
+    log.innerHTML = '';
+    if (!messages.length) { var e = document.createElement('p'); e.className = 'empty'; e.textContent = 'Say hello.'; log.appendChild(e); return; }
+    messages.forEach(function (m) {
+      var el = document.createElement('div');
+      el.className = 'msg ' + (m.from === 'guest' ? 'user' : 'agent');
+      el.textContent = m.text;
+      var meta = document.createElement('small');
+      meta.textContent = (m.from === 'guest' ? m.name : 'host') + ' · ' + new Date(m.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      el.appendChild(meta);
+      log.appendChild(el);
+    });
+    if (atBottom) log.scrollTop = log.scrollHeight;
+  }
+
+  async function loadChat() {
+    if (active !== 'messages') return;
+    try {
+      var r = await fetch('/api/chat');
+      if (!r.ok) return;
+      var d = await r.json();
+      renderChat(d.messages || []);
+    } catch (_) {}
+  }
+
+  function initChat() {
+    var form = document.getElementById('chatForm');
+    if (!form) return;
+    var input = document.getElementById('prompt');
+    var send = document.getElementById('send');
+    var busy = false;
+    async function submit() {
+      var text = input.value.trim();
+      if (!text || busy) return;
+      busy = true; input.value = ''; send.disabled = true;
+      try {
+        var r = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message: text }) });
+        if (!r.ok) throw new Error((await r.text()) || ('HTTP ' + r.status));
+        await loadChat();
+      } catch (err) {
+        var log = document.getElementById('messages');
+        if (log) { var e = document.createElement('div'); e.className = 'msg agent'; e.textContent = 'Could not send: ' + (err && err.message ? err.message : err); log.appendChild(e); }
+      } finally { busy = false; send.disabled = false; input.focus(); }
+    }
+    form.addEventListener('submit', function (e) { e.preventDefault(); void submit(); });
+    input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void submit(); } });
+    void loadChat();
+  }
+
+  document.addEventListener('click', function (e) {
+    var tab = e.target.closest('[data-tab]');
+    if (tab) { openTab(tab.getAttribute('data-tab')); return; }
+    var close = e.target.closest('[data-close]');
+    if (close) { e.stopPropagation(); closeTab(close.getAttribute('data-close')); return; }
+    if (e.target.closest('#newTab') || e.target.closest('#startNew')) { toggleMenu(); return; }
+    if (!e.target.closest('#tabMenu') && !e.target.closest('#newTab')) toggleMenu(false);
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') toggleMenu(false); });
+  document.getElementById('leave').addEventListener('click', async function () { await fetch('/api/leave', { method: 'POST' }).catch(function () {}); location.href = '/'; });
+
+  renderMenu();
+  render();
+  chatPoll = setInterval(loadChat, 1200);
+})();
+</script>
+</body>
+</html>`;
+}
+
 function cookies(req) {
   const out = {};
   for (const part of String(req.headers.cookie || '').split(';')) {
@@ -462,21 +748,7 @@ const server = createServer(async (req, res) => {
     const s = sessionOf(req);
     if (!s) return redirect(res, '/');
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-    res.end(page(`
-      <div class="chat-head">
-        <div>
-          <p class="kicker" style="margin:0 0 5px;">chatting with ${esc(owner)}</p>
-          <h1>Hello, ${esc(s.name)}.</h1>
-        </div>
-        <button class="leave" id="leave" type="button">Leave</button>
-      </div>
-      <div class="messages" id="messages"><p class="empty">Say hello.</p></div>
-      <form class="chat-form" id="chatForm" data-side="guest">
-        <textarea id="prompt" placeholder="Message ${esc(owner)}…" rows="1" autofocus></textarea>
-        <button id="send" type="submit">Send</button>
-      </form>
-      <p class="hint">Human chat only · no AI, files, or tools · session ends automatically.</p>
-    `, 'motif.local · chat', 'chat'));
+    res.end(shellPage('motif.local · room'));
     return;
   }
 
