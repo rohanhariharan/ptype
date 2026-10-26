@@ -49,7 +49,6 @@ if (accessCode.length !== 6) {
   console.error('MOTIF_CODE must be six letters/digits');
   process.exit(1);
 }
-let codeUsed = false;
 const sessions = new Map();
 
 function esc(value) {
@@ -375,10 +374,13 @@ const server = createServer(async (req, res) => {
     if (req.method === 'POST') {
       const body = await readBody(req);
       const code = (new URLSearchParams(body).get('code') || '').trim().toUpperCase();
-      if (code !== accessCode || codeUsed) return redirect(res, '/?bad=1');
-      codeUsed = true;
+      if (code !== accessCode) {
+        console.log('guest join rejected');
+        return redirect(res, '/?bad=1');
+      }
       const token = randomBytes(24).toString('base64url');
       sessions.set(token, { created: Date.now(), expires: Date.now() + sessionMs, messages: [], busy: false });
+      console.log(`guest joined (${sessions.size} active session${sessions.size === 1 ? '' : 's'})`);
       return redirect(res, '/chat', `motif_guest=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${Math.floor(sessionMs / 1000)}`);
     }
   }
