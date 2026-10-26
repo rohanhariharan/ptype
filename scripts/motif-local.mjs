@@ -48,6 +48,7 @@ if (accessCode.length !== 6) {
 }
 
 const sessions = new Map();
+const shared = { messages: [] };
 
 function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -307,7 +308,7 @@ function page(body, title = 'motif.local', extraClass = '') {
     rooms.forEach(function (r) {
       var b = document.createElement('button'); b.type = 'button'; b.className = 'room-btn' + (r.id === current ? ' on' : '');
       var name = document.createElement('b'); name.textContent = r.name || 'Guest';
-      var meta = document.createElement('span'); meta.textContent = r.active ? 'active' : 'ended';
+      var meta = document.createElement('span'); meta.textContent = (r.active ? 'active' : 'waiting') + (r.guests && r.guests.length ? ' · ' + r.guests.join(', ') : '');
       b.appendChild(name); b.appendChild(meta);
       b.onclick = function () { current = r.id; renderRooms(rooms); void pull(); };
       roomsEl.appendChild(b);
@@ -403,9 +404,13 @@ function localOnly(req, res) {
   return false;
 }
 
+function pushMessage(from, name, text) {
+  shared.messages.push({ from, name, text, ts: Date.now() });
+  if (shared.messages.length > 200) shared.messages = shared.messages.slice(-200);
+}
+
 function append(s, from, text) {
-  s.messages.push({ from, name: from === 'owner' ? owner : s.name, text, ts: Date.now() });
-  if (s.messages.length > 200) s.messages = s.messages.slice(-200);
+  pushMessage(from, from === 'owner' ? owner : s.name, text);
 }
 
 const server = createServer(async (req, res) => {
@@ -468,7 +473,7 @@ const server = createServer(async (req, res) => {
     if (!s) { res.writeHead(401, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: 'not joined' })); return; }
     if (req.method === 'GET') {
       res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ messages: s.messages }));
+      res.end(JSON.stringify({ messages: shared.messages }));
       return;
     }
     if (req.method !== 'POST') { res.writeHead(405); res.end(); return; }
@@ -518,26 +523,27 @@ const server = createServer(async (req, res) => {
   if (url.pathname.startsWith('/api/owner/')) {
     if (!localOnly(req, res)) return;
     if (url.pathname === '/api/owner/rooms' && req.method === 'GET') {
-      const rooms = [...sessions.entries()].map(([token, s]) => ({ id: s.id, name: s.name, active: s.expires > Date.now(), count: s.messages.length }));
+      const rooms = [{
+        id: 'shared',
+        name: 'Shared room',
+        active: sessions.size > 0,
+        count: shared.messages.length,
+        guests: [...sessions.values()].map((s) => s.name),
+      }];
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ rooms }));
       return;
     }
     if (url.pathname === '/api/owner/room' && req.method === 'GET') {
-      const id = url.searchParams.get('id') || '';
-      const found = [...sessions.values()].find((s) => s.id === id);
-      if (!found) { res.writeHead(404, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: 'room not found' })); return; }
       res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ name: found.name, messages: found.messages }));
+      res.end(JSON.stringify({ name: 'Shared room', messages: shared.messages }));
       return;
     }
     if (url.pathname === '/api/owner/send' && req.method === 'POST') {
       const body = await readJson(req);
-      const id = String(body.id || '');
       const message = String(body.message || '').trim().slice(0, 4000);
-      const found = [...sessions.values()].find((s) => s.id === id);
-      if (!found || !message) { res.writeHead(400, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: 'room and message required' })); return; }
-      append(found, 'owner', message);
+      if (!message) { res.writeHead(400, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: 'message required' })); return; }
+      pushMessage('owner', owner, message);
       res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: true }));
       return;
     }
