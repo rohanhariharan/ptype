@@ -460,7 +460,7 @@ function shellPage(title = 'motif.local', created = Date.now()) {
   .action-circle {
     position: absolute; display: grid; place-items: center;
     border: 1px solid rgba(255,255,255,.12); border-radius: 50%;
-    background: radial-gradient(circle at 34% 26%, rgba(255,255,255,.13), rgba(255,255,255,.025));
+    background: radial-gradient(circle at 34% 26%, rgba(255,255,255,.14), rgba(255,255,255,.055));
     color: var(--accent, var(--r4));
     box-shadow: 0 1px 0 rgba(255,255,255,.06) inset, 0 18px 32px -20px rgba(0,0,0,.9);
     transition: box-shadow .2s ease, border-color .2s ease, transform .2s ease;
@@ -619,17 +619,28 @@ function shellPage(title = 'motif.local', created = Date.now()) {
     };
     var types = ['read', 'write', 'shell', 'search', 'test', 'git', 'globe', 'memory'];
     var roomCreated = new Date(ROOM_CREATED).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
-    var actions = [{ id: 'home', type: 'home', x: 0, y: 0, size: 88, label: 'room created ' + roomCreated }];
+    var actions = [{ id: 'home', type: 'home', x: 0, y: 0, size: 72, label: 'room created ' + roomCreated }];
+    var ringSizes = [70, 70, 69, 69, 68, 68];
+    var spacing = 70;
     var n = 0;
-    for (var ring = 1; ring <= 4; ring++) {
-      var count = ring * 6;
-      var radius = 120 + (ring - 1) * 105;
-      var size = 64 - (ring - 1) * 10;
-      for (var j = 0; j < count; j++) {
+    for (var q = -6; q <= 6; q++) {
+      var rMin = Math.max(-6, -q - 6);
+      var rMax = Math.min(6, -q + 6);
+      for (var r = rMin; r <= rMax; r++) {
+        var cube = -q - r;
+        var ring = Math.max(Math.abs(q), Math.abs(r), Math.abs(cube));
+        if (ring === 0) continue;
         var type = types[n % types.length];
         var label = labels[type][n % labels[type].length];
-        var angle = (j / count) * Math.PI * 2 + (ring % 2 ? 0 : Math.PI / count);
-        actions.push({ id: 'a' + n, type: type, x: Math.cos(angle) * radius, y: Math.sin(angle) * radius, size: size, label: label });
+        var size = ringSizes[ring - 1];
+        actions.push({
+          id: 'a' + n,
+          type: type,
+          x: spacing * (q + r / 2),
+          y: spacing * (Math.sqrt(3) / 2) * r,
+          size: size,
+          label: label
+        });
         n++;
       }
     }
@@ -675,14 +686,18 @@ function shellPage(title = 'motif.local', created = Date.now()) {
       }
       raf = requestAnimationFrame(step);
     }
-    function snap() {
-      hideTip();
+    function nearest() {
       var wx = -dx, wy = -dy;
       var best = actions[0], bestD = Infinity;
       actions.forEach(function (a) {
         var d = (a.x - wx) * (a.x - wx) + (a.y - wy) * (a.y - wy);
         if (d < bestD) { bestD = d; best = a; }
       });
+      return best;
+    }
+    function snap() {
+      hideTip();
+      var best = nearest();
       focus(best);
       animateTo(-best.x, -best.y, function () { showTip(best); });
     }
@@ -692,6 +707,7 @@ function shellPage(title = 'motif.local', created = Date.now()) {
       dx -= e.deltaX;
       dy -= e.deltaY;
       apply();
+      focus(nearest());
       clearTimeout(timer);
       timer = setTimeout(snap, 140);
     }
@@ -708,6 +724,7 @@ function shellPage(title = 'motif.local', created = Date.now()) {
       dx = startDx + (e.clientX - startX);
       dy = startDy + (e.clientY - startY);
       apply();
+      focus(nearest());
     }
     function onUp(e) {
       if (!dragging) return;
