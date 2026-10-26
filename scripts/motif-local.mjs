@@ -41,7 +41,7 @@ function randomCode() {
   return Array.from(randomBytes(6), (b) => alphabet[b % alphabet.length]).join('');
 }
 
-const accessCode = String(process.env.MOTIF_CODE || randomCode()).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+let accessCode = String(process.env.MOTIF_CODE || randomCode()).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
 if (accessCode.length !== 6) {
   console.error('MOTIF_CODE must be six letters/digits');
   process.exit(1);
@@ -169,6 +169,11 @@ function page(body, title = 'motif.local', extraClass = '') {
   .chat-form textarea:focus { border-color: var(--r4); background: var(--glass-2); }
   .chat-form button { height: 46px; padding: 0 18px; border: 0; border-radius: 11px; background: linear-gradient(180deg,#f4f7fc,#cfd6e2); color: #0a0b0e; font: 600 13px var(--font-sans); cursor: pointer; }
   .chat-form button:disabled { opacity: .45; cursor: default; }
+  .share-code { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 14px; padding: 9px 11px; border: 1px solid var(--hair); border-radius: 10px; background: var(--glass); }
+  .share-code span { color: var(--faint); font: 9px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; }
+  .share-code strong { color: var(--r3); font: 15px var(--font-mono); letter-spacing: .2em; }
+  .share-code button { margin-left: auto; border: 0; background: none; color: var(--muted); font: 10px var(--font-mono); cursor: pointer; }
+  .share-code button:hover { color: var(--ink); }
   .owner-grid { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 16px; width: 100%; margin-top: 18px; text-align: left; }
   .rooms { display: grid; gap: 6px; align-content: start; min-width: 0; }
   .rooms .empty { text-align: left; margin: 0; }
@@ -346,7 +351,14 @@ function page(body, title = 'motif.local', extraClass = '') {
   }
   form.addEventListener('submit', function (e) { e.preventDefault(); void submit(); });
   input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void submit(); } });
-  void pull(); setInterval(pull, 1200);
+  var codeEl = document.getElementById('shareCode');
+  async function loadCode() {
+    try { var r = await fetch('/api/owner/code'); if (r.ok) { var d = await r.json(); codeEl.textContent = d.code || '······'; } } catch (_) {}
+  }
+  document.getElementById('newCode').addEventListener('click', async function () {
+    try { var r = await fetch('/api/owner/rotate', { method: 'POST' }); if (r.ok) { var d = await r.json(); codeEl.textContent = d.code; } } catch (_) {}
+  });
+  void loadCode(); void pull(); setInterval(pull, 1200);
 })();
 </script>
 </body>
@@ -505,6 +517,7 @@ const server = createServer(async (req, res) => {
         </div>
         <span class="owner-tag">LOCAL ONLY</span>
       </div>
+      <div class="share-code"><span>access code</span><strong id="shareCode">······</strong><button id="newCode" type="button">new code</button></div>
       <div class="owner-grid">
         <aside class="rooms" id="rooms"><p class="empty">No guests yet.</p></aside>
         <section class="owner-room">
@@ -522,6 +535,26 @@ const server = createServer(async (req, res) => {
 
   if (url.pathname.startsWith('/api/owner/')) {
     if (!localOnly(req, res)) return;
+    if (url.pathname === '/api/owner/clear' && req.method === 'POST') {
+      sessions.clear();
+      shared.messages = [];
+      console.log('owner cleared guest sessions and chat');
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ ok: true }));
+      return;
+    }
+    if (url.pathname === '/api/owner/code' && req.method === 'GET') {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ code: accessCode }));
+      return;
+    }
+    if (url.pathname === '/api/owner/rotate' && req.method === 'POST') {
+      accessCode = randomCode();
+      console.log(`access code rotated: ${accessCode}`);
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ code: accessCode }));
+      return;
+    }
     if (url.pathname === '/api/owner/rooms' && req.method === 'GET') {
       const rooms = [{
         id: 'shared',
