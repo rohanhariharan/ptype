@@ -2455,10 +2455,10 @@ var init_pdf = __esm({
           var uncurryThis = __webpack_require__2(7476);
           var aCallable = __webpack_require__2(9306);
           var NATIVE_BIND = __webpack_require__2(616);
-          var bind = uncurryThis(uncurryThis.bind);
+          var bind2 = uncurryThis(uncurryThis.bind);
           module.exports = function(fn, that) {
             aCallable(fn);
-            return that === void 0 ? fn : NATIVE_BIND ? bind(fn, that) : function() {
+            return that === void 0 ? fn : NATIVE_BIND ? bind2(fn, that) : function() {
               return fn.apply(that, arguments);
             };
           };
@@ -3006,7 +3006,7 @@ var init_pdf = __esm({
       2652: (
         /***/
         ((module, __unused_webpack_exports, __webpack_require__2) => {
-          var bind = __webpack_require__2(6080);
+          var bind2 = __webpack_require__2(6080);
           var call = __webpack_require__2(9565);
           var anObject = __webpack_require__2(8551);
           var tryToString = __webpack_require__2(6823);
@@ -3028,7 +3028,7 @@ var init_pdf = __esm({
             var IS_RECORD = !!(options && options.IS_RECORD);
             var IS_ITERATOR = !!(options && options.IS_ITERATOR);
             var INTERRUPTED = !!(options && options.INTERRUPTED);
-            var fn = bind(unboundFunction, that);
+            var fn = bind2(unboundFunction, that);
             var iterator, iterFn, index, length, result2, next, step;
             var stop2 = function(condition) {
               if (iterator) iteratorClose(iterator, "normal", condition);
@@ -33086,6 +33086,7 @@ process.on("unhandledRejection", (reason) => {
   console.error(`ptype: unhandled rejection: ${detail}`);
 });
 var port = Number(process.env.PORT ?? 8787);
+var bind = process.env.PTYPE_HOST ?? "127.0.0.1";
 var dbPath = process.env.PTYPE_DB ?? "ptype.db";
 var store = openStore(dbPath);
 var savedProvider = store.getSetting("llm_provider");
@@ -33096,7 +33097,7 @@ if (savedProvider) {
   }
 }
 persistProvider((p) => store.putSetting("llm_provider", JSON.stringify(p)));
-createServer(createHandler(store)).listen(port, () => {
-  console.log(`ptype api on http://localhost:${port} (db: ${dbPath})`);
+createServer(createHandler(store)).listen(port, bind, () => {
+  console.log(`ptype api on http://${bind}:${port} (db: ${dbPath})`);
 });
 startConductor(store);

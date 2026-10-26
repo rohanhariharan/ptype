@@ -13,6 +13,7 @@ process.on('unhandledRejection', (reason) => {
 });
 
 const port = Number(process.env.PORT ?? 8787);
+const bind = process.env.PTYPE_HOST ?? '127.0.0.1';
 const dbPath = process.env.PTYPE_DB ?? 'ptype.db';
 const store = openStore(dbPath);
 
@@ -27,8 +28,8 @@ if (savedProvider) {
 }
 persistProvider((p) => store.putSetting('llm_provider', JSON.stringify(p)));
 
-createServer(createHandler(store)).listen(port, () => {
-  console.log(`ptype api on http://localhost:${port} (db: ${dbPath})`);
+createServer(createHandler(store)).listen(port, bind, () => {
+  console.log(`ptype api on http://${bind}:${port} (db: ${dbPath})`);
 });
 
 // Tachyon conductor: start the addressed agent when its task becomes ready.
