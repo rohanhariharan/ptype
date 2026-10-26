@@ -619,9 +619,9 @@ function shellPage(title = 'motif.local', created = Date.now()) {
     };
     var types = ['read', 'write', 'shell', 'search', 'test', 'git', 'globe', 'memory'];
     var roomCreated = new Date(ROOM_CREATED).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
-    var actions = [{ id: 'home', type: 'home', x: 0, y: 0, size: 88, label: 'room created ' + roomCreated }];
-    var ringSizes = [86, 86, 85, 85, 84, 84];
-    var spacing = 90;
+    var actions = [{ id: 'home', type: 'home', x: 0, y: 0, size: 108, label: 'room created ' + roomCreated }];
+    var ringSizes = [82, 82, 82, 82, 82, 82];
+    var spacing = 96;
     var n = 0;
     for (var q = -6; q <= 6; q++) {
       var rMin = Math.max(-6, -q - 6);
