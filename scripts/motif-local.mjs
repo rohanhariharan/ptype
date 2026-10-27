@@ -356,8 +356,43 @@ function page(body, title = 'motif.local', extraClass = '') {
 </html>`;
 }
 
+/**
+ * Internal layout generator for future Action-room iterations.
+ * Not exposed through the UI or API.
+ */
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function proceduralActionLayout(count, seed, spacing = 124, jitter = 16) {
+  const random = mulberry32(Number(seed) || 1);
+  const out = [];
+  let ring = 1;
+  while (out.length < count) {
+    const n = ring * 6;
+    const offset = random() * Math.PI * 2;
+    for (let i = 0; i < n && out.length < count; i++) {
+      const angle = offset + (i / n) * Math.PI * 2 + (random() - 0.5) * 0.16;
+      const radius = ring * spacing + (random() - 0.5) * jitter * 1.5;
+      out.push({
+        x: Math.cos(angle) * radius + (random() - 0.5) * jitter * 2,
+        y: Math.sin(angle) * radius + (random() - 0.5) * jitter * 2,
+      });
+    }
+    ring++;
+  }
+  return out.slice(0, count);
+}
+
 function shellPage(title = 'motif.local', created = Date.now()) {
   const createdIso = new Date(created).toISOString();
+  const actionLayout = proceduralActionLayout(126, Number(new Date(created)));
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -546,6 +581,7 @@ function shellPage(title = 'motif.local', created = Date.now()) {
 <script>
 (function () {
   var ROOM_CREATED = ${JSON.stringify(createdIso)};
+  var ACTION_LAYOUT = ${JSON.stringify(actionLayout)};
   var TABS = [
     { id: 'actions', label: 'Actions', hint: 'every action, one circle', icon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="6" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="18" cy="12" r="2.2"/></svg>' },
     { id: 'messages', label: 'Messages', hint: 'TAP and normal messages', icon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 12a8 8 0 0 1-8 8H5l-2 2V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8Z"/></svg>' },
@@ -640,29 +676,10 @@ function shellPage(title = 'motif.local', created = Date.now()) {
     var types = ['read', 'write', 'shell', 'search', 'test', 'git', 'globe', 'memory'];
     var roomCreated = new Date(ROOM_CREATED).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
     var actions = [{ id: 'home', type: 'home', x: 0, y: 0, size: 110, label: 'room created ' + roomCreated }];
-    var ringSizes = [86, 86, 86, 86, 86, 86];
-    var spacing = 106;
-    var n = 0;
-    for (var q = -6; q <= 6; q++) {
-      var rMin = Math.max(-6, -q - 6);
-      var rMax = Math.min(6, -q + 6);
-      for (var r = rMin; r <= rMax; r++) {
-        var cube = -q - r;
-        var ring = Math.max(Math.abs(q), Math.abs(r), Math.abs(cube));
-        if (ring === 0) continue;
-        var type = types[n % types.length];
-        var label = labels[type][n % labels[type].length];
-        var size = ringSizes[ring - 1];
-        actions.push({
-          id: 'a' + n,
-          type: type,
-          x: spacing * (q + r / 2),
-          y: spacing * (Math.sqrt(3) / 2) * r,
-          size: size,
-          label: label
-        });
-        n++;
-      }
+    for (var i = 0; i < ACTION_LAYOUT.length; i++) {
+      var type = types[i % types.length];
+      var label = labels[type][i % labels[type].length];
+      actions.push({ id: 'a' + i, type: type, x: ACTION_LAYOUT[i].x, y: ACTION_LAYOUT[i].y, size: 86, label: label });
     }
     return actions;
   }
