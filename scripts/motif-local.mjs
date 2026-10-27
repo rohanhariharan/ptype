@@ -520,12 +520,12 @@ function shellPage(title = 'motif.local', created = Date.now()) {
   .actions-viewport { position: absolute; inset: 0; overflow: hidden; cursor: grab; touch-action: none; }
   .actions-viewport.dragging { cursor: grabbing; }
   .actions-world { position: absolute; left: 50%; top: 50%; width: 0; height: 0; will-change: transform; }
-  .action-links { position: absolute; pointer-events: none; overflow: visible; }
+  .action-links { position: absolute; z-index: 0; pointer-events: none; overflow: visible; }
   .action-links line { stroke: rgba(255,255,255,.11); stroke-width: 1; vector-effect: non-scaling-stroke; }
   .action-circle {
-    position: absolute; display: grid; place-items: center;
+    position: absolute; z-index: 1; display: grid; place-items: center;
     border: 1px solid rgba(255,255,255,.12); border-radius: 50%;
-    background: radial-gradient(circle at 34% 26%, rgba(255,255,255,.14), rgba(255,255,255,.055));
+    background: radial-gradient(circle at 34% 26%, #30333a, #202227 72%);
     color: var(--accent, var(--r4));
     box-shadow: none;
     transition: border-color .2s ease, transform .2s ease, outline-color .2s ease;
