@@ -520,6 +520,8 @@ function shellPage(title = 'motif.local', created = Date.now()) {
   .actions-viewport { position: absolute; inset: 0; overflow: hidden; cursor: grab; touch-action: none; }
   .actions-viewport.dragging { cursor: grabbing; }
   .actions-world { position: absolute; left: 50%; top: 50%; width: 0; height: 0; will-change: transform; }
+  .action-links { position: absolute; pointer-events: none; overflow: visible; }
+  .action-links line { stroke: rgba(255,255,255,.11); stroke-width: 1; vector-effect: non-scaling-stroke; }
   .action-circle {
     position: absolute; display: grid; place-items: center;
     border: 1px solid rgba(255,255,255,.12); border-radius: 50%;
@@ -719,10 +721,21 @@ function shellPage(title = 'motif.local', created = Date.now()) {
     if (!viewport || !world || !tip) return;
     var actions = buildActions();
     var nodes = {};
-    world.innerHTML = actions.map(function (a) {
+    var extent = 0;
+    actions.forEach(function (a) { extent = Math.max(extent, Math.hypot(a.x, a.y) + a.size / 2 + 24); });
+    var home = actions[0];
+    var links = actions.slice(1).map(function (a) {
+      var d = Math.hypot(a.x, a.y);
+      if (!d) return '';
+      var ux = a.x / d, uy = a.y / d;
+      var sx = a.x - ux * (a.size / 2 + 2), sy = a.y - uy * (a.size / 2 + 2);
+      var ex = ux * (home.size / 2 + 2), ey = uy * (home.size / 2 + 2);
+      return '<line x1="' + sx.toFixed(2) + '" y1="' + sy.toFixed(2) + '" x2="' + ex.toFixed(2) + '" y2="' + ey.toFixed(2) + '"/>';
+    }).join('');
+    world.innerHTML = '<svg class="action-links" viewBox="' + (-extent) + ' ' + (-extent) + ' ' + (extent * 2) + ' ' + (extent * 2) + '" style="left:' + (-extent) + 'px;top:' + (-extent) + 'px;width:' + (extent * 2) + 'px;height:' + (extent * 2) + 'px">' + links + '</svg>' + actions.map(function (a) {
       return '<div class="action-circle type-' + a.type + '" data-id="' + a.id + '" role="img" aria-label="' + a.label.replace(/"/g, '&quot;') + '" style="width:' + a.size + 'px;height:' + a.size + 'px;left:' + (a.x - a.size / 2) + 'px;top:' + (a.y - a.size / 2) + 'px">' + actionIcon(a.type) + '</div>';
     }).join('');
-    Array.prototype.forEach.call(world.children, function (node) { nodes[node.getAttribute('data-id')] = node; });
+    Array.prototype.forEach.call(world.querySelectorAll('.action-circle'), function (node) { nodes[node.getAttribute('data-id')] = node; });
     var dx = 0, dy = 0, focused = null, raf = 0, timer = 0, dragging = false;
     var startX = 0, startY = 0, startDx = 0, startDy = 0;
     function apply() { world.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0)'; }
@@ -808,7 +821,7 @@ function shellPage(title = 'motif.local', created = Date.now()) {
       if (!focused) return;
       dx = -focused.x; dy = -focused.y; apply(); showTip(focused);
     }
-    Array.prototype.forEach.call(world.children, function (node) {
+    Array.prototype.forEach.call(world.querySelectorAll('.action-circle'), function (node) {
       node.addEventListener('click', function () {
         var a = actions.filter(function (x) { return x.id === node.getAttribute('data-id'); })[0];
         if (!a) return;
