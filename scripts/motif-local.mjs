@@ -370,7 +370,28 @@ function mulberry32(seed) {
   };
 }
 
-function proceduralActionLayout(count, seed, spacing = 124, jitter = 16) {
+function circleOverlaps(candidate, placed, radius, homeRadius, gap) {
+  if (Math.hypot(candidate.x, candidate.y) < radius + homeRadius + gap) return true;
+  return placed.some((p) => Math.hypot(candidate.x - p.x, candidate.y - p.y) < radius * 2 + gap);
+}
+
+function respawnOutside(placed, random, ring, spacing, radius, homeRadius, gap) {
+  const minRadius = Math.max(radius + homeRadius + gap, ring * spacing * 0.72);
+  const maxRadius = (ring + 2) * spacing;
+  for (let attempt = 0; attempt < 240; attempt++) {
+    const angle = random() * Math.PI * 2;
+    const distance = minRadius + random() * (maxRadius - minRadius);
+    const candidate = {
+      x: Math.cos(angle) * distance,
+      y: Math.sin(angle) * distance,
+    };
+    if (!circleOverlaps(candidate, placed, radius, homeRadius, gap)) return candidate;
+  }
+  const angle = random() * Math.PI * 2;
+  return { x: Math.cos(angle) * (maxRadius + spacing), y: Math.sin(angle) * (maxRadius + spacing) };
+}
+
+function proceduralActionLayout(count, seed, spacing = 124, jitter = 16, size = 86, homeSize = 110) {
   const random = mulberry32(Number(seed) || 1);
   const out = [];
   let ring = 1;
@@ -380,10 +401,17 @@ function proceduralActionLayout(count, seed, spacing = 124, jitter = 16) {
     for (let i = 0; i < n && out.length < count; i++) {
       const angle = offset + (i / n) * Math.PI * 2 + (random() - 0.5) * 0.16;
       const radius = ring * spacing + (random() - 0.5) * jitter * 1.5;
-      out.push({
+      const candidate = {
         x: Math.cos(angle) * radius + (random() - 0.5) * jitter * 2,
         y: Math.sin(angle) * radius + (random() - 0.5) * jitter * 2,
-      });
+      };
+      // Every new circle checks the centre and all already placed circles.
+      // If it is inside one, it respawns outside the occupied set.
+      out.push(
+        circleOverlaps(candidate, out, size / 2, homeSize / 2, 8)
+          ? respawnOutside(out, random, ring, spacing, size / 2, homeSize / 2, 8)
+          : candidate,
+      );
     }
     ring++;
   }
