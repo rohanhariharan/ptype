@@ -462,9 +462,29 @@ function shellPage(title = 'motif.local', created = Date.now()) {
     border: 1px solid rgba(255,255,255,.12); border-radius: 50%;
     background: radial-gradient(circle at 34% 26%, rgba(255,255,255,.14), rgba(255,255,255,.055));
     color: var(--accent, var(--r4));
-    box-shadow: 0 1px 0 rgba(255,255,255,.06) inset, 0 18px 32px -20px rgba(0,0,0,.9);
-    transition: box-shadow .2s ease, border-color .2s ease, transform .2s ease;
+    box-shadow: none;
+    transition: border-color .2s ease, transform .2s ease, outline-color .2s ease;
     user-select: none;
+  }
+  .action-circle:not(.type-home) { animation: drift-a 6.4s ease-in-out infinite; }
+  .action-circle:nth-child(2n):not(.type-home) { animation-name: drift-b; animation-duration: 7.3s; animation-delay: -.9s; }
+  .action-circle:nth-child(3n):not(.type-home) { animation-duration: 5.7s; animation-delay: -2.1s; }
+  .action-circle:nth-child(5n):not(.type-home) { animation-duration: 8.2s; animation-delay: -1.3s; }
+  .actions-viewport.moving .action-circle { animation-play-state: paused; }
+  @keyframes drift-a {
+    0%, 100% { translate: 0 0; }
+    25% { translate: 1.6px -1.2px; }
+    50% { translate: .2px 1.7px; }
+    75% { translate: -1.4px -.7px; }
+  }
+  @keyframes drift-b {
+    0%, 100% { translate: 0 0; }
+    30% { translate: -1.5px 1px; }
+    60% { translate: 1.2px 1.3px; }
+    80% { translate: -.5px -1.5px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .action-circle { animation: none !important; }
   }
   .action-circle svg { width: 42%; height: 42%; }
   .action-circle.type-read { --accent: var(--r4); }
@@ -475,9 +495,9 @@ function shellPage(title = 'motif.local', created = Date.now()) {
   .action-circle.type-git { --accent: var(--r2); }
   .action-circle.type-globe { --accent: var(--r4); }
   .action-circle.type-memory { --accent: var(--r5); }
-  .action-circle.type-home { --accent: #0a0b0e; background: linear-gradient(180deg, #f4f7fc, #cfd6e2); border-color: rgba(255,255,255,.35); color: #0a0b0e; }
-  .action-circle.focused { border-color: var(--accent, #fff); box-shadow: 0 0 0 2px var(--accent, #fff), 0 0 42px color-mix(in srgb, var(--accent, #fff) 38%, transparent), 0 18px 32px -20px rgba(0,0,0,.9); transform: scale(1.06); filter: brightness(1.12); }
-  .action-circle.type-home.focused { box-shadow: 0 0 0 2px #fff, 0 0 38px rgba(255,255,255,.24); }
+  .action-circle.type-home { --accent: #0a0b0e; background: #eef1f6; border-color: rgba(255,255,255,.28); color: #0a0b0e; }
+  .action-circle.focused { border-color: var(--accent, #fff); outline: 2px solid var(--accent, #fff); outline-offset: 1px; box-shadow: none; transform: scale(1.04); animation: none !important; }
+  .action-circle.type-home.focused { border-color: rgba(255,255,255,.35); outline-color: var(--r4); box-shadow: none; }
   .action-tip {
     position: absolute; z-index: 5; left: 50%; transform: translate(-50%, -100%);
     max-width: min(340px, calc(100vw - 40px));
@@ -619,9 +639,9 @@ function shellPage(title = 'motif.local', created = Date.now()) {
     };
     var types = ['read', 'write', 'shell', 'search', 'test', 'git', 'globe', 'memory'];
     var roomCreated = new Date(ROOM_CREATED).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
-    var actions = [{ id: 'home', type: 'home', x: 0, y: 0, size: 108, label: 'room created ' + roomCreated }];
-    var ringSizes = [82, 82, 82, 82, 82, 82];
-    var spacing = 96;
+    var actions = [{ id: 'home', type: 'home', x: 0, y: 0, size: 110, label: 'room created ' + roomCreated }];
+    var ringSizes = [86, 86, 86, 86, 86, 86];
+    var spacing = 106;
     var n = 0;
     for (var q = -6; q <= 6; q++) {
       var rMin = Math.max(-6, -q - 6);
@@ -676,8 +696,8 @@ function shellPage(title = 'motif.local', created = Date.now()) {
       var sx = dx, sy = dy, start = performance.now();
       if (raf) cancelAnimationFrame(raf);
       function step(now) {
-        var t = Math.min(1, (now - start) / 280);
-        var e = 1 - Math.pow(1 - t, 3);
+        var t = Math.min(1, (now - start) / 520);
+        var e = 1 - Math.pow(1 - t, 5);
         dx = sx + (tx - sx) * e;
         dy = sy + (ty - sy) * e;
         apply();
@@ -697,15 +717,20 @@ function shellPage(title = 'motif.local', created = Date.now()) {
     }
     function snap() {
       hideTip();
+      viewport.classList.add('moving');
       var best = nearest();
       focus(best);
-      animateTo(-best.x, -best.y, function () { showTip(best); });
+      animateTo(-best.x, -best.y, function () {
+        showTip(best);
+        viewport.classList.remove('moving');
+      });
     }
     function onWheel(e) {
       e.preventDefault();
+      viewport.classList.add('moving');
       hideTip();
-      dx -= e.deltaX;
-      dy -= e.deltaY;
+      dx -= e.deltaX * 1.8;
+      dy -= e.deltaY * 1.8;
       apply();
       focus(nearest());
       clearTimeout(timer);
@@ -714,6 +739,7 @@ function shellPage(title = 'motif.local', created = Date.now()) {
     function onDown(e) {
       if (e.button != null && e.button !== 0) return;
       dragging = true;
+      viewport.classList.add('moving');
       startX = e.clientX; startY = e.clientY; startDx = dx; startDy = dy;
       hideTip();
       viewport.classList.add('dragging');
@@ -741,7 +767,7 @@ function shellPage(title = 'motif.local', created = Date.now()) {
       node.addEventListener('click', function () {
         var a = actions.filter(function (x) { return x.id === node.getAttribute('data-id'); })[0];
         if (!a) return;
-        hideTip(); focus(a); animateTo(-a.x, -a.y, function () { showTip(a); });
+        hideTip(); viewport.classList.add('moving'); focus(a); animateTo(-a.x, -a.y, function () { showTip(a); viewport.classList.remove('moving'); });
       });
     });
     viewport.addEventListener('wheel', onWheel, { passive: false });
