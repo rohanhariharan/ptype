@@ -1,226 +1,279 @@
-/* Downloads page — paper + ink, matching the site design system. */
-
-.page {
-  width: min(920px, calc(100% - 44px));
-  margin: 0 auto;
-  padding: 130px 0 120px;
-}
-
-.back {
-  font-size: 14px;
-  color: var(--faint);
-  transition: color 0.18s ease;
-}
-.back:hover {
-  color: var(--ink);
-}
-
-.head {
-  margin-top: 26px;
-}
-.title {
-  font-family: var(--font-accent);
-  font-weight: 300;
-  font-size: clamp(40px, 6vw, 74px);
-  letter-spacing: -0.02em;
-  line-height: 1.02;
-}
-.rb {
-  font-style: italic;
-  font-weight: 600;
-}
-.sub {
-  margin-top: 16px;
-  max-width: 60ch;
-  color: var(--muted);
-  font-size: 16.5px;
-  line-height: 1.6;
-}
-
 .install {
-  margin-top: 40px;
-  padding: 22px;
-  border: 1px solid var(--glass-border);
-  border-radius: 18px;
-  background: var(--glass);
-  backdrop-filter: blur(14px) saturate(150%);
-  -webkit-backdrop-filter: blur(14px) saturate(150%);
-  box-shadow: var(--glass-shadow);
-}
-.installLabel {
-  font-size: 11.5px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--faint);
-  margin-bottom: 10px;
-}
-.installRow {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.code {
-  flex: 1;
-  min-width: 240px;
-  font-family: var(--font-mono);
-  font-size: 13px;
-  color: var(--ink);
-  background: var(--bg-2);
-  border: 1px solid var(--hair);
-  border-radius: 10px;
-  padding: 12px 14px;
-  overflow-x: auto;
-}
-.copy {
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  padding: 10px 16px;
-  border: 1px solid var(--hair-2);
-  background: transparent;
-  color: var(--ink);
-  border-radius: 999px;
-  cursor: pointer;
-  transition: transform 0.16s ease, background 0.16s ease;
-}
-.copy:hover {
-  background: rgba(0, 0, 0, 0.04);
-  transform: translateY(-1px);
-}
-.installNote {
-  margin-top: 12px;
-  font-size: 12.5px;
-  color: var(--faint);
-}
-.installNote code {
-  font-family: var(--font-mono);
-  color: var(--muted);
+  margin-top: 44px;
 }
 
-.list {
-  margin-top: 56px;
-}
-.listHead {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 18px;
-}
-.kicker {
-  font-size: 12px;
+.label {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--faint);
 }
-.allLink {
-  font-size: 13px;
-  color: var(--muted);
-  transition: color 0.18s ease;
-}
-.allLink:hover {
-  color: var(--ink);
-}
-.empty {
-  padding: 44px;
-  text-align: center;
-  color: var(--faint);
-  border: 1px dashed var(--hair-2);
-  border-radius: 16px;
-}
-.empty a {
-  color: var(--ink);
-  text-decoration: underline;
-}
 
-.release {
-  padding: 20px;
-  border: 1px solid var(--glass-border);
-  border-radius: 18px;
-  background: var(--glass);
-  backdrop-filter: blur(14px) saturate(150%);
-  -webkit-backdrop-filter: blur(14px) saturate(150%);
-  box-shadow: var(--glass-shadow);
-  margin-bottom: 14px;
-}
-.relHead {
+.row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
+  margin-top: 12px;
 }
-.tag {
-  font-family: var(--font-mono);
-  font-size: 15px;
-  font-weight: 600;
+
+.code {
+  flex: 1;
+  min-width: 260px;
+  padding: 15px 18px;
+  background: var(--bg-2);
+  border-radius: 10px;
   color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  white-space: nowrap;
+  overflow-x: auto;
 }
-.latest,
-.pre {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  padding: 3px 10px;
-  border-radius: 999px;
-}
-.latest {
-  color: var(--bg);
-  background: var(--ink);
-}
-.pre {
-  color: var(--muted);
+
+.copy {
+  flex: none;
+  height: 46px;
+  padding: 0 20px;
   border: 1px solid var(--hair-2);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease;
 }
-.date {
-  margin-left: auto;
-  font-size: 12.5px;
-  color: var(--faint);
-}
-.grid {
-  margin-top: 16px;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 10px;
-}
-.dl {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 14px 16px;
-  border: 1px solid var(--glass-border);
-  border-radius: 14px;
-  background: var(--glass);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease;
-}
-.dl:hover {
-  transform: translateY(-2px);
-  background: rgba(0, 0, 0, 0.03);
+
+.copy:hover {
   border-color: var(--ink);
 }
-.os {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--ink);
+
+.note {
+  margin: 14px 0 0;
+  max-width: 62ch;
+  color: var(--faint);
+  font-size: 13.5px;
+  line-height: 1.6;
 }
-.arch {
+
+.inline {
+  font-family: var(--font-mono);
   font-size: 12.5px;
   color: var(--muted);
 }
-.size {
-  font-size: 11.5px;
-  color: var(--faint);
+
+/* release */
+
+.release {
+  margin-top: 68px;
+}
+
+.releaseHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.releaseTitle {
+  margin: 0;
+  font-family: var(--font-accent);
+  font-weight: 300;
+  font-size: clamp(26px, 3.4vw, 38px);
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+}
+
+.manifest {
   font-family: var(--font-mono);
-  margin-top: 4px;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--faint);
+  transition: color 0.16s ease;
 }
-.noAssets {
-  margin-top: 12px;
-  font-size: 13.5px;
-  color: var(--muted);
-}
-.noAssets a {
+
+.manifest:hover {
   color: var(--ink);
-  text-decoration: underline;
+}
+
+.state {
+  margin: 18px 0 0;
+  max-width: 62ch;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.version {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin: 18px 0 0;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.date {
+  color: var(--faint);
+}
+
+.assets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.asset {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  padding: 18px 20px;
+  border: 1px solid var(--hair);
+  border-radius: 12px;
+}
+
+.os {
+  font-family: var(--font-accent);
+  font-weight: 400;
+  font-size: 19px;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.arch {
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.files {
+  display: grid;
+  gap: 2px;
+  margin-top: 10px;
+}
+
+.file {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  font-size: 13px;
+  color: var(--muted);
+  transition: color 0.16s ease;
+}
+
+.file:hover {
+  color: var(--ink);
+}
+
+.size {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--faint);
+}
+
+@media (max-width: 980px) {
+  .row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .copy {
+    align-self: flex-start;
+    height: 40px;
+  }
+}
+
+/* thanks, after a download */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.32);
+  animation: fade 0.16s ease;
+}
+
+.thanks {
+  width: min(400px, 100%);
+  padding: 34px 34px 28px;
+  border: 1px solid var(--hair-2);
+  border-radius: 16px;
+  background: var(--paper);
+  box-shadow: 0 40px 90px -50px rgba(0, 0, 0, 0.55);
+  text-align: center;
+  animation: rise 0.18s cubic-bezier(0.34, 1.3, 0.64, 1);
+}
+
+.thanksTitle {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-accent);
+  font-size: 46px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.thanksArt {
+  display: block;
+  width: 150px;
+  height: auto;
+  margin: 24px auto 0;
+  color: var(--ember);
+}
+
+.thanksNote {
+  margin: 20px auto 0;
+  max-width: 34ch;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.thanksClose {
+  height: 40px;
+  margin-top: 24px;
+  padding: 0 22px;
+  border: 1px solid var(--hair-2);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.thanksClose:hover {
+  border-color: var(--ink);
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop,
+  .thanks {
+    animation: none;
+  }
 }

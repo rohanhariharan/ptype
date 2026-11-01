@@ -510,3 +510,35 @@ export interface MemoryEntry {
   created_at: number;
   updated_at: number;
 }
+
+/** Billing: plans, the offline licence and what it unlocks. */
+export interface Plan {
+  id: string;
+  name: string;
+  price: string;
+  period: string;
+  pips: number;
+  plugins: boolean;
+  seats?: number;
+  featured?: boolean;
+  checkout?: string;
+}
+export interface License {
+  present: boolean;
+  verified: boolean;
+  signed?: boolean;
+  expired?: boolean;
+  plan?: string;
+  sub?: string;
+  org?: string;
+  seats?: number;
+  exp?: number;
+  daysLeft?: number;
+  error?: string;
+}
+export interface Billing {
+  plans: Plan[];
+  license: License;
+  capabilities: string[];
+  limits: { plan: string; pips: number };
+}

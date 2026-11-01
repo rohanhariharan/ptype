@@ -19,9 +19,15 @@ struct Sidecar(Mutex<Option<Child>>);
 
 /// True if something is already listening on host:port.
 fn port_open(addr: &str) -> bool {
-    if let Ok(mut addrs) = addr.to_socket_addrs() {
-        if let Some(a) = addrs.next() {
-            return TcpStream::connect_timeout(&a, Duration::from_millis(400)).is_ok();
+    // `localhost` resolves to ::1 before 127.0.0.1 on macOS while the engine
+    // binds IPv4 only, so every address has to be tried. Checking just the
+    // first one made the watchdog think the engine was dead every five
+    // seconds and respawn it forever.
+    if let Ok(addrs) = addr.to_socket_addrs() {
+        for a in addrs {
+            if TcpStream::connect_timeout(&a, Duration::from_millis(400)).is_ok() {
+                return true;
+            }
         }
     }
     false
@@ -151,6 +157,20 @@ fn quiet(mut cmd: Command) -> Command {
     cmd
 }
 
+/// Take ownership of a freshly spawned engine, reaping the one it replaces.
+/// Dropping a `Child` without `wait()` leaves a zombie behind; the old
+/// watchdog did that every five seconds and eventually exhausted the
+/// process table.
+fn adopt(app: &tauri::AppHandle, child: Child) {
+    let sidecar = app.state::<Sidecar>();
+    let mut slot = sidecar.0.lock().unwrap();
+    if let Some(mut old) = slot.take() {
+        let _ = old.kill();
+        let _ = old.wait();
+    }
+    *slot = Some(child);
+}
+
 /// Start the bundled engine if nothing is already listening on its port.
 /// Returns true when this app now owns a child process.
 fn start_engine(app: &tauri::AppHandle) -> bool {
@@ -189,7 +209,7 @@ fn start_engine(app: &tauri::AppHandle) -> bool {
         match c.spawn() {
             Ok(child) => {
                 log(&format!("started engine binary (pid {}) → :8787", child.id()));
-                *app.state::<Sidecar>().0.lock().unwrap() = Some(child);
+                adopt(app, child);
                 return true;
             }
             Err(e) => log(&format!("engine binary failed to start ({e}); trying node")),
@@ -218,7 +238,7 @@ fn start_engine(app: &tauri::AppHandle) -> bool {
     match c.spawn() {
         Ok(child) => {
             log(&format!("started engine (pid {}) → :8787", child.id()));
-            *app.state::<Sidecar>().0.lock().unwrap() = Some(child);
+            adopt(app, child);
             true
         }
         Err(e) => {
@@ -272,12 +292,23 @@ pub fn run() {
             // failed" until the app was restarted. Recover it in the background.
             let watch = app.handle().clone();
             std::thread::spawn(move || {
+                let mut last_attempt: Option<std::time::Instant> = None;
                 while SUPERVISE.load(Ordering::Relaxed) {
                     std::thread::sleep(Duration::from_secs(5));
                     if !SUPERVISE.load(Ordering::Relaxed) {
                         break;
                     }
-                    if !port_open("localhost:8787") {
+                    if port_open("localhost:8787") {
+                        last_attempt = None;
+                        continue;
+                    }
+                    // Backoff: a spawn that keeps failing must not become a
+                    // five-second storm of processes and log lines.
+                    let due = last_attempt
+                        .map(|t| t.elapsed() >= Duration::from_secs(60))
+                        .unwrap_or(true);
+                    if due {
+                        last_attempt = Some(std::time::Instant::now());
                         let _ = start_engine(&watch);
                     }
                 }

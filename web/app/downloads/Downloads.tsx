@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import PixelHeartPip from "@/components/PixelHeartPip";
 import styles from "./downloads.module.css";
 
 const INSTALL = "curl -fsSL https://ptype.app/install | sh";
@@ -21,37 +22,136 @@ interface Manifest {
   latest: string;
   version: string;
   published: string;
-  macos_arm64?: string;
-  macos_x64?: string;
-  windows_x64?: string;
-  windows_arm64?: string;
-  linux_x64?: string;
-  linux_arm64?: string;
   releases: Release[];
 }
 
-function fmtSize(bytes: number): string {
-  return bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+const FORMAT: Record<string, string> = {
+  dmg: "Disk image",
+  msi: "MSI installer",
+  exe: "Setup",
+  deb: "Debian package",
+  rpm: "RPM package",
+  AppImage: "AppImage",
+};
+
+function formatOf(name: string) {
+  const ext = name.split(".").pop() ?? "";
+  return FORMAT[ext] ?? ext;
 }
-function fmtDate(iso: string): string {
+
+function group(assets: Asset[]) {
+  const groups: { key: string; os: string; arch: string; files: Asset[] }[] = [];
+  for (const asset of assets) {
+    const key = `${asset.os}/${asset.arch}`;
+    const found = groups.find((g) => g.key === key);
+    if (found) found.files.push(asset);
+    else groups.push({ key, os: asset.os, arch: asset.arch, files: [asset] });
+  }
+  return groups;
+}
+
+function fmtSize(bytes: number) {
+  return bytes >= 1048576
+    ? `${(bytes / 1048576).toFixed(1)} MB`
+    : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+function ThanksModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    closeRef.current?.focus();
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previous;
+    };
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      className={styles.backdrop}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div
+        className={styles.thanks}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="thanks-title"
+      >
+        <h2 className={styles.thanksTitle} id="thanks-title">
+          Thanks!
+        </h2>
+
+        <PixelHeartPip className={styles.thanksArt} />
+
+        <p className={styles.thanksNote}>Your download has started. Thank you for using Motif.</p>
+
+        <button ref={closeRef} className={styles.thanksClose} type="button" onClick={onClose}>
+          Close
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function fmtDate(iso: string) {
   try {
-    return new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+    return new Date(iso).toLocaleDateString("en-GB", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
   } catch {
     return "";
   }
 }
 
 export default function Downloads() {
-  const [m, setM] = useState<Manifest | null>(null);
-  const [err, setErr] = useState<string | null>(null);
+  const [release, setRelease] = useState<Release | null>(null);
+  const [failed, setFailed] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [thanks, setThanks] = useState(false);
 
   useEffect(() => {
-    fetch("/downloads/manifest.json", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`manifest ${r.status}`))))
-      .then((d: Manifest) => setM(d))
-      .catch((e) => setErr(e instanceof Error ? e.message : String(e)));
+    // The manifest is produced by the release job and served next to the site.
+    // A local preview has no copy, so it reads the published one instead.
+    const here = window.location.hostname;
+    const local = here === "localhost" || here === "127.0.0.1";
+    const sources = local
+      ? ["https://ptype.app/downloads/manifest.json"]
+      : ["/downloads/manifest.json", "https://ptype.app/downloads/manifest.json"];
+
+    (async () => {
+      for (const url of sources) {
+        try {
+          const res = await fetch(url, { cache: "no-store" });
+          if (!res.ok) continue;
+          const data = (await res.json()) as Manifest;
+          const latest = data.releases.find((r) => r.tag === data.latest) ?? data.releases[0];
+          if (latest) {
+            setRelease(latest);
+            return;
+          }
+        } catch {
+          // try the next source
+        }
+      }
+      setFailed(true);
+    })();
   }, []);
+
+  const closeThanks = useCallback(() => setThanks(false), []);
 
   function copy() {
     void navigator.clipboard?.writeText(INSTALL);
@@ -60,75 +160,74 @@ export default function Downloads() {
   }
 
   return (
-    <main id="top" className={styles.page}>
-      <a className={styles.back} href="/">
-        ← ptype
-      </a>
+    <>
+      <section className={styles.install}>
+        <p className={styles.label}>One line, macOS</p>
 
-      <header className={styles.head}>
-        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-          <img src="/motif-icon.png" alt="Motif" width={72} height={72} style={{ borderRadius: 18, display: "block" }} />
-          <h1 className={styles.title}>
-            Download <span className={styles.rb}>Motif</span>
-          </h1>
-        </div>
-        <p className={styles.sub}>
-          Native builds for macOS, Windows, and Linux, served from ptype.app. Motif is the ptype console —
-          everything runs on your machine, with no account and no cloud.
-        </p>
-      </header>
-
-      <div className={styles.install}>
-        <div className={styles.installLabel}>One line (macOS)</div>
-        <div className={styles.installRow}>
+        <div className={styles.row}>
           <code className={styles.code}>{INSTALL}</code>
-          <button className={styles.copy} onClick={copy}>
+          <button className={styles.copy} onClick={copy} type="button">
             {copied ? "copied" : "copy"}
           </button>
         </div>
-        <div className={styles.installNote}>
-          Installs the latest release to <code>/Applications</code> and clears the Gatekeeper warning for you.
-          Windows and Linux installers are below.
-        </div>
-      </div>
 
-      <section className={styles.list}>
-        <div className={styles.listHead}>
-          <span className={styles.kicker}>current version</span>
-          <a className={styles.allLink} href="/downloads/manifest.json">
-            manifest.json →
+        <p className={styles.note}>
+          Installs the latest build into Applications and clears the macOS warning. On Homebrew,{" "}
+          <code className={styles.inline}>brew install --cask ptype</code>. Windows and Linux are
+          below.
+        </p>
+      </section>
+
+      <section className={styles.release}>
+        <div className={styles.releaseHead}>
+          <h2 className={styles.releaseTitle}>Current build</h2>
+          <a className={styles.manifest} href="/downloads/manifest.json">
+            manifest
           </a>
         </div>
 
-        {err ? (
-          <div className={styles.empty}>Couldn’t load the build manifest ({err}).</div>
-        ) : !m ? (
-          <div className={styles.empty}>loading…</div>
+        {failed ? (
+          <p className={styles.state}>
+            The release manifest could not be read here. The installer above is the supported path
+            on macOS, and the manifest file is still linked.
+          </p>
+        ) : !release ? (
+          <p className={styles.state}>Reading the release manifest.</p>
         ) : (
-          m.releases.map((r, i) => (
-            <article className={styles.release} key={r.tag}>
-              <div className={styles.relHead}>
-                <span className={styles.tag}>{r.tag}</span>
-                {i === 0 ? <span className={styles.latest}>latest</span> : null}
-                <span className={styles.date}>{fmtDate(r.date)}</span>
-              </div>
-              {r.assets.length === 0 ? (
-                <div className={styles.noAssets}>No platform builds in this release.</div>
-              ) : (
-                <div className={styles.grid}>
-                  {r.assets.map((a) => (
-                    <a className={styles.dl} key={a.name} href={a.url}>
-                      <span className={styles.os}>{a.os}</span>
-                      <span className={styles.arch}>{a.arch}</span>
-                      <span className={styles.size}>{fmtSize(a.size)}</span>
-                    </a>
-                  ))}
-                </div>
-              )}
-            </article>
-          ))
+          <>
+            <p className={styles.version}>
+              {release.tag}
+              <span className={styles.date}>{fmtDate(release.date)}</span>
+            </p>
+
+            <ul className={styles.assets}>
+              {group(release.assets).map((group) => (
+                <li key={group.key} className={styles.asset}>
+                  <span className={styles.os}>{group.os}</span>
+                  <span className={styles.arch}>{group.arch}</span>
+                  <span className={styles.files}>
+                    {group.files.map((file) => (
+                      <a
+                        key={file.name}
+                        className={styles.file}
+                        href={file.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={() => setThanks(true)}
+                      >
+                        <span>{formatOf(file.name)}</span>
+                        <span className={styles.size}>{fmtSize(file.size)}</span>
+                      </a>
+                    ))}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </section>
-    </main>
+
+      <ThanksModal open={thanks} onClose={closeThanks} />
+    </>
   );
 }

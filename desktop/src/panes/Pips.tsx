@@ -2,21 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import type { EngineState } from "../lib/useEngine";
 import type { JobPreset, Pip } from "../lib/types";
-import PipFlame from "../components/PipFlame";
+import PixelPip from "../components/PixelPip";
 import JobPresets from "./JobPresets";
-import { PIP_COLORS, PIP_COLOR_NAMES, paletteOf, paletteSwatch } from "../lib/palettes";
+import { PIP_COLORS, PIP_COLOR_NAMES, paletteOf } from "../lib/palettes";
 import { DEFAULT_PROMPT_ROOT, renderPrompt } from "../lib/jobs";
 
-const MAX = 5;
 const ADD = "__add__";
-
-/** A rgba() from a hex colour, for the portrait glow. */
-function tint(hex: string, a: number): string {
-  let h = hex.replace("#", "");
-  if (h.length === 3) h = h.split("").map((c) => c + c).join("");
-  const n = parseInt(h, 16);
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
-}
 
 export default function Pips({ engine }: { engine: EngineState }) {
   const [pips, setPips] = useState<Pip[]>([]);
@@ -27,6 +18,8 @@ export default function Pips({ engine }: { engine: EngineState }) {
   const [manage, setManage] = useState(false);
   const [sub, setSub] = useState<"pips" | "presets">("pips");
   const [error, setError] = useState<string | null>(null);
+  const [limit, setLimit] = useState(5);
+  const [plan, setPlan] = useState("base");
   const timers = useRef<Record<string, number>>({});
 
   const load = useCallback(() => {
@@ -34,6 +27,16 @@ export default function Pips({ engine }: { engine: EngineState }) {
       .pips()
       .then(setPips)
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
+  }, []);
+
+  useEffect(() => {
+    void api
+      .billing()
+      .then((b) => {
+        setLimit(b.limits?.pips ?? 5);
+        setPlan(b.limits?.plan ?? "base");
+      })
+      .catch(() => {});
   }, []);
 
   const loadPresets = useCallback(() => {
@@ -59,7 +62,8 @@ export default function Pips({ engine }: { engine: EngineState }) {
 
   useEffect(() => () => Object.values(timers.current).forEach((t) => clearTimeout(t)), []);
 
-  const slides: string[] = [...pips.map((p) => p.id), ...(pips.length < MAX ? [ADD] : [])];
+  const atLimit = pips.length >= limit;
+  const slides: string[] = [...pips.map((p) => p.id), ADD];
   const idx = Math.min(selected, Math.max(0, slides.length - 1));
   const current = slides[idx];
   const pip = current && current !== ADD ? pips.find((p) => p.id === current) ?? null : null;
@@ -137,9 +141,12 @@ export default function Pips({ engine }: { engine: EngineState }) {
   const projects = engine.snapshot?.projects ?? [];
 
   return (
-    <div className="page-inner">
+    <div className={`page-inner${manage && sub === "presets" ? "" : " pips-frame"}`}>
       <div className="pips-head">
         <h1 className="page-title">Pips</h1>
+        <span className="muted" style={{ fontSize: 11.5, marginLeft: 12 }}>
+          {pips.length} / {limit}
+        </span>
         <span className="spacer" style={{ flex: 1 }} />
         {manage ? (
           <div className="subtabs">
@@ -176,12 +183,8 @@ export default function Pips({ engine }: { engine: EngineState }) {
             {pip ? (
               <>
                 <div className="pips-hero">
-                  <div
-                    className="glow"
-                    style={{ background: `radial-gradient(circle at 50% 55%, ${tint(paletteOf(pip.color)[2], 0.32)}, transparent 68%)` }}
-                  />
-                  <div className="flame">
-                    <PipFlame color={pip.color} />
+                  <div className="pixel-portrait">
+                    <PixelPip state="idle" size={156} color={paletteOf(pip.color)[3]} />
                   </div>
                 </div>
 
@@ -204,14 +207,13 @@ export default function Pips({ engine }: { engine: EngineState }) {
                           aria-label={PIP_COLOR_NAMES[c]}
                           onClick={() => edit(pip.id, { color: c })}
                           style={{
-                            width: 24,
-                            height: 24,
-                            borderRadius: 8,
+                            width: 22,
+                            height: 22,
+                            borderRadius: 4,
                             padding: 0,
                             cursor: "pointer",
-                            background: paletteSwatch(c),
+                            background: paletteOf(c)[3],
                             border: pip.color === c ? "2px solid var(--ink)" : "1px solid var(--hair-2)",
-                            transform: pip.color === c ? "scale(1.12)" : "none",
                           }}
                         />
                       ))}
@@ -293,6 +295,13 @@ export default function Pips({ engine }: { engine: EngineState }) {
                   </div>
                 </div>
               </>
+            ) : atLimit ? (
+              <div className="pips-limit">
+                <strong>Pip limit reached</strong>
+                <span>
+                  {pips.length} of {limit} on {plan === "base" ? "Base" : plan}. Add a licence in Settings → Account for more.
+                </span>
+              </div>
             ) : (
               <>
                 <button className="pips-add" onClick={() => void hatch()} aria-label="hatch a pip">

@@ -2946,3 +2946,289 @@ select.input option,
 }
 .legal-modal { width: min(700px, 100%); }
 .legal-modal .legal-copy { display: grid; gap: 12px; padding-bottom: 6px; }
+
+/* motif.local mark — paper tiles breathe to sky, centre stays Pip's rainbow */
+@keyframes motifPulse {
+  0%, 100% { fill: #ffffff; }
+  50% { fill: #a6e8ff; }
+}
+.motif-tile { animation: motifPulse 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .motif-tile { animation: none; }
+}
+
+/* settings → account: plan comparison rows */
+.settings-plans { display: grid; gap: 11px; margin-top: 10px; }
+.settings-plan { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 12px; align-items: baseline; }
+.settings-plan b {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.settings-plan span { color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+
+/* pips: the limit state, shown in place of the hatch button */
+.pips-limit {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  max-width: 320px;
+  text-align: center;
+}
+.pips-limit strong { font-size: 15px; font-weight: 600; color: var(--ink); }
+.pips-limit span { font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+
+/* ---------------------------------------------------------- pixel pip --- */
+/* A 14×16 sprite perched on the prompt bar. One small finished set. */
+.pip-stage { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.pip-slot {
+  position: absolute;
+  top: -26px;
+  right: 18px;
+  filter: drop-shadow(0 7px 12px rgba(0, 0, 0, .55));
+}
+.pixel-pip { position: relative; color: var(--r1); transform-origin: 50% 100%; }
+.pixel-pip svg { display: block; overflow: visible; }
+.pip-eye { fill: #0b0c0e; }
+
+.pip-idle { animation: pp-breathe 3.6s ease-in-out infinite; }
+.pip-thinking { animation: pp-wobble 1.7s ease-in-out infinite; }
+.pip-working { animation: pp-bob .55s ease-in-out infinite; }
+.pip-done { animation: pp-hop .62s cubic-bezier(.3, 1.6, .5, 1) 2; }
+.pip-error { animation: pp-shake .42s ease-in-out 3; color: var(--ember); }
+.pip-offline { animation: pp-breathe 5.6s ease-in-out infinite; opacity: .5; }
+
+@keyframes pp-breathe {
+  0%, 100% { transform: translateY(0) scaleY(1); }
+  50% { transform: translateY(-1px) scaleY(1.035); }
+}
+@keyframes pp-wobble {
+  0%, 100% { transform: rotate(-3deg) translateY(0); }
+  50% { transform: rotate(4deg) translateY(-1px); }
+}
+@keyframes pp-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+@keyframes pp-hop {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  40% { transform: translateY(-8px) rotate(-5deg); }
+  70% { transform: translateY(-2px) rotate(3deg); }
+}
+@keyframes pp-shake {
+  0%, 100% { transform: translateX(0) rotate(0); }
+  25% { transform: translateX(-2px) rotate(-4deg); }
+  75% { transform: translateX(2px) rotate(4deg); }
+}
+
+/* props — the only things allowed to leave the pixel grid */
+.pp-bit {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  background: var(--r4);
+  opacity: 0;
+  pointer-events: none;
+}
+.pp-steam { top: 3px; background: var(--faint); }
+.pp-steam.a { left: 7px; animation: pp-rise 1.9s ease-out infinite; }
+.pp-steam.b { left: 11px; animation: pp-rise 1.9s ease-out .55s infinite; }
+.pp-steam.c { left: 15px; animation: pp-rise 1.9s ease-out 1.1s infinite; }
+
+.pp-z {
+  width: auto; height: auto; background: none;
+  color: var(--faint); font: 7px/1 var(--font-mono);
+}
+.pp-z.a { left: 24px; top: 1px; animation: pp-float 3s ease-out infinite; }
+.pp-z.b { left: 29px; top: 7px; font-size: 5px; animation: pp-float 3s ease-out 1.2s infinite; }
+
+.pp-bang {
+  width: auto; height: auto; background: none;
+  color: var(--ember); font: 700 10px/1 var(--font-mono);
+  left: 26px; top: -7px;
+  animation: pp-shake .5s ease-in-out infinite;
+}
+
+@keyframes pp-rise {
+  0% { opacity: 0; transform: translateY(3px) scale(.7); }
+  30% { opacity: .85; }
+  100% { opacity: 0; transform: translateY(-11px) scale(1.15); }
+}
+@keyframes pp-twinkle {
+  0%, 100% { opacity: .12; transform: scale(.7); }
+  50% { opacity: 1; transform: scale(1); }
+}
+@keyframes pp-drip {
+  0% { opacity: 0; transform: translateY(0); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(10px); }
+}
+@keyframes pp-float {
+  0% { opacity: 0; transform: translate(0, 2px) scale(.85); }
+  25% { opacity: .8; }
+  100% { opacity: 0; transform: translate(7px, -13px) scale(1); }
+}
+
+/* thinking: a bulb hovering over the head */
+.pp-bulb {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 0 6px rgba(255, 226, 160, .8));
+  animation: pp-flicker 2.1s steps(1, end) infinite, pp-hover 2.4s ease-in-out infinite;
+}
+@keyframes pp-flicker {
+  0%, 41% { opacity: 1; }
+  43% { opacity: .3; }
+  45%, 68% { opacity: 1; }
+  70% { opacity: .45; }
+  72%, 100% { opacity: 1; }
+}
+@keyframes pp-hover {
+  0%, 100% { transform: translateX(-50%) translateY(0); }
+  50% { transform: translateX(-50%) translateY(-2px); }
+}
+
+/* builder hat + hammer, only while working */
+.pip-hat rect { fill: #ffcf4a; }
+.pp-hammer {
+  position: absolute;
+  right: -16px;
+  top: 18px;
+  transform-origin: 50% 96%;
+  animation: pp-swing .55s ease-in-out infinite alternate;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .45));
+}
+@keyframes pp-swing {
+  from { transform: rotate(-32deg); }
+  to { transform: rotate(12deg); }
+}
+
+/* confetti, once, when a turn finishes */
+.pp-confetti { position: absolute; left: 50%; top: -1px; width: 0; height: 0; pointer-events: none; }
+.pp-confetti i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  animation: pp-burst 1.15s cubic-bezier(.2, .7, .3, 1) forwards;
+}
+@keyframes pp-burst {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0deg); }
+  30% { opacity: 1; transform: translate(calc(var(--dx) * .6), var(--up)) rotate(calc(var(--rot) * .5)); }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--rot)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pixel-pip, .pp-bit, .pp-hammer, .pp-bulb, .pp-confetti i { animation: none !important; }
+  .pp-bit { opacity: .55; }
+  .pp-confetti { display: none; }
+}
+
+/* idle scenes on the prompt bar ---------------------------------------- */
+.pp-goal {
+  position: absolute;
+  left: 26px;
+  top: -24px;
+  width: 38px;
+  height: 25px;
+  color: var(--muted);
+  opacity: 0;
+  animation: pp-goal-in .34s ease-out both;
+}
+@keyframes pp-goal-in {
+  from { opacity: 0; transform: translateY(4px) scale(.92); }
+  to { opacity: .8; transform: none; }
+}
+
+.pp-ball {
+  position: absolute;
+  right: 40px;
+  top: -12px;
+  width: 11px;
+  height: 11px;
+  animation: pp-kick-ball 1.75s cubic-bezier(.3, .55, .45, 1) .25s both;
+}
+@keyframes pp-kick-ball {
+  0% { opacity: 0; transform: translate(0, 0) rotate(0deg); }
+  8% { opacity: 1; }
+  45% { opacity: 1; transform: translate(calc(var(--kick) * .5), -24px) rotate(-200deg); }
+  88% { opacity: 1; transform: translate(var(--kick), -2px) rotate(-340deg); }
+  100% { opacity: 0; transform: translate(var(--kick), 7px) rotate(-360deg); }
+}
+.scene-goal .pip-slot { animation: pp-kick-hop .95s cubic-bezier(.3, 1.4, .5, 1) .16s; }
+@keyframes pp-kick-hop {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  18% { transform: translate(3px, 1px) rotate(8deg); }
+  46% { transform: translate(-4px, -3px) rotate(-6deg); }
+}
+
+.pp-fly {
+  position: absolute;
+  left: 14px;
+  top: -24px;
+  width: 12px;
+  height: 9px;
+  opacity: 0;
+  animation: pp-fly 3.4s linear both;
+}
+@keyframes pp-fly {
+  0% { opacity: 0; transform: translate(0, 0); }
+  8% { opacity: .95; }
+  30% { transform: translate(140px, -7px); }
+  55% { transform: translate(280px, 5px); }
+  80% { transform: translate(420px, -6px); }
+  94% { opacity: .95; }
+  100% { opacity: 0; transform: translate(520px, 0); }
+}
+.scene-fly .pip-slot { animation: pp-watch 3.4s ease-in-out; }
+@keyframes pp-watch {
+  0%, 100% { transform: rotate(0deg); }
+  40%, 70% { transform: rotate(5deg); }
+}
+
+.pp-cloud {
+  position: absolute;
+  right: 20px;
+  top: -48px;
+  width: 30px;
+  height: 13px;
+  color: var(--faint);
+  opacity: 0;
+  animation: pp-cloud-in 3.4s ease-in-out both;
+}
+@keyframes pp-cloud-in {
+  0% { opacity: 0; transform: translateY(4px); }
+  18%, 78% { opacity: .9; transform: none; }
+  100% { opacity: 0; transform: translateY(-3px); }
+}
+.pp-drop {
+  position: absolute;
+  width: 2px;
+  height: 5px;
+  background: var(--r4);
+  opacity: 0;
+  animation: pp-drop 1s ease-in .9s 2 both;
+}
+.pp-drop.a { right: 34px; top: -34px; }
+.pp-drop.b { right: 28px; top: -34px; animation-delay: 1.05s; }
+.pp-drop.c { right: 22px; top: -34px; animation-delay: 1.2s; }
+@keyframes pp-drop {
+  0% { opacity: 0; transform: translateY(0); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(22px); }
+}
+.scene-rain .pip-slot { animation: pp-shiver .5s ease-in-out 1.6s; }
+@keyframes pp-shiver {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(-2px, 0) rotate(-2deg); }
+  75% { transform: translate(2px, 0) rotate(2deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pp-goal, .pp-ball, .pp-fly, .pp-cloud, .pp-drop,
+  .scene-goal .pip-slot, .scene-fly .pip-slot, .scene-rain .pip-slot { animation: none !important; }
+}

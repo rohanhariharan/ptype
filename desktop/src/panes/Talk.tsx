@@ -4,12 +4,13 @@ import type { EngineState } from "../lib/useEngine";
 import { stateContext, talkSystem } from "../lib/instrument";
 import { projectFor, projectRecord, relTime } from "../lib/useEngine";
 import { playChatDoneSound, primeChatDoneSound } from "../lib/chatSound";
-import Mark from "../components/Mark";
-import Pip from "../components/Pip";
+import PixelMark from "../components/PixelMark";
 import DiffView from "../components/DiffView";
 import ProjectCard from "../components/ProjectCard";
 import Mentions from "../components/Mentions";
 import MotifSpinner from "../components/MotifSpinner";
+import PixelPip, { type PipState } from "../components/PixelPip";
+import PipStage from "../components/PipStage";
 import ActionIcon from "../components/ActionIcon";
 import Markdown from "../components/Markdown";
 import AskIsland from "../components/AskIsland";
@@ -173,6 +174,7 @@ export default function Talk({
   draft,
   autoSend,
   onDraftUsed,
+  showPip = true,
 }: {
   engine: EngineState;
   onOpenSection?: (section: Section) => void;
@@ -182,10 +184,21 @@ export default function Talk({
   draft?: string;
   autoSend?: boolean;
   onDraftUsed?: () => void;
+  showPip?: boolean;
 }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [pipMood, setPipMood] = useState<"idle" | "done" | "error">("idle");
+  const [pipBurst, setPipBurst] = useState(false);
+  const pipMoodTimer = useRef<number | null>(null);
+  const pipWorked = useRef(false);
+
+  function setMood(next: "done" | "error") {
+    setPipMood(next);
+    if (pipMoodTimer.current) window.clearTimeout(pipMoodTimer.current);
+    pipMoodTimer.current = window.setTimeout(() => setPipMood("idle"), 2600);
+  }
   const [status, setStatus] = useState("thinking");
   const [thoughts, setThoughts] = useState("");
   const [showThoughts, setShowThoughts] = useState(false);
@@ -667,6 +680,7 @@ export default function Talk({
     setQuestions(null);
     setQErr(null);
     setStatus("thinking");
+    pipWorked.current = false;
     setThoughts("");
     setShowThoughts(false);
     stopped.current = false;
@@ -693,8 +707,12 @@ export default function Talk({
           setQDraft("");
           setQErr(null);
         },
-        onCard: (c) => setTurns((cur) => [...cur, { role: "card", text: c.title, card: c }]),
-        onDiff: (d) =>
+        onCard: (c) => {
+          pipWorked.current = true;
+          setTurns((cur) => [...cur, { role: "card", text: c.title, card: c }]);
+        },
+        onDiff: (d) => {
+          pipWorked.current = true;
           setTurns((cur) => {
             // The agent often rewrites the same file across steps — keep one diff
             // per path (updated in place) instead of stacking ever-smaller ones.
@@ -705,7 +723,8 @@ export default function Talk({
               return copy;
             }
             return [...cur, { role: "diff", text: d.path, path: d.path, before: d.before, after: d.after }];
-          }),
+          });
+        },
         onToken: (tok) => {
           if (pipId.current == null) pipId.current = ++seq.current;
           const id = pipId.current;
@@ -749,6 +768,7 @@ export default function Talk({
             });
             return;
           }
+          pipWorked.current = true;
           const running = /starting/i.test(a.label);
           setStatus(TOOL_STATUS[a.name ?? ""] ?? "working");
           setTurns((cur) => {
@@ -772,12 +792,15 @@ export default function Talk({
     } catch (e) {
       if (!(e instanceof DOMException && e.name === "AbortError")) {
         setErr(e instanceof Error ? e.message : String(e));
+        setMood("error");
       }
     } finally {
       setBusy(false);
       setTurns((cur) => cur.map((t) => (t.role === "tool" && t.running ? { ...t, running: false } : t)));
       engine.refresh();
       if (completed && !stopped.current && !abort.current?.signal.aborted) {
+        setPipBurst(pipWorked.current);
+        setMood("done");
         playChatDoneSound();
         window.dispatchEvent(new CustomEvent("motif:chat-finished"));
       }
@@ -797,6 +820,13 @@ export default function Talk({
     engine.refresh();
   }
 
+  const pipState: PipState = !engine.online
+    ? "offline"
+    : busy
+      ? status === "thinking"
+        ? "thinking"
+        : "working"
+      : pipMood;
   const last = turns[turns.length - 1];
   const showThinking = busy && !questions && !(last?.role === "pip" && last.text.trim()) && !(last?.role === "tool" && last.running);
   const activeModel = engine.models?.provider.model ?? engine.config?.model ?? "";
@@ -966,6 +996,7 @@ export default function Talk({
   return (
     <div className={`chat${sideOpen ? " side-open" : ""}`}>
       <header className="talk-head">
+        <div className="talk-head-right">
         <div className="talk-head-left" ref={chatMenu}>
           <button
             className="talk-conv"
@@ -974,7 +1005,7 @@ export default function Talk({
             aria-expanded={threadsOpen}
             title="Chats"
           >
-            <Mark className="talk-conv-mark" />
+            <PixelMark className="talk-conv-mark" />
             <span className="talk-conv-title">{conversationTitle}</span>
             <span className={`talk-conv-chev${threadsOpen ? " open" : ""}`}>
               <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -1015,7 +1046,6 @@ export default function Talk({
           ) : null}
         </div>
 
-        <div className="talk-head-right">
         <div className="ctx-wrap" ref={contextMenu}>
           <button
             className={`ctx-dial${contextOpen ? " open" : ""}`}
@@ -1170,7 +1200,7 @@ export default function Talk({
         </aside>
       ) : null}
 
-      <div className="chat-scroll" ref={scroller}>
+      <div className={`chat-scroll${!thread && turns.length === 0 ? " empty-chat" : ""}`} ref={scroller}>
         <div className="chat-column">
         {thread ? (
           <ThreadView
@@ -1180,7 +1210,7 @@ export default function Talk({
           />
         ) : turns.length === 0 ? (
           <div className="chat-empty">
-            <Pip />
+            <PixelPip state={pipState} size={132} />
             <h2 className="chat-empty-title">Ask Pip</h2>
             <p className="muted">Ask about your projects, or tell Pip what to make.</p>
           </div>
@@ -1260,6 +1290,7 @@ export default function Talk({
           />
         ) : null}
         <div className={`composer-float${questions ? " is-hidden" : ""}`}>
+          <PipStage state={pipState} celebrate={pipBurst} enabled={showPip} />
           {palette ? (
             <div className="palette">
               {palette.items.map((it, i) => (

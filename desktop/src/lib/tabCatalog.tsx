@@ -146,7 +146,7 @@ export const TAB_TYPES: TabType[] = [
   { section: "background", label: "Background", group: "system", icon: icons.background },
   { section: "rag", label: "Search", group: "system", icon: icons.search },
   { section: "plugins", label: "Plugins", group: "system", icon: icons.plugins },
-  { section: "tachyon", label: "Mesh", group: "tachyon", icon: icons.mesh },
+  { section: "tachyon", label: "Tachyon", group: "tachyon", icon: icons.mesh },
 ];
 
 const BY_SECTION = new Map<Section, TabType>(TAB_TYPES.map((tab) => [tab.section, tab]));

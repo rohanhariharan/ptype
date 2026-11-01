@@ -1,53 +1,157 @@
+import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import Nav from "@/components/Nav";
-import ScrollFX from "@/components/ScrollFX";
-import Hero from "@/components/Hero";
-import MotifIntro from "@/components/MotifIntro";
-import AgentLoops from "@/components/AgentLoops";
-import MemoryChat from "@/components/MemoryChat";
+import Footer from "@/components/Footer";
+import PipMatrix from "@/components/PipMatrix";
+import LockMatrix from "@/components/LockMatrix";
+import TerminalMatrix from "@/components/TerminalMatrix";
+import styles from "./company.module.css";
+
+export const metadata: Metadata = {
+  title: "ptype AI",
+  description:
+    "ptype builds AI software that runs on hardware you own. Motif, the first product, files a request, writes real files, verifies them and commits what passes.",
+  alternates: { canonical: "/" },
+  openGraph: {
+    title: "ptype AI",
+    description: "AI that runs on your machine. Completely on your terms.",
+    url: "https://ptype.app",
+    siteName: "ptype",
+    type: "website",
+  },
+};
+
+/** The loop, spelled out — no animation, just the sequence. */
+const STEPS: [string, string, string][] = [
+  [
+    "01",
+    "You describe the work.",
+    "One sentence at the prompt, the way you would ask someone sitting next to you.",
+  ],
+  [
+    "02",
+    "It writes the files.",
+    "Motif reads the project, makes the change and runs the checks against what it produced.",
+  ],
+  [
+    "03",
+    "It commits what passes.",
+    "Work that holds up goes in as a real commit. Work that does not stops before the branch.",
+  ],
+];
+
+/** One statement, one matrix, one paragraph. `flip` puts the panel on the right. */
+function Band({
+  panel,
+  statement,
+  flip = false,
+  children,
+}: {
+  panel: ReactNode;
+  statement: string;
+  flip?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <section className={styles.band}>
+      <div className="wrap">
+        <div className={`${styles.bandGrid}${flip ? ` ${styles.bandGridR}` : ""}`}>
+          <div className={`${styles.bandPanel}${flip ? ` ${styles.bandPanelR}` : ""}`}>{panel}</div>
+
+          <div className={styles.bandCopy}>
+            <h2 className={styles.statement}>{statement}</h2>
+
+            <div className={styles.bandFoot}>
+              <p className={styles.lede}>{children}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
 
 export default function Home() {
   return (
     <>
       <Nav />
-      <ScrollFX />
-
-      <main id="top">
-        <Hero />
-
-        <MotifIntro />
-
-        <AgentLoops />
-
-        <section className="memory" id="memory">
+      <main className={styles.page}>
+        <section className={styles.hero}>
           <div className="wrap">
-            <div className="memory-head" data-reveal>
-              <span className="loop-kicker">memory</span>
-              <h2>
-                Locally served, <em>locally remembered.</em>
-              </h2>
-              <p>
-                Pip’s memory is a locally stored vector database, not a chat log. Notes are embedded
-                on your machine and kept as markdown files, and the index reindexes itself
-                automatically whenever they change — so recall stays current and private.
-              </p>
+            <div className={styles.heroGrid}>
+              <div>
+                <h1 className={styles.title}>
+                  AI that runs on your machine.
+                  <br />
+                  Completely on your terms.
+                </h1>
+
+                <div className={styles.heroFoot}>
+                  <p className={styles.lede}>
+                    ptype makes software that keeps your work, your model and your data on hardware
+                    you own. Motif, the first product, files a request, writes real files, verifies
+                    them and commits what passes.
+                  </p>
+                </div>
+              </div>
+
+              <PipMatrix />
             </div>
-            <MemoryChat />
           </div>
         </section>
 
-        <footer className="foot">
+        <Band panel={<LockMatrix />} statement="Your data remains yours.">
+          Motif does the work on the machine in front of you. The model, the files it touches and
+          the record of what changed all stay on your disk, in folders you can open, back up or hand
+          to someone else.
+        </Band>
+
+        <Band panel={<TerminalMatrix />} statement="You type. It does." flip>
+          A sentence at the prompt is an instruction to act: read the project, make the change, run
+          the checks. What comes back is work that has already happened, not a plan for it.
+        </Band>
+
+        <section className={styles.steps}>
           <div className="wrap">
-            <span>© 2026 ptype · a local-first AI</span>
-            <span>
-              <a href="/downloads">Downloads</a> ·{" "}
-              <a href="/docs">Docs</a> ·{" "}
-              <a href="/foragents">For agents</a> ·{" "}
-              <a href="https://legal.ptype.app">Legal</a> ·{" "}
-              <a href="mailto:hello@ptype.app">Contact</a>
-            </span>
+            <h2 className={styles.statement}>How it works.</h2>
+
+            <ol className={styles.stepList}>
+              {STEPS.map(([num, title, body]) => (
+                <li key={num} className={styles.step}>
+                  <span className={styles.stepNum}>{num}</span>
+                  <h3 className={styles.stepTitle}>{title}</h3>
+                  <p className={styles.stepBody}>{body}</p>
+                </li>
+              ))}
+            </ol>
           </div>
-        </footer>
+        </section>
+        <section className={styles.jobs} id="jobs">
+          <div className="wrap">
+            <div className={styles.jobsGrid}>
+              <h2 className={styles.statement}>Work with us.</h2>
+
+              <div className={styles.jobsCopy}>
+                <p className={styles.lede}>
+                  ptype is a small team building software that runs on the machine in front of you.
+                  We are not hiring for a specific role right now, so there is no list to apply to.
+                </p>
+                <p className={styles.jobsLine}>
+                  If you have shipped a desktop application, worked on local models, or built
+                  developer tools people keep open all day, write to us and show us what you made.
+                </p>
+                <p className={styles.jobsMail}>
+                  <a className={styles.jobsLink} href="mailto:jobs@ptype.app">
+                    jobs@ptype.app
+                  </a>
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
       </main>
+
+      <Footer />
     </>
   );
 }

@@ -1,6 +1,6 @@
 /* ptype site — design system.
    Paper + ink (the Minimal theme from the app), with Libre Baskerville for
-   display, Manrope for UI text and Akkurat Mono for code (Tabular as the bundled fallback). No colour: the whole
+   display, Manrope for UI text and IBM Plex Mono for code and labels. No colour: the whole
    ramp is black, like the mark. */
 
 @font-face {
@@ -39,25 +39,25 @@
   src: url("/fonts/manrope-variable.woff2") format("woff2");
 }
 @font-face {
-  font-family: "Tabular";
+  font-family: "IBM Plex Mono";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("/fonts/tabular-400.woff2") format("woff2");
+  src: url("/fonts/plex-mono-400.woff2") format("woff2");
 }
 @font-face {
-  font-family: "Tabular";
+  font-family: "IBM Plex Mono";
   font-style: normal;
   font-weight: 500;
   font-display: swap;
-  src: url("/fonts/tabular-500.woff2") format("woff2");
+  src: url("/fonts/plex-mono-500.woff2") format("woff2");
 }
 @font-face {
-  font-family: "Tabular";
+  font-family: "IBM Plex Mono";
   font-style: normal;
   font-weight: 600;
   font-display: swap;
-  src: url("/fonts/tabular-600.woff2") format("woff2");
+  src: url("/fonts/plex-mono-600.woff2") format("woff2");
 }
 
 @font-face {
@@ -109,6 +109,8 @@
   --ink-rgb: 0, 0, 0;
   --hover: rgba(0, 0, 0, 0.05);
   --btn-hover: #1a1a1a;
+  --nav-bg: #c9c6be;
+  --nav-hair: rgba(0, 0, 0, 0.16);
   /* glass surfaces — frosted white over the paper */
   --glass: rgba(255, 255, 255, 0.5);
   --glass-2: rgba(255, 255, 255, 0.72);
@@ -121,9 +123,16 @@
   --glass-shadow: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 24px 48px -32px rgba(0, 0, 0, 0.35);
   --radius: 18px;
   --wrap: 1160px;
+  /* the brand's five accents */
+  --r1: #ffb59e;
+  --r2: #ffe2a0;
+  --r3: #b7f0c8;
+  --r4: #a6e8ff;
+  --r5: #c3b8ff;
+  --ember: #ff5b2e;
   --font-accent: "Libre Baskerville", "Cormorant", Georgia, "Times New Roman", serif;
   --font-sans: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  --font-mono: "Akkurat Mono", "AkkuratMono", "Tabular", ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
 }
 
 /* dark theme — same paper-and-ink system, inverted */
@@ -138,8 +147,16 @@
   --hair-2: rgba(255, 255, 255, 0.16);
   --bg-rgb: 15, 16, 18;
   --ink-rgb: 244, 241, 233;
+  --r1: #ffb59e;
+  --r2: #ffe2a0;
+  --r3: #b7f0c8;
+  --r4: #a6e8ff;
+  --r5: #c3b8ff;
+  --ember: #ff7b59;
   --hover: rgba(255, 255, 255, 0.07);
   --btn-hover: #e4e0d6;
+  --nav-bg: #16181b;
+  --nav-hair: rgba(255, 255, 255, 0.14);
   --glass: rgba(255, 255, 255, 0.06);
   --glass-2: rgba(255, 255, 255, 0.1);
   --glass-border: rgba(255, 255, 255, 0.12);
@@ -272,6 +289,7 @@ em {
   display: flex;
   justify-content: center;
   padding: 0 20px;
+  background: transparent;
   pointer-events: none;
 }
 .topbar-inner {
@@ -282,9 +300,15 @@ em {
   display: flex;
   align-items: center;
   gap: 26px;
-  height: 58px;
+  height: 64px;
   padding: 0 10px 0 20px;
-  border-radius: 999px;
+  border-radius: 32px;
+  corner-shape: superellipse(4);
+  background: var(--nav-bg);
+  border: 1px solid var(--nav-hair);
+  box-shadow:
+    0 20px 50px -30px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 /* keep the nav content above the glass pane */
 .topbar-inner > *:not(.glass):not(.liq-defs):not(.nav-menu) {
@@ -359,10 +383,10 @@ em {
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  font-family: var(--font-accent);
-  font-size: 22px;
+  font-family: var(--font-sans);
+  font-size: 21px;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
 }
 .brand .mark {
   width: 22px;
@@ -1735,4 +1759,335 @@ em {
   font-size: 15px;
   line-height: 1;
   cursor: pointer;
+}
+
+/* ------------------------------------------------- site bar (company) --- */
+/* the notch: a black tab hanging off the top edge, pinned over the page */
+.sitebar {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 60;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.sitebar-inner {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 26px;
+  min-width: 540px;
+  height: 56px;
+  padding: 0 28px;
+  border-radius: 0 0 18px 18px;
+  corner-shape: squircle;
+  background: #0d0d0c;
+  color: #f4f1e9;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.14),
+    0 2px 0 rgba(255, 255, 255, 0.55),
+    0 18px 40px -18px rgba(0, 0, 0, 0.55);
+}
+[data-theme="dark"] .sitebar-inner {
+  /* on a dark page the notch needs a lighter body to keep its shape */
+  background: #262624;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+    0 0 0 1px rgba(0, 0, 0, 0.6),
+    0 18px 40px -18px rgba(0, 0, 0, 0.9);
+}
+.sitebrand {
+  --mark: 30px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--ember);
+}
+.sitebrand .mark {
+  width: var(--mark);
+  height: var(--mark);
+}
+.sitenav {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  font-size: 13.5px;
+  color: rgba(244, 241, 233, 0.74);
+}
+.sitenav a {
+  transition: color 0.16s ease;
+}
+.sitenav a:hover {
+  color: #f4f1e9;
+}
+/* the toggle is a control inside the notch, not a pill on paper */
+.sitebar .theme-toggle {
+  width: 34px;
+  height: 34px;
+  margin-left: 2px;
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(244, 241, 233, 0.72);
+}
+.sitebar .theme-toggle:hover {
+  border-color: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+.sitebar .theme-toggle svg {
+  width: 16px;
+  height: 16px;
+}
+@media (max-width: 720px) {
+  .sitebar-inner {
+    gap: 15px;
+    min-width: 0;
+    height: 48px;
+    padding: 0 20px;
+    border-radius: 0 0 15px 15px;
+  }
+  .sitebrand {
+    --mark: 26px;
+  }
+  .sitenav {
+    gap: 14px;
+    font-size: 12.5px;
+  }
+  .sitebar .theme-toggle {
+    width: 30px;
+    height: 30px;
+    margin-left: 0;
+  }
+}
+@media (max-width: 430px) {
+  .sitenav a:nth-child(2) {
+    display: none;
+  }
+}
+
+/* -------------------------------------------------- pixel panels --- */
+.pixel-panel {
+  display: block;
+  width: 100%;
+  max-width: 432px;
+  margin-left: auto;
+  aspect-ratio: 1 / 1;
+  image-rendering: pixelated;
+  background: #ffffff;
+  border: 1px solid var(--hair-2);
+  border-radius: 2px;
+}
+[data-theme="dark"] .pixel-panel {
+  background: #0b0b0b;
+}
+.pixel-panel.sm {
+  max-width: 300px;
+  margin-left: 0;
+}
+@media (max-width: 980px) {
+  .pixel-panel {
+    margin: 0 auto;
+    max-width: 400px;
+  }
+  .pixel-panel.sm {
+    margin: 0 auto;
+    max-width: 260px;
+  }
+}
+
+/* the wide 96 x 48 panel used on the Motif page */
+.pixel-panel.motif-panel {
+  max-width: 100%;
+  margin: 0;
+}
+
+/* the 96 x 48 mesh panel on the Motif page */
+.pixel-panel.tachyon-panel {
+  max-width: 880px;
+  margin: 0 auto;
+}
+
+/* -------------------------------------------------- long form pages --- */
+.docpage {
+  background: var(--bg);
+  color: var(--ink);
+}
+.dochead {
+  padding: 150px 0 24px;
+}
+.doctitle {
+  margin: 0;
+  font-family: var(--font-accent);
+  font-weight: 300;
+  font-size: clamp(40px, 5.4vw, 76px);
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+.doclede {
+  margin: 22px 0 0;
+  max-width: 56ch;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.62;
+}
+.docindex {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 26px;
+  margin: 44px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14.5px;
+  color: var(--muted);
+}
+.docindex a {
+  color: var(--muted);
+  transition: color 0.16s ease;
+}
+.docindex a:hover {
+  color: var(--ink);
+}
+.docbody {
+  padding: 24px 0 120px;
+}
+.prose {
+  max-width: 68ch;
+  padding-top: 8px;
+}
+.prose.wide {
+  max-width: 900px;
+}
+.prose h2 {
+  margin: 72px 0 0;
+  font-family: var(--font-accent);
+  font-weight: 300;
+  font-size: clamp(26px, 3.2vw, 38px);
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  scroll-margin-top: 90px;
+}
+.prose h2:first-child {
+  margin-top: 0;
+}
+.prose h3 {
+  margin: 40px 0 0;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 10.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.prose p {
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: 16.5px;
+  line-height: 1.66;
+}
+.prose ul,
+.prose ol {
+  display: grid;
+  gap: 9px;
+  margin: 16px 0 0;
+  padding-left: 20px;
+  color: var(--muted);
+  font-size: 16.5px;
+  line-height: 1.6;
+}
+.prose li::marker {
+  color: var(--faint);
+}
+.prose code {
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  background: var(--bg-2);
+  padding: 2px 6px;
+  border-radius: 4px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.prose pre {
+  max-width: 100%;
+  margin: 18px 0 0;
+  padding: 16px 18px;
+  background: var(--bg-2);
+  border-radius: 10px;
+  overflow-x: auto;
+  line-height: 1.5;
+}
+.prose pre code {
+  background: none;
+  padding: 0;
+  font-size: 13.5px;
+  white-space: pre;
+}
+.prose a {
+  color: var(--ink);
+  border-bottom: 1px solid var(--hair-2);
+  transition: border-color 0.16s ease;
+}
+.prose a:hover {
+  border-color: var(--ink);
+}
+
+.prose table {
+  width: 100%;
+  margin: 20px 0 0;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+.prose th {
+  text-align: left;
+  font-weight: 400;
+}
+.prose thead th {
+  padding: 0 18px 10px 0;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--faint);
+  border-bottom: 1px solid var(--hair);
+}
+.prose tbody th {
+  padding: 13px 18px 13px 0;
+  vertical-align: top;
+  color: var(--ink);
+  border-bottom: 1px solid var(--hair);
+}
+.prose td {
+  padding: 13px 18px 13px 0;
+  vertical-align: top;
+  color: var(--muted);
+  border-bottom: 1px solid var(--hair);
+}
+.prose tbody th code {
+  background: none;
+  padding: 0;
+  font-size: 12.5px;
+  color: var(--ink);
+}
+@media (max-width: 720px) {
+  .prose table {
+    display: block;
+    overflow-x: auto;
+    font-size: 14px;
+  }
+  .prose thead th,
+  .prose tbody th,
+  .prose td {
+    padding-right: 10px;
+  }
+}
+@media (max-width: 980px) {
+  .dochead {
+    padding: 118px 0 16px;
+  }
+  .docbody {
+    padding: 16px 0 88px;
+  }
+  .prose h2 {
+    margin-top: 56px;
+  }
 }

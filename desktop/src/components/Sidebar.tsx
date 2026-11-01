@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { Section } from "../lib/types";
-import MotifMark from "./MotifMark";
+import PixelMark from "./PixelMark";
 import SidebarSettings, { type SidebarEntryMeta } from "./SidebarSettings";
 
 interface NavItem {
@@ -238,7 +238,7 @@ export default function Sidebar({
       <aside className="side">
       <div className="side-head">
         <span className="side-brand">
-          <MotifMark size={30} className="side-logo" />
+          <PixelMark className="side-logo" />
         </span>
         <span className="side-head-actions">
           <button

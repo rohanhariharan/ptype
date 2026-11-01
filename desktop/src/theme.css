@@ -40,27 +40,27 @@
   src: url("/fonts/manrope-variable.woff2") format("woff2");
 }
 
-/* Akkurat Mono — code, paths and tabular data. Tabular is the bundled fallback. */
+/* IBM Plex Mono — code, paths and tabular data. */
 @font-face {
-  font-family: "Tabular";
+  font-family: "IBM Plex Mono";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("/fonts/tabular-400.woff2") format("woff2");
+  src: url("/fonts/plex-mono-400.woff2") format("woff2");
 }
 @font-face {
-  font-family: "Tabular";
+  font-family: "IBM Plex Mono";
   font-style: normal;
   font-weight: 500;
   font-display: swap;
-  src: url("/fonts/tabular-500.woff2") format("woff2");
+  src: url("/fonts/plex-mono-500.woff2") format("woff2");
 }
 @font-face {
-  font-family: "Tabular";
+  font-family: "IBM Plex Mono";
   font-style: normal;
   font-weight: 600;
   font-display: swap;
-  src: url("/fonts/tabular-600.woff2") format("woff2");
+  src: url("/fonts/plex-mono-600.woff2") format("woff2");
 }
 
 /* Cormorant Light (self-hosted, latin subset) — the ptype accent typeface,
@@ -122,7 +122,7 @@
   --ember: #ff6a3d;
   --radius: 20px;
   --font-sans: "Manrope", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif;
-  --font-mono: "Akkurat Mono", "AkkuratMono", "Tabular", ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
   --font-accent: "Libre Baskerville", "Cormorant", Georgia, serif;
   --sidebar: 236px;
   --sidebar-rail: 64px;

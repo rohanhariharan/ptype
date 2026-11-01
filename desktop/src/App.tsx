@@ -67,11 +67,12 @@ export default function App() {
 
   const [base, setBaseUrl] = useState(getBase());
   const [settings, setSettings] = useState(false);
+  const [showPip, setShowPip] = useState(() => localStorage.getItem("motif.pip") !== "off");
   const [settingsSection, setSettingsSection] = useState<"general" | "model" | "appearance" | "integrations" | "legal">("general");
   const [commandOpen, setCommandOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [controlOpen, setControlOpen] = useState(false);
-  const [theme, setTheme] = useState(() => localStorage.getItem(THEME_KEY) || "ember");
+  const [theme, setTheme] = useState(() => localStorage.getItem(THEME_KEY) || "pixel");
   const [layout, setLayout] = useState(() => localStorage.getItem(LAYOUT_KEY) || "ledger");
   const [modelOpen, setModelOpen] = useState(false);
   const modelPrompted = useRef(false);
@@ -97,7 +98,7 @@ export default function App() {
     const root = document.documentElement;
     const def = themeById(theme);
     if (!def) {
-      if (theme !== "ember") setTheme("ember");
+      if (theme !== "pixel") setTheme("pixel");
       return;
     }
     // Built-ins live in theme.css; custom palettes are just five inline vars.
@@ -347,6 +348,10 @@ export default function App() {
     setBaseUrl(url);
     engine.refresh();
   }
+
+  useEffect(() => {
+    localStorage.setItem("motif.pip", showPip ? "on" : "off");
+  }, [showPip]);
 
   function openSettings(section: "general" | "model" | "appearance" | "integrations" | "legal" = "general") {
     setSettingsSection(section);
@@ -645,6 +650,7 @@ export default function App() {
             draft={tab.draft}
             autoSend={tab.autoSend}
             onDraftUsed={() => patchTab(tab.id, { draft: undefined, autoSend: false })}
+            showPip={showPip}
           />
         );
       case "pips":
@@ -675,6 +681,7 @@ export default function App() {
         onSelect={setActiveTabId}
         onClose={closeTab}
         onNewTab={openNewTab}
+        onHome={() => go("overview")}
         onCommand={() => {
           setNewTabOpen(false);
           setCommandOpen(true);
@@ -704,7 +711,7 @@ export default function App() {
             return (
               <section
                 key={tab.id}
-                className={`tab-panel${on ? " on" : ""}${tab.section === "talk" ? " talk" : ""}`}
+                className={`tab-panel${on ? " on" : ""}${tab.section === "talk" ? " talk" : ""}${tab.section === "pips" ? " pips" : ""}`}
                 aria-hidden={!on}
               >
                 {pane(tab)}
@@ -724,6 +731,8 @@ export default function App() {
           layout={layout}
           onLayout={setLayout}
           initialSection={settingsSection}
+          showPip={showPip}
+          onShowPip={setShowPip}
           onModels={() => {
             setSettings(false);
             setModelOpen(true);

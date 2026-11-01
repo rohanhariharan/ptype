@@ -13,6 +13,8 @@ import type {
   Integrations,
   JobPreset,
   LspServersResp,
+  Billing,
+  License,
   McpServerInput,
   McpServerStatus,
   MemoryEntry,
@@ -263,6 +265,15 @@ export const api = {
     j<{ memory: MemoryEntry }>("/api/memory", { method: "POST", body: JSON.stringify({ text, scope }) }),
 
   memoryDelete: (id: string) => j<{ ok: boolean }>(`/api/memory/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
+  billing: () => j<Billing>("/api/billing"),
+  setLicense: (key: string) =>
+    j<{ license: License; capabilities: string[]; limits: { plan: string; pips: number } }>("/api/billing/license", {
+      method: "PUT",
+      body: JSON.stringify({ key }),
+    }),
+  clearLicense: () =>
+    j<{ license: License; limits: { plan: string; pips: number } }>("/api/billing/license", { method: "DELETE" }),
 
   pips: () => j<Pip[]>("/api/pips"),
 

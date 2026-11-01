@@ -3,11 +3,11 @@ import "./globals.css";
 
 const SITE = "https://ptype.app";
 const DESCRIPTION =
-  "ptype is a local-first AI console. Say what you want — it files it into your projects, then runs a real agent that writes real files, tests them, and commits to git. Bring your own model. Nothing leaves your machine.";
+  "ptype is a local-first AI console. Say what you want and it files it into your projects, then runs a real agent that writes real files, tests them and commits to git. Bring your own model. Nothing leaves your machine.";
 
 export const metadata: Metadata = {
-  title: "ptype — a local-first AI that ships your projects",
-  description: DESCRIPTION,
+  title: "ptype AI",
+  description: "ptype builds AI software that runs on your machine and your network. Motif is the first product.",
   metadataBase: new URL(SITE),
   applicationName: "ptype",
   alternates: { canonical: "/" },
@@ -23,19 +23,19 @@ export const metadata: Metadata = {
     "offline AI",
   ],
   openGraph: {
-    title: "ptype — a local-first AI that ships your projects",
-    description: DESCRIPTION,
+    title: "ptype AI",
+    description: "ptype builds AI software that runs on your machine and your network. Motif is the first product.",
     url: SITE,
     siteName: "ptype",
     type: "website",
     images: [
-      { url: "/og.png", width: 1200, height: 630, alt: "ptype — a local-first AI that ships your projects" },
+      { url: "/og.png", width: 1200, height: 630, alt: "ptype AI, a local-first company" },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "ptype — a local-first AI that ships your projects",
-    description: DESCRIPTION,
+    title: "ptype AI",
+    description: "ptype builds AI software that runs on your machine and your network. Motif is the first product.",
     images: ["/og.png"],
   },
   robots: { index: true, follow: true },

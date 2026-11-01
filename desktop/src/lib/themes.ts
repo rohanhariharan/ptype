@@ -11,6 +11,7 @@ export interface Theme {
 
 export const BUILTIN_THEMES: Theme[] = [
   // dark
+  { id: "pixel-ink", name: "Pixel Ink", mode: "dark", colors: ["#f4f2ea", "#b7b3a9", "#ff7b59", "#827e75", "#2a2a26"], ember: "#ff7b59" },
   { id: "ember", name: "Ember", mode: "dark", colors: ["#ffb59e", "#ffe2a0", "#b7f0c8", "#a6e8ff", "#c3b8ff"] },
   { id: "aurora", name: "Aurora", mode: "dark", colors: ["#9ef0d8", "#a6e8ff", "#b7f0c8", "#8fd8ff", "#a6c8ff"] },
   { id: "sakura", name: "Sakura", mode: "dark", colors: ["#ffc2d4", "#ffe2a0", "#ffd0e0", "#c3b8ff", "#ff9ec4"] },
@@ -22,6 +23,7 @@ export const BUILTIN_THEMES: Theme[] = [
   { id: "moss", name: "Moss", mode: "dark", colors: ["#b7f0c8", "#d8f5b0", "#9ef0d8", "#a6e8c0", "#c8f0d8"] },
   { id: "neon", name: "Neon", mode: "dark", colors: ["#ff5bd0", "#5bffd0", "#f0ff5b", "#5bb8ff", "#b05bff"] },
   // light
+  { id: "pixel", name: "Pixel", mode: "light", colors: ["#ff5b2e", "#111111", "#8b8b86", "#5b5b5b", "#f6f4ee"], ember: "#ff5b2e" },
   { id: "daylight", name: "Daylight", mode: "light", colors: ["#7cc4ff", "#9ef0d8", "#a6e8ff", "#c3b8ff", "#8fd8ff"] },
   { id: "paper", name: "Paper", mode: "light", colors: ["#d8b48a", "#e8c8a0", "#c8d8b0", "#e0b8a0", "#f0d8b8"] },
   { id: "aurora-light", name: "Aurora Light", mode: "light", colors: ["#9ef0d8", "#a6e8ff", "#b7f0c8", "#8fd8ff", "#a6c8ff"] },

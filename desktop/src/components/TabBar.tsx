@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import type { Section } from "../lib/types";
 import { tabType, type AppTab } from "../lib/tabCatalog";
 import NewTabMenu from "./NewTabMenu";
+import MotifMark from "./MotifMark";
 
 const line = {
   fill: "none",
@@ -20,6 +21,7 @@ export default function TabBar({
   onSelect,
   onClose,
   onNewTab,
+  onHome,
   onCommand,
   onControl,
   onSettings,
@@ -34,6 +36,7 @@ export default function TabBar({
   onSelect: (id: string) => void;
   onClose: (id: string) => void;
   onNewTab: (section: Section) => void;
+  onHome: () => void;
   onCommand: () => void;
   onControl: () => void;
   onSettings: () => void;
@@ -48,7 +51,11 @@ export default function TabBar({
   }, [activeId, tabs.length]);
 
   return (
-    <header className="tabbar">
+    <header className={`tabbar${tabs.length === 0 ? " solo" : ""}`}>
+      <button className="tabbar-brand" onClick={onHome} title="Overview" aria-label="Open Overview">
+        <MotifMark className="tabbar-mark" plate={false} accent />
+      </button>
+
       <div className="tabbar-tabs" role="tablist" aria-label="Open tabs" ref={strip}>
         {tabs.map((tab) => {
           const meta = tabType(tab.section);

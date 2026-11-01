@@ -1,16 +1,8 @@
 import { useState, type FormEvent } from "react";
+import PixelPip from "./PixelPip";
 
-/** The quiet start surface: a live 3×3 motif, the person's name, one prompt,
- *  and the new-tab shortcut. Onboarding and legal links live elsewhere now. */
-function MotifPulse() {
-  return (
-    <div className="motif-pulse" aria-hidden="true">
-      {Array.from({ length: 9 }, (_, i) => (
-        <span key={i} style={{ animationDelay: `${i * -0.9}s` }} />
-      ))}
-    </div>
-  );
-}
+/** The quiet start surface: the pixel Pip, the person's name, one prompt, and
+ *  the new-tab shortcut. Onboarding and legal links live elsewhere now. */
 
 function StartPrompt({ onStart }: { onStart: (prompt: string) => void }) {
   const [value, setValue] = useState("");
@@ -52,18 +44,21 @@ export default function Start({
   return (
     <div className="start-page">
       <div className="start-stack">
-        <MotifPulse />
-        <button className="start-new" onClick={onNewTab} aria-label="New tab (Command N)">
-          <kbd>⌘</kbd>
-          <kbd>N</kbd>
-          <span>new tab</span>
-        </button>
+        <div className="start-pip">
+          <PixelPip state="idle" size={104} />
+        </div>
 
         <h1 className="start-greeting">
           Ready to build something{name ? `, ${name}` : ""}?
         </h1>
 
         <StartPrompt onStart={onStart} />
+
+        <button className="start-new" onClick={onNewTab} aria-label="New tab (Command N)">
+          <kbd>⌘</kbd>
+          <kbd>N</kbd>
+          <span>new tab</span>
+        </button>
       </div>
     </div>
   );

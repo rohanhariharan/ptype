@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import type { EngineState } from "../lib/useEngine";
-import type { Integrations } from "../lib/types";
+import type { Billing, Integrations } from "../lib/types";
 import { useModels } from "../lib/useEngine";
 import { LegalDocument } from "./Legal";
 import { BUILTIN_THEMES, loadCustomThemes, saveCustomThemes, slug, themeById, type Theme } from "../lib/themes";
@@ -14,7 +14,7 @@ const LAYOUTS: { id: string; name: string; note: string }[] = [
   { id: "broadsheet", name: "Broadsheet", note: "editorial grid and rules" },
 ];
 
-type Section = "general" | "model" | "appearance" | "integrations" | "legal";
+type Section = "general" | "account" | "model" | "appearance" | "integrations" | "legal";
 
 export default function Settings({
   engine,
@@ -24,6 +24,8 @@ export default function Settings({
   onTheme,
   layout,
   onLayout,
+  showPip,
+  onShowPip,
   initialSection = "general",
   onModels,
   onClose,
@@ -35,6 +37,8 @@ export default function Settings({
   onTheme: (id: string) => void;
   layout: string;
   onLayout: (id: string) => void;
+  showPip: boolean;
+  onShowPip: (on: boolean) => void;
   initialSection?: Section;
   onModels: () => void;
   onClose: () => void;
@@ -47,6 +51,10 @@ export default function Settings({
   };
 
   const [section, setSection] = useState<Section>(initialSection);
+  const [billing, setBilling] = useState<Billing | null>(null);
+  const [licenseKey, setLicenseKey] = useState("");
+  const [licenseBusy, setLicenseBusy] = useState(false);
+  const [licenseNote, setLicenseNote] = useState<string | null>(null);
   const [url, setUrl] = useState(base);
   const [kind, setKind] = useState(provider.kind);
   const [purl, setPurl] = useState(provider.url);
@@ -72,6 +80,46 @@ export default function Settings({
   const [notionClearToken, setNotionClearToken] = useState(false);
 
   useEffect(() => setUrl(base), [base]);
+
+  useEffect(() => {
+    void api
+      .billing()
+      .then(setBilling)
+      .catch(() => {});
+  }, []);
+
+  async function activate() {
+    setLicenseBusy(true);
+    setLicenseNote(null);
+    try {
+      const r = await api.setLicense(licenseKey.trim());
+      setBilling((b) => (b ? { ...b, license: r.license, capabilities: r.capabilities, limits: r.limits } : b));
+      setLicenseKey("");
+      setLicenseNote(
+        r.license.verified
+          ? `Licence active. ${r.license.daysLeft ?? 0} days left.`
+          : "Key accepted, but it has expired.",
+      );
+    } catch (e) {
+      setLicenseNote(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLicenseBusy(false);
+    }
+  }
+
+  async function removeKey() {
+    setLicenseBusy(true);
+    setLicenseNote(null);
+    try {
+      const r = await api.clearLicense();
+      setBilling((b) => (b ? { ...b, license: r.license, capabilities: [], limits: r.limits } : b));
+      setLicenseNote("Key removed. Motif is back on Base.");
+    } catch (e) {
+      setLicenseNote(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLicenseBusy(false);
+    }
+  }
 
   useEffect(() => {
     api
@@ -164,13 +212,14 @@ export default function Settings({
             <button
               className={`theme-swatch ${theme === t.id ? "on" : ""}`}
               onClick={() => onTheme(t.id)}
-              aria-label={`${t.name} — ${t.mode} theme`}
+              aria-label={`${t.name}, ${t.mode} theme`}
             >
-              <span
-                className="half grad"
-                style={{ background: `conic-gradient(from 0deg, ${t.colors.join(", ")}, ${t.colors[0]})` }}
-              />
-              <span className={`half mode ${t.mode}`} />
+              <span className="theme-pixels">
+                {t.colors.slice(0, 5).map((c, i) => (
+                  <i key={i} style={{ background: c }} />
+                ))}
+              </span>
+              <span className="theme-mode">{t.mode === "dark" ? "ink" : "paper"}</span>
             </button>
             <span className="theme-name">{t.name}</span>
           </div>
@@ -222,6 +271,9 @@ export default function Settings({
             <button className={section === "general" ? "on" : ""} onClick={() => setSection("general")}>
               General
             </button>
+            <button className={section === "account" ? "on" : ""} onClick={() => setSection("account")}>
+              Account
+            </button>
             <button className={section === "model" ? "on" : ""} onClick={() => setSection("model")}>
               Model
             </button>
@@ -235,7 +287,7 @@ export default function Settings({
               Legal
             </button>
             <div className="settings-version">
-              Motif 1.1.0
+              Motif {__APP_VERSION__}
               <span>local-first</span>
             </div>
           </nav>
@@ -299,6 +351,92 @@ export default function Settings({
                   ) : (
                     <button className="btn btn-sm" onClick={() => setConfirmReset(true)}>Clear all projects</button>
                   )}
+                </section>
+              </>
+            ) : null}
+
+            {section === "account" ? (
+              <>
+                <section className="settings-section">
+                  <h3>Plan</h3>
+                  <p className="settings-desc">
+                    A licence is a signed key. It verifies on this machine, works offline, and never phones home.
+                  </p>
+                  <div className="settings-status">
+                    <span className={`pill ${billing?.license.verified ? "ok" : billing?.license.present ? "err" : ""}`}>
+                      {billing?.license.verified ? billing.license.plan : billing?.license.present ? "expired" : "base"}
+                    </span>
+                    <span className="settings-note">
+                      {billing?.license.verified
+                        ? `${billing.license.daysLeft ?? 0} days left · ${billing.limits?.pips ?? 5} Pips`
+                        : billing?.license.present
+                          ? "the key on file has expired"
+                          : "free forever · 5 Pips"}
+                    </span>
+                  </div>
+                  {billing?.license.verified && (billing.license.sub || billing.license.org || billing.license.seats) ? (
+                    <p className="settings-note">
+                      {[billing.license.sub, billing.license.org, billing.license.seats ? `${billing.license.seats} seats` : null]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  ) : null}
+                </section>
+
+                <div className="settings-rule" />
+
+                <section className="settings-section">
+                  <h3>Licence key</h3>
+                  <p className="settings-desc">Paste the key from your receipt. Checkout emails it; there is no account to create.</p>
+                  <div className="settings-inline">
+                    <input
+                      className="input mono"
+                      placeholder="PT1-…"
+                      value={licenseKey}
+                      spellCheck={false}
+                      onChange={(e) => setLicenseKey(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && licenseKey.trim() && void activate()}
+                    />
+                    <button className="btn btn-sm" disabled={licenseBusy || !licenseKey.trim()} onClick={() => void activate()}>
+                      Activate
+                    </button>
+                  </div>
+                  <div className="settings-inline" style={{ marginTop: 8 }}>
+                    {billing?.license.present ? (
+                      <button className="btn btn-sm" disabled={licenseBusy} onClick={() => void removeKey()}>
+                        Remove key
+                      </button>
+                    ) : null}
+                    <a className="settings-note" href="https://ptype.app/pricing" target="_blank" rel="noreferrer">
+                      Compare plans
+                    </a>
+                  </div>
+                  {licenseNote ? <p className="settings-note">{licenseNote}</p> : null}
+                </section>
+
+                <div className="settings-rule" />
+
+                <section className="settings-section">
+                  <h3>What each plan includes</h3>
+                  <p className="settings-desc">Only the Pips count is enforced today; everything marked soon is still in development.</p>
+                  <div className="settings-plans">
+                    <div className="settings-plan">
+                      <b>Base</b>
+                      <span>5 Pips · one machine</span>
+                    </div>
+                    <div className="settings-plan">
+                      <b>Spark</b>
+                      <span>20 Pips · early access (soon)</span>
+                    </div>
+                    <div className="settings-plan">
+                      <b>Pro</b>
+                      <span>100 Pips · soon: Duplex, sync, hosted models</span>
+                    </div>
+                    <div className="settings-plan">
+                      <b>Team</b>
+                      <span>soon: sharing, seats, shared memory, cost ledger</span>
+                    </div>
+                  </div>
                 </section>
               </>
             ) : null}
@@ -370,6 +508,25 @@ export default function Settings({
                   {themes(darkThemes)}
                   <h4 className="settings-subhead">light</h4>
                   {themes(lightThemes)}
+                </section>
+
+                <div className="settings-rule" />
+
+                <section className="settings-section">
+                  <h3>Mascot</h3>
+                  <p className="settings-desc">
+                    Pip sits on the prompt bar, reacts while it works, and plays on the bar when nothing is happening.
+                  </p>
+                  <div className="settings-layouts">
+                    <button className={`settings-layout${showPip ? " on" : ""}`} onClick={() => onShowPip(true)}>
+                      <strong>On</strong>
+                      <span>show Pip on the prompt bar</span>
+                    </button>
+                    <button className={`settings-layout${!showPip ? " on" : ""}`} onClick={() => onShowPip(false)}>
+                      <strong>Off</strong>
+                      <span>a quiet prompt bar</span>
+                    </button>
+                  </div>
                 </section>
 
                 <div className="settings-rule" />
