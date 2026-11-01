@@ -27,11 +27,11 @@ const PIP = [
 ];
 
 const HEART = [
-  ".##.##",
-  "######",
-  "######",
-  ".####.",
-  "..##..",
+  ".#.#.",
+  "#####",
+  "#####",
+  ".###.",
+  "..#..",
 ];
 
 const EYES: [number, number, number, number][] = [
@@ -61,7 +61,7 @@ export default function PixelHeartPip({ className }: { className?: string }) {
   return (
     <svg
       className={className}
-      viewBox="-2 0 19 20"
+      viewBox="0 0 18 20"
       shapeRendering="crispEdges"
       role="img"
       aria-label="Pip holding up a small heart"
