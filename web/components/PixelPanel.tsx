@@ -27,6 +27,7 @@ export default function PixelPanel({
   small = false,
   cols = 48,
   rows = 48,
+  frames = FRAMES,
   className,
 }: {
   draw: (grid: Grid, frame: number) => void;
@@ -34,6 +35,8 @@ export default function PixelPanel({
   small?: boolean;
   cols?: number;
   rows?: number;
+  /** Frames in one loop. Slower scenes use more of them. */
+  frames?: number;
   className?: string;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -96,7 +99,7 @@ export default function PixelPanel({
     }
 
     const loop = (now: number) => {
-      const f = Math.floor(now / FRAME_MS) % FRAMES;
+      const f = Math.floor(now / FRAME_MS) % frames;
       if (f !== last) {
         last = f;
         lastFrame = f;
@@ -110,7 +113,7 @@ export default function PixelPanel({
       cancelAnimationFrame(raf);
       observer.disconnect();
     };
-  }, [draw, stillFrame, cols, rows]);
+  }, [draw, stillFrame, cols, rows, frames]);
 
   const cls = `pixel-panel${small ? " sm" : ""}${className ? ` ${className}` : ""}`;
 

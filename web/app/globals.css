@@ -1892,7 +1892,7 @@ em {
   }
 }
 @media (max-width: 430px) {
-  .sitenav a:nth-child(2) {
+  .sitenav a:nth-child(5) {
     display: none;
   }
 }
@@ -1929,6 +1929,12 @@ em {
 
 /* the wide 96 x 48 panel used on the Motif page */
 .pixel-panel.motif-panel {
+  max-width: 100%;
+  margin: 0;
+}
+
+/* the 96 x 48 loop panel on the autonomy page */
+.pixel-panel.autonomy-panel {
   max-width: 100%;
   margin: 0;
 }

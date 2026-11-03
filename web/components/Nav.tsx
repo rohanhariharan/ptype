@@ -3,6 +3,7 @@ import PtypeMark from "./PtypeMark";
 
 const LINKS: [string, string][] = [
   ["/motif", "Motif"],
+  ["/autonomy", "Autonomy"],
   ["/pricing", "Pricing"],
   ["/docs", "Docs"],
   ["/#jobs", "Jobs"],

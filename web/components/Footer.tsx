@@ -3,6 +3,7 @@ import styles from "./Footer.module.css";
 
 const PRODUCT: [string, string][] = [
   ["/motif", "Motif"],
+  ["/autonomy", "Autonomy"],
   ["/pricing", "Pricing"],
   ["/downloads", "Downloads"],
   ["/docs", "Docs"],
