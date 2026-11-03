@@ -43,7 +43,7 @@ const PLANS: {
 
 const INCLUDED: [string, string][] = [
   [
-    "The desktop app",
+    "Desktop app",
     "Native builds for macOS on Apple silicon and Intel, Windows x64, and Linux on x64 and arm64.",
   ],
   [
@@ -55,7 +55,7 @@ const INCLUDED: [string, string][] = [
     "Work is not finished until the checks pass. Only a passing step is committed.",
   ],
   [
-    "The workforce",
+    "Workforce",
     "Five Pips, four role presets and twelve specialist plugins, plus background jobs and one control to stop them.",
   ],
   [
@@ -77,7 +77,7 @@ const INCLUDED: [string, string][] = [
 ];
 
 const CHANGES: [string, string, string, string][] = [
-  ["The whole application", "Included", "Included", "Shipping"],
+  ["Whole application", "Included", "Included", "Shipping"],
   ["Commercial use licence", "Not permitted", "Included with any paid plan", "Planned"],
   ["Cross-device sync and backup", "Not included", "Pro and above", "Planned"],
   ["Hosted models and cloud runs", "Not included", "Spark and above, metered", "Planned"],
@@ -124,7 +124,7 @@ export default function PricingPage() {
 
         <section className={styles.section}>
           <div className="wrap">
-            <h2 className={styles.heading}>In every plan.</h2>
+            <h2 className={styles.heading}>In every plan</h2>
             <p className={styles.sectionBody}>
               These are the parts that run on your computer, so they cost us nothing to serve. They
               are not a trial, they are not limited, and they are not going behind a paywall later.
@@ -143,7 +143,7 @@ export default function PricingPage() {
 
         <section className={styles.section}>
           <div className="wrap">
-            <h2 className={styles.heading}>What paid plans add.</h2>
+            <h2 className={styles.heading}>What paid plans add</h2>
             <p className={styles.sectionBody}>
               Nothing in this table is on sale yet. It is the shape of the paid product, and the
               state column says what exists.
@@ -176,7 +176,7 @@ export default function PricingPage() {
 
         <section className={styles.section}>
           <div className="wrap">
-            <h2 className={styles.heading}>Larger teams.</h2>
+            <h2 className={styles.heading}>Larger teams</h2>
 
             <div className={styles.teams}>
               <div>
@@ -205,7 +205,7 @@ export default function PricingPage() {
 
         <section className={styles.section}>
           <div className="wrap">
-            <h2 className={styles.heading}>Nothing to buy yet.</h2>
+            <h2 className={styles.heading}>Nothing to buy yet</h2>
             <p className={styles.sectionBody}>
               Spark and Pro are in the build you can download today, and the engine already knows
               the two prices. There is no checkout, no licence screen and nothing in the app is

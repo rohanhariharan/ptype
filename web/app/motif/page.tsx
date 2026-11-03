@@ -32,7 +32,7 @@ const FEATURES: [string, string][] = [
     "Checks that mean something",
     "Catches real errors in five languages before calling the work done.",
   ],
-  ["The workbench", "File tree, editor, terminal and search in the same window."],
+  ["Workbench", "File tree, editor, terminal and search in the same window."],
   ["Pips", "Five standing workers, each with a model and a job."],
   ["Memory", "Decisions saved as markdown files you can open and read."],
   ["Your own model", "Ollama on your machine, any OpenAI compatible endpoint, or Anthropic."],
@@ -67,7 +67,7 @@ export default function MotifPage() {
 
         <section className={styles.section}>
           <div className="wrap">
-            <h2 className={styles.heading}>What it does.</h2>
+            <h2 className={styles.heading}>What it does</h2>
 
             <ul className={styles.features}>
               {FEATURES.map(([title, body]) => (
@@ -82,7 +82,7 @@ export default function MotifPage() {
 
         <section className={styles.section}>
           <div className="wrap">
-            <h2 className={styles.heading}>Tachyon.</h2>
+            <h2 className={styles.heading}>Tachyon</h2>
             <p className={styles.sectionBody}>
               The mesh under every project. Each worker is a node, so a task can wait for the step
               before it and then hand off by itself. You watch the whole thing move instead of
@@ -91,7 +91,7 @@ export default function MotifPage() {
 
             <ul className={styles.points}>
               <li>
-                <h3 className={styles.pointTitle}>The mesh view</h3>
+                <h3 className={styles.pointTitle}>Mesh view</h3>
                 <p className={styles.pointBody}>
                   Every agent in the project, what it is doing, and what moved between them.
                 </p>
@@ -104,7 +104,7 @@ export default function MotifPage() {
                 </p>
               </li>
               <li>
-                <h3 className={styles.pointTitle}>The wire</h3>
+                <h3 className={styles.pointTitle}>Wire protocol</h3>
                 <p className={styles.pointBody}>
                   A small command language, so agents coordinate without spending a model call to
                   say hello.
@@ -120,7 +120,7 @@ export default function MotifPage() {
 
         <section className={styles.section}>
           <div className="wrap">
-            <h2 className={styles.heading}>motif.local.</h2>
+            <h2 className={styles.heading}>motif.local</h2>
             <p className={styles.sectionBody}>
               A guest opens motif.local on the office Wi-Fi, enters a six character code, and
               talks to the agent running on your machine. No account, no cloud, and nothing leaves
@@ -154,7 +154,7 @@ export default function MotifPage() {
 
         <section className={styles.section}>
           <div className="wrap">
-            <h2 className={styles.heading}>Plans.</h2>
+            <h2 className={styles.heading}>Plans</h2>
 
             <div className={styles.plans}>
               {PLANS.map(([name, price, note]) => (
@@ -176,7 +176,7 @@ export default function MotifPage() {
 
         <section className={styles.get}>
           <div className="wrap">
-            <h2 className={styles.heading}>Get it.</h2>
+            <h2 className={styles.heading}>Get it</h2>
             <p className={styles.getBody}>
               Builds for macOS, Windows and Linux. The one line installer sets everything up, and
               first launch picks a model for you.

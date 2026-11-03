@@ -40,7 +40,7 @@ export default function DownloadsPage() {
 
         <section className={styles.section}>
           <div className="wrap">
-            <h2 className={styles.heading}>What you need.</h2>
+            <h2 className={styles.heading}>What you need</h2>
 
             <dl className={styles.platforms}>
               {PLATFORMS.map(([name, body]) => (
@@ -60,7 +60,7 @@ export default function DownloadsPage() {
 
         <section className={styles.section}>
           <div className="wrap">
-            <h2 className={styles.heading}>After the install.</h2>
+            <h2 className={styles.heading}>After the install</h2>
             <p className={styles.body}>
               There is no account and no sign in. The app opens on a conversation, and a project
               only exists once you ask for work. Everything it writes lands on your disk, in{" "}

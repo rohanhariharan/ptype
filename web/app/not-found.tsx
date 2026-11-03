@@ -15,7 +15,7 @@ export default function NotFound() {
       <main className="docpage">
         <header className="dochead">
           <div className="wrap">
-            <h1 className="doctitle">Not found.</h1>
+            <h1 className="doctitle">Not found</h1>
             <p className="doclede">
               There is nothing at this address. The page may have moved, or the link may be wrong.
             </p>

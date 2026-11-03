@@ -25,17 +25,17 @@ export const metadata: Metadata = {
 const STEPS: [string, string, string][] = [
   [
     "01",
-    "You describe the work.",
+    "You describe the work",
     "One sentence at the prompt, the way you would ask someone sitting next to you.",
   ],
   [
     "02",
-    "It writes the files.",
+    "It writes the files",
     "Motif reads the project, makes the change and runs the checks against what it produced.",
   ],
   [
     "03",
-    "It commits what passes.",
+    "It commits what passes",
     "Work that holds up goes in as a real commit. Work that does not stops before the branch.",
   ],
 ];
@@ -81,9 +81,9 @@ export default function Home() {
             <div className={styles.heroGrid}>
               <div>
                 <h1 className={styles.title}>
-                  AI that runs on your machine.
+                  AI that runs on your machine
                   <br />
-                  Completely on your terms.
+                  Completely on your terms
                 </h1>
 
                 <div className={styles.heroFoot}>
@@ -100,20 +100,20 @@ export default function Home() {
           </div>
         </section>
 
-        <Band panel={<LockMatrix />} statement="Your data remains yours.">
+        <Band panel={<LockMatrix />} statement="Your data remains yours">
           Motif does the work on the machine in front of you. The model, the files it touches and
           the record of what changed all stay on your disk, in folders you can open, back up or hand
           to someone else.
         </Band>
 
-        <Band panel={<TerminalMatrix />} statement="You type. It does." flip>
+        <Band panel={<TerminalMatrix />} statement="You type and it does" flip>
           A sentence at the prompt is an instruction to act: read the project, make the change, run
           the checks. What comes back is work that has already happened, not a plan for it.
         </Band>
 
         <section className={styles.steps}>
           <div className="wrap">
-            <h2 className={styles.statement}>How it works.</h2>
+            <h2 className={styles.statement}>How it works</h2>
 
             <ol className={styles.stepList}>
               {STEPS.map(([num, title, body]) => (
@@ -129,7 +129,7 @@ export default function Home() {
         <section className={styles.jobs} id="jobs">
           <div className="wrap">
             <div className={styles.jobsGrid}>
-              <h2 className={styles.statement}>Work with us.</h2>
+              <h2 className={styles.statement}>Work with us</h2>
 
               <div className={styles.jobsCopy}>
                 <p className={styles.lede}>
