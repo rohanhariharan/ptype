@@ -71,7 +71,7 @@ export default function AutonomyPage() {
       <main className={styles.page}>
         <section className={styles.hero}>
           <div className="wrap">
-            <h1 className={styles.title}>Autonomy.</h1>
+            <h1 className={styles.title}>Autonomy</h1>
             <p className={styles.lede}>
               Pip can keep working after the first turn. Pick a mode, give it a policy, and it
               writes the next prompt, runs it, and goes again. You decide when it stops.
@@ -85,7 +85,7 @@ export default function AutonomyPage() {
 
         <section className={styles.section}>
           <div className="wrap">
-            <h2 className={styles.heading}>What it does.</h2>
+            <h2 className={styles.heading}>What it does</h2>
 
             <ul className={styles.features}>
               {FEATURES.map(([title, body]) => (
@@ -100,7 +100,7 @@ export default function AutonomyPage() {
 
         <section className={styles.section}>
           <div className="wrap">
-            <h2 className={styles.heading}>The loop.</h2>
+            <h2 className={styles.heading}>Pick a mode</h2>
             <p className={styles.sectionBody}>
               The robot in the prompt bar opens the three modes. Pick one, and the same turn runs
               again with a prompt written for the next step.
@@ -123,7 +123,7 @@ export default function AutonomyPage() {
 
         <section className={styles.section}>
           <div className="wrap">
-            <h2 className={styles.heading}>The policy.</h2>
+            <h2 className={styles.heading}>Policy</h2>
             <p className={styles.sectionBody}>
               A policy is six answers. They compile into one system contract that the agent carries
               for the whole run, plus one fixed prompt for each point in the loop: continue, error,
@@ -132,21 +132,22 @@ export default function AutonomyPage() {
 
             <ul className={styles.points}>
               <li>
-                <h3 className={styles.pointTitle}>The scope</h3>
+                <h3 className={styles.pointTitle}>What may start</h3>
                 <p className={styles.pointBody}>
                   The open project, the next task only, or the tasks you have marked ready.
                 </p>
               </li>
               <li>
-                <h3 className={styles.pointTitle}>The bar</h3>
+                <h3 className={styles.pointTitle}>Where it stops</h3>
                 <p className={styles.pointBody}>
-                  What counts as done, and which failed checks count as errors.
+                  Every task closed, every check passing, or a product that runs end to end. A
+                  failed check that crosses your line pauses the loop.
                 </p>
               </li>
               <li>
-                <h3 className={styles.pointTitle}>The recovery</h3>
+                <h3 className={styles.pointTitle}>When it gets stuck</h3>
                 <p className={styles.pointBody}>
-                  When a step is stuck: ask and wait, replan and retry, or stop and report.
+                  Ask and wait, replan once and retry, or close the run with what it learned.
                 </p>
               </li>
             </ul>
@@ -155,7 +156,7 @@ export default function AutonomyPage() {
 
         <section className={styles.get}>
           <div className="wrap">
-            <h2 className={styles.heading}>Get it.</h2>
+            <h2 className={styles.heading}>Get it</h2>
             <p className={styles.getBody}>
               Autonomy is part of Motif. Builds for macOS, Windows and Linux, with the model and the
               files on your machine.
