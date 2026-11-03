@@ -70,7 +70,7 @@ export default function PixelPanel({
       const off = dark ? "#232323" : "#ffffff";
       const on = dark ? "#f4f2ea" : "#1e1e1e";
       const ember =
-        getComputedStyle(document.documentElement).getPropertyValue("--ember").trim() || "#ff5b2e";
+        getComputedStyle(document.documentElement).getPropertyValue("--ember").trim() || "#33568c";
 
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, cols * CELL, rows * CELL);

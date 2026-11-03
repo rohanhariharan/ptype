@@ -129,7 +129,8 @@
   --r3: #b7f0c8;
   --r4: #a6e8ff;
   --r5: #c3b8ff;
-  --ember: #ff5b2e;
+  --ember: #33568c;
+  --mark: #5f88c6;
   --font-accent: "Libre Baskerville", "Cormorant", Georgia, "Times New Roman", serif;
   --font-sans: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
@@ -152,7 +153,8 @@
   --r3: #b7f0c8;
   --r4: #a6e8ff;
   --r5: #c3b8ff;
-  --ember: #ff7b59;
+  --ember: #5f88c6;
+  --mark: #5f88c6;
   --hover: rgba(255, 255, 255, 0.07);
   --btn-hover: #e4e0d6;
   --nav-bg: #16181b;
@@ -1104,7 +1106,7 @@ em {
 }
 .loop-avatar i { background: rgba(244, 241, 233, 0.16); }
 .loop-avatar i:nth-child(5) {
-  background: linear-gradient(135deg, #ffb59e, #ffe2a0 25%, #b7f0c8 50%, #a6e8ff 75%, #c3b8ff);
+  background: var(--ember);
 }
 
 @media (max-width: 900px) {
@@ -1828,14 +1830,14 @@ em {
     0 18px 40px -18px rgba(0, 0, 0, 0.9);
 }
 .sitebrand {
-  --mark: 30px;
+  --mark-size: 30px;
   display: inline-flex;
   align-items: center;
-  color: var(--ember);
+  color: var(--mark);
 }
 .sitebrand .mark {
-  width: var(--mark);
-  height: var(--mark);
+  width: var(--mark-size);
+  height: var(--mark-size);
 }
 .sitenav {
   display: flex;
@@ -1877,7 +1879,7 @@ em {
     border-radius: 0 0 15px 15px;
   }
   .sitebrand {
-    --mark: 26px;
+    --mark-size: 26px;
   }
   .sitenav {
     gap: 14px;
