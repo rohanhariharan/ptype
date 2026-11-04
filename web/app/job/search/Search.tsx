@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PixelIcon } from "@/components/PixelIcon";
 import { FaIcon } from "@/components/FaIcon";
+import ApplyModal from "@/components/ApplyModal";
 import { ROLE_COUNT, TEAMS } from "@/lib/jobs";
 import styles from "./search.module.css";
 
@@ -140,12 +141,12 @@ export default function Search() {
                   </div>
                   <div className={styles.side}>
                     <p className={styles.meta}>{role.meta}</p>
-                    <a
+                    <ApplyModal
+                      role={role.title}
+                      team={team.name}
+                      teamId={team.id}
                       className={styles.apply}
-                      href={`mailto:jobs@ptype.app?subject=${encodeURIComponent(role.title)}`}
-                    >
-                      Apply
-                    </a>
+                    />
                   </div>
                 </li>
               ))}

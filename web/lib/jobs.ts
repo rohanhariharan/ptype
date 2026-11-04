@@ -20,12 +20,12 @@ export const TEAMS: Team[] = [
       {
         title: "Applied research lead",
         body: "Set the questions and run evaluations for the agent, memory and tool use.",
-        meta: "Remote, full time",
+        meta: "Remote, part time, unpaid",
       },
       {
         title: "Research engineer",
         body: "Build eval harnesses, datasets and write-ups.",
-        meta: "Remote, full time",
+        meta: "Remote, part time, unpaid",
       },
     ],
   },
@@ -37,27 +37,27 @@ export const TEAMS: Team[] = [
       {
         title: "Founding engineer",
         body: "Own the engine and the app, from the agent loop to the installer.",
-        meta: "Remote, full time",
+        meta: "Remote, part time, unpaid",
       },
       {
         title: "Desktop engineer",
         body: "Build the Motif window, panes and local runtime in Tauri and React.",
-        meta: "Remote, full time",
+        meta: "Remote, part time, unpaid",
       },
       {
         title: "Engine engineer",
         body: "Work on runs, tools, Tachyon and MCP.",
-        meta: "Remote, full time",
+        meta: "Remote, part time, unpaid",
       },
       {
         title: "ML engineer",
         body: "Add local models, presets and the inference path.",
-        meta: "Remote, full time",
+        meta: "Remote, part time, unpaid",
       },
       {
         title: "Release engineer",
         body: "Own builds, signing and the install matrix.",
-        meta: "Remote, full time",
+        meta: "Remote, part time, unpaid",
       },
     ],
   },
@@ -69,17 +69,17 @@ export const TEAMS: Team[] = [
       {
         title: "Design lead",
         body: "Set the product and brand direction, and keep the design system coherent.",
-        meta: "Remote, full time",
+        meta: "Remote, part time, unpaid",
       },
       {
         title: "Product designer",
         body: "Design the workbench, its flows and its states.",
-        meta: "Remote, full time",
+        meta: "Remote, part time, unpaid",
       },
       {
         title: "Brand and motion designer",
         body: "Design the site, the pixel art and the film.",
-        meta: "Remote, full time",
+        meta: "Remote, part time, unpaid",
       },
     ],
   },
@@ -91,7 +91,7 @@ export const TEAMS: Team[] = [
       {
         title: "Finance and operations analyst",
         body: "Own pricing, licensing and reporting.",
-        meta: "Remote, full time",
+        meta: "Remote, part time, unpaid",
       },
     ],
   },

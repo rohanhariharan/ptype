@@ -3,6 +3,7 @@ import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import { PixelIcon } from "@/components/PixelIcon";
 import { FaIcon } from "@/components/FaIcon";
+import ApplyModal from "@/components/ApplyModal";
 import { TEAMS } from "@/lib/jobs";
 import styles from "./jobs.module.css";
 
@@ -24,7 +25,7 @@ export const metadata: Metadata = {
 
 const HIRING: [string, string][] = [
   ["A 20 minute call", "We talk about the work you have done and the part you want to own."],
-  ["A small paid task", "The same kind of work the role does, scoped to a few hours."],
+  ["A short task", "The same kind of work the role does, scoped to a few hours."],
   ["A decision within two weeks", "Either way, with a reason."],
 ];
 
@@ -39,7 +40,8 @@ export default function JobsPage() {
             <h1 className={styles.title}>Jobs</h1>
             <p className={styles.lede}>
               ptype is a small company. Fifteen people at most, across four teams, with a small
-              leadership group above them. Roles open as the work is funded.
+              leadership group above them. Every role is unpaid and open to high school freshmen
+              and above.
             </p>
           </div>
         </header>
@@ -63,12 +65,12 @@ export default function JobsPage() {
                       </div>
                       <div className={styles.side}>
                         <p className={styles.meta}>{role.meta}</p>
-                        <a
+                        <ApplyModal
+                          role={role.title}
+                          team={team.name}
+                          teamId={team.id}
                           className={styles.apply}
-                          href={`mailto:jobs@ptype.app?subject=${encodeURIComponent(role.title)}`}
-                        >
-                          Apply
-                        </a>
+                        />
                       </div>
                     </li>
                   ))}
