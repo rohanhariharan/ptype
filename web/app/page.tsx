@@ -133,14 +133,18 @@ export default function Home() {
 
               <div className={styles.jobsCopy}>
                 <p className={styles.lede}>
-                  ptype is a small team building software that runs on the machine in front of you.
-                  We are not hiring for a specific role right now, so there is no list to apply to.
+                  ptype is a small team building software that runs on the machine in front of
+                  you. We are fifteen people at most, across research, technical, design and
+                  financial.
                 </p>
                 <p className={styles.jobsLine}>
                   If you have shipped a desktop application, worked on local models, or built
-                  developer tools people keep open all day, write to us and show us what you made.
+                  developer tools people keep open all day, look at the open roles.
                 </p>
                 <p className={styles.jobsMail}>
+                  <a className={styles.jobsLink} href="/jobs">
+                    See open roles
+                  </a>
                   <a className={styles.jobsLink} href="mailto:jobs@ptype.app">
                     jobs@ptype.app
                   </a>

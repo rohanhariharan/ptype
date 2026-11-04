@@ -10,7 +10,7 @@ const PRODUCT: [string, string][] = [
 ];
 
 const COMPANY: [string, string][] = [
-  ["/#jobs", "Jobs"],
+  ["/jobs", "Jobs"],
   ["/foragents", "For agents"],
   ["/legal", "Legal"],
 ];

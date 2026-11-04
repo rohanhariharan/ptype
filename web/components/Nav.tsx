@@ -6,7 +6,7 @@ const LINKS: [string, string][] = [
   ["/autonomy", "Autonomy"],
   ["/pricing", "Pricing"],
   ["/docs", "Docs"],
-  ["/#jobs", "Jobs"],
+  ["/jobs", "Jobs"],
 ];
 
 const MINIMAL: [string, string][] = [

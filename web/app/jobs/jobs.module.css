@@ -1,0 +1,265 @@
+.page {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.hero {
+  padding: 150px 0 56px;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-accent);
+  font-weight: 300;
+  font-size: clamp(44px, 6.4vw, 92px);
+  line-height: 0.98;
+  letter-spacing: -0.03em;
+}
+
+.lede {
+  margin: 28px 0 0;
+  max-width: 56ch;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.62;
+}
+
+.section {
+  padding: 48px 0;
+  border-top: 1px solid var(--hair);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  gap: 56px;
+  align-items: start;
+}
+
+.heading {
+  margin: 0;
+  font-family: var(--font-accent);
+  font-weight: 300;
+  font-size: clamp(28px, 3.4vw, 38px);
+  line-height: 1.05;
+  letter-spacing: -0.028em;
+}
+
+.note {
+  margin: 12px 0 0;
+  max-width: 26ch;
+  color: var(--faint);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.teamIcon {
+  display: block;
+  margin-top: 22px;
+  color: var(--ink);
+  opacity: 0.85;
+}
+
+.roles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.roles li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 32px;
+  align-items: start;
+  padding: 24px 0;
+  border-bottom: 1px solid var(--hair);
+}
+
+.roles li:first-child {
+  padding-top: 0;
+}
+
+.roles li:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.roleTitle {
+  margin: 0;
+  font-family: var(--font-accent);
+  font-weight: 300;
+  font-size: 23px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.roleBody {
+  margin: 8px 0 0;
+  max-width: 56ch;
+  color: var(--muted);
+  font-size: 15.5px;
+  line-height: 1.6;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.meta {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--faint);
+  white-space: nowrap;
+}
+
+.apply {
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 16px;
+  border: 1px solid var(--hair-2);
+  border-radius: 999px;
+  font-size: 13px;
+  color: var(--ink);
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.apply:hover {
+  border-color: var(--ink);
+}
+
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.steps li {
+  padding: 18px 0;
+  border-bottom: 1px solid var(--hair);
+}
+
+.steps li:first-child {
+  padding-top: 0;
+}
+
+.steps li:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.stepTitle {
+  margin: 0;
+  font-family: var(--font-accent);
+  font-weight: 300;
+  font-size: 19px;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.foot {
+  margin: 30px 0 0;
+  max-width: 58ch;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.foot a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.searchSection {
+  padding: 8px 0 96px;
+}
+
+.searchCta {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 76px;
+  padding: 0 22px;
+  border: 1px solid var(--hair-2);
+  border-radius: 14px;
+  color: var(--ink);
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.searchCta:hover {
+  border-color: var(--ink);
+  background: var(--hover);
+}
+
+.searchIcon {
+  flex: none;
+  color: var(--ink);
+}
+
+.searchText {
+  flex: 1;
+  min-width: 0;
+  font-size: 16.5px;
+}
+
+.searchGo {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--hair-2);
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+  transition: border-color 0.16s ease, color 0.16s ease;
+}
+
+.searchCta:hover .searchGo {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+@media (max-width: 900px) {
+  .searchSection {
+    padding: 0 0 72px;
+  }
+  .searchCta {
+    height: 64px;
+    padding: 0 16px;
+  }
+  .searchText {
+    font-size: 15px;
+  }
+  .hero {
+    padding: 118px 0 44px;
+  }
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+  .note {
+    max-width: 44ch;
+  }
+  .roles li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    padding: 22px 0;
+  }
+  .side {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
