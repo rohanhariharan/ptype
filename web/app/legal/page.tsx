@@ -28,7 +28,7 @@ export default function LegalPage() {
           <div className="wrap">
             <h1 className="doctitle">Legal</h1>
             <p className="doclede">
-              The licence Motif ships under, what that means if you use it at work, and what the
+              The licence Typecode ships under, what that means if you use it at work, and what the
               software does with your data.
             </p>
 
@@ -69,7 +69,7 @@ export default function LegalPage() {
 
               <h2 id="commercial">Commercial use</h2>
               <p>
-                Using Motif at work needs a separate licence. There is no checkout for one yet, so
+                Using Typecode at work needs a separate licence. There is no checkout for one yet, so
                 commercial licences are issued by hand. Write to us and describe what you want to
                 do with it.
               </p>
@@ -81,7 +81,7 @@ export default function LegalPage() {
 
               <h2 id="privacy">Privacy</h2>
               <p>
-                Motif runs on your computer. There is no account, no sign in, and no telemetry: the
+                Typecode runs on your computer. There is no account, no sign in, and no telemetry: the
                 app does not report what you do, what you build or how often you open it.
               </p>
               <p>Four things can leave the machine, and only when you ask for them:</p>
@@ -107,7 +107,7 @@ export default function LegalPage() {
               <p>
                 The software is provided as is, without warranty of any kind. The author is not
                 liable for any claim, damage or other liability arising from it or from its use.
-                Keep your own backups. Motif writes real files, so treat a new project as untrusted
+                Keep your own backups. Typecode writes real files, so treat a new project as untrusted
                 until you have checked the result.
               </p>
 

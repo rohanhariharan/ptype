@@ -11,55 +11,58 @@ import { useEffect, useState, type CSSProperties } from "react";
  */
 
 export type PipState = "idle" | "thinking" | "working" | "done" | "error" | "offline";
+export type PipAction = "web" | "read" | "write" | "delete";
 
+// The Typecode page pip: 19 x 18, body only.
 const BODY = [
-  "......##......",
-  ".....####.....",
-  "....######....",
-  "...########...",
-  "...########...",
-  "..##########..",
-  "..##########..",
-  ".############.",
-  ".############.",
-  ".############.",
-  ".############.",
-  ".############.",
-  ".############.",
-  "..##########..",
-  "...########...",
-  "....######....",
+  "........###........",
+  ".......#####.......",
+  "......#######......",
+  ".....#########.....",
+  "....###########....",
+  "...#############...",
+  "..###############..",
+  "..###############..",
+  ".#################.",
+  ".#################.",
+  ".#################.",
+  ".#################.",
+  ".#################.",
+  ".#################.",
+  "..###############..",
+  "..###############..",
+  "...#############...",
+  "....###########....",
 ];
 
 type Eye = { x: number; y: number; w: number; h: number };
 
 const EYES: Record<string, Eye[]> = {
   open: [
-    { x: 4, y: 8, w: 2, h: 4 },
-    { x: 8, y: 8, w: 2, h: 4 },
+    { x: 5, y: 10, w: 2, h: 2 },
+    { x: 12, y: 10, w: 2, h: 2 },
   ],
   blink: [
-    { x: 4, y: 11, w: 2, h: 1 },
-    { x: 8, y: 11, w: 2, h: 1 },
+    { x: 5, y: 11, w: 2, h: 1 },
+    { x: 12, y: 11, w: 2, h: 1 },
   ],
   left: [
-    { x: 3, y: 8, w: 2, h: 4 },
-    { x: 7, y: 8, w: 2, h: 4 },
+    { x: 4, y: 10, w: 2, h: 2 },
+    { x: 11, y: 10, w: 2, h: 2 },
   ],
   right: [
-    { x: 5, y: 8, w: 2, h: 4 },
-    { x: 9, y: 8, w: 2, h: 4 },
+    { x: 6, y: 10, w: 2, h: 2 },
+    { x: 13, y: 10, w: 2, h: 2 },
   ],
   squint: [
-    { x: 4, y: 10, w: 2, h: 2 },
-    { x: 8, y: 10, w: 2, h: 2 },
+    { x: 5, y: 11, w: 2, h: 1 },
+    { x: 12, y: 11, w: 2, h: 1 },
   ],
   closed: [
-    { x: 4, y: 11, w: 2, h: 1 },
-    { x: 8, y: 11, w: 2, h: 1 },
+    { x: 5, y: 11, w: 2, h: 1 },
+    { x: 12, y: 11, w: 2, h: 1 },
   ],
 };
-
 
 /** One burst, twelve bits. Deterministic so it reads the same twice. */
 const CONFETTI = Array.from({ length: 18 }, (_, i) => {
@@ -79,11 +82,13 @@ export default function PixelPip({
   size = 28,
   celebrate = true,
   color,
+  action = null,
 }: {
   state: PipState;
   size?: number;
   celebrate?: boolean;
   color?: string;
+  action?: PipAction | null;
 }) {
   const [blink, setBlink] = useState(false);
   const [look, setLook] = useState<"open" | "left" | "right">("open");
@@ -134,18 +139,26 @@ export default function PixelPip({
             ? EYES.blink
             : EYES[look];
 
-  const prop =
-    state === "working" ? "steam" : state === "offline" ? "zzz" : state === "error" ? "bang" : null;
+  const acting = state === "working" && action;
+  const prop = acting
+    ? null
+    : state === "working"
+      ? "steam"
+      : state === "offline"
+        ? "zzz"
+        : state === "error"
+          ? "bang"
+          : null;
 
   return (
     <div
       className={`pixel-pip pip-${state}`}
-      style={{ width: size, height: Math.round(size * (16 / 14)), color }}
+      style={{ width: size, height: Math.round(size * (18 / 19)), color }}
       aria-hidden="true"
     >
-      <svg viewBox="0 0 14 16" width="100%" height="100%" shapeRendering="crispEdges" focusable="false">
+      <svg viewBox="0 0 19 18" width="100%" height="100%" shapeRendering="crispEdges" focusable="false">
         {BODY.map((row, y) =>
-          state === "working" && y < 3
+          state === "working" && !acting && y < 3
             ? null
             : [...row].map((ch, x) =>
                 ch === "#" ? <rect key={`${x}-${y}`} x={x} y={y} width="1" height="1" fill="currentColor" /> : null,
@@ -154,11 +167,11 @@ export default function PixelPip({
         {eyes.map((e, i) => (
           <rect key={`e${i}`} className="pip-eye" x={e.x} y={e.y} width={e.w} height={e.h} />
         ))}
-        {state === "working" ? (
+        {state === "working" && !acting ? (
           <g className="pip-hat">
-            <rect x="4" y="0" width="6" height="1" />
-            <rect x="3" y="1" width="8" height="1" />
-            <rect x="1" y="2" width="12" height="1" />
+            <rect x="6" y="0" width="7" height="1" />
+            <rect x="5" y="1" width="9" height="1" />
+            <rect x="3" y="2" width="13" height="1" />
           </g>
         ) : null}
       </svg>
@@ -183,7 +196,7 @@ export default function PixelPip({
         </svg>
       ) : null}
 
-      {state === "working" ? (
+      {state === "working" && !acting ? (
         <svg
           className="pp-hammer"
           viewBox="0 0 8 12"
@@ -234,6 +247,95 @@ export default function PixelPip({
         </>
       ) : null}
       {prop === "bang" ? <i className="pp-bit pp-bang">!</i> : null}
+
+      {acting && action === "web" ? (
+        <svg className="pp-action pp-globe" viewBox="0 0 14 14" shapeRendering="crispEdges" aria-hidden="true">
+          <g fill="currentColor">
+            <rect x="4" y="0" width="6" height="2" />
+            <rect x="2" y="2" width="2" height="2" />
+            <rect x="10" y="2" width="2" height="2" />
+            <rect x="0" y="4" width="2" height="6" />
+            <rect x="12" y="4" width="2" height="6" />
+            <rect x="2" y="10" width="2" height="2" />
+            <rect x="10" y="10" width="2" height="2" />
+            <rect x="4" y="12" width="6" height="2" />
+          </g>
+          <g className="spin-a" fill="currentColor">
+            <rect x="4" y="2" width="2" height="10" />
+            <rect x="6" y="4" width="2" height="2" />
+            <rect x="6" y="6" width="2" height="2" />
+          </g>
+          <g className="spin-b" fill="currentColor">
+            <rect x="8" y="2" width="2" height="10" />
+            <rect x="4" y="6" width="2" height="2" />
+            <rect x="4" y="8" width="2" height="2" />
+          </g>
+        </svg>
+      ) : null}
+
+      {acting && action === "write" ? (
+        <svg className="pp-action pp-pencil" viewBox="0 0 4 16" shapeRendering="crispEdges" aria-hidden="true">
+          <rect className="wood" x="0" y="0" width="4" height="10" />
+          <rect className="band" x="0" y="9" width="4" height="2" />
+          <rect className="wood" x="0" y="11" width="4" height="3" />
+          <rect className="lead" x="1" y="14" width="2" height="2" />
+        </svg>
+      ) : null}
+
+      {acting && action === "read" ? (
+        <>
+          <svg className="pp-action pp-specs" viewBox="0 0 15 6" shapeRendering="crispEdges" aria-hidden="true">
+            <g fill="currentColor">
+              <rect x="0" y="0" width="5" height="1" />
+              <rect x="0" y="5" width="5" height="1" />
+              <rect x="0" y="0" width="1" height="6" />
+              <rect x="4" y="0" width="1" height="6" />
+              <rect x="10" y="0" width="5" height="1" />
+              <rect x="10" y="5" width="5" height="1" />
+              <rect x="10" y="0" width="1" height="6" />
+              <rect x="14" y="0" width="1" height="6" />
+              <rect x="5" y="1" width="5" height="1" />
+            </g>
+          </svg>
+          <svg className="pp-action pp-book" viewBox="0 0 14 8" shapeRendering="crispEdges" aria-hidden="true">
+            <rect className="page" x="0" y="0" width="14" height="8" />
+            <g fill="currentColor">
+              <rect x="0" y="0" width="14" height="1" />
+              <rect x="0" y="7" width="14" height="1" />
+              <rect x="0" y="0" width="1" height="8" />
+              <rect x="13" y="0" width="1" height="8" />
+              <rect x="6" y="0" width="1" height="8" />
+              <rect x="2" y="2" width="3" height="1" opacity=".5" />
+              <rect x="2" y="4" width="3" height="1" opacity=".5" />
+              <rect x="9" y="2" width="3" height="1" opacity=".5" />
+              <rect x="9" y="4" width="3" height="1" opacity=".5" />
+            </g>
+            <rect className="turn" x="7" y="1" width="3" height="6" />
+          </svg>
+        </>
+      ) : null}
+
+      {acting && action === "delete" ? (
+        <>
+          <svg className="pp-action pp-trash" viewBox="0 0 12 14" shapeRendering="crispEdges" aria-hidden="true">
+            <g className="lid" fill="currentColor">
+              <rect x="4" y="0" width="4" height="2" />
+              <rect x="0" y="2" width="12" height="2" />
+            </g>
+            <g fill="currentColor">
+              <rect x="1" y="5" width="2" height="9" />
+              <rect x="9" y="5" width="2" height="9" />
+              <rect x="1" y="12" width="10" height="2" />
+              <rect x="4" y="6" width="1" height="5" />
+              <rect x="7" y="6" width="1" height="5" />
+            </g>
+          </svg>
+          <svg className="pp-action pp-scrap" viewBox="0 0 4 4" shapeRendering="crispEdges" aria-hidden="true">
+            <rect x="0" y="0" width="4" height="4" fill="currentColor" />
+            <rect x="1" y="1" width="2" height="2" className="hole" />
+          </svg>
+        </>
+      ) : null}
     </div>
   );
 }

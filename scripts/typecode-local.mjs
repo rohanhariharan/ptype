@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * Tiny LAN prototype: claim motif.local over Bonjour/mDNS, join with a code,
+ * Tiny LAN prototype: claim typecode.local over Bonjour/mDNS, join with a code,
  * then carry a simple human-to-human chat between the guest and the host.
  *
- *   MOTIF_CODE=MOM123 node scripts/motif-local.mjs
+ *   TYPECODE_CODE=MOM123 node scripts/typecode-local.mjs
  *
- * The guest page is at http://motif.local/. The host console is local-only:
- * http://127.0.0.1/owner. The normal Motif engine stays bound to loopback.
+ * The guest page is at http://typecode.local/. The host console is local-only:
+ * http://127.0.0.1/owner. The normal Typecode engine stays bound to loopback.
  */
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -15,13 +15,13 @@ import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
 
 const port = Number(process.env.PORT || 80);
-const host = process.env.MOTIF_HOST || 'motif.local';
-const domain = process.env.MOTIF_DOMAIN || 'local';
-const owner = process.env.MOTIF_OWNER || 'Rohan';
-const sessionMs = Math.max(60_000, Number(process.env.MOTIF_SESSION_MINUTES || 120) * 60_000);
+const host = process.env.TYPECODE_HOST || 'typecode.local';
+const domain = process.env.TYPECODE_DOMAIN || 'local';
+const owner = process.env.TYPECODE_OWNER || 'Rohan';
+const sessionMs = Math.max(60_000, Number(process.env.TYPECODE_SESSION_MINUTES || 120) * 60_000);
 
 function lanAddress() {
-  if (process.env.MOTIF_IP) return process.env.MOTIF_IP;
+  if (process.env.TYPECODE_IP) return process.env.TYPECODE_IP;
   const nets = networkInterfaces();
   for (const name of ['en0', 'en1', 'eth0', 'wlan0']) {
     const found = (nets[name] || []).find((n) => n.family === 'IPv4' && !n.internal);
@@ -41,20 +41,20 @@ function randomCode() {
   return Array.from(randomBytes(6), (b) => alphabet[b % alphabet.length]).join('');
 }
 
-let accessCode = String(process.env.MOTIF_CODE || randomCode()).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+let accessCode = String(process.env.TYPECODE_CODE || randomCode()).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
 if (accessCode.length !== 6) {
-  console.error('MOTIF_CODE must be six letters/digits');
+  console.error('TYPECODE_CODE must be six letters/digits');
   process.exit(1);
 }
 
 const sessions = new Map();
-const shared = { created: Date.now(), messages: [] };
+const shared = { created: Date.now(), messages: [], actions: [] };
 
 function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 }
 
-function page(body, title = 'motif.local', extraClass = '') {
+function page(body, title = 'typecode.local', extraClass = '') {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -78,10 +78,12 @@ function page(body, title = 'motif.local', extraClass = '') {
     --r4: #a6e8ff;
     --r5: #c3b8ff;
     --font-sans: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-    --font-mono: "Tabular", ui-monospace, "SF Mono", Menlo, monospace;
+    --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
   }
   @font-face { font-family: "Manrope"; src: url("/fonts/manrope-variable.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
-  @font-face { font-family: "Tabular"; src: url("/fonts/tabular-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+  @font-face { font-family: "IBM Plex Mono"; src: url("/fonts/plex-mono-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+  @font-face { font-family: "IBM Plex Mono"; src: url("/fonts/plex-mono-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+  @font-face { font-family: "IBM Plex Mono"; src: url("/fonts/plex-mono-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
   * { box-sizing: border-box; }
   body {
     min-height: 100vh; margin: 0; padding: 28px;
@@ -107,13 +109,14 @@ function page(body, title = 'motif.local', extraClass = '') {
     box-shadow: 0 1px 0 rgba(255,255,255,.06) inset;
   }
   .chat .logo-box { justify-self: center; width: 52px; height: 52px; border-radius: 15px; }
-  .motif { display: grid; grid-template-columns: repeat(3, 7px); grid-template-rows: repeat(3, 7px); gap: 4px; }
-  .chat .motif { grid-template-columns: repeat(3, 5px); grid-template-rows: repeat(3, 5px); gap: 3px; }
-  .motif span { display: block; border-radius: 1.5px; background: #fff; animation: logo-pulse 2.4s ease-in-out infinite; }
-  @keyframes logo-pulse {
-    0%, 100% { background-color: #fff; }
-    50% { background-color: var(--r4); }
-  }
+  .typecode { display: grid; grid-template-columns: repeat(3, 7px); grid-template-rows: repeat(3, 7px); gap: 4px; }
+  .chat .typecode { grid-template-columns: repeat(3, 5px); grid-template-rows: repeat(3, 5px); gap: 3px; }
+  .typecode span { display: block; border-radius: 1.5px; background: #202227; }
+  .typecode span:nth-child(1) { background: #2b4976; }
+  .typecode span:nth-child(2) { background: #33568c; }
+  .typecode span:nth-child(3) { background: #42679f; }
+  .typecode span:nth-child(5) { background: #5279b4; }
+  .typecode span:nth-child(8) { background: #6a93d2; }
   .kicker { margin: 22px 0 14px; color: var(--faint); font-family: var(--font-mono); font-size: 9.5px; letter-spacing: .14em; text-transform: uppercase; }
   .chat .kicker { justify-self: center; margin: 16px 0 4px; }
   .qr { width: 156px; height: 156px; padding: 7px; border: 1px solid var(--hair-2); border-radius: 14px; background: #fff; image-rendering: pixelated; }
@@ -180,11 +183,11 @@ function page(body, title = 'motif.local', extraClass = '') {
 </head>
 <body>
 <div class="wrap ${extraClass}">
-  <div class="logo-box" aria-label="Motif">
-    <div class="motif" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+  <div class="logo-box" aria-label="Typecode">
+    <div class="typecode" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
   </div>
   ${body}
-  <div class="foot">motif.local · local network</div>
+  <div class="foot">typecode.local · local network</div>
 </div>
 <script>
 (function () {
@@ -316,7 +319,7 @@ function page(body, title = 'motif.local', extraClass = '') {
     if (!messages.length) { var e = document.createElement('p'); e.className = 'empty'; e.textContent = 'No messages yet.'; log.appendChild(e); return; }
     messages.forEach(function (m) {
       var el = document.createElement('div'); el.className = 'msg ' + (m.from === 'owner' ? 'user' : 'agent'); el.textContent = m.text;
-      var meta = document.createElement('small'); meta.textContent = (m.from === 'guest' ? m.name : 'you') + ' · ' + new Date(m.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      var meta = document.createElement('small'); meta.textContent = (m.from === 'guest' ? m.name : (m.from === 'agent' ? 'Pip' : 'you')) + ' · ' + new Date(m.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       el.appendChild(meta); log.appendChild(el);
     });
     if (atBottom) log.scrollTop = log.scrollHeight;
@@ -418,7 +421,7 @@ function proceduralActionLayout(count, seed, spacing = 124, jitter = 16, size = 
   return out.slice(0, count);
 }
 
-function shellPage(title = 'motif.local', created = Date.now()) {
+function shellPage(title = 'typecode.local', created = Date.now()) {
   const createdIso = new Date(created).toISOString();
   const actionLayout = proceduralActionLayout(126, Number(new Date(created)));
   return `<!doctype html>
@@ -440,14 +443,16 @@ function shellPage(title = 'motif.local', created = Date.now()) {
     --glass-2: rgba(255,255,255,.07);
     --r4: #a6e8ff;
     --font-sans: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-    --font-mono: "Tabular", ui-monospace, "SF Mono", Menlo, monospace;
+    --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
     --font-accent: "Libre Baskerville", Georgia, serif;
   }
   @font-face { font-family: "Manrope"; src: url("/fonts/manrope-variable.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
-  @font-face { font-family: "Tabular"; src: url("/fonts/tabular-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+  @font-face { font-family: "IBM Plex Mono"; src: url("/fonts/plex-mono-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+  @font-face { font-family: "IBM Plex Mono"; src: url("/fonts/plex-mono-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+  @font-face { font-family: "IBM Plex Mono"; src: url("/fonts/plex-mono-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
   @font-face { font-family: "Libre Baskerville"; src: url("/fonts/libre-baskerville-400-italic.woff2") format("woff2"); font-style: italic; font-weight: 400; font-display: swap; }
   * { box-sizing: border-box; }
-  html, body { height: 100%; }
+  html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
   body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
   button { font: inherit; }
   .tabbar {
@@ -492,22 +497,22 @@ function shellPage(title = 'motif.local', created = Date.now()) {
   .tabmenu button:hover .mi { color: var(--ink); }
   .tabmenu b { display: block; color: var(--ink); font-size: 12px; font-weight: 500; }
   .tabmenu small { display: block; margin-top: 2px; color: var(--faint); font-size: 10px; }
-  .tabview { min-height: 100vh; padding-top: 56px; }
-  .start-page { min-height: calc(100vh - 56px); display: grid; place-items: center; padding: 26px; }
+  .tabview { height: 100dvh; padding-top: 56px; overflow: hidden; }
+  .start-page { height: 100%; display: grid; place-items: center; padding: 26px; overflow: hidden; }
   .start-stack { display: grid; justify-items: center; text-align: center; gap: 16px; width: min(620px, 100%); }
-  .motif-pulse { display: grid; grid-template-columns: repeat(3, 22px); grid-template-rows: repeat(3, 22px); gap: 6px; }
-  .motif-pulse span { display: block; border-radius: 0; background: #fff; animation: logo-pulse 2.4s ease-in-out infinite; }
-  .motif-pulse span:nth-child(2n) { animation-delay: -.24s; }
-  .motif-pulse span:nth-child(3n) { animation-delay: -.48s; }
-  @keyframes logo-pulse {
-    0%, 100% { background-color: #fff; }
-    50% { background-color: var(--r4); }
-  }
+  .typecode-pulse { display: grid; grid-template-columns: repeat(3, 22px); grid-template-rows: repeat(3, 22px); gap: 6px; }
+  .typecode-pulse span { display: block; border-radius: 0; background: #202227; }
+  .typecode-pulse span:nth-child(1) { background: #2b4976; }
+  .typecode-pulse span:nth-child(2) { background: #33568c; }
+  .typecode-pulse span:nth-child(3) { background: #42679f; }
+  .typecode-pulse span:nth-child(5) { background: #5279b4; }
+  .typecode-pulse span:nth-child(8) { background: #6a93d2; }
   .start-new { display: inline-flex; align-items: center; gap: 7px; margin-top: 4px; padding: 7px 10px; border: 1px solid var(--hair); border-radius: 9px; background: var(--glass); color: var(--faint); font: 10px var(--font-mono); cursor: pointer; }
   .start-new:hover { color: var(--ink); border-color: var(--hair-2); background: var(--glass-2); }
   .start-stack h1 { margin: 8px 0 0; color: var(--ink); font-family: var(--font-accent); font-size: clamp(27px, 3.4vw, 38px); font-style: italic; font-weight: 400; line-height: 1.15; letter-spacing: -.02em; }
   .start-sub { max-width: 42ch; margin: 0; color: var(--faint); font-size: 12.5px; line-height: 1.6; }
-  .pane { min-height: calc(100vh - 56px); padding: 30px 24px 38px; }
+  .pane { height: 100%; padding: 30px 24px 38px; overflow-y: auto; scrollbar-width: none; }
+  .pane::-webkit-scrollbar { display: none; }
   .pane-inner { width: min(980px, 100%); margin: 0 auto; }
   .pane-head { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; margin-bottom: 22px; }
   .pane-head h2 { margin: 0; font-family: var(--font-accent); font-size: 30px; font-style: italic; font-weight: 400; letter-spacing: -.02em; }
@@ -516,7 +521,7 @@ function shellPage(title = 'motif.local', created = Date.now()) {
   .placeholder-icon { display: grid; place-items: center; width: 54px; height: 54px; border: 1px solid var(--hair-2); border-radius: 16px; background: var(--glass); color: var(--faint); }
   .placeholder h3 { margin: 2px 0 0; color: var(--ink); font-size: 15px; font-weight: 500; }
   .placeholder p { margin: 0; color: var(--faint); font-size: 12px; line-height: 1.55; }
-  .actions-pane { position: relative; height: calc(100vh - 56px); overflow: hidden; background: radial-gradient(ellipse at center, rgba(166,232,255,.035), transparent 58%); touch-action: none; }
+  .actions-pane { position: relative; height: 100%; overflow: hidden; background: radial-gradient(ellipse at center, rgba(166,232,255,.035), transparent 58%); touch-action: none; }
   .actions-viewport { position: absolute; inset: 0; overflow: hidden; cursor: grab; touch-action: none; }
   .actions-viewport.dragging { cursor: grabbing; }
   .actions-world { position: absolute; left: 50%; top: 50%; width: 0; height: 0; will-change: transform; }
@@ -574,33 +579,81 @@ function shellPage(title = 'motif.local', created = Date.now()) {
   }
   .action-tip.on { opacity: 1; }
   .actions-hint { position: absolute; z-index: 4; left: 50%; bottom: 18px; transform: translateX(-50%); color: var(--faint); font: 9px var(--font-mono); letter-spacing: .08em; pointer-events: none; }
-  .chat-pane { display: flex; flex-direction: column; width: min(760px, 100%); min-height: calc(100vh - 56px); margin: 0 auto; padding: 26px 24px 22px; }
-  .chat-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-  .chat-head h2 { margin: 0; font-family: var(--font-accent); font-size: 27px; font-style: italic; font-weight: 400; letter-spacing: -.02em; }
-  .chat-head span { color: var(--faint); font: 9px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; }
-  .messages { display: flex; flex-direction: column; gap: 9px; flex: 1; width: 100%; min-height: 120px; overflow-y: auto; margin: 20px 0 14px; padding: 2px; }
-  .empty { color: var(--faint); font-size: 12.5px; text-align: center; margin: 24px 0; }
-  .msg { max-width: 86%; padding: 10px 12px; border-radius: 13px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.55; }
-  .msg.user { align-self: flex-end; background: linear-gradient(180deg,#f4f7fc,#cfd6e2); color: #0a0b0e; }
-  .msg.agent { align-self: flex-start; border: 1px solid var(--hair); background: var(--glass); color: var(--ink); }
-  .msg small { display: block; margin-top: 3px; opacity: .55; font: 9px var(--font-mono); }
+  /* room: centered agent thread + action rail */
+  .room { display: grid; grid-template-columns: minmax(0, 1fr) 300px; height: 100%; overflow: hidden; }
+  .chat-col { width: min(700px, 100%); height: 100%; margin: 0 auto; padding: 26px 26px 16px; display: flex; flex-direction: column; min-width: 0; }
+  .room-head { display: flex; align-items: center; gap: 10px; padding-bottom: 15px; border-bottom: 1px solid var(--hair); }
+  .pip-dot { flex: none; width: 24px; height: 24px; border-radius: 50%; background: conic-gradient(from 210deg, #ffb59e, #ffe2a0, #b7f0c8, #a6e8ff, #c3b8ff, #ffb59e); box-shadow: 0 0 16px rgba(166,232,255,.28); }
+  .room-id { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .room-name { font-size: 13.5px; font-weight: 600; letter-spacing: -.01em; line-height: 1.2; }
+  .room-sub { color: var(--faint); font: 9.5px var(--font-mono); letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .room-scope { margin-left: auto; flex: none; padding: 4px 8px; border: 1px solid var(--hair); border-radius: 999px; color: var(--faint); font: 9px var(--font-mono); letter-spacing: .05em; white-space: nowrap; }
+  .thread { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 24px 2px 10px; display: flex; flex-direction: column; gap: 20px; }
+  .thread::-webkit-scrollbar { display: none; }
+  .thread .empty { margin: auto; }
+  .empty { color: var(--faint); font-size: 12.5px; text-align: center; margin: 26px 0; }
+  .turn { display: grid; gap: 6px; max-width: 92%; }
+  .turn.agent { align-self: flex-start; }
+  .turn.user { align-self: flex-end; justify-items: end; }
+  .turn-meta { color: var(--faint); font: 9px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; }
+  .turn-text { font-size: 14px; line-height: 1.62; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .turn.agent .turn-text { color: var(--ink); }
+  .turn.user .turn-text { padding: 10px 13px; border: 1px solid var(--hair); border-radius: 14px 14px 4px 14px; background: var(--glass-2); color: var(--ink); }
+  .typing { display: inline-flex; gap: 4px; padding: 4px 2px; }
+  .typing i { width: 4px; height: 4px; border-radius: 50%; background: var(--faint); animation: typing 1.2s infinite; }
+  .typing i:nth-child(2) { animation-delay: .16s; }
+  .typing i:nth-child(3) { animation-delay: .32s; }
+  @keyframes typing { 0%, 60%, 100% { opacity: .25; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-2px); } }
+  .composer { padding-top: 12px; border-top: 1px solid var(--hair); }
+  .footline { margin-top: 10px; color: var(--faint); font: 9px var(--font-mono); letter-spacing: .04em; }
   .chat-form { display: flex; gap: 8px; width: 100%; align-items: flex-end; }
   .chat-form textarea { flex: 1; min-width: 0; height: 46px; max-height: 150px; resize: none; padding: 12px 13px; border: 1px solid var(--hair-2); border-radius: 11px; background: var(--glass); color: var(--ink); font: 13.5px/1.45 var(--font-sans); outline: none; }
   .chat-form textarea:focus { border-color: var(--r4); background: var(--glass-2); }
   .chat-form button { height: 46px; padding: 0 18px; border: 0; border-radius: 11px; background: linear-gradient(180deg,#f4f7fc,#cfd6e2); color: #0a0b0e; font: 600 13px var(--font-sans); cursor: pointer; }
   .chat-form button:disabled { opacity: .45; cursor: default; }
-  .footline { margin-top: 12px; color: var(--faint); font: 9px var(--font-mono); letter-spacing: .04em; }
+
+  /* action rail: the circles, smaller, in a rectangle */
+  .rail { border-left: 1px solid var(--hair); padding: 20px 16px 16px; display: flex; flex-direction: column; gap: 13px; min-width: 0; overflow: hidden; overscroll-behavior: contain; background: linear-gradient(180deg, rgba(255,255,255,.018), transparent 46%); }
+  .rail-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .rail-title { color: var(--faint); font: 9px var(--font-mono); letter-spacing: .13em; text-transform: uppercase; }
+  .rail-count { color: var(--faint); font: 9px var(--font-mono); }
+  .rail-grid { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(24px, 1fr)); gap: 6px; align-content: start; overflow-y: auto; overscroll-behavior: contain; padding: 2px; min-height: 0; scrollbar-width: none; }
+  .rail-grid::-webkit-scrollbar { display: none; }
+  .chip { aspect-ratio: 1; display: grid; place-items: center; border: 1px solid rgba(255,255,255,.22); border-radius: 50%; background: #0c0d0f; color: rgba(255,255,255,.78); cursor: default; transition: border-color .15s ease, color .15s ease; }
+  .chip:hover { border-color: rgba(255,255,255,.5); color: #fff; }
+  .chip svg { width: 46%; height: 46%; }
+  .rail-latest { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--hair); color: var(--muted); font-size: 11.5px; line-height: 1.5; min-height: 46px; }
+  .rail-latest b { display: block; color: var(--faint); font: 9px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; margin-bottom: 5px; }
+
+  /* agents above the wall */
+  .rail-head-actions { margin-top: 2px; padding-top: 12px; border-top: 1px solid var(--hair); }
+  .agent-list { display: grid; gap: 3px; max-height: 46%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  .agent-list::-webkit-scrollbar { display: none; }
+  .agent-row { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 9px; align-items: start; padding: 7px 8px; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--muted); text-align: left; cursor: pointer; }
+  .agent-row:hover { background: var(--glass); }
+  .agent-row.on { background: var(--glass-2); border-color: var(--hair-2); }
+  .agent-dot { width: 22px; height: 22px; margin-top: 1px; border-radius: 50%; background: conic-gradient(from 210deg, #ffb59e, #ffe2a0, #b7f0c8, #a6e8ff, #c3b8ff, #ffb59e); box-shadow: 0 0 12px rgba(166,232,255,.18); }
+  .agent-main { display: block; min-width: 0; }
+  .agent-name { display: block; color: var(--ink); font-size: 12px; font-weight: 600; line-height: 1.25; }
+  .agent-meta { display: block; margin-top: 2px; color: var(--faint); font: 9px var(--font-mono); letter-spacing: .03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .agent-status { display: block; margin-top: 3px; color: var(--muted); font-size: 10.5px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .agent-row.on .agent-status { color: var(--ink); }
+  @media (max-width: 780px) {
+    .room { grid-template-columns: 1fr; }
+    .rail { display: none; }
+    .chat-col { padding: 18px 16px 12px; }
+  }
   @media (max-width: 620px) {
     .brand { display: none; }
     .pane { padding: 22px 15px 30px; }
-    .chat-pane { padding: 20px 15px 16px; }
+    .chat-col { padding: 16px 14px 12px; }
     .start-stack h1 { font-size: 27px; }
   }
 </style>
 </head>
 <body>
 <header class="tabbar">
-  <span class="brand"><i></i>motif <span style="color:var(--faint);font-weight:400">local</span></span>
+  <span class="brand"><i></i>typecode <span style="color:var(--faint);font-weight:400">local</span></span>
   <div class="tabs" id="tabs"></div>
   <button class="tab-plus" id="newTab" type="button" aria-label="New tab">+</button>
   <span class="bar-spacer"></span>
@@ -614,12 +667,12 @@ function shellPage(title = 'motif.local', created = Date.now()) {
   var ACTION_LAYOUT = ${JSON.stringify(actionLayout)};
   var TABS = [
     { id: 'actions', label: 'Actions', hint: 'every action, one circle', icon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="6" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="18" cy="12" r="2.2"/></svg>' },
-    { id: 'messages', label: 'Messages', hint: 'TAP and normal messages', icon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 12a8 8 0 0 1-8 8H5l-2 2V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8Z"/></svg>' },
+    { id: 'messages', label: 'Messages', hint: 'talk to the agent, watch its actions', icon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 12a8 8 0 0 1-8 8H5l-2 2V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8Z"/></svg>' },
     { id: 'diffs', label: 'Diffs', hint: 'files touched and live cursors', icon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 2h8l4 4v16H6z"/><path d="M14 2v5h5M9 12h6M9 16h6"/></svg>' },
     { id: 'result', label: 'Result', hint: 'live preview or code', icon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>' }
   ];
-  var tabs = [];
-  var active = null;
+  var tabs = [tabMeta('messages')];
+  var active = 'messages';
   var tabsEl = document.getElementById('tabs');
   var view = document.getElementById('view');
   var menu = document.getElementById('tabMenu');
@@ -649,7 +702,7 @@ function shellPage(title = 'motif.local', created = Date.now()) {
 
   function startHtml() {
     return '<div class="start-page"><div class="start-stack">' +
-      '<div class="motif-pulse" aria-hidden="true">' + Array.from({ length: 9 }, function () { return '<span></span>'; }).join('') + '</div>' +
+      '<div class="typecode-pulse" aria-hidden="true">' + Array.from({ length: 9 }, function () { return '<span></span>'; }).join('') + '</div>' +
       '<button class="start-new" id="startNew" type="button">+ new tab</button>' +
       '<h1>Ready to see what the agents are doing?</h1>' +
       '<p class="start-sub">Open a tab to watch actions, messages, diffs, and the result.</p>' +
@@ -662,11 +715,27 @@ function shellPage(title = 'motif.local', created = Date.now()) {
   }
 
   function messagesHtml() {
-    return '<div class="chat-pane">' +
-      '<div class="chat-head"><h2>Messages</h2><span>shared room</span></div>' +
-      '<div class="messages" id="messages"><p class="empty">Say hello.</p></div>' +
-      '<form class="chat-form" id="chatForm" data-side="guest"><textarea id="prompt" placeholder="Message the room…" rows="1" autofocus></textarea><button id="send" type="submit">Send</button></form>' +
-      '<div class="footline">human chat · no AI yet · session ends automatically</div></div>';
+    return '<div class="room">' +
+      '<section class="chat-col">' +
+        '<header class="room-head">' +
+          '<span class="pip-dot" id="roomDot" aria-hidden="true"></span>' +
+          '<span class="room-id"><span class="room-name" id="roomName">Pip</span><span class="room-sub" id="roomSub">connecting…</span></span>' +
+          '<span class="room-scope">chat only</span>' +
+        '</header>' +
+        '<div class="thread" id="messages"><p class="empty">Say hello to Pip.</p></div>' +
+        '<div class="composer">' +
+          '<form class="chat-form" id="chatForm" data-side="guest"><textarea id="prompt" placeholder="Message Pip…" rows="1" autofocus></textarea><button id="send" type="submit">Send</button></form>' +
+          '<div class="footline">agent messages · prototype replies are simulated</div>' +
+        '</div>' +
+      '</section>' +
+      '<aside class="rail" aria-label="Agents and actions">' +
+        '<div class="rail-head"><span class="rail-title">Agents</span><span class="rail-count" id="agentCount">0</span></div>' +
+        '<div class="agent-list" id="agentList"></div>' +
+        '<div class="rail-head rail-head-actions"><span class="rail-title">Actions</span><span class="rail-count" id="actionCount">0</span></div>' +
+        '<div class="rail-grid" id="actionGrid"></div>' +
+        '<div class="rail-latest" id="actionLatest"><b>latest</b>No actions yet.</div>' +
+      '</aside>' +
+    '</div>';
   }
 
   function actionIcon(type) {
@@ -881,36 +950,160 @@ function shellPage(title = 'motif.local', created = Date.now()) {
     render();
   }
 
-  function emptyChat(log) {
-    var e = document.querySelector('.messages .empty');
-    if (e) e.remove();
+  var seenAction = null;
+  var selectedAgent = null;
+  var myName = '';
+  var agentCache = [];
+
+  function statusText(a) {
+    var st = a.status || {};
+    var text = (st.kind || 'idle') + (st.where ? ' ' + st.where : '');
+    return a.online === false ? text + ' · offline' : text;
+  }
+
+  function paintHeader(a) {
+    if (!a) return;
+    var name = document.getElementById('roomName');
+    var sub = document.getElementById('roomSub');
+    var dot = document.getElementById('roomDot');
+    if (name) name.textContent = a.name;
+    if (sub) sub.textContent = a.person + ' · ' + a.ip;
+    if (dot) dot.style.filter = 'hue-rotate(' + (a.hue || 0) + 'deg)';
+    var input = document.getElementById('prompt');
+    if (input) input.placeholder = 'Message ' + a.name + '…';
+  }
+
+  function renderAgents(list) {
+    var box = document.getElementById('agentList');
+    if (!box) return;
+    agentCache = list || [];
+    box.innerHTML = '';
+    agentCache.forEach(function (a) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'agent-row' + (a.id === selectedAgent ? ' on' : '');
+      b.setAttribute('aria-pressed', a.id === selectedAgent ? 'true' : 'false');
+      var dot = document.createElement('span');
+      dot.className = 'agent-dot';
+      dot.style.filter = 'hue-rotate(' + (a.hue || 0) + 'deg)';
+      var main = document.createElement('span');
+      main.className = 'agent-main';
+      var nm = document.createElement('span'); nm.className = 'agent-name'; nm.textContent = a.name;
+      var meta = document.createElement('span'); meta.className = 'agent-meta'; meta.textContent = a.person + ' · ' + a.ip;
+      var st = document.createElement('span'); st.className = 'agent-status'; st.textContent = statusText(a);
+      main.appendChild(nm); main.appendChild(meta); main.appendChild(st);
+      b.appendChild(dot); b.appendChild(main);
+      b.addEventListener('click', function () { selectAgent(a.id); });
+      box.appendChild(b);
+    });
+    var live = agentCache.filter(function (a) { return a.online !== false; }).length;
+    var count = document.getElementById('agentCount');
+    if (count) count.textContent = String(live);
+  }
+
+  function selectAgent(id) {
+    if (!id || id === selectedAgent) return;
+    selectedAgent = id;
+    seenAction = null;
+    var a = agentCache.filter(function (x) { return x.id === id; })[0];
+    paintHeader(a);
+    renderAgents(agentCache);
+    var log = document.getElementById('messages');
+    if (log) log.innerHTML = '<p class="empty">Switching agent…</p>';
+    void loadChat();
+  }
+
+  function showLatest(a) {
+    var box = document.getElementById('actionLatest');
+    if (!box) return;
+    box.innerHTML = '';
+    var label = document.createElement('b');
+    label.textContent = 'latest';
+    box.appendChild(label);
+    box.appendChild(document.createTextNode(a.label + ' · ' + new Date(a.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })));
+  }
+
+  function renderActions(actions) {
+    var grid = document.getElementById('actionGrid');
+    if (!grid || !document.getElementById('actionCount')) return;
+    var list = (actions || []).slice().reverse();
+    grid.innerHTML = '';
+    list.forEach(function (a) {
+      var el = document.createElement('div');
+      el.className = 'chip type-' + a.type;
+      el.title = a.label;
+      el.setAttribute('role', 'img');
+      el.setAttribute('aria-label', a.label);
+      el.innerHTML = actionIcon(a.type);
+      el.addEventListener('click', function () { showLatest(a); });
+      grid.appendChild(el);
+    });
+    document.getElementById('actionCount').textContent = String(list.length);
+    if (list.length) {
+      showLatest(list[0]);
+      if (list[0].id !== seenAction) seenAction = list[0].id;
+    }
   }
 
   function renderChat(messages) {
     var log = document.getElementById('messages');
     if (!log) return;
-    var atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 50;
+    var atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
     log.innerHTML = '';
-    if (!messages.length) { var e = document.createElement('p'); e.className = 'empty'; e.textContent = 'Say hello.'; log.appendChild(e); return; }
+    if (!messages.length) {
+      var e = document.createElement('p');
+      e.className = 'empty';
+      var cur = agentCache.filter(function (x) { return x.id === selectedAgent; })[0];
+      e.textContent = 'Say hello to ' + ((cur && cur.name) || 'the agent') + '.';
+      log.appendChild(e);
+      return;
+    }
     messages.forEach(function (m) {
+      var mine = m.from === 'guest' && m.name === myName;
       var el = document.createElement('div');
-      el.className = 'msg ' + (m.from === 'guest' ? 'user' : 'agent');
-      el.textContent = m.text;
-      var meta = document.createElement('small');
-      meta.textContent = (m.from === 'guest' ? m.name : 'host') + ' · ' + new Date(m.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      el.className = 'turn ' + (mine ? 'user' : 'agent');
+      var meta = document.createElement('div');
+      meta.className = 'turn-meta';
+      var who = mine ? 'you' : (m.name || 'Pip');
+      meta.textContent = who + ' · ' + new Date(m.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      var text = document.createElement('div');
+      text.className = 'turn-text';
+      text.textContent = m.text;
       el.appendChild(meta);
+      el.appendChild(text);
       log.appendChild(el);
     });
-    if (atBottom) log.scrollTop = log.scrollHeight;
+    var last = messages[messages.length - 1];
+    if (last && last.from !== 'agent') {
+      var cur = agentCache.filter(function (x) { return x.id === selectedAgent; })[0];
+      var t = document.createElement('div');
+      t.className = 'turn agent';
+      var tm = document.createElement('div');
+      tm.className = 'turn-meta';
+      tm.textContent = (cur && cur.name) || 'agent';
+      var dots = document.createElement('div');
+      dots.className = 'typing';
+      dots.innerHTML = '<i></i><i></i><i></i>';
+      t.appendChild(tm);
+      t.appendChild(dots);
+      log.appendChild(t);
+    }
+    if (atBottom || last.from !== 'agent') log.scrollTop = log.scrollHeight;
   }
 
   async function loadChat() {
     if (active !== 'messages') return;
     try {
-      var r = await fetch('/api/chat');
+      var r = await fetch('/api/chat' + (selectedAgent ? '?agent=' + encodeURIComponent(selectedAgent) : ''));
       if (!r.ok) return;
       var d = await r.json();
+      if (!selectedAgent) selectedAgent = d.self;
+      if (d.me) myName = d.me;
+      renderAgents(d.agents || []);
+      var a = (d.agents || []).filter(function (x) { return x.id === selectedAgent; })[0];
+      if (a) paintHeader(a);
       renderChat(d.messages || []);
+      renderActions(d.actions || []);
     } catch (_) {}
   }
 
@@ -925,12 +1118,12 @@ function shellPage(title = 'motif.local', created = Date.now()) {
       if (!text || busy) return;
       busy = true; input.value = ''; send.disabled = true;
       try {
-        var r = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message: text }) });
+        var r = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message: text, agent: selectedAgent }) });
         if (!r.ok) throw new Error((await r.text()) || ('HTTP ' + r.status));
         await loadChat();
       } catch (err) {
         var log = document.getElementById('messages');
-        if (log) { var e = document.createElement('div'); e.className = 'msg agent'; e.textContent = 'Could not send: ' + (err && err.message ? err.message : err); log.appendChild(e); }
+        if (log) { var e = document.createElement('div'); e.className = 'turn agent'; var m = document.createElement('div'); m.className = 'turn-text'; m.textContent = 'Could not send: ' + (err && err.message ? err.message : err); e.appendChild(m); log.appendChild(e); }
       } finally { busy = false; send.disabled = false; input.focus(); }
     }
     form.addEventListener('submit', function (e) { e.preventDefault(); void submit(); });
@@ -951,7 +1144,7 @@ function shellPage(title = 'motif.local', created = Date.now()) {
 
   renderMenu();
   render();
-  chatPoll = setInterval(loadChat, 1200);
+  chatPoll = setInterval(loadChat, 800);
 })();
 </script>
 </body>
@@ -968,7 +1161,7 @@ function cookies(req) {
 }
 
 function sessionOf(req) {
-  const token = cookies(req).motif_guest || '';
+  const token = cookies(req).typecode_guest || '';
   const s = sessions.get(token);
   if (!s) return null;
   if (s.expires < Date.now()) { sessions.delete(token); return null; }
@@ -1009,17 +1202,158 @@ function localOnly(req, res) {
   return false;
 }
 
-function pushMessage(from, name, text) {
-  shared.messages.push({ from, name, text, ts: Date.now() });
-  if (shared.messages.length > 200) shared.messages = shared.messages.slice(-200);
+function pushMessage(from, name, text, agent = 'ag0', ts = Date.now()) {
+  shared.messages.push({ from, name, text, ts, agent });
+  if (shared.messages.length > 400) shared.messages = shared.messages.slice(-400);
 }
 
-function append(s, from, text) {
-  pushMessage(from, from === 'owner' ? owner : s.name, text);
+/* --- simulated agent -------------------------------------------------------
+   There is no engine wired into this prototype yet. A guest message schedules
+   a handful of actions for the rail plus one reply, so the interface can be
+   judged at real pacing. Replace this block when the box is connected. */
+
+const SIM_STEPS = [
+  { type: 'read', label: 'read src/room.tsx', kind: 'reading', where: 'src/room.tsx' },
+  { type: 'search', label: 'searched the room', kind: 'searching', where: 'the room' },
+  { type: 'read', label: 'read lib/room-state.ts', kind: 'reading', where: 'lib/room-state.ts' },
+  { type: 'write', label: 'wrote src/room.tsx', kind: 'writing', where: 'src/room.tsx' },
+  { type: 'test', label: 'ran the room tests', kind: 'testing', where: 'room tests' },
+  { type: 'memory', label: 'remembered this exchange', kind: 'remembering', where: 'memory' },
+];
+
+const SIM_REPLIES = [
+  'Read the room, made the change, and the tests pass. Want to see it in Result?',
+  'Done. Two files read, one written, tests green.',
+  'Handled inside the room. I did not touch anything outside it.',
+];
+
+/* --- agents ----------------------------------------------------------------
+   One agent per person. The seeded three stand in for other machines on the
+   LAN; a real guest joining appends their own agent. */
+
+const AGENT_NAMES = ['Pip', 'Scout', 'Ember', 'Moss', 'Quill', 'Ash', 'Juniper', 'Flint'];
+
+const agents = [
+  { name: 'Pip', person: owner, ip: '127.0.0.1', hue: 0 },
+  { name: 'Scout', person: 'Alex', ip: '10.0.0.41', hue: 74 },
+  { name: 'Ember', person: 'Maya', ip: '10.0.0.52', hue: 148 },
+  { name: 'Moss', person: 'Sam', ip: '10.0.0.77', hue: 222 },
+].map((a, i) => ({
+  ...a,
+  id: 'ag' + i,
+  seeded: true,
+  online: true,
+  status: { kind: ['idle', 'reading', 'searching', 'writing'][i % 4], where: i ? ['src/room.tsx', 'lib/room-state.ts', 'README.md'][i % 3] : '' },
+  ts: Date.now(),
+}));
+
+const ACTIVITY = [
+  { kind: 'reading', where: 'src/room.tsx' },
+  { kind: 'reading', where: 'lib/room-state.ts' },
+  { kind: 'writing', where: 'src/room.tsx' },
+  { kind: 'running', where: 'npm test' },
+  { kind: 'searching', where: 'the room' },
+  { kind: 'testing', where: 'tests/room.spec.ts' },
+  { kind: 'committing', where: 'room-ui' },
+  { kind: 'fetching', where: 'ptype.app/docs' },
+  { kind: 'remembering', where: 'global memory' },
+];
+
+function agentById(id) {
+  return agents.find((a) => a.id === id) || agents[0];
 }
+
+function agentName(id) {
+  return agentById(id).name;
+}
+
+function setStatus(id, status) {
+  const a = agentById(id);
+  a.status = status;
+  a.ts = Date.now();
+}
+
+let simTimers = new Map();
+let simTurn = 0;
+
+function pushAction(type, label, agent = 'ag0') {
+  shared.actions.push({ id: randomBytes(4).toString('hex'), type, label, ts: Date.now(), agent });
+  if (shared.actions.length > 1600) shared.actions = shared.actions.slice(-1600);
+}
+
+/* A static wall of history for each agent: ~100 actions that "already happened"
+   before this session, so the grid reads as a record rather than a demo. */
+const SEED_LABELS = {
+  read: ['read src/app.tsx', 'read src/lib/api.ts', 'read package.json', 'read README.md', 'read src/styles.css', 'read server/http.ts', 'read src/room.tsx', 'read src/main.tsx'],
+  write: ['wrote src/room.tsx', 'wrote styles/actions.css', 'wrote src/room-state.ts', 'wrote README.md', 'wrote tests/room.spec.ts', 'wrote src/tabs.ts'],
+  shell: ['ran npm test', 'ran npm run build', 'ran git diff', 'ran tsc --noEmit', 'ran npm run lint', 'ran curl /health'],
+  search: ['searched “session expiry”', 'searched “room events”', 'searched “cursor stream”', 'searched “preview proxy”', 'searched “handle registry”'],
+  test: ['verified 24 tests', 'verified room snapshot', 'verified reconnect', 'verified guest join'],
+  git: ['committed room layout', 'checked branch room-ui', 'reviewed diff', 'committed start page'],
+  globe: ['fetched design reference', 'checked local preview', 'fetched font', 'checked LAN address'],
+  memory: ['remembered room scope', 'read host decision', 'wrote session note', 'read project brief'],
+};
+
+function seedActions(count, agent) {
+  const types = Object.keys(SEED_LABELS);
+  const now = Date.now();
+  for (let i = 0; i < count; i++) {
+    const type = types[Math.floor(Math.random() * types.length)];
+    const pool = SEED_LABELS[type];
+    shared.actions.push({
+      id: randomBytes(4).toString('hex'),
+      type,
+      label: pool[Math.floor(Math.random() * pool.length)],
+      ts: now - (count - i) * 24_000,
+      agent,
+    });
+  }
+}
+
+for (const a of agents) seedActions(104, a.id);
+
+for (const a of agents.slice(1)) {
+  pushMessage('guest', a.person, 'Can you check the room header?', a.id, Date.now() - 320_000);
+  pushMessage('agent', a.name, 'Read the room, made the change, and the tests pass.', a.id, Date.now() - 280_000);
+}
+
+function simulateAgent(agentId) {
+  const prev = simTimers.get(agentId) || [];
+  for (const t of prev) clearTimeout(t);
+  const timers = [];
+  const start = simTurn % SIM_STEPS.length;
+  const steps = [];
+  for (let i = 0; i < 4; i++) steps.push(SIM_STEPS[(start + i) % SIM_STEPS.length]);
+  simTurn++;
+  let delay = 380;
+  for (const step of steps) {
+    timers.push(setTimeout(() => {
+      pushAction(step.type, step.label, agentId);
+      setStatus(agentId, { kind: step.kind, where: step.where });
+    }, delay));
+    delay += 440 + Math.random() * 280;
+  }
+  const reply = SIM_REPLIES[(simTurn - 1) % SIM_REPLIES.length];
+  timers.push(setTimeout(() => {
+    pushMessage('agent', agentName(agentId), reply, agentId);
+    setStatus(agentId, { kind: 'idle', where: '' });
+  }, delay + 240));
+  simTimers.set(agentId, timers);
+}
+
+function append(s, from, text, agentId) {
+  pushMessage(from, from === 'owner' ? owner : s.name, text, agentId || s.agent || 'ag0');
+}
+
+setInterval(() => {
+  const live = agents.filter((a) => a.online);
+  if (!live.length) return;
+  const a = live[Math.floor(Math.random() * live.length)];
+  setStatus(a.id, ACTIVITY[Math.floor(Math.random() * ACTIVITY.length)]);
+}, 2600).unref();
 
 const server = createServer(async (req, res) => {
-  const url = new URL(req.url || '/', `http://${req.headers.host || 'motif.local'}`);
+  const url = new URL(req.url || '/', `http://${req.headers.host || 'typecode.local'}`);
   if (url.pathname.startsWith('/fonts/')) {
     const name = url.pathname.slice('/fonts/'.length);
     if (!/^[a-z0-9-]+\.woff2$/.test(name)) { res.writeHead(404); res.end('not found'); return; }
@@ -1045,9 +1379,28 @@ const server = createServer(async (req, res) => {
       if (code !== accessCode) { console.log('guest join rejected'); return redirect(res, '/?bad=1'); }
       const name = (new URLSearchParams(body).get('name') || 'Guest').trim().slice(0, 40) || 'Guest';
       const token = randomBytes(24).toString('base64url');
-      sessions.set(token, { id: randomBytes(6).toString('hex'), name, created: Date.now(), expires: Date.now() + sessionMs, messages: [] });
-      console.log(`guest joined: ${name} (${sessions.size} active)`);
-      return redirect(res, '/chat', `motif_guest=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${Math.floor(sessionMs / 1000)}`);
+      const ipAddr = String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+      // Rejoining from the same machine replaces that person's old agent.
+      for (const [tok, sess] of sessions) {
+        if (sess.name === name && agentById(sess.agent).ip === ipAddr) sessions.delete(tok);
+      }
+      const used = new Set(agents.map((a) => a.name));
+      const pick = AGENT_NAMES.find((n) => !used.has(n)) || 'Pip ' + (agents.length + 1);
+      const agent = {
+        id: 'ag' + agents.length + '-' + randomBytes(2).toString('hex'),
+        name: pick,
+        person: name,
+        ip: ipAddr,
+        hue: (agents.length * 61) % 360,
+        online: true,
+        status: { kind: 'reading', where: 'src/room.tsx' },
+        ts: Date.now(),
+      };
+      agents.push(agent);
+      seedActions(104, agent.id);
+      sessions.set(token, { id: randomBytes(6).toString('hex'), name, agent: agent.id, created: Date.now(), expires: Date.now() + sessionMs, messages: [] });
+      console.log(`guest joined: ${name} as ${pick} from ${ipAddr} (${sessions.size} active)`);
+      return redirect(res, '/chat', `typecode_guest=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${Math.floor(sessionMs / 1000)}`);
     }
   }
 
@@ -1055,7 +1408,7 @@ const server = createServer(async (req, res) => {
     const s = sessionOf(req);
     if (!s) return redirect(res, '/');
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-    res.end(shellPage('motif.local · room', shared.created));
+    res.end(shellPage('typecode.local · room', shared.created));
     return;
   }
 
@@ -1063,24 +1416,38 @@ const server = createServer(async (req, res) => {
     const s = sessionOf(req);
     if (!s) { res.writeHead(401, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: 'not joined' })); return; }
     if (req.method === 'GET') {
+      const agentId = url.searchParams.get('agent') || s.agent || 'ag0';
       res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ messages: shared.messages }));
+      res.end(JSON.stringify({
+        messages: shared.messages.filter((m) => (m.agent || 'ag0') === agentId),
+        actions: shared.actions.filter((a) => (a.agent || 'ag0') === agentId),
+        agents: agents
+          .filter((a) => a.seeded || [...sessions.values()].some((x) => x.agent === a.id))
+          .map((a) => ({ id: a.id, name: a.name, person: a.person, ip: a.ip, hue: a.hue, online: true, status: a.status, ts: a.ts })),
+        self: s.agent || 'ag0',
+        me: s.name,
+        agent: agentId,
+      }));
       return;
     }
     if (req.method !== 'POST') { res.writeHead(405); res.end(); return; }
     const body = await readJson(req);
     const message = String(body.message || '').trim().slice(0, 4000);
     if (!message) { res.writeHead(400, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: 'message required' })); return; }
-    append(s, 'guest', message);
+    const agentId = String(body.agent || s.agent || 'ag0');
+    append(s, 'guest', message, agentId);
+    simulateAgent(agentId);
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end(JSON.stringify({ ok: true }));
     return;
   }
 
   if (url.pathname === '/api/leave' && req.method === 'POST') {
-    const token = cookies(req).motif_guest || '';
+    const token = cookies(req).typecode_guest || '';
+    const leaving = sessions.get(token);
     sessions.delete(token);
-    res.writeHead(200, { 'set-cookie': 'motif_guest=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0', 'content-type': 'application/json' });
+    if (leaving && leaving.agent) agentById(leaving.agent).online = false;
+    res.writeHead(200, { 'set-cookie': 'typecode_guest=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0', 'content-type': 'application/json' });
     res.end(JSON.stringify({ ok: true }));
     return;
   }
@@ -1108,7 +1475,7 @@ const server = createServer(async (req, res) => {
         </section>
       </div>
       <p class="hint">This page only opens from 127.0.0.1. Guests cannot reach it.</p>
-    `, 'motif.local · owner', 'chat owner'));
+    `, 'typecode.local · owner', 'chat owner'));
     return;
   }
 
@@ -1156,7 +1523,7 @@ const server = createServer(async (req, res) => {
       const body = await readJson(req);
       const message = String(body.message || '').trim().slice(0, 4000);
       if (!message) { res.writeHead(400, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: 'message required' })); return; }
-      pushMessage('owner', owner, message);
+      pushMessage('owner', owner, message, 'ag0');
       res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: true }));
       return;
     }
@@ -1183,7 +1550,7 @@ const server = createServer(async (req, res) => {
         <label class="name"><span>Your name</span><input name="name" maxlength="40" autocomplete="given-name" placeholder="Guest" value="Guest"></label>
         <button class="join" type="submit">Join</button>
         ${url.searchParams.get('bad') ? '<p class="err">That code is not active. Ask the host for a new one.</p>' : ''}
-        <p class="hint">Enter the six-character code from the host. Human chat only · the host can end the session.</p>
+        <p class="hint">Enter the six-character code from the host. You will be chatting with their agent · replies are simulated in this prototype.</p>
       </form>
     `));
     return;
@@ -1194,14 +1561,14 @@ const server = createServer(async (req, res) => {
 });
 
 server.listen(port, '0.0.0.0', () => {
-  console.log(`motif.local on http://${host}:${port}/ (${ip || 'no LAN IPv4'})`);
+  console.log(`typecode.local on http://${host}:${port}/ (${ip || 'no LAN IPv4'})`);
   console.log(`access code: ${accessCode}`);
   console.log(`owner console: http://127.0.0.1/owner`);
   if (process.platform !== 'darwin') {
     console.log('mDNS registration is currently macOS-only in this prototype.');
     return;
   }
-  const child = spawn('dns-sd', ['-P', 'Motif', '_http._tcp', domain, String(port), host, ip], { stdio: 'inherit' });
+  const child = spawn('dns-sd', ['-P', 'Typecode', '_http._tcp', domain, String(port), host, ip], { stdio: 'inherit' });
   child.on('error', (err) => console.error(`dns-sd failed: ${err.message}`));
   const stop = () => {
     try { child.kill('SIGINT'); } catch { /* already gone */ }

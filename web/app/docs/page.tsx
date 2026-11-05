@@ -5,7 +5,7 @@ import Footer from "@/components/Footer";
 export const metadata: Metadata = {
   title: "ptype Docs",
   description:
-    "The manual for Motif and the ptype engine: install, projects, verification, agents, models, memory, MCP, Tachyon and local sharing.",
+    "The manual for Typecode and the ptype engine: install, projects, verification, agents, models, memory, MCP, Tachyon and local sharing.",
   alternates: { canonical: "/docs" },
   robots: { index: true, follow: true },
 };
@@ -19,7 +19,7 @@ const INDEX: [string, string][] = [
   ["models", "Models"],
   ["memory", "Memory and search"],
   ["tachyon", "Tachyon"],
-  ["local", "motif.local"],
+  ["local", "typecode.local"],
   ["api", "MCP and the API"],
   ["security", "Security"],
   ["plans", "Plans and licence"],
@@ -35,7 +35,7 @@ export default function DocsPage() {
           <div className="wrap">
             <h1 className="doctitle">Docs</h1>
             <p className="doclede">
-              The manual for Motif and the engine underneath it. Everything here applies to the
+              The manual for Typecode and the engine underneath it. Everything here applies to the
               build you are running, on the machine you are running it on.
             </p>
 
@@ -72,9 +72,9 @@ export default function DocsPage() {
 
               <h2 id="first-run">First run</h2>
               <p>
-                On first launch Motif picks a model for you and shows what it found. Free cloud
+                On first launch Typecode picks a model for you and shows what it found. Free cloud
                 presets are offered without a card. If you already run a model on the machine,
-                point Motif at it instead.
+                point Typecode at it instead.
               </p>
               <p>
                 Nothing is created until you ask for work. Opening the app does not make a project,
@@ -83,7 +83,7 @@ export default function DocsPage() {
 
               <h2 id="projects">Projects and requests</h2>
               <p>
-                A request is a sentence you write. Motif files it into a project, breaks it into
+                A request is a sentence you write. Typecode files it into a project, breaks it into
                 steps, and starts a run. Every request needs somewhere to put the result, so it
                 ends in a file or a folder inside the project.
               </p>
@@ -95,7 +95,7 @@ export default function DocsPage() {
 
               <h2 id="verification">Verification</h2>
               <p>
-                A written file is not a finished one. Before a step counts as done, Motif runs the
+                A written file is not a finished one. Before a step counts as done, Typecode runs the
                 checks the project supports: compileall and pytest for Python, node --check for
                 JavaScript, language server errors for everything else, and the tester gate.
               </p>
@@ -113,7 +113,7 @@ export default function DocsPage() {
               <ul>
                 <li>Background jobs keep running while you use other parts of the app.</li>
                 <li>One control pauses or stops everything that is running.</li>
-                <li>You can start opencode, Claude Code or Codex on a project from inside Motif.</li>
+                <li>You can start opencode, Claude Code or Codex on a project from inside Typecode.</li>
               </ul>
 
               <h2 id="models">Models</h2>
@@ -166,9 +166,9 @@ export default function DocsPage() {
                 not cost a model call.
               </p>
 
-              <h2 id="local">motif.local</h2>
+              <h2 id="local">typecode.local</h2>
               <p>
-                Started from inside Motif, motif.local puts a guest room on your own network. A
+                Started from inside Typecode, typecode.local puts a guest room on your own network. A
                 colleague opens it in a browser, enters a six character code, and talks to an agent
                 running on your machine.
               </p>
@@ -188,12 +188,12 @@ export default function DocsPage() {
 Health     http://localhost:8787/api/health
 MCP        http://localhost:8787/mcp   (JSON-RPC 2.0 over HTTP)`}</code>
               </pre>
-              <p>To let another agent drive Motif, point its MCP client at the endpoint:</p>
+              <p>To let another agent drive Typecode, point its MCP client at the endpoint:</p>
               <pre>
                 <code>{`{"mcpServers":{"ptype":{"url":"http://localhost:8787/mcp"}}}`}</code>
               </pre>
               <p>
-                Motif is also an MCP client, so outside tools and data sources can be attached to
+                Typecode is also an MCP client, so outside tools and data sources can be attached to
                 it. The Table is a live key and value feed for scripts, dashboards and devices.
               </p>
               <p>
@@ -214,12 +214,12 @@ MCP        http://localhost:8787/mcp   (JSON-RPC 2.0 over HTTP)`}</code>
               <p>
                 The local API has no authentication and allows any origin, because it is a trusted
                 service on your own machine. Keep port 8787 off the network. If you need to reach
-                Motif from outside, use the sharing controls rather than opening the port.
+                Typecode from outside, use the sharing controls rather than opening the port.
               </p>
 
               <h2 id="plans">Plans and licence</h2>
               <p>
-                Motif is free for one person on one machine, and everything that runs locally is
+                Typecode is free for one person on one machine, and everything that runs locally is
                 included. Spark at $5 a month and Pro at $20 a month are in the build, and neither
                 can be bought yet. Team and Enterprise are planned.
               </p>

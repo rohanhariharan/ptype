@@ -732,20 +732,24 @@
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* The start page's 3×3 motif, scaled into a loading mark. */
-.motif-spinner {
+/* The Typecode matrix, scaled into a loading mark. The T keeps its five blues
+   and the whole mark breathes, so the colours never move. */
+.typecode-spinner {
   display: inline-grid;
   grid-template-columns: repeat(3, 1fr);
   grid-template-rows: repeat(3, 1fr);
-  gap: max(1px, calc(var(--ms-size) * 0.08));
+  gap: max(1px, calc(var(--ts-size) * 0.08));
   vertical-align: -0.12em;
   flex: 0 0 auto;
 }
-.motif-spinner i {
+.typecode-spinner i {
   display: block;
-  background: var(--faint);
-  animation: motif-pulse 9s ease-in-out infinite;
-  will-change: background-color;
+  animation: typecode-breathe 3.6s ease-in-out infinite;
+  will-change: opacity;
+}
+@keyframes typecode-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
 }
 
 .thinking { display: grid; gap: 8px; padding: 2px 2px; max-width: 780px; }
@@ -832,7 +836,7 @@
   color: transparent;
   animation: action-sweep 3.2s linear infinite;
 }
-.action-line .txt .motif-spinner { margin-left: 0.45em; }
+.action-line .txt .typecode-spinner { margin-left: 0.45em; }
 @keyframes action-sweep {
   from { background-position: 120% 0; }
   to { background-position: -120% 0; }
@@ -2346,38 +2350,6 @@ select.input option,
 .send-round.stop { background: var(--glass-2); border: 1px solid var(--hair-2); color: var(--ember); box-shadow: none; }
 .stop-square { width: 9px; height: 9px; border-radius: 2px; background: currentColor; }
 
-/* the living start mark — nine hard-edged squares, each cycling through the
-   motif palette with a gray breath between every colour */
-.motif-pulse {
-  display: grid;
-  grid-template-columns: repeat(3, 22px);
-  grid-template-rows: repeat(3, 22px);
-  gap: 6px;
-}
-.motif-pulse span {
-  display: block;
-  border-radius: 0;
-  background: var(--faint);
-  animation: motif-pulse 9s ease-in-out infinite;
-  will-change: background-color;
-}
-@keyframes motif-pulse {
-  0%, 4% { background-color: var(--faint); }
-  10%, 15% { background-color: var(--r1); }
-  21%, 25% { background-color: var(--faint); }
-  31%, 36% { background-color: var(--r2); }
-  42%, 46% { background-color: var(--faint); }
-  52%, 57% { background-color: var(--r3); }
-  63%, 67% { background-color: var(--faint); }
-  73%, 78% { background-color: var(--r4); }
-  84%, 88% { background-color: var(--faint); }
-  94%, 97% { background-color: var(--r5); }
-  100% { background-color: var(--faint); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .motif-pulse span, .motif-spinner i { animation: none; background: var(--faint); }
-  .motif-pulse span:nth-child(5), .motif-spinner i:nth-child(5) { background: var(--r4); }
-}
 .pips-position { text-align: center; color: var(--faint); font-family: var(--font-mono); font-size: 10px; letter-spacing: .08em; }
 
 /* ============================================================ settings --- */
@@ -2947,16 +2919,6 @@ select.input option,
 .legal-modal { width: min(700px, 100%); }
 .legal-modal .legal-copy { display: grid; gap: 12px; padding-bottom: 6px; }
 
-/* motif.local mark — paper tiles breathe to sky, centre stays Pip's rainbow */
-@keyframes motifPulse {
-  0%, 100% { fill: #ffffff; }
-  50% { fill: #a6e8ff; }
-}
-.motif-tile { animation: motifPulse 2.4s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) {
-  .motif-tile { animation: none; }
-}
-
 /* settings → account: plan comparison rows */
 .settings-plans { display: grid; gap: 11px; margin-top: 10px; }
 .settings-plan { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 12px; align-items: baseline; }
@@ -2994,12 +2956,12 @@ select.input option,
 .pixel-pip svg { display: block; overflow: visible; }
 .pip-eye { fill: #0b0c0e; }
 
-.pip-idle { animation: pp-breathe 3.6s ease-in-out infinite; }
+.pip-idle { animation: none; }
 .pip-thinking { animation: pp-wobble 1.7s ease-in-out infinite; }
 .pip-working { animation: pp-bob .55s ease-in-out infinite; }
 .pip-done { animation: pp-hop .62s cubic-bezier(.3, 1.6, .5, 1) 2; }
 .pip-error { animation: pp-shake .42s ease-in-out 3; color: var(--ember); }
-.pip-offline { animation: pp-breathe 5.6s ease-in-out infinite; opacity: .5; }
+.pip-offline { animation: none; opacity: .5; }
 
 @keyframes pp-breathe {
   0%, 100% { transform: translateY(0) scaleY(1); }

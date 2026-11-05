@@ -8,7 +8,7 @@ import styles from "./autonomy.module.css";
 export const metadata: Metadata = {
   title: "ptype Autonomy",
   description:
-    "Motif can keep working after the first turn. Three modes, a policy you write, and a loop that stops when the work is done.",
+    "Typecode can keep working after the first turn. Three modes, a policy you write, and a loop that stops when the work is done.",
   alternates: { canonical: "/autonomy" },
   openGraph: {
     title: "ptype Autonomy",
@@ -158,13 +158,13 @@ export default function AutonomyPage() {
           <div className="wrap">
             <h2 className={styles.heading}>Get it</h2>
             <p className={styles.getBody}>
-              Autonomy is part of Motif. Builds for macOS, Windows and Linux, with the model and the
+              Autonomy is part of Typecode. Builds for macOS, Windows and Linux, with the model and the
               files on your machine.
             </p>
 
             <p className={styles.links}>
               <a className={styles.primary} href="/downloads">
-                Download Motif
+                Download Typecode
               </a>
               <a className={styles.ghost} href="/docs">
                 Read the docs

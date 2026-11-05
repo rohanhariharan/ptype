@@ -74,6 +74,9 @@ GET  /api/health
 GET  /api/config                 → active provider, workspace, mcp url
 POST /api/config                 → switch provider { kind, baseUrl, model, apiKey }
 GET  /api/models                 → models the active provider offers
+GET  /api/billing                → plans, licence state and the capabilities it unlocks
+PUT  /api/billing/license        → verify a key offline and store it { key }
+DELETE /api/billing/license      → forget the key
 GET  /api/device/:key/snapshot   → projects · threads · actions · timeline events
 POST /api/device/:key/projects   → create a project { title, dueHours, bufferHours }
 POST /api/device/:key/requests   → create request(s) { title, project_id? }
@@ -182,7 +185,7 @@ cd controller && go test ./...
 
 ## Releases
 
-Push a `v*` tag (or run the **release** workflow manually) to build Motif for
+Push a `v*` tag (or run the **release** workflow manually) to build Typecode for
 macOS Apple silicon, macOS Intel, Windows x64, Linux x64 and Linux arm64. The
 workflow publishes every installer to the website repo (`ptypeai`) and rebuilds
 the site and download manifest. It requires the `RELEASE_TOKEN` repository

@@ -184,7 +184,7 @@ export default function Pips({ engine }: { engine: EngineState }) {
               <>
                 <div className="pips-hero">
                   <div className="pixel-portrait">
-                    <PixelPip state="idle" size={156} color={paletteOf(pip.color)[3]} />
+                    <PixelPip state="idle" size={152} color={paletteOf(pip.color)[3]} />
                   </div>
                 </div>
 

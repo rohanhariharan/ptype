@@ -7,7 +7,7 @@ import styles from "./page.module.css";
 export const metadata: Metadata = {
   title: "ptype Downloads",
   description:
-    "Download Motif for macOS, Windows and Linux. One line installer or a native build, with no account and nothing to install first.",
+    "Download Typecode for macOS, Windows and Linux. One line installer or a native build, with no account and nothing to install first.",
   alternates: { canonical: "/downloads" },
   robots: { index: true, follow: true },
 };
@@ -52,7 +52,7 @@ export default function DownloadsPage() {
             </dl>
 
             <p className={styles.body}>
-              Motif does not ship a model. On first launch it picks one for you, including free
+              Typecode does not ship a model. On first launch it picks one for you, including free
               cloud presets that need no card, or you can point it at Ollama on your own machine.
             </p>
           </div>

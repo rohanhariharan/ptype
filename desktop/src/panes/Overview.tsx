@@ -68,7 +68,7 @@ export default function Overview({
       <div className="page-inner">
         <div className="ov ov-first">
           <h1 className="page-title">Many agents. <em>One pattern.</em></h1>
-          <p>Tell Pip what you want to make. Motif files the work, runs an agent and shows you the pattern as it forms.</p>
+          <p>Tell Pip what you want to make. Typecode files the work, runs an agent and shows you the pattern as it forms.</p>
           <button className="btn btn-primary" onClick={() => go("talk")}>Talk to Pip</button>
         </div>
       </div>

@@ -324,7 +324,7 @@ export default function Tour() {
       </button>
 
       {demoOpen ? (
-        <div className="demo-modal" role="dialog" aria-modal="true" aria-label="Motif demo" onClick={() => setDemoOpen(false)}>
+        <div className="demo-modal" role="dialog" aria-modal="true" aria-label="Typecode demo" onClick={() => setDemoOpen(false)}>
           <div className="demo-modal-inner" onClick={(e) => e.stopPropagation()}>
             <button className="demo-close" onClick={() => setDemoOpen(false)} aria-label="Close demo">
               ✕

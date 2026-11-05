@@ -640,7 +640,7 @@ export default function Workbench({ active = true }: { active?: boolean }) {
     (async () => {
       if (!isTauri()) {
         setLoading(false);
-        setError("Workbench runs inside the Motif desktop app.");
+        setError("Workbench runs inside the Typecode desktop app.");
         return;
       }
       try {
@@ -921,7 +921,7 @@ export default function Workbench({ active = true }: { active?: boolean }) {
 
             <div className="wb-side-foot">
               <span>Local · no account</span>
-              <span>motif · workbench</span>
+              <span>typecode · workbench</span>
             </div>
           </aside>
 

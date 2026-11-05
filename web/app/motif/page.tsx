@@ -1,200 +1,30 @@
-import type { Metadata } from "next";
-import Nav from "@/components/Nav";
-import Footer from "@/components/Footer";
-import MotifMatrix from "@/components/MotifMatrix";
-import TachyonMatrix from "@/components/TachyonMatrix";
-import styles from "./motif.module.css";
+"use client";
 
-export const metadata: Metadata = {
-  title: "ptype Motif",
-  description:
-    "Motif is the desktop app from ptype. It files a request, writes the files, runs the checks and commits what passes, on your own machine.",
-  alternates: { canonical: "/motif" },
-  openGraph: {
-    title: "ptype Motif",
-    description:
-      "A desktop app that turns a sentence into finished work, on your own machine.",
-    url: "https://ptype.app/motif",
-    siteName: "ptype",
-    type: "website",
-  },
-  robots: { index: true, follow: true },
-};
+import { useEffect } from "react";
 
-const FEATURES: [string, string][] = [
-  [
-    "Projects and requests",
-    "Say what you want. Motif files it into a project and breaks it into steps.",
-  ],
-  ["A verification gate", "Nothing counts as finished until a test actually passes."],
-  ["Real history", "Every step that passes is committed to version control."],
-  [
-    "Checks that mean something",
-    "Catches real errors in five languages before calling the work done.",
-  ],
-  ["Workbench", "File tree, editor, terminal and search in the same window."],
-  ["Pips", "Five standing workers, each with a model and a job."],
-  ["Memory", "Decisions saved as markdown files you can open and read."],
-  ["Your own model", "Ollama on your machine, any OpenAI compatible endpoint, or Anthropic."],
-];
+/** The old product path. Kept so links written before the rename still land
+ *  on the page. Not in the sitemap and not indexed. */
+export default function OldProductPath() {
+  useEffect(() => {
+    window.location.replace("/typecode/");
+  }, []);
 
-const PLANS: [string, string, string][] = [
-  ["Free", "$0", "Available now. One person, one machine, your own model. Everything that runs locally is included."],
-  ["Spark", "$5 a month", "In the app today, not yet on sale."],
-  ["Pro", "$20 a month", "In the app today, not yet on sale."],
-];
-
-export default function MotifPage() {
   return (
-    <>
-      <Nav />
-
-      <main className={styles.page}>
-        <section className={styles.hero}>
-          <div className="wrap">
-            <h1 className={styles.title}>Motif</h1>
-            <p className={styles.lede}>
-              A desktop app that turns a sentence into finished work. It reads the project, writes
-              the files, checks what it produced and commits what passes. The model and the files
-              stay on your machine.
-            </p>
-          </div>
-        </section>
-
-        <div className={`wrap ${styles.panelWrap}`}>
-          <MotifMatrix />
-        </div>
-
-        <section className={styles.section}>
-          <div className="wrap">
-            <h2 className={styles.heading}>What it does</h2>
-
-            <ul className={styles.features}>
-              {FEATURES.map(([title, body]) => (
-                <li key={title}>
-                  <h3 className={styles.featureTitle}>{title}</h3>
-                  <p className={styles.featureBody}>{body}</p>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-
-        <section className={styles.section}>
-          <div className="wrap">
-            <h2 className={styles.heading}>Tachyon</h2>
-            <p className={styles.sectionBody}>
-              The mesh under every project. Each worker is a node, so a task can wait for the step
-              before it and then hand off by itself. You watch the whole thing move instead of
-              wiring the sequence up by hand.
-            </p>
-
-            <ul className={styles.points}>
-              <li>
-                <h3 className={styles.pointTitle}>Mesh view</h3>
-                <p className={styles.pointBody}>
-                  Every agent in the project, what it is doing, and what moved between them.
-                </p>
-              </li>
-              <li>
-                <h3 className={styles.pointTitle}>Interlink</h3>
-                <p className={styles.pointBody}>
-                  A task declares what it depends on. It waits, then releases the moment the step
-                  before it lands.
-                </p>
-              </li>
-              <li>
-                <h3 className={styles.pointTitle}>Wire protocol</h3>
-                <p className={styles.pointBody}>
-                  A small command language, so agents coordinate without spending a model call to
-                  say hello.
-                </p>
-              </li>
-            </ul>
-
-            <div className={styles.meshPanel}>
-              <TachyonMatrix />
-            </div>
-          </div>
-        </section>
-
-        <section className={styles.section}>
-          <div className="wrap">
-            <h2 className={styles.heading}>motif.local</h2>
-            <p className={styles.sectionBody}>
-              A guest opens motif.local on the office Wi-Fi, enters a six character code, and
-              talks to the agent running on your machine. No account, no cloud, and nothing leaves
-              the network.
-            </p>
-
-            <ul className={styles.points}>
-              <li>
-                <h3 className={styles.pointTitle}>Chat only</h3>
-                <p className={styles.pointBody}>
-                  No filesystem tools, no project files, nothing but the conversation and the work
-                  in front of it.
-                </p>
-              </li>
-              <li>
-                <h3 className={styles.pointTitle}>You hold the door</h3>
-                <p className={styles.pointBody}>
-                  The first join needs your approval. After that you can revoke anyone and rotate
-                  the code whenever you like.
-                </p>
-              </li>
-              <li>
-                <h3 className={styles.pointTitle}>Your model does the work</h3>
-                <p className={styles.pointBody}>
-                  Guests spend tokens on your machine, not in our account. We host nothing.
-                </p>
-              </li>
-            </ul>
-          </div>
-        </section>
-
-        <section className={styles.section}>
-          <div className="wrap">
-            <h2 className={styles.heading}>Plans</h2>
-
-            <div className={styles.plans}>
-              {PLANS.map(([name, price, note]) => (
-                <div key={name}>
-                  <p className={styles.planName}>{name}</p>
-                  <p className={styles.planPrice}>{price}</p>
-                  <p className={styles.planNote}>{note}</p>
-                </div>
-              ))}
-            </div>
-
-            <p className={styles.planFoot}>
-              <a className={styles.textLink} href="/pricing">
-                Compare plans
-              </a>
-            </p>
-          </div>
-        </section>
-
-        <section className={styles.get}>
-          <div className="wrap">
-            <h2 className={styles.heading}>Get it</h2>
-            <p className={styles.getBody}>
-              Builds for macOS, Windows and Linux. The one line installer sets everything up, and
-              first launch picks a model for you.
-            </p>
-
-            <p className={styles.links}>
-              <a className={styles.primary} href="/downloads">
-                Download Motif
-              </a>
-              <a className={styles.ghost} href="/docs">
-                Read the docs
-              </a>
-            </p>
-          </div>
-        </section>
-      </main>
-
-      <Footer />
-    </>
+    <main
+      style={{
+        minHeight: "100vh",
+        display: "grid",
+        placeItems: "center",
+        fontFamily: "var(--font-mono)",
+        fontSize: 11,
+        letterSpacing: "0.14em",
+        textTransform: "uppercase",
+        color: "var(--faint)",
+      }}
+    >
+      <p>
+        Moved to <a href="/typecode/">Typecode</a>
+      </p>
+    </main>
   );
 }

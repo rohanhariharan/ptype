@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../lib/api";
 import type { EngineState } from "../lib/useEngine";
-import { stateContext, talkSystem } from "../lib/instrument";
+import { builtSystem, stateContext } from "../lib/instrument";
 import { projectFor, projectRecord, relTime } from "../lib/useEngine";
 import { playChatDoneSound, primeChatDoneSound } from "../lib/chatSound";
 import PixelMark from "../components/PixelMark";
 import DiffView from "../components/DiffView";
 import ProjectCard from "../components/ProjectCard";
 import Mentions from "../components/Mentions";
-import MotifSpinner from "../components/MotifSpinner";
-import PixelPip, { type PipState } from "../components/PixelPip";
+import TypecodeSpinner from "../components/TypecodeSpinner";
+import PixelPip, { type PipAction, type PipState } from "../components/PixelPip";
 import PipStage from "../components/PipStage";
+import AutonomyPolicyModal from "../components/AutonomyPolicy";
+import { compilePolicy, policyComplete, stripAutonomy, type AutonomyPolicy, type CompiledPolicy } from "../lib/autonomy";
 import ActionIcon from "../components/ActionIcon";
 import Markdown from "../components/Markdown";
 import AskIsland from "../components/AskIsland";
@@ -32,7 +34,7 @@ import type {
 } from "../lib/types";
 
 interface Turn {
-  role: "you" | "pip" | "tool" | "cue" | "diff" | "card" | "memory" | "sources";
+  role: "you" | "pip" | "tool" | "cue" | "stop" | "diff" | "card" | "memory" | "sources";
   text: string;
   tool?: string;
   running?: boolean;
@@ -63,6 +65,19 @@ const TOOL_STATUS: Record<string, string> = {
   mention: "handing off",
 };
 
+function actionForTool(tool?: string): PipAction | null {
+  if (!tool) return null;
+  if (tool === "web_search" || tool === "academic_search") return "web";
+  if (tool === "write_file" || tool === "research_write" || tool === "memory_write" || tool === "memory_create") {
+    return "write";
+  }
+  if (tool === "read_file" || tool === "memory_read" || tool === "list_dir" || tool === "digest") {
+    return "read";
+  }
+  if (tool === "memory_delete" || /delete|remove|unlink/.test(tool)) return "delete";
+  return null;
+}
+
 type ReplyMode = "talk" | "code" | "plan" | "explain" | "research";
 
 const REPLY_MODES: Array<{ id: ReplyMode; label: string; hint: string }> = [
@@ -78,6 +93,48 @@ const RESEARCH_KINDS: Array<{ id: ResearchKind; label: string; hint: string }> =
   { id: "answer", label: "Answer a problem", hint: "Evidence-backed" },
   { id: "sources", label: "Gather sources", hint: "Annotated list" },
 ];
+
+type Autonomy = 0 | 1 | 2;
+
+const AUTONOMY_MODES: Array<{ id: Autonomy; name: string; desc: string }> = [
+  {
+    id: 0,
+    name: "Agent loop",
+    desc: "One turn at a time. Pip answers, files nothing extra, and stops.",
+  },
+  {
+    id: 1,
+    name: "Semi-autonomous",
+    desc: "Pip chains a few steps on its own, then waits for you at a checkpoint.",
+  },
+  {
+    id: 2,
+    name: "Self prompting",
+    desc: "Pip writes its own next prompt and starts again, until the project is finished or every task is done.",
+  },
+];
+
+const ROBOT = [
+  "....#....",
+  "..#####..",
+  ".#.....#.",
+  ".#.#.#.#.",
+  ".#.....#.",
+  ".#######.",
+  "..#...#..",
+];
+
+function RobotMark() {
+  return (
+    <svg viewBox="0 0 9 7" width="17" height="14" shapeRendering="crispEdges" aria-hidden="true">
+      {ROBOT.map((row, y) =>
+        [...row].map((cell, x) =>
+          cell === "#" ? <rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} fill="currentColor" /> : null,
+        ),
+      )}
+    </svg>
+  );
+}
 
 const COMMANDS: Array<{ cmd: string; hint: string }> = [
   { cmd: "/run", hint: "run the next task" },
@@ -159,7 +216,7 @@ function newConversation() {
 
 /** Compact token label for the context dial (512k, 1.2m). */
 function fmtCtx(n: number): string {
-  if (!n) return "ctx";
+  if (!n) return "0";
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n % 1_000_000 ? 1 : 0)}m`;
   if (n >= 1_000) return `${Math.round(n / 1_000)}k`;
   return String(n);
@@ -175,6 +232,7 @@ export default function Talk({
   autoSend,
   onDraftUsed,
   showPip = true,
+  systemPrompt = "",
 }: {
   engine: EngineState;
   onOpenSection?: (section: Section) => void;
@@ -185,6 +243,7 @@ export default function Talk({
   autoSend?: boolean;
   onDraftUsed?: () => void;
   showPip?: boolean;
+  systemPrompt?: string;
 }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState("");
@@ -213,17 +272,36 @@ export default function Talk({
   const [view, setView] = useState<string>("pip"); // "pip" or a thread's todo_id
   const [threadsOpen, setThreadsOpen] = useState(false);
   const [modeOpen, setModeOpen] = useState(false);
+  const [autonomyOpen, setAutonomyOpen] = useState(false);
+  const [autonomy, setAutonomy] = useState<Autonomy>(() => {
+    const saved = Number(localStorage.getItem("typecode.autonomy"));
+    return saved === 1 || saved === 2 ? saved : 0;
+  });
+  const [autonomySource, setAutonomySource] = useState<"hard" | "small">(() =>
+    localStorage.getItem("typecode.autonomySource") === "small" ? "small" : "hard",
+  );
+  const [policy, setPolicy] = useState<AutonomyPolicy | null>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("typecode.policy") || "null");
+      return saved && typeof saved === "object" && typeof saved.scope === "string" ? saved : null;
+    } catch {
+      return null;
+    }
+  });
+  const [policyOpen, setPolicyOpen] = useState(false);
+  const [streaming, setStreaming] = useState<null | "hard" | "small">(null);
+  const streamTimer = useRef<number | null>(null);
   const [replyOpen, setReplyOpen] = useState(false);
   const [replyMode, setReplyMode] = useState<ReplyMode>(() => {
-    const saved = localStorage.getItem("motif.replyMode");
+    const saved = localStorage.getItem("typecode.replyMode");
     return saved === "code" || saved === "plan" || saved === "explain" || saved === "research" ? saved : "talk";
   });
   const [researchKind, setResearchKind] = useState<ResearchKind>(() => {
-    const saved = localStorage.getItem("motif.researchKind");
+    const saved = localStorage.getItem("typecode.researchKind");
     return saved === "academic" || saved === "answer" || saved === "sources" ? saved : "academic";
   });
-  const [academicOnly, setAcademicOnly] = useState(() => localStorage.getItem("motif.academicOnly") !== "false");
-  const [researchPath, setResearchPath] = useState(() => localStorage.getItem("motif.researchPath") ?? "");
+  const [academicOnly, setAcademicOnly] = useState(() => localStorage.getItem("typecode.academicOnly") !== "false");
+  const [researchPath, setResearchPath] = useState(() => localStorage.getItem("typecode.researchPath") ?? "");
   const [contextOpen, setContextOpen] = useState(false);
   const [sideOpen, setSideOpen] = useState(false);
   const [lspServers, setLspServers] = useState<LspServerStatus[]>([]);
@@ -241,6 +319,7 @@ export default function Talk({
   const composer = useRef<HTMLTextAreaElement>(null);
   const chatMenu = useRef<HTMLDivElement>(null);
   const modeMenu = useRef<HTMLDivElement>(null);
+  const autonomyMenu = useRef<HTMLDivElement>(null);
   const replyMenu = useRef<HTMLDivElement>(null);
   const contextMenu = useRef<HTMLDivElement>(null);
   const abort = useRef<AbortController | null>(null);
@@ -254,6 +333,52 @@ export default function Talk({
   const conversation = useRef(newConversation());
 
   const state = useMemo(() => stateContext(engine.snapshot), [engine.snapshot]);
+  const system = useMemo(() => builtSystem(systemPrompt), [systemPrompt]);
+  const compiledPolicy = useMemo(() => (policy ? compilePolicy(policy) : null), [policy]);
+  const autonomySystem = autonomy > 0 && compiledPolicy ? compiledPolicy.system : "";
+  const fullSystem = autonomySystem ? `${system}\n\n${autonomySystem}` : system;
+
+  // Refs the loop reads after a turn, when the closure's state is stale.
+  const autonomyRef = useRef(autonomy);
+  const policyRef = useRef(policy);
+  const sourceRef = useRef(autonomySource);
+  const stateRef = useRef(state);
+  const snapshotRef = useRef(engine.snapshot);
+  const questionsRef = useRef(questions);
+  const busyRef = useRef(busy);
+  const failuresRef = useRef<string[]>([]);
+  const replyRef = useRef("");
+  const autoSteps = useRef(0);
+  const lastFailures = useRef("");
+  const writerAbort = useRef<AbortController | null>(null);
+  const loopTimer = useRef<number | null>(null);
+  const streamResolve = useRef<((ok: boolean) => void) | null>(null);
+  const sendRef = useRef<(prompt?: string, auto?: boolean) => Promise<void>>(async () => {});
+
+  useEffect(() => {
+    autonomyRef.current = autonomy;
+  }, [autonomy]);
+  useEffect(() => {
+    policyRef.current = policy;
+  }, [policy]);
+  useEffect(() => {
+    sourceRef.current = autonomySource;
+  }, [autonomySource]);
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+  useEffect(() => {
+    snapshotRef.current = engine.snapshot;
+  }, [engine.snapshot]);
+  useEffect(() => {
+    questionsRef.current = questions;
+  }, [questions]);
+  useEffect(() => {
+    busyRef.current = busy;
+  }, [busy]);
+  useEffect(() => {
+    sendRef.current = send;
+  });
 
   // The chat strip: the live Pip chat first, then every run, newest first.
   const threads = useMemo(() => {
@@ -341,20 +466,50 @@ export default function Talk({
   }, [modeOpen]);
 
   useEffect(() => {
-    localStorage.setItem("motif.replyMode", replyMode);
+    localStorage.setItem("typecode.replyMode", replyMode);
   }, [replyMode]);
 
   useEffect(() => {
-    localStorage.setItem("motif.researchKind", researchKind);
+    localStorage.setItem("typecode.researchKind", researchKind);
   }, [researchKind]);
 
   useEffect(() => {
-    localStorage.setItem("motif.academicOnly", String(academicOnly));
+    localStorage.setItem("typecode.academicOnly", String(academicOnly));
   }, [academicOnly]);
 
   useEffect(() => {
-    localStorage.setItem("motif.researchPath", researchPath);
+    localStorage.setItem("typecode.researchPath", researchPath);
   }, [researchPath]);
+
+  useEffect(() => {
+    localStorage.setItem("typecode.autonomy", String(autonomy));
+    localStorage.setItem("typecode.autonomySource", autonomySource);
+  }, [autonomy, autonomySource]);
+
+  useEffect(
+    () => () => {
+      if (streamTimer.current) window.clearTimeout(streamTimer.current);
+      if (loopTimer.current) window.clearTimeout(loopTimer.current);
+      writerAbort.current?.abort();
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!autonomyOpen) return;
+    const onPointer = (e: MouseEvent) => {
+      if (!autonomyMenu.current?.contains(e.target as Node)) setAutonomyOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAutonomyOpen(false);
+    };
+    document.addEventListener("mousedown", onPointer);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointer);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [autonomyOpen]);
 
   useEffect(() => {
     if (!replyOpen) return;
@@ -397,8 +552,8 @@ export default function Talk({
         setAutomode(!!detail.value);
       }
     };
-    window.addEventListener("motif:talk", onTalk);
-    return () => window.removeEventListener("motif:talk", onTalk);
+    window.addEventListener("typecode:talk", onTalk);
+    return () => window.removeEventListener("typecode:talk", onTalk);
   }, [questions]);
 
   useEffect(() => {
@@ -505,9 +660,195 @@ export default function Talk({
     setPalette(null);
   }
 
-  async function send(prompt?: string) {
+  function cancelStream() {
+    if (streamTimer.current) window.clearTimeout(streamTimer.current);
+    streamTimer.current = null;
+    writerAbort.current?.abort();
+    writerAbort.current = null;
+    streamResolve.current?.(false);
+    streamResolve.current = null;
+    setStreaming(null);
+  }
+
+  function openTasks(): string[] {
+    return (snapshotRef.current?.projects ?? [])
+      .flatMap((p) => p.todos)
+      .filter((t) => t.state !== "done")
+      .map((t) => t.title)
+      .slice(0, 8);
+  }
+
+  /** Type a fixed prompt into the box. No cursor: the caret belongs to the
+   *  smaller model, which writes live. */
+  function typePrompt(text: string, source: "hard" | "small"): Promise<boolean> {
+    return new Promise((resolve) => {
+      cancelStream();
+      streamResolve.current = resolve;
+      setStreaming(source);
+      setInput("");
+      if (source === "small") requestAnimationFrame(() => composer.current?.focus());
+      else composer.current?.blur();
+
+      let i = 0;
+      const tick = () => {
+        i = Math.min(text.length, i + 2);
+        setInput(text.slice(0, i));
+        if (i < text.length) {
+          streamTimer.current = window.setTimeout(tick, 20);
+        } else {
+          streamTimer.current = null;
+          setStreaming(null);
+          streamResolve.current = null;
+          resolve(true);
+        }
+      };
+      streamTimer.current = window.setTimeout(tick, 320);
+    });
+  }
+
+  /** The fixed prompt for the next turn, steered by what actually failed. */
+  function hardNextPrompt(compiled: CompiledPolicy, failures: string[]): string {
+    const cont = compiled.scenarios.find((s) => s.id === "continue")?.prompt ?? "";
+    const err = compiled.scenarios.find((s) => s.id === "error")?.prompt ?? "";
+    const parts = [failures.length ? err : cont];
+    if (failures.length) {
+      parts.push("What is failing right now:\n" + failures.map((f) => `- ${f}`).join("\n"));
+    }
+    const tasks = openTasks();
+    if (tasks.length) parts.push("Open tasks:\n" + tasks.map((t) => `- ${t}`).join("\n"));
+    const last = replyRef.current.trim();
+    if (last) parts.push("The last turn ended with:\n" + last.slice(0, 700));
+    parts.push("Do the work, run the checks, and stop only at the completion condition or a checkpoint.");
+    return parts.join("\n\n");
+  }
+
+  /** The smaller model writes the next prompt, live into the box. */
+  async function streamWriter(compiled: CompiledPolicy, failures: string[]): Promise<string | null> {
+    const controller = new AbortController();
+    writerAbort.current = controller;
+    setStreaming("small");
+    setInput("");
+    requestAnimationFrame(() => composer.current?.focus());
+
+    const situation =
+      `Project state:\n${stateRef.current}\n\n` +
+      `Problems from the last turn:\n${failures.length ? failures.map((f) => `- ${f}`).join("\n") : "none"}\n\n` +
+      `Last turn:\n${replyRef.current.trim().slice(0, 1500) || "none"}\n\n` +
+      "Write the next prompt for the agent now.";
+
+    let text = "";
+    try {
+      await api.streamChat([{ role: "user", content: situation }], {
+        system: compiled.writer,
+        numPredict: 260,
+        onToken: (token) => {
+          text += token;
+          setInput(text);
+        },
+        signal: controller.signal,
+      });
+      return text.trim();
+    } catch {
+      return null;
+    } finally {
+      if (writerAbort.current === controller) writerAbort.current = null;
+      setStreaming(null);
+    }
+  }
+
+  function finishLoop(text: string) {
+    setTurns((cur) => [...cur, { role: "cue", text }]);
+    autoSteps.current = 0;
+    lastFailures.current = "";
+  }
+
+  async function runNextTurn(level: Autonomy, compiled: CompiledPolicy) {
+    if (level < 1) return;
+    const failures = failuresRef.current;
+
+    if (sourceRef.current === "small") {
+      const written = await streamWriter(compiled, failures);
+      if (!written) {
+        const fallback = hardNextPrompt(compiled, failures);
+        const ok = await typePrompt(fallback, "hard");
+        if (ok && level === 2) await sendRef.current(fallback, true);
+        return;
+      }
+      if (/project complete/i.test(written)) {
+        finishLoop("autonomous run complete.");
+        return;
+      }
+      if (level === 2) await sendRef.current(written, true);
+      return;
+    }
+
+    const text = hardNextPrompt(compiled, failures);
+    const ok = await typePrompt(text, "hard");
+    if (ok && level === 2) await sendRef.current(text, true);
+  }
+
+  /** Decide whether the loop continues, and start the next prompt. */
+  function scheduleNext() {
+    const level = autonomyRef.current;
+    const current = policyRef.current;
+    if (busyRef.current || level < 1 || !current) return;
+    // A turn that used no tool was conversation, not work; do not turn it into
+    // a loop. Completion turns are handled by the marker before this check.
+    if (!pipWorked.current) return;
+    const compiled = compilePolicy(current);
+
+    if (policyComplete(replyRef.current)) {
+      finishLoop("autonomous run complete.");
+      return;
+    }
+
+    const todos = (snapshotRef.current?.projects ?? []).flatMap((p) => p.todos);
+    if (current.complete !== "product" && todos.length > 0 && todos.every((t) => t.state === "done")) {
+      if (current.complete === "tasks" || failuresRef.current.length === 0) {
+        finishLoop("every task is done.");
+        return;
+      }
+    }
+
+    if (autoSteps.current >= 8) {
+      finishLoop("autonomous run paused after 8 steps.");
+      return;
+    }
+
+    const signature = failuresRef.current.join(" | ");
+    if (signature && signature === lastFailures.current) {
+      finishLoop("stopped: the same failure repeated.");
+      return;
+    }
+    lastFailures.current = signature;
+    autoSteps.current += 1;
+
+    if (loopTimer.current) window.clearTimeout(loopTimer.current);
+    loopTimer.current = window.setTimeout(() => {
+      loopTimer.current = null;
+      void runNextTurn(level, compiled);
+    }, 400);
+  }
+
+  function chooseAutonomy(level: Autonomy) {
+    if (loopTimer.current) window.clearTimeout(loopTimer.current);
+    loopTimer.current = null;
+    cancelStream();
+    autoSteps.current = 0;
+    lastFailures.current = "";
+    setAutonomy(level);
+  }
+
+  async function send(prompt?: string, auto = false) {
     const raw = (prompt ?? input).trim();
-    if (!raw || busy) return;
+    if (!raw || busy || (!auto && streaming)) return;
+    if (!auto) {
+      if (loopTimer.current) window.clearTimeout(loopTimer.current);
+      loopTimer.current = null;
+      autoSteps.current = 0;
+      lastFailures.current = "";
+    }
+    cancelStream();
     setModeOpen(false);
     setContextOpen(false);
     setThreadsOpen(false);
@@ -675,6 +1016,9 @@ export default function Talk({
       .filter((t) => t.role === "you" || t.role === "pip")
       .map((t) => ({ role: t.role === "you" ? "user" : "assistant", content: t.text }));
 
+    failuresRef.current = [];
+    replyRef.current = "";
+    questionsRef.current = null;
     setTurns((cur) => [...cur, { role: "you", text: q }]);
     setBusy(true);
     setQuestions(null);
@@ -692,7 +1036,7 @@ export default function Talk({
 
     try {
       await api.streamTools([...hist, { role: "user", content: q }], {
-        system: talkSystem + "\n\n" + state,
+        system: fullSystem + "\n\n" + state,
         automode,
         thinking,
         mode: replyMode,
@@ -726,6 +1070,7 @@ export default function Talk({
           });
         },
         onToken: (tok) => {
+          replyRef.current += tok;
           if (pipId.current == null) pipId.current = ++seq.current;
           const id = pipId.current;
           setTurns((cur) => {
@@ -744,6 +1089,7 @@ export default function Talk({
           setTurns((cur) => [...cur, { role: "cue", text: "stopped" }]);
         },
         onAction: (a) => {
+          if (/failed|not ok|blocked/i.test(a.label)) failuresRef.current.push(a.label);
           // RAG results stay quiet until the answer is finished; then they land
           // as citations underneath it.
           if (a.sources?.length) {
@@ -796,13 +1142,22 @@ export default function Talk({
       }
     } finally {
       setBusy(false);
-      setTurns((cur) => cur.map((t) => (t.role === "tool" && t.running ? { ...t, running: false } : t)));
+      setTurns((cur) =>
+        cur.map((t) => {
+          if (t.role === "tool" && t.running) return { ...t, running: false };
+          if (t.role === "pip") return { ...t, text: stripAutonomy(t.text) };
+          return t;
+        }),
+      );
       engine.refresh();
       if (completed && !stopped.current && !abort.current?.signal.aborted) {
         setPipBurst(pipWorked.current);
         setMood("done");
         playChatDoneSound();
-        window.dispatchEvent(new CustomEvent("motif:chat-finished"));
+        window.dispatchEvent(new CustomEvent("typecode:chat-finished"));
+        if (!questionsRef.current && autonomyRef.current > 0 && policyRef.current) {
+          window.setTimeout(scheduleNext, 500);
+        }
       }
     }
   }
@@ -811,14 +1166,41 @@ export default function Talk({
    *  and any run Pip started) and leave a visible mark in the conversation. */
   function stopTurn() {
     if (!busy) return;
+    if (loopTimer.current) window.clearTimeout(loopTimer.current);
+    loopTimer.current = null;
+    cancelStream();
+    autoSteps.current = 0;
     if (!stopped.current) {
       stopped.current = true;
       setStatus("stopped");
-      setTurns((cur) => [...cur, { role: "cue", text: "stopped this turn" }]);
+      setTurns((cur) => [...cur, { role: "stop", text: "stopped" }]);
     }
     abort.current?.abort();
     engine.refresh();
   }
+
+  const escapeAt = useRef(0);
+
+  // Escape twice in quick succession stops the running turn.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || !busy) {
+        if (e.key === "Escape") escapeAt.current = 0;
+        return;
+      }
+      const now = Date.now();
+      if (now - escapeAt.current < 450) {
+        escapeAt.current = 0;
+        stopTurn();
+      } else {
+        escapeAt.current = now;
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // stopTurn reads the current busy/stoppers; re-register when busy flips.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [busy]);
 
   const pipState: PipState = !engine.online
     ? "offline"
@@ -827,6 +1209,8 @@ export default function Talk({
         ? "thinking"
         : "working"
       : pipMood;
+  const runningTool = [...turns].reverse().find((t) => t.role === "tool" && t.running)?.tool;
+  const pipAction = pipState === "working" ? actionForTool(runningTool) : null;
   const last = turns[turns.length - 1];
   const showThinking = busy && !questions && !(last?.role === "pip" && last.text.trim()) && !(last?.role === "tool" && last.running);
   const activeModel = engine.models?.provider.model ?? engine.config?.model ?? "";
@@ -849,10 +1233,29 @@ export default function Talk({
     engine.config?.contextLength ||
     (providerKind === "anthropic" ? 200_000 : providerKind === "openai" ? 128_000 : 32_000);
   const threadChars = thread?.messages.reduce((n, m) => n + m.text.length, 0) ?? 0;
-  const contextUsed = Math.ceil((state.length + threadChars + turns.reduce((n, t) => n + t.text.length, 0) + 1200) / 4);
-  const contextPct = contextLimit ? Math.min(100, Math.max(4, (contextUsed / contextLimit) * 100)) : 0;
+  const turnChars = turns.reduce((n, t) => n + t.text.length, 0);
+  // Four characters per token, with 1,200 characters of tools and protocol
+  // overhead carried by the system part of the prompt.
+  const systemTokens = Math.ceil((fullSystem.length + 1200) / 4);
+  const stateTokens = Math.ceil(state.length / 4);
+  const chatTokens = Math.ceil((threadChars + turnChars) / 4);
+  const contextUsed = systemTokens + stateTokens + chatTokens;
   const contextActualPct = contextLimit ? Math.min(100, (contextUsed / contextLimit) * 100) : 0;
   const contextRemaining = Math.max(0, contextLimit - contextUsed);
+  // A floor on the used arc keeps the three parts legible when the context is
+  // nearly empty (the dial is small, and most chats sit under one percent of
+  // a 512k window). The popover prints the true percentage.
+  const usedArc = Math.max(12, contextActualPct);
+  const usedShare = contextUsed || 1;
+  const sysArc = usedArc * (systemTokens / usedShare);
+  const stateArc = usedArc * (stateTokens / usedShare);
+  const chatArc = usedArc * (chatTokens / usedShare);
+  const ctxRing = `conic-gradient(
+    var(--ink) 0 ${sysArc}%,
+    var(--ctx-2) ${sysArc}% ${sysArc + stateArc}%,
+    var(--ctx-3) ${sysArc + stateArc}% ${usedArc}%,
+    var(--hair) ${usedArc}% 100%
+  )`;
   const conversationTitle = view === "pip" ? "Pip" : thread?.title ?? "Pip";
 
   function selectView(next: string) {
@@ -1055,7 +1458,7 @@ export default function Talk({
             aria-expanded={contextOpen}
             aria-label="Context usage"
           >
-            <span className="ctx-ring" style={{ background: `conic-gradient(var(--r4) ${contextPct}%, var(--hair) 0)` }} />
+            <span className="ctx-ring" style={{ background: ctxRing }} />
             <span className="ctx-value">{fmtCtx(contextUsed)}</span>
           </button>
 
@@ -1066,12 +1469,31 @@ export default function Talk({
                 <strong>{contextActualPct.toFixed(contextActualPct < 10 ? 1 : 0)}%</strong>
               </div>
               <div className="ctx-bar">
-                <i style={{ width: `${Math.max(1, contextActualPct)}%` }} />
+                <i className="seg-1" style={{ width: `${sysArc}%` }} />
+                <i className="seg-2" style={{ width: `${stateArc}%` }} />
+                <i className="seg-3" style={{ width: `${chatArc}%` }} />
               </div>
-              <div className="ctx-stats">
-                <div><span>used</span><b>~{fmtCtx(contextUsed)}</b></div>
-                <div><span>limit</span><b>{fmtCtx(contextLimit)}</b></div>
-                <div><span>left</span><b>{fmtCtx(contextRemaining)}</b></div>
+              <div className="ctx-legend">
+                <div>
+                  <i className="seg-1" />
+                  <span>system</span>
+                  <b>{fmtCtx(systemTokens)}</b>
+                </div>
+                <div>
+                  <i className="seg-2" />
+                  <span>projects</span>
+                  <b>{fmtCtx(stateTokens)}</b>
+                </div>
+                <div>
+                  <i className="seg-3" />
+                  <span>chat</span>
+                  <b>{fmtCtx(chatTokens)}</b>
+                </div>
+                <div>
+                  <i className="seg-track" />
+                  <span>left</span>
+                  <b>{fmtCtx(contextRemaining)}</b>
+                </div>
               </div>
               <p className="ctx-note">Estimated from this chat and the live project state.</p>
               <div className="ctx-actions">
@@ -1210,13 +1632,19 @@ export default function Talk({
           />
         ) : turns.length === 0 ? (
           <div className="chat-empty">
-            <PixelPip state={pipState} size={132} />
+            <PixelPip state={pipState} size={133} />
             <h2 className="chat-empty-title">Ask Pip</h2>
             <p className="muted">Ask about your projects, or tell Pip what to make.</p>
           </div>
         ) : (
           turns.map((t, i) => {
             if (t.role === "cue") return <div key={i} className="cue-line">✦ {t.text}</div>;
+            if (t.role === "stop")
+              return (
+                <div key={i} className="stop-rule" role="separator" aria-label="stopped">
+                  <span>{t.text}</span>
+                </div>
+              );
             if (t.role === "sources") return <RagSources key={i} sources={t.sources ?? []} />;
             if (t.role === "diff") return <DiffView key={i} path={t.path ?? t.text} before={t.before ?? ""} after={t.after ?? ""} />;
             if (t.role === "card" && t.card) return <ProjectCard key={i} card={t.card} />;
@@ -1236,7 +1664,7 @@ export default function Talk({
                   <ActionIcon tool={t.tool} />
                   <span className="txt">
                     {t.text}
-                    {t.running ? <MotifSpinner size={11} /> : null}
+                    {t.running ? <TypecodeSpinner size={11} /> : null}
                   </span>
                 </div>
               );
@@ -1258,7 +1686,7 @@ export default function Talk({
         {!questions && (showThinking || thoughts) ? (
           <div className={`thinking ${showThoughts ? "open" : ""}`}>
             <button className="ghost-toggle" onClick={() => setShowThoughts((v) => !v)} disabled={!thoughts}>
-              {busy ? <MotifSpinner size={16} /> : null}
+              {busy ? <TypecodeSpinner size={16} /> : null}
               <span className={`lbl ${busy ? "live" : ""}`}>{busy ? `${status}…` : "thoughts"}</span>
               {thoughts ? <span className="chev">{showThoughts ? "▾" : "▸"}</span> : null}
             </button>
@@ -1289,8 +1717,31 @@ export default function Talk({
             onCancel={cancelQuestions}
           />
         ) : null}
-        <div className={`composer-float${questions ? " is-hidden" : ""}`}>
-          <PipStage state={pipState} celebrate={pipBurst} enabled={showPip} />
+        {policyOpen ? (
+          <AutonomyPolicyModal
+            initial={policy}
+            onClose={() => setPolicyOpen(false)}
+            onSave={(next) => {
+              setPolicy(next);
+              localStorage.setItem("typecode.policy", JSON.stringify(next));
+              setPolicyOpen(false);
+              if (next.prompt === "small") setAutonomySource("small");
+              else if (next.prompt === "fixed") setAutonomySource("hard");
+              setAutonomyOpen(true);
+            }}
+          />
+        ) : null}
+
+        <div
+          className={`composer-float${questions ? " is-hidden" : ""}${autonomy > 0 ? " autonomous" : ""}${streaming ? " streaming" : ""}`}
+        >
+          {autonomy > 0 ? (
+            <span className="composer-badge">
+              <RobotMark />
+              Autonomous
+            </span>
+          ) : null}
+          <PipStage state={pipState} celebrate={pipBurst} enabled={showPip} action={pipAction} />
           {palette ? (
             <div className="palette">
               {palette.items.map((it, i) => (
@@ -1357,13 +1808,16 @@ export default function Talk({
             </div>
           ) : null}
 
+          <div className="composer-input">
           <textarea
             ref={composer}
+            className={`${autonomy > 0 ? "autonomous-input" : ""}${streaming ? " streaming-input" : ""}`}
             value={input}
             disabled={busy}
             rows={1}
             placeholder={busy ? "Pip is working…" : "Ask Pip — / commands, @ pips"}
             onChange={(e) => {
+              if (streaming) cancelStream();
               const v = e.target.value;
               setInput(v);
               setPalette(palettesFor(v));
@@ -1399,6 +1853,13 @@ export default function Talk({
               }
             }}
           />
+          {streaming ? (
+            <div className="composer-stream" aria-hidden="true">
+              {input}
+              {streaming === "small" ? <span className="stream-cursor" /> : null}
+            </div>
+          ) : null}
+          </div>
 
           <div className="composer-row">
             <button
@@ -1498,6 +1959,120 @@ export default function Talk({
               ) : null}
             </div>
 
+            <div className="mode-wrap" ref={autonomyMenu}>
+              <button
+                className={`mode-chip autonomy-chip${autonomyOpen ? " open" : ""}`}
+                onClick={() => setAutonomyOpen((v) => !v)}
+                title={`Agent autonomy: ${AUTONOMY_MODES[autonomy].name}`}
+                aria-haspopup="dialog"
+                aria-expanded={autonomyOpen}
+                aria-label={`Agent autonomy: ${AUTONOMY_MODES[autonomy].name}`}
+              >
+                <RobotMark />
+              </button>
+
+              {autonomyOpen ? (
+                <div className="mode-popover panel autonomy-pop" role="dialog" aria-label="Agent autonomy">
+                  <div className="auto-head">
+                    <span className="auto-kicker">Agent autonomy</span>
+                    <span className="auto-level">{autonomy + 1} / 3</span>
+                  </div>
+
+                  <div className="auto-bar" role="group" aria-label="Autonomy level">
+                    {AUTONOMY_MODES.map((m) => (
+                      <button
+                        key={m.id}
+                        className={`auto-seg${autonomy >= m.id ? " on" : ""}`}
+                        onClick={() => chooseAutonomy(m.id)}
+                        aria-label={m.name}
+                        title={m.name}
+                      >
+                        {Array.from({ length: 6 }, (_, i) => (
+                          <i key={i} className={autonomy >= m.id ? "on" : ""} />
+                        ))}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="auto-list" role="radiogroup" aria-label="Autonomy mode">
+                    {AUTONOMY_MODES.map((m) => (
+                      <button
+                        key={m.id}
+                        className={`auto-row${autonomy === m.id ? " on" : ""}`}
+                        role="radio"
+                        aria-checked={autonomy === m.id}
+                        onClick={() => chooseAutonomy(m.id)}
+                      >
+                        <i className="auto-dot" />
+                        {m.name}
+                      </button>
+                    ))}
+                  </div>
+
+                  <p className="auto-desc">{AUTONOMY_MODES[autonomy].desc}</p>
+
+                  {autonomy > 0 && !policy ? (
+                    <div className="auto-policy">
+                      <p>This feature requires setting up a Policy.</p>
+                      <button
+                        className="btn btn-primary btn-sm"
+                        onClick={() => {
+                          setAutonomyOpen(false);
+                          setPolicyOpen(true);
+                        }}
+                      >
+                        Set up Autonomous Policy
+                      </button>
+                    </div>
+                  ) : null}
+
+                  {autonomy > 0 && policy ? (
+                    <div className="auto-source">
+                      {autonomy === 2 ? (
+                        <>
+                          <span className="auto-source-label">Self prompts written by</span>
+                          <div className="auto-source-opts">
+                            <button
+                              className={autonomySource === "hard" ? "on" : ""}
+                              onClick={() => setAutonomySource("hard")}
+                            >
+                              Hard coded
+                            </button>
+                            <button
+                              className={autonomySource === "small" ? "on" : ""}
+                              onClick={() => setAutonomySource("small")}
+                            >
+                              Small model
+                            </button>
+                          </div>
+                          <p className="auto-source-note">
+                            {autonomySource === "hard"
+                              ? "A fixed next prompt each time."
+                              : "A smaller agent reads the state and writes the next prompt."}
+                          </p>
+                        </>
+                      ) : null}
+                      <button
+                        className="auto-policy-link"
+                        onClick={() => {
+                          setAutonomyOpen(false);
+                          setPolicyOpen(true);
+                        }}
+                      >
+                        <span>Policy</span>
+                        <b>{compiledPolicy?.summary.find((row) => row.label === "Complete")?.value}</b>
+                        <span className="auto-policy-edit">change</span>
+                      </button>
+                    </div>
+                  ) : null}
+
+                  <p className="auto-note">
+                    Prompts keep going until the project is finished or every task is done.
+                  </p>
+                </div>
+              ) : null}
+            </div>
+
             <span className="spacer" />
             {busy ? (
               <button className="send-round stop" onClick={stopTurn} title="Stop this turn" aria-label="Stop">
@@ -1505,15 +2080,19 @@ export default function Talk({
               </button>
             ) : (
               <button
-                className="send-round"
+                className={`send-round${autonomy > 0 ? " autonomous" : ""}`}
                 onClick={() => void send()}
-                disabled={!input.trim()}
+                disabled={!input.trim() || !!streaming}
                 title="Send"
                 aria-label="Send"
               >
-                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M12 19V5M5 12l7-7 7 7" />
-                </svg>
+                {autonomy > 0 ? (
+                  <RobotMark />
+                ) : (
+                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M12 19V5M5 12l7-7 7 7" />
+                  </svg>
+                )}
               </button>
             )}
           </div>

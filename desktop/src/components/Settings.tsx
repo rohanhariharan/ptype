@@ -26,6 +26,8 @@ export default function Settings({
   onLayout,
   showPip,
   onShowPip,
+  systemPrompt,
+  onSystemPrompt,
   initialSection = "general",
   onModels,
   onClose,
@@ -39,6 +41,8 @@ export default function Settings({
   onLayout: (id: string) => void;
   showPip: boolean;
   onShowPip: (on: boolean) => void;
+  systemPrompt: string;
+  onSystemPrompt: (text: string) => void;
   initialSection?: Section;
   onModels: () => void;
   onClose: () => void;
@@ -71,7 +75,7 @@ export default function Settings({
   const [integrationBusy, setIntegrationBusy] = useState(false);
   const [integrationNote, setIntegrationNote] = useState<string | null>(null);
   const [obsidianVault, setObsidianVault] = useState("");
-  const [obsidianFolder, setObsidianFolder] = useState("Motif");
+  const [obsidianFolder, setObsidianFolder] = useState("Typecode");
   const [obsidianEnabled, setObsidianEnabled] = useState(false);
   const [notionPageId, setNotionPageId] = useState("");
   const [notionEnabled, setNotionEnabled] = useState(false);
@@ -113,7 +117,7 @@ export default function Settings({
     try {
       const r = await api.clearLicense();
       setBilling((b) => (b ? { ...b, license: r.license, capabilities: [], limits: r.limits } : b));
-      setLicenseNote("Key removed. Motif is back on Base.");
+      setLicenseNote("Key removed. Typecode is back on Base.");
     } catch (e) {
       setLicenseNote(e instanceof Error ? e.message : String(e));
     } finally {
@@ -170,7 +174,7 @@ export default function Settings({
     setIntegrationNote(null);
     try {
       const next = await api.saveIntegrations({
-        obsidian: { vaultPath: obsidianVault, folder: obsidianFolder || "Motif", enabled: obsidianEnabled },
+        obsidian: { vaultPath: obsidianVault, folder: obsidianFolder || "Typecode", enabled: obsidianEnabled },
         notion: {
           parentPageId: notionPageId,
           enabled: notionEnabled,
@@ -287,7 +291,7 @@ export default function Settings({
               Legal
             </button>
             <div className="settings-version">
-              Motif {__APP_VERSION__}
+              Typecode {__APP_VERSION__}
               <span>local-first</span>
             </div>
           </nav>
@@ -297,7 +301,7 @@ export default function Settings({
               <>
                 <section className="settings-section">
                   <h3>Engine</h3>
-                  <p className="settings-desc">The local ptype engine Motif talks to.</p>
+                  <p className="settings-desc">The local ptype engine Typecode talks to.</p>
                   <div className="settings-status">
                     <span className={`pill ${engine.online ? "ok" : "err"}`}>{engine.online ? "online" : "offline"}</span>
                     <span className="settings-note">{engine.online ? "connected on this machine" : "no answer from the engine"}</span>
@@ -334,6 +338,28 @@ export default function Settings({
                       </button>
                     ))}
                   </div>
+                </section>
+
+                <div className="settings-rule" />
+
+                <section className="settings-section">
+                  <h3>System prompt</h3>
+                  <p className="settings-desc">
+                    Sent with every chat, after the built-in rules. Ask for a voice, a format, or a standing
+                    constraint; leave it empty to use the defaults.
+                  </p>
+                  <textarea
+                    className="input settings-prompt"
+                    rows={5}
+                    value={systemPrompt}
+                    onChange={(e) => onSystemPrompt(e.target.value)}
+                    placeholder="e.g. Answer in short paragraphs. Prefer British spelling."
+                    spellCheck={false}
+                    aria-label="System prompt"
+                  />
+                  <p className="settings-note">
+                    The rule against guessing and falsifying information is always on, whatever you write here.
+                  </p>
                 </section>
 
                 <div className="settings-rule" />
@@ -503,7 +529,7 @@ export default function Settings({
               <>
                 <section className="settings-section">
                   <h3>Theme</h3>
-                  <p className="settings-desc">The Motif palette. Dark and light each carry the same structure.</p>
+                  <p className="settings-desc">The Typecode palette. Dark and light each carry the same structure.</p>
                   <h4 className="settings-subhead">dark</h4>
                   {themes(darkThemes)}
                   <h4 className="settings-subhead">light</h4>
@@ -632,7 +658,7 @@ export default function Settings({
                         className="input mono"
                         value={obsidianFolder}
                         onChange={(e) => setObsidianFolder(e.target.value)}
-                        placeholder="Motif"
+                        placeholder="Typecode"
                       />
                     </label>
                     <label className="settings-check">
@@ -656,7 +682,7 @@ export default function Settings({
                   <h4 className="settings-subhead" style={{ marginTop: 0 }}>Notion</h4>
                   <p className="settings-desc">
                     Create an internal integration, share the parent page with it, then paste the
-                    token here. Motif creates a child page with the report content.
+                    token here. Typecode creates a child page with the report content.
                   </p>
                   <div className="settings-grid">
                     <label className="settings-field span-2">

@@ -13,7 +13,7 @@
     "emulate": "npm run build && npm run build:api && (node server/dist/server.mjs & python3 -m http.server 4173)",
     "test": "npm run build && npm run build:api && npm run build:tui && playwright test",
     "build:engine": "node scripts/build-engine.mjs",
-    "motif-local": "node scripts/motif-local.mjs"
+    "typecode-local": "node scripts/typecode-local.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",

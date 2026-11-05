@@ -2,7 +2,7 @@ import ThemeToggle from "./ThemeToggle";
 import PtypeMark from "./PtypeMark";
 
 const LINKS: [string, string][] = [
-  ["/motif", "Motif"],
+  ["/typecode", "Typecode"],
   ["/autonomy", "Autonomy"],
   ["/pricing", "Pricing"],
   ["/docs", "Docs"],

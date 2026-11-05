@@ -10,7 +10,7 @@ import styles from "./company.module.css";
 export const metadata: Metadata = {
   title: "ptype AI",
   description:
-    "ptype builds AI software that runs on hardware you own. Motif, the first product, files a request, writes real files, verifies them and commits what passes.",
+    "ptype builds AI software that runs on hardware you own. Typecode, the first product, files a request, writes real files, verifies them and commits what passes.",
   alternates: { canonical: "/" },
   openGraph: {
     title: "ptype AI",
@@ -31,7 +31,7 @@ const STEPS: [string, string, string][] = [
   [
     "02",
     "It writes the files",
-    "Motif reads the project, makes the change and runs the checks against what it produced.",
+    "Typecode reads the project, makes the change and runs the checks against what it produced.",
   ],
   [
     "03",
@@ -89,7 +89,7 @@ export default function Home() {
                 <div className={styles.heroFoot}>
                   <p className={styles.lede}>
                     ptype makes software that keeps your work, your model and your data on hardware
-                    you own. Motif, the first product, files a request, writes real files, verifies
+                    you own. Typecode, the first product, files a request, writes real files, verifies
                     them and commits what passes.
                   </p>
                 </div>
@@ -101,7 +101,7 @@ export default function Home() {
         </section>
 
         <Band panel={<LockMatrix />} statement="Your data remains yours">
-          Motif does the work on the machine in front of you. The model, the files it touches and
+          Typecode does the work on the machine in front of you. The model, the files it touches and
           the record of what changed all stay on your disk, in folders you can open, back up or hand
           to someone else.
         </Band>

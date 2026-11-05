@@ -118,6 +118,6 @@ function drawScene({ set, rect, accent }: Grid, frame: number) {
   }
 }
 
-export default function MotifMatrix() {
-  return <PixelPanel draw={drawScene} stillFrame={4} cols={96} rows={48} className="motif-panel" />;
+export default function TypecodeMatrix() {
+  return <PixelPanel draw={drawScene} stillFrame={4} cols={96} rows={48} className="typecode-panel" />;
 }

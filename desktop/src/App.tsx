@@ -28,6 +28,7 @@ import Mesh from "./panes/tachyon/Mesh";
 
 const THEME_KEY = "ptype.theme";
 const LAYOUT_KEY = "ptype.layout.v2";
+const SYSTEM_KEY = "typecode.system";
 const APP_LAYOUTS = [
   { id: "comfortable", name: "Comfortable" },
   { id: "ledger", name: "Ledger" },
@@ -48,14 +49,14 @@ export default function App() {
   const [newTabOpen, setNewTabOpen] = useState(false);
   const [userName, setUserName] = useState(() => {
     try {
-      return localStorage.getItem("motif.name") ?? "";
+      return localStorage.getItem("typecode.name") ?? "";
     } catch {
       return "";
     }
   });
   const [onboardingOpen, setOnboardingOpen] = useState(() => {
     try {
-      return !localStorage.getItem("motif.name") && localStorage.getItem("motif.onboarded") !== "1";
+      return !localStorage.getItem("typecode.name") && localStorage.getItem("typecode.onboarded") !== "1";
     } catch {
       return true;
     }
@@ -67,13 +68,14 @@ export default function App() {
 
   const [base, setBaseUrl] = useState(getBase());
   const [settings, setSettings] = useState(false);
-  const [showPip, setShowPip] = useState(() => localStorage.getItem("motif.pip") !== "off");
+  const [showPip, setShowPip] = useState(() => localStorage.getItem("typecode.pip") !== "off");
   const [settingsSection, setSettingsSection] = useState<"general" | "model" | "appearance" | "integrations" | "legal">("general");
   const [commandOpen, setCommandOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [controlOpen, setControlOpen] = useState(false);
   const [theme, setTheme] = useState(() => localStorage.getItem(THEME_KEY) || "pixel");
   const [layout, setLayout] = useState(() => localStorage.getItem(LAYOUT_KEY) || "ledger");
+  const [systemPrompt, setSystemPrompt] = useState(() => localStorage.getItem(SYSTEM_KEY) || "");
   const [modelOpen, setModelOpen] = useState(false);
   const modelPrompted = useRef(false);
   const [finishedBadge, setFinishedBadge] = useState(0);
@@ -93,6 +95,10 @@ export default function App() {
     document.documentElement.dataset.layout = layout;
     localStorage.setItem(LAYOUT_KEY, layout);
   }, [layout]);
+
+  useEffect(() => {
+    localStorage.setItem(SYSTEM_KEY, systemPrompt);
+  }, [systemPrompt]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -238,8 +244,8 @@ export default function App() {
         }
       }
     };
-    window.addEventListener("motif:chat-finished", onChatFinished);
-    return () => window.removeEventListener("motif:chat-finished", onChatFinished);
+    window.addEventListener("typecode:chat-finished", onChatFinished);
+    return () => window.removeEventListener("typecode:chat-finished", onChatFinished);
   }, [activeSection]);
 
   // Returning to the app with Talk or Requests in front clears the unread badge.
@@ -350,7 +356,7 @@ export default function App() {
   }
 
   useEffect(() => {
-    localStorage.setItem("motif.pip", showPip ? "on" : "off");
+    localStorage.setItem("typecode.pip", showPip ? "on" : "off");
   }, [showPip]);
 
   function openSettings(section: "general" | "model" | "appearance" | "integrations" | "legal" = "general") {
@@ -370,11 +376,11 @@ export default function App() {
       tabs.find((t) => t.section === "talk");
     if (mounted) {
       setActiveTabId(mounted.id);
-      window.setTimeout(() => window.dispatchEvent(new CustomEvent("motif:talk", { detail: { action, value } })), 80);
+      window.setTimeout(() => window.dispatchEvent(new CustomEvent("typecode:talk", { detail: { action, value } })), 80);
       return;
     }
     openTab("talk");
-    window.setTimeout(() => window.dispatchEvent(new CustomEvent("motif:talk", { detail: { action, value } })), 140);
+    window.setTimeout(() => window.dispatchEvent(new CustomEvent("typecode:talk", { detail: { action, value } })), 140);
   }
 
   function cycleTheme(dir = 1) {
@@ -651,6 +657,7 @@ export default function App() {
             autoSend={tab.autoSend}
             onDraftUsed={() => patchTab(tab.id, { draft: undefined, autoSend: false })}
             showPip={showPip}
+            systemPrompt={systemPrompt}
           />
         );
       case "pips":
@@ -733,6 +740,8 @@ export default function App() {
           initialSection={settingsSection}
           showPip={showPip}
           onShowPip={setShowPip}
+          systemPrompt={systemPrompt}
+          onSystemPrompt={setSystemPrompt}
           onModels={() => {
             setSettings(false);
             setModelOpen(true);
@@ -760,8 +769,8 @@ export default function App() {
           onDone={(name) => {
             setUserName(name);
             try {
-              localStorage.setItem("motif.name", name);
-              localStorage.setItem("motif.onboarded", "1");
+              localStorage.setItem("typecode.name", name);
+              localStorage.setItem("typecode.onboarded", "1");
             } catch {
               /* storage unavailable — keep the session name */
             }

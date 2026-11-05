@@ -1,7 +1,7 @@
 // Workbench filesystem + editor surface.
 //
-// Extracted from the Motif app when Workbench moved to its own app. This file
-// is intentionally not compiled by the Motif Tauri crate; use it as the base
+// Extracted from the Typecode app when Workbench moved to its own app. This file
+// is intentionally not compiled by the Typecode Tauri crate; use it as the base
 // for the separate Workbench build.
 
 use serde::Serialize;
@@ -294,7 +294,7 @@ mod tests {
 
     #[test]
     fn workbench_file_surface() {
-        let root = home().join(format!(".motif-wb-test-{}", std::process::id()));
+        let root = home().join(format!(".typecode-wb-test-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(root.join("nested")).unwrap();
         fs::create_dir_all(root.join(".git")).unwrap();

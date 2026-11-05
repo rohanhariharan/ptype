@@ -134,7 +134,7 @@ export default function QuickRequest({
 
           <div className="toolbar">
             <span className="faint" style={{ fontSize: 12 }}>
-              <span className="keycap">⌘N</span> anywhere in Motif
+              <span className="keycap">⌘N</span> anywhere in Typecode
             </span>
             <span className="spacer" style={{ flex: 1 }} />
             <button className="btn btn-sm" onClick={onClose}>

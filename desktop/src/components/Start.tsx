@@ -45,7 +45,7 @@ export default function Start({
     <div className="start-page">
       <div className="start-stack">
         <div className="start-pip">
-          <PixelPip state="idle" size={104} />
+          <PixelPip state="idle" size={95} />
         </div>
 
         <h1 className="start-greeting">

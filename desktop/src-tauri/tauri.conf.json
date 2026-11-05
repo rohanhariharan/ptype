@@ -1,8 +1,8 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "Motif",
+  "productName": "Typecode",
   "version": "2.0.0",
-  "identifier": "ai.ptype.motif",
+  "identifier": "ai.ptype.typecode",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:5180",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Motif",
+        "title": "Typecode",
         "width": 1240,
         "height": 860,
         "minWidth": 960,

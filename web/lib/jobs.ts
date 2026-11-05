@@ -41,7 +41,7 @@ export const TEAMS: Team[] = [
       },
       {
         title: "Desktop engineer",
-        body: "Build the Motif window, panes and local runtime in Tauri and React.",
+        body: "Build the Typecode window, panes and local runtime in Tauri and React.",
         meta: "Remote, part time, unpaid",
       },
       {

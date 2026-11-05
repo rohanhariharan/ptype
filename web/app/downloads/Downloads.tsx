@@ -95,7 +95,7 @@ function ThanksModal({ open, onClose }: { open: boolean; onClose: () => void }) 
 
         <PixelHeartPip className={styles.thanksArt} />
 
-        <p className={styles.thanksNote}>Your download has started. Thank you for using Motif.</p>
+        <p className={styles.thanksNote}>Your download has started. Thank you for using Typecode.</p>
 
         <button ref={closeRef} className={styles.thanksClose} type="button" onClick={onClose}>
           Close

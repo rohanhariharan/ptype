@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import type { Section } from "../lib/types";
 import { tabType, type AppTab } from "../lib/tabCatalog";
 import NewTabMenu from "./NewTabMenu";
-import MotifMark from "./MotifMark";
+import TypecodeMark from "./TypecodeMark";
 
 const line = {
   fill: "none",
@@ -53,7 +53,7 @@ export default function TabBar({
   return (
     <header className={`tabbar${tabs.length === 0 ? " solo" : ""}`}>
       <button className="tabbar-brand" onClick={onHome} title="Overview" aria-label="Open Overview">
-        <MotifMark className="tabbar-mark" plate={false} accent />
+        <TypecodeMark className="tabbar-mark" plate={false} />
       </button>
 
       <div className="tabbar-tabs" role="tablist" aria-label="Open tabs" ref={strip}>

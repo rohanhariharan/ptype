@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import PixelPip, { type PipState } from "./PixelPip";
+import PixelPip, { type PipAction, type PipState } from "./PixelPip";
 
 /**
  * Pip's stage on the prompt bar.
@@ -18,10 +18,12 @@ export default function PipStage({
   state,
   celebrate,
   enabled = true,
+  action = null,
 }: {
   state: PipState;
   celebrate?: boolean;
   enabled?: boolean;
+  action?: PipAction | null;
 }) {
   const stage = useRef<HTMLDivElement>(null);
   const [scene, setScene] = useState<Scene>(null);
@@ -58,7 +60,7 @@ export default function PipStage({
   return (
     <div ref={stage} className={`pip-stage${scene ? ` scene-${scene}` : ""}`} data-scene={scene ?? ""} aria-hidden="true">
       <div className="pip-slot">
-        <PixelPip state={state} size={28} celebrate={celebrate} />
+        <PixelPip state={state} size={28} celebrate={celebrate} action={action} />
       </div>
 
       {scene === "goal" ? (

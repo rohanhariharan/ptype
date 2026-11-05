@@ -26,7 +26,7 @@ export default function NotFound() {
           <div className="wrap">
             <div className="prose">
               <p>
-                The <a href="/">home page</a> explains what ptype builds. <a href="/motif">Motif</a>{" "}
+                The <a href="/">home page</a> explains what ptype builds. <a href="/typecode">Typecode</a>{" "}
                 is the product, <a href="/docs">the docs</a> are the manual, and{" "}
                 <a href="/downloads">downloads</a> has the builds.
               </p>

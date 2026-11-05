@@ -47,7 +47,7 @@ export default function Onboarding({ onDone }: { onDone: (name: string) => void 
             </label>
 
             <button className="btn btn-primary onboarding-go" type="submit" disabled={!name.trim() || !agreed}>
-              Enter Motif
+              Enter Typecode
             </button>
           </form>
         </div>

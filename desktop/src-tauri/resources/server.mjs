@@ -26555,7 +26555,7 @@ function availableServers() {
 }
 
 // server/websearch.ts
-var UA = "Motif/2.0 (+https://ptype.app)";
+var UA = "Typecode/2.0 (+https://ptype.app)";
 var TIMEOUT_MS = 12e3;
 var MAX_RESULTS = 8;
 var CACHE_MS = 2 * 6e4;
@@ -26887,7 +26887,7 @@ Installed plugin guidance:
 ${guidance.map((g) => `- ${g}`).join("\n")}` : workerSystem;
   let pass = false;
   let detail = "";
-  let summary = "";
+  let summary2 = "";
   let testCmd = "";
   let written = [];
   let attempts = 0;
@@ -26917,7 +26917,7 @@ ${snapshot || "(empty workspace)"}`;
     let explored = 0;
     let verified = false;
     testCmd = "";
-    summary = "";
+    summary2 = "";
     for (let step = 0; step < MAX_STEPS && !finished; step++) {
       if (aborted()) {
         stopped = true;
@@ -27066,7 +27066,7 @@ ${r.output.slice(0, 800)}`);
           store2.addAction(todoId, "test", `tested: ${call.cmd}`, { tool: "Test", args: call.cmd ?? "", result: r.ok ? "pass" : "fail" });
           if (r.ok) {
             finished = true;
-            summary = call.summary ?? "tests passed";
+            summary2 = call.summary ?? "tests passed";
           } else {
             history.push(`test FAILED: ${r.output.slice(0, 500)}`);
           }
@@ -27097,7 +27097,7 @@ ${r.output.slice(0, 800)}`);
         }
         case "finish": {
           finished = true;
-          summary = call.summary ?? "done";
+          summary2 = call.summary ?? "done";
           if (call.test) testCmd = call.test;
           break;
         }
@@ -27195,7 +27195,7 @@ ${r.output.slice(0, 800)}`);
   store2.addMessage(
     todoId,
     "agent",
-    `${summary || "Worked the task."} ${pass ? `Passed it \u2014 ${detail}.` : `Couldn't get it passing in ${attempts} attempt${attempts === 1 ? "" : "s"} \u2014 ${detail}.`}`
+    `${summary2 || "Worked the task."} ${pass ? `Passed it \u2014 ${detail}.` : `Couldn't get it passing in ${attempts} attempt${attempts === 1 ? "" : "s"} \u2014 ${detail}.`}`
   );
   if (pass) store2.setTodoState(todoId, "done", "tester");
   store2.addEvent({
@@ -27303,7 +27303,7 @@ function startRun(store2, todoId, opts = {}) {
   const found = store2.todo(todoId);
   if (!found) throw new Error("task not found");
   if (!found.todo.result_path?.trim()) throw new Error("result_path required before running this request");
-  if (isPaused()) throw new Error("Motif is paused \u2014 resume control to start new work");
+  if (isPaused()) throw new Error("Typecode is paused \u2014 resume control to start new work");
   const id = `run_${Date.now().toString(36)}_${(seq++).toString(36)}`;
   const now2 = Date.now();
   const record = {
@@ -28295,7 +28295,7 @@ function browse(input, base) {
 }
 
 // server/academic.ts
-var UA2 = "Motif/2.0 (+https://ptype.app)";
+var UA2 = "Typecode/2.0 (+https://ptype.app)";
 var TIMEOUT_MS2 = 15e3;
 var MAX_RESULTS2 = 8;
 var CACHE_MS2 = 5 * 6e4;
@@ -30915,10 +30915,153 @@ function callbackPage(ok, message) {
   return `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font-family:-apple-system,system-ui,sans-serif;background:#f7f5ef;color:#111;display:grid;place-items:center;height:100vh;margin:0}main{max-width:420px;text-align:center;padding:32px}h1{font-size:20px;font-weight:600;margin:0 0 8px}p{color:#555;line-height:1.6;margin:0}</style></head><body><main><h1>${title}</h1><p>${message}</p></main><script>setTimeout(function(){window.close()},2500)</script></body></html>`;
 }
 
+// server/billing.ts
+import { createPublicKey, verify } from "node:crypto";
+import { execFile as execFile4 } from "node:child_process";
+var SETTINGS_LICENSE = "billing_license";
+var PUBLIC_KEY_PEM = `-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAz950Vr7sWU/t3qDXrgLSlmulGWFpedfeBQiuuWH8aXY=
+-----END PUBLIC KEY-----`;
+var PLANS = [
+  { id: "spark", name: "Spark", price: "$5", period: "per month", pips: 20, plugins: true },
+  { id: "pro", name: "Pro", price: "$20", period: "per month", pips: 100, plugins: true, featured: true },
+  { id: "team", name: "Team", price: "$15", period: "per seat / month", pips: 100, plugins: true, seats: 2 }
+];
+var CAPABILITIES = {
+  base: [],
+  spark: ["priority-runs", "early-access"],
+  pro: ["duplex", "sync", "hosted-models", "priority-runs", "early-access"],
+  team: [
+    "duplex",
+    "sync",
+    "hosted-models",
+    "priority-runs",
+    "early-access",
+    "sharing",
+    "seats",
+    "cost-ledger",
+    "team-admin"
+  ],
+  // Internal: everything, no seat counting. Signed like any other key.
+  admin: [
+    "duplex",
+    "sync",
+    "hosted-models",
+    "priority-runs",
+    "early-access",
+    "sharing",
+    "seats",
+    "cost-ledger",
+    "team-admin",
+    "admin"
+  ]
+};
+var PIP_LIMITS = { base: 5, spark: 20, pro: 100, team: 100, admin: 100 };
+function pipsLimit(plan) {
+  return PIP_LIMITS[plan ?? "base"] ?? PIP_LIMITS.base;
+}
+function activePlan(store2) {
+  const l = summary(store2);
+  return l.verified && l.plan ? l.plan : "base";
+}
+function limits(store2) {
+  const plan = activePlan(store2);
+  return { plan, pips: pipsLimit(plan) };
+}
+function capabilities(plan) {
+  return CAPABILITIES[plan ?? "base"] ?? CAPABILITIES.base;
+}
+function checkoutFor(store2, id) {
+  const env = (process.env[`PTYPE_STRIPE_${id.toUpperCase()}`] ?? "").trim();
+  return env || (store2.getSetting(`stripe_${id}`) ?? "").trim();
+}
+function plans(store2) {
+  return PLANS.map((p) => ({ ...p, checkout: checkoutFor(store2, p.id) }));
+}
+function setCheckout(store2, id, url) {
+  if (!PLANS.some((p) => p.id === id)) return plans(store2);
+  const clean = (url ?? "").trim();
+  if (clean) store2.putSetting(`stripe_${id}`, clean);
+  else store2.delSetting(`stripe_${id}`);
+  return plans(store2);
+}
+function getKey(store2) {
+  return store2.getSetting(SETTINGS_LICENSE);
+}
+function inspect(key, now2 = Date.now()) {
+  const raw = (key ?? "").trim();
+  if (!raw) return { present: false, verified: false };
+  const m = /^PT1-([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/.exec(raw);
+  if (!m) return { present: true, verified: false, error: "not a licence key" };
+  let payload;
+  try {
+    payload = JSON.parse(Buffer.from(m[1], "base64url").toString("utf8"));
+  } catch {
+    return { present: true, verified: false, error: "unreadable key" };
+  }
+  let signed = false;
+  try {
+    const pem = (process.env.PTYPE_LICENSE_PUBLIC_KEY ?? "").trim() || PUBLIC_KEY_PEM;
+    signed = verify(null, Buffer.from(m[1]), createPublicKey(pem), Buffer.from(m[2], "base64url"));
+  } catch {
+    signed = false;
+  }
+  const exp = typeof payload.exp === "number" ? payload.exp : 0;
+  const expired = exp > 0 ? exp * 1e3 <= now2 : true;
+  const daysLeft = exp > 0 ? Math.max(0, Math.ceil((exp * 1e3 - now2) / 864e5)) : 0;
+  return {
+    present: true,
+    verified: signed && !expired,
+    signed,
+    expired,
+    plan: typeof payload.plan === "string" ? payload.plan : void 0,
+    sub: typeof payload.sub === "string" ? payload.sub : void 0,
+    org: typeof payload.org === "string" ? payload.org : void 0,
+    seats: typeof payload.seats === "number" ? payload.seats : void 0,
+    exp,
+    daysLeft,
+    error: signed ? expired ? "expired" : void 0 : "signature does not match"
+  };
+}
+function summary(store2) {
+  return inspect(getKey(store2) ?? "");
+}
+function setKey(store2, key) {
+  const clean = (key ?? "").trim();
+  if (!clean) {
+    store2.delSetting(SETTINGS_LICENSE);
+    return summary(store2);
+  }
+  const checked = inspect(clean);
+  if (!checked.signed) return checked;
+  store2.putSetting(SETTINGS_LICENSE, clean);
+  return summary(store2);
+}
+function clearKey(store2) {
+  store2.delSetting(SETTINGS_LICENSE);
+  return summary(store2);
+}
+function checkoutUrl(store2, planId, ref) {
+  const plan = plans(store2).find((p) => p.id === planId);
+  if (!plan) return { error: `unknown plan \u201C${planId}\u201D` };
+  if (!plan.checkout) return { error: "no checkout link configured yet" };
+  let url = plan.checkout;
+  if (ref && ref.trim()) {
+    url += `${url.includes("?") ? "&" : "?"}client_reference_id=${encodeURIComponent(ref.trim())}`;
+  }
+  return { url };
+}
+function openExternal(url) {
+  const cmd = process.platform === "darwin" ? "open" : process.platform === "win32" ? "cmd" : "xdg-open";
+  const args = process.platform === "win32" ? ["/c", "start", "", url] : [url];
+  execFile4(cmd, args, () => {
+  });
+}
+
 // server/jobs.ts
 var live = /* @__PURE__ */ new Map();
 function startJob(store2, prompt, opts = {}) {
-  if (isPaused()) throw new Error("Motif is paused \u2014 resume control to start new work");
+  if (isPaused()) throw new Error("Typecode is paused \u2014 resume control to start new work");
   const job = store2.createJob(prompt);
   void run3(store2, job.id, prompt, opts);
   return job.id;
@@ -31017,7 +31160,7 @@ function readJson(store2, key, fallback) {
   }
 }
 function storedObsidian(store2) {
-  return readJson(store2, OBSIDIAN_KEY, { vaultPath: "", folder: "Motif", enabled: false });
+  return readJson(store2, OBSIDIAN_KEY, { vaultPath: "", folder: "Typecode", enabled: false });
 }
 function storedNotion(store2) {
   return readJson(store2, NOTION_KEY, { token: "", parentPageId: "", enabled: false });
@@ -31049,7 +31192,7 @@ function saveIntegrations(store2, input) {
   const prevNotion = storedNotion(store2);
   const obsidian = {
     vaultPath: String(input.obsidian?.vaultPath ?? prevObsidian.vaultPath).trim(),
-    folder: cleanFolder(input.obsidian?.folder ?? prevObsidian.folder) || "Motif",
+    folder: cleanFolder(input.obsidian?.folder ?? prevObsidian.folder) || "Typecode",
     enabled: input.obsidian?.enabled ?? prevObsidian.enabled
   };
   const notion = {
@@ -31494,7 +31637,7 @@ ${context}`;
         return send(200, { agents: listAgents(), running: listRunning() });
       }
       if (req.method === "POST" && seg[2] === "launch") {
-        if (isPaused()) return send(423, { error: "Motif is paused \u2014 resume control to start new work" });
+        if (isPaused()) return send(423, { error: "Typecode is paused \u2014 resume control to start new work" });
         const body = await readJson2(req);
         try {
           return send(200, { run: launch(store2, String(body?.project_id ?? ""), String(body?.agent ?? "")) });
@@ -31703,6 +31846,17 @@ ${context}`;
         if (req.method === "GET" && seg.length === 2) return send(200, store2.pips());
         if (req.method === "POST" && seg.length === 2) {
           const body = await readJson2(req);
+          const plan = activePlan(store2);
+          const limit = pipsLimit(plan);
+          const have = store2.pips().length;
+          if (have >= limit) {
+            return send(402, {
+              error: plan === "base" ? `Base includes ${limit} Pips. Add a licence in Settings \u2192 Account for more.` : `${plan} includes ${limit} Pips.`,
+              plan,
+              limit,
+              have
+            });
+          }
           try {
             return send(201, store2.createPip(body));
           } catch (err) {
@@ -31848,6 +32002,53 @@ ${context}`;
           const job = store2.job(jobId);
           if (!job) return send(404, { error: "job not found" });
           return send(200, { job });
+        }
+        return send(405, { error: "method not allowed" });
+      }
+      if (seg[0] === "api" && seg[1] === "billing") {
+        if (req.method === "GET" && seg.length === 2) {
+          const license = summary(store2);
+          return send(200, {
+            plans: plans(store2),
+            license,
+            capabilities: capabilities(license.verified ? license.plan : "base"),
+            limits: limits(store2)
+          });
+        }
+        if (seg[2] === "license") {
+          if (req.method === "PUT" || req.method === "POST") {
+            const body = await readJson2(req);
+            const license = setKey(store2, String(body?.key ?? ""));
+            if (!license.signed) {
+              return send(400, { error: license.error ?? "invalid licence key", license });
+            }
+            store2.addEvent({
+              kind: "billing",
+              title: license.verified ? `licence on file (${license.plan ?? "unknown"})` : `licence expired (${license.plan ?? "unknown"})`
+            });
+            return send(200, {
+              license,
+              capabilities: capabilities(license.verified ? license.plan : "base"),
+              limits: limits(store2)
+            });
+          }
+          if (req.method === "DELETE") {
+            return send(200, { license: clearKey(store2), limits: limits(store2) });
+          }
+        }
+        if (seg[2] === "checkout" && req.method === "POST") {
+          const body = await readJson2(req);
+          const r = checkoutUrl(store2, String(body?.plan ?? ""), body?.ref);
+          if (r.error) return send(400, { error: r.error });
+          openExternal(String(r.url));
+          return send(200, { url: r.url });
+        }
+        if (seg[2] === "links" && req.method === "PUT") {
+          const body = await readJson2(req);
+          if (typeof body?.spark === "string") setCheckout(store2, "spark", body.spark);
+          if (typeof body?.pro === "string") setCheckout(store2, "pro", body.pro);
+          if (typeof body?.team === "string") setCheckout(store2, "team", body.team);
+          return send(200, { plans: plans(store2) });
         }
         return send(405, { error: "method not allowed" });
       }
@@ -32326,7 +32527,7 @@ CREATE TABLE IF NOT EXISTS notes (
   read_at INTEGER
 );
 `;
-var MAX_PIPS = 5;
+var MAX_PIPS = 100;
 var Store = class {
   constructor(db3) {
     this.db = db3;
@@ -32952,11 +33153,11 @@ ${n++}`);
     announce({ kind: "task.claimed", task_id: id });
     return this.todoMap().get(id);
   }
-  finishTask(id, summary) {
+  finishTask(id, summary2) {
     const row = this.todoRow(id);
     if (!row) return void 0;
     this.setTodoState(id, "done");
-    this.addEvent({ kind: "task", title: `finished \u201C${row.title}\u201D`, detail: summary || id, project_id: row.project_id, todo_id: id });
+    this.addEvent({ kind: "task", title: `finished \u201C${row.title}\u201D`, detail: summary2 || id, project_id: row.project_id, todo_id: id });
     announce({ kind: "task.finished", task_id: id });
     const released = this.releaseDependents(id);
     return { task: this.todoMap().get(id), released };

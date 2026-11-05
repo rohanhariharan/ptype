@@ -33,11 +33,11 @@ export default function RagIndexToast() {
       void load();
     };
     void load();
-    window.addEventListener("motif:rag-index", kick);
+    window.addEventListener("typecode:rag-index", kick);
     return () => {
       alive = false;
       window.clearTimeout(timer);
-      window.removeEventListener("motif:rag-index", kick);
+      window.removeEventListener("typecode:rag-index", kick);
     };
   }, []);
 

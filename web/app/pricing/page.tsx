@@ -6,7 +6,7 @@ import styles from "./pricing.module.css";
 export const metadata: Metadata = {
   title: "ptype Pricing",
   description:
-    "Motif is free for one person on one machine. Spark and Pro are in the build today and not yet on sale. Everything that runs locally stays free.",
+    "Typecode is free for one person on one machine. Spark and Pro are in the build today and not yet on sale. Everything that runs locally stays free.",
   alternates: { canonical: "/pricing" },
   robots: { index: true, follow: true },
 };
@@ -30,7 +30,7 @@ const PLANS: {
     price: "$5",
     cadence: "a month, or $50 a year",
     state: "In the build, not on sale",
-    body: "For one person who uses Motif every day, and wants the work to follow them between machines.",
+    body: "For one person who uses Typecode every day, and wants the work to follow them between machines.",
   },
   {
     name: "Pro",
@@ -97,7 +97,7 @@ export default function PricingPage() {
             <h1 className={styles.title}>Pricing</h1>
             <p className={styles.lede}>
               Everything that runs on your machine is free, and stays free. Paid plans pay for the
-              parts that cost us something to run, and for the licence to use Motif at work.
+              parts that cost us something to run, and for the licence to use Typecode at work.
             </p>
           </div>
         </header>
@@ -184,7 +184,7 @@ export default function PricingPage() {
                 <p className={styles.teamPrice}>$15 per seat a month, three seats minimum</p>
                 <p className={styles.teamBody}>
                   For three to fifty people who share agents on one network. Guest access through
-                  motif.local, shared memory, team seats and admin, and a mesh across the machines
+                  typecode.local, shared memory, team seats and admin, and a mesh across the machines
                   in the office.
                 </p>
                 <p className={styles.teamState}>Planned</p>
@@ -213,7 +213,7 @@ export default function PricingPage() {
               and the checkout will be here.
             </p>
             <p className={styles.sectionBody}>
-              Until then, using Motif at work needs a licence written by hand. Write to{" "}
+              Until then, using Typecode at work needs a licence written by hand. Write to{" "}
               <a className={styles.textLink} href="mailto:hello@ptype.app">
                 hello@ptype.app
               </a>{" "}
@@ -222,7 +222,7 @@ export default function PricingPage() {
 
             <p className={styles.links}>
               <a className={styles.primary} href="/downloads">
-                Download Motif
+                Download Typecode
               </a>
               <a className={styles.ghost} href="/legal">
                 Read the licence

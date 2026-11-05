@@ -737,11 +737,6 @@ em {
   --p: 0;
   --intro-shift: 94px;
   --intro-mark-shift: -138px;
-  --r1: #ffb59e;
-  --r2: #ffe2a0;
-  --r3: #b7f0c8;
-  --r4: #a6e8ff;
-  --r5: #c3b8ff;
   position: relative;
   height: 140vh;
   background: var(--bg);
@@ -759,7 +754,7 @@ em {
   width: min(620px, 90vw);
   aspect-ratio: 1;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 181, 158, 0.22), rgba(166, 232, 255, 0.1) 42%, transparent 68%);
+  background: radial-gradient(circle, rgba(51, 86, 140, 0.24), rgba(95, 136, 198, 0.12) 42%, transparent 68%);
   filter: blur(18px);
   opacity: calc(0.25 + var(--p) * 0.55);
   pointer-events: none;
@@ -784,22 +779,13 @@ em {
 }
 .intro-mark span {
   display: block;
-  background: var(--faint);
-  animation: intro-pulse 9s ease-in-out infinite;
-  will-change: background-color;
+  background: var(--hair-2);
+  animation: intro-breathe 3.6s ease-in-out infinite;
+  will-change: opacity;
 }
-@keyframes intro-pulse {
-  0%, 4% { background-color: var(--faint); }
-  10%, 15% { background-color: var(--r1); }
-  21%, 25% { background-color: var(--faint); }
-  31%, 36% { background-color: var(--r2); }
-  42%, 46% { background-color: var(--faint); }
-  52%, 57% { background-color: var(--r3); }
-  63%, 67% { background-color: var(--faint); }
-  73%, 78% { background-color: var(--r4); }
-  84%, 88% { background-color: var(--faint); }
-  94%, 97% { background-color: var(--r5); }
-  100% { background-color: var(--faint); }
+@keyframes intro-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
 }
 .intro-word {
   position: absolute;
@@ -830,7 +816,6 @@ em {
   .intro { height: 100vh; }
   .intro-pin { position: relative; }
   .intro-mark span { animation: none; }
-  .intro-mark span:nth-child(5) { background: var(--r4); }
 }
 
 /* -------------------------------------------------------------- memory --- */
@@ -1927,8 +1912,8 @@ em {
   }
 }
 
-/* the wide 96 x 48 panel used on the Motif page */
-.pixel-panel.motif-panel {
+/* the wide 96 x 48 panel used on the Typecode page */
+.pixel-panel.typecode-panel {
   max-width: 100%;
   margin: 0;
 }
@@ -1939,7 +1924,7 @@ em {
   margin: 0;
 }
 
-/* the 96 x 48 mesh panel on the Motif page */
+/* the 96 x 48 mesh panel on the Typecode page */
 .pixel-panel.tachyon-panel {
   max-width: 880px;
   margin: 0 auto;

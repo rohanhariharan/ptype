@@ -2,9 +2,17 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 
-/** A small scroll chapter between the hero and the loop: the pulsing motif
- *  emits the word “Motif”, which slides right while cycling through the site's
- *  faces, then settles into the serif cut before the loop begins. */
+/** A small scroll chapter between the hero and the loop: the Typecode matrix
+ *  emits the word “Typecode”, which slides right while cycling through the
+ *  site's faces, then settles into the serif cut before the loop begins. */
+const BLUES = ["#2b4976", "#33568c", "#42679f", "#5279b4", "#6a93d2"];
+const T_CELLS = [
+  [0, 0],
+  [1, 0],
+  [2, 0],
+  [1, 1],
+  [1, 2],
+];
 const FACES: Array<{ family: string; style: CSSProperties; key: string }> = [
   {
     key: "serif-italic",
@@ -33,7 +41,7 @@ const FACES: Array<{ family: string; style: CSSProperties; key: string }> = [
   },
 ];
 
-export default function MotifIntro() {
+export default function TypecodeIntro() {
   const ref = useRef<HTMLElement>(null);
   const progress = useRef(0);
   const visible = useRef(false);
@@ -100,20 +108,31 @@ export default function MotifIntro() {
   }, [reduced]);
 
   return (
-    <section className="intro" ref={ref} aria-label="Motif — a local-first console">
+    <section className="intro" ref={ref} aria-label="Typecode — a local-first console">
       <div className="intro-pin">
         <div className="intro-glow" aria-hidden="true" />
         <div className="intro-stage">
           <div className="intro-mark" aria-hidden="true">
-            {Array.from({ length: 9 }, (_, i) => (
-              <span key={i} style={{ animationDelay: `${i * -0.9}s` }} />
-            ))}
+            {Array.from({ length: 9 }, (_, i) => {
+              const r = Math.floor(i / 3);
+              const c = i % 3;
+              const lit = T_CELLS.findIndex(([tc, tr]) => tc === c && tr === r);
+              return (
+                <span
+                  key={i}
+                  style={{
+                    animationDelay: `${i * -0.42}s`,
+                    background: lit >= 0 ? BLUES[lit] : undefined,
+                  }}
+                />
+              );
+            })}
           </div>
           <div
             className="intro-word"
             style={{ ...FACES[face].style, fontFamily: FACES[face].family }}
           >
-            Motif
+            Typecode
           </div>
         </div>
       </div>

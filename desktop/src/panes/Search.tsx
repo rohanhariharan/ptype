@@ -30,7 +30,7 @@ export default function Search() {
     try {
       const out = await api.ragIndex();
       setStatus(out.status);
-      window.dispatchEvent(new Event("motif:rag-index"));
+      window.dispatchEvent(new Event("typecode:rag-index"));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }

@@ -5,7 +5,7 @@ import Footer from "@/components/Footer";
 export const metadata: Metadata = {
   title: "ptype For agents",
   description:
-    "The machine reference for the Motif engine: the local MCP endpoint, the tool table, HTTP routes, workspace rules, research mode, language servers, memory and safety limits.",
+    "The machine reference for the Typecode engine: the local MCP endpoint, the tool table, HTTP routes, workspace rules, research mode, language servers, memory and safety limits.",
   alternates: { canonical: "/foragents" },
   robots: { index: true, follow: true },
 };
@@ -77,7 +77,7 @@ const HTTP_ROUTES: [string, string][] = [
   ["GET/POST /api/jobs", "Background jobs."],
   ["POST /api/jobs/:id/stop", "Stop one job."],
   ["GET /api/pips, POST/PUT/DELETE /api/pips/:id", "The roster and each worker."],
-  ["GET/POST /api/mcps, PATCH/DELETE /api/mcps/:name", "MCP servers attached to Motif."],
+  ["GET/POST /api/mcps, PATCH/DELETE /api/mcps/:name", "MCP servers attached to Typecode."],
   ["POST /api/mcps/reload", "Re-reads the MCP configuration."],
   ["GET/POST /api/lsp", "Language server inventory and ops."],
   ["GET /api/rag/status|graph", "Index state and the graph."],
