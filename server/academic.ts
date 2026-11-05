@@ -21,7 +21,7 @@ export interface AcademicReply {
   source?: string;
 }
 
-const UA = "Motif/2.0 (+https://ptype.app)";
+const UA = "Typecode/2.0 (+https://ptype.app)";
 const TIMEOUT_MS = 15_000;
 const MAX_RESULTS = 8;
 const CACHE_MS = 5 * 60_000;

@@ -16,7 +16,7 @@ export function startJob(
   prompt: string,
   opts: { system?: string; automode?: boolean } = {},
 ): string {
-  if (control.isPaused()) throw new Error('Motif is paused — resume control to start new work');
+  if (control.isPaused()) throw new Error('Typecode is paused — resume control to start new work');
   const job = store.createJob(prompt);
   void run(store, job.id, prompt, opts);
   return job.id;

@@ -19,7 +19,7 @@ export interface WebSearchReply {
   source?: string;
 }
 
-const UA = "Motif/2.0 (+https://ptype.app)";
+const UA = "Typecode/2.0 (+https://ptype.app)";
 const TIMEOUT_MS = 12_000;
 const MAX_RESULTS = 8;
 const CACHE_MS = 2 * 60_000;

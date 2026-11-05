@@ -290,7 +290,7 @@ export function createHandler(store: Store) {
         return send(200, { agents: listMeshAgents(), running: listMeshRunning() });
       }
       if (req.method === 'POST' && seg[2] === 'launch') {
-        if (control.isPaused()) return send(423, { error: 'Motif is paused — resume control to start new work' });
+        if (control.isPaused()) return send(423, { error: 'Typecode is paused — resume control to start new work' });
         const body = (await readJson(req)) as { project_id?: string; agent?: string };
         try {
           return send(200, { run: launchMeshAgent(store, String(body?.project_id ?? ''), String(body?.agent ?? '')) });

@@ -58,7 +58,7 @@ function readJson<T>(store: Store, key: string, fallback: T): T {
 }
 
 function storedObsidian(store: Store): ObsidianStored {
-  return readJson(store, OBSIDIAN_KEY, { vaultPath: '', folder: 'Motif', enabled: false });
+  return readJson(store, OBSIDIAN_KEY, { vaultPath: '', folder: 'Typecode', enabled: false });
 }
 
 function storedNotion(store: Store): NotionStored {
@@ -99,7 +99,7 @@ export function saveIntegrations(store: Store, input: IntegrationsInput): Integr
   const prevNotion = storedNotion(store);
   const obsidian: ObsidianStored = {
     vaultPath: String(input.obsidian?.vaultPath ?? prevObsidian.vaultPath).trim(),
-    folder: cleanFolder(input.obsidian?.folder ?? prevObsidian.folder) || 'Motif',
+    folder: cleanFolder(input.obsidian?.folder ?? prevObsidian.folder) || 'Typecode',
     enabled: input.obsidian?.enabled ?? prevObsidian.enabled,
   };
   const notion: NotionStored = {
