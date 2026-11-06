@@ -390,7 +390,7 @@ export default function Settings({
                   </p>
                   <div className="settings-status">
                     <span className={`pill ${billing?.license.verified ? "ok" : billing?.license.present ? "err" : ""}`}>
-                      {billing?.license.verified ? billing.license.plan : billing?.license.present ? "expired" : "base"}
+                      {billing?.license.verified ? billing.license.plan : billing?.license.present ? "expired" : "free"}
                     </span>
                     <span className="settings-note">
                       {billing?.license.verified
@@ -413,7 +413,7 @@ export default function Settings({
 
                 <section className="settings-section">
                   <h3>Licence key</h3>
-                  <p className="settings-desc">Paste the key from your receipt. Checkout emails it; there is no account to create.</p>
+                  <p className="settings-desc">Paste the key from your receipt. Keys are issued by hand until checkout is live, and there is no account to create.</p>
                   <div className="settings-inline">
                     <input
                       className="input mono"
@@ -447,20 +447,20 @@ export default function Settings({
                   <p className="settings-desc">Only the Pips count is enforced today; everything marked soon is still in development.</p>
                   <div className="settings-plans">
                     <div className="settings-plan">
-                      <b>Base</b>
-                      <span>5 Pips · one machine</span>
+                      <b>Free</b>
+                      <span>5 Pips · one machine · your own model</span>
                     </div>
                     <div className="settings-plan">
                       <b>Spark</b>
-                      <span>20 Pips · early access (soon)</span>
+                      <span>20 Pips · priority runs · hosted models (soon)</span>
                     </div>
                     <div className="settings-plan">
                       <b>Pro</b>
-                      <span>100 Pips · soon: Duplex, sync, hosted models</span>
+                      <span>100 Pips · sync and backup (soon) · Duplex (soon)</span>
                     </div>
                     <div className="settings-plan">
                       <b>Team</b>
-                      <span>soon: sharing, seats, shared memory, cost ledger</span>
+                      <span>sharing, seats, shared memory and a cost ledger (soon)</span>
                     </div>
                   </div>
                 </section>

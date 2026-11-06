@@ -8,6 +8,7 @@ import type {
   ControlState,
   DeviceInfo,
   DeviceStart,
+  FileText,
   Job,
   IntegrationExport,
   Integrations,
@@ -299,6 +300,16 @@ export const api = {
     j<{ ok: boolean }>("/api/path/reveal", { method: "POST", body: JSON.stringify({ path }) }),
   openPath: (path: string) =>
     j<{ ok: boolean }>("/api/path/open", { method: "POST", body: JSON.stringify({ path }) }),
+
+  readText: (path: string, projectId?: string) =>
+    j<FileText>(
+      `/api/fs/file?path=${encodeURIComponent(path)}${projectId ? `&project_id=${encodeURIComponent(projectId)}` : ""}`,
+    ),
+  writeText: (path: string, text: string, projectId?: string) =>
+    j<FileText>("/api/fs/file", {
+      method: "PUT",
+      body: JSON.stringify({ path, text, project_id: projectId }),
+    }),
 
   workspace: (projectId: string) => j<WorkspaceListing>(`/api/workspace/${encodeURIComponent(projectId)}`),
 

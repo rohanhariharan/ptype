@@ -169,6 +169,31 @@ jobs:
           test -n "$(ls -A stage)"
           ls -la stage
 
+      # v2.0.0 shipped before the product was renamed, so its bundles are
+      # Motif_*. Everything newer must be Typecode_* — pin it here as well as
+      # in scripts/set-version.mjs.
+      - name: Normalise installer names
+        shell: bash
+        run: |
+          cd stage
+          shopt -s nullglob
+          for f in *; do
+            case "$f" in
+              Typecode_*|Typecode-*) continue ;;
+              Motif*|ptype*|Axle*) ;;
+              *) continue ;;
+            esac
+
+            rest="${f#Motif}"; rest="${rest#ptype}"; rest="${rest#Axle}"
+            rest="${rest#_}"; rest="${rest#-}"
+            case "$f" in
+              *.rpm) new="Typecode-${rest}" ;;
+              *)     new="Typecode_${rest}" ;;
+            esac
+            mv -- "$f" "$new"
+          done
+          ls -la
+
       - name: Build the website
         working-directory: web
         env:
@@ -187,7 +212,9 @@ jobs:
           git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/${SITE_REPO}.git" site
 
           # Refresh the generated site while preserving download history and
-          # site-only files such as CNAME/.nojekyll.
+          # site-only files such as CNAME/.nojekyll. Drop routes that no longer
+          # exist in the build so an old page cannot linger on the live site.
+          rm -rf site/motif site/jobs site/job
           cp -R web/out/. site/
 
           mkdir -p "site/downloads/${TAG}"

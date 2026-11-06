@@ -203,8 +203,17 @@ export function copyToResult(dir: string, resultPath: string): { path: string; f
   if (normalize(info.path) === root || normalize(info.path).startsWith(root + '/')) return null;
 
   if (info.kind === 'file') {
-    const source = join(dir, info.name);
-    if (!existsSync(source) || !statSync(source).isFile()) return null;
+    let source = join(dir, info.name);
+    if (!existsSync(source) || !statSync(source).isFile()) {
+      // The agent often names its output differently from the destination.
+      // If the workspace holds exactly one top-level file, that is the
+      // deliverable; anything more ambiguous is left for a human to pick.
+      const top = readdirSync(dir, { withFileTypes: true })
+        .filter((e) => e.isFile() && !e.name.startsWith('.'))
+        .map((e) => e.name);
+      if (top.length !== 1) return null;
+      source = join(dir, top[0]);
+    }
     mkdirSync(dirname(info.path), { recursive: true });
     rmSync(info.path, { force: true });
     copyFileSync(source, info.path);

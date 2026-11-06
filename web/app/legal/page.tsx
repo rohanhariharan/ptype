@@ -71,7 +71,8 @@ export default function LegalPage() {
               <p>
                 Using Typecode at work needs a separate licence. There is no checkout for one yet, so
                 commercial licences are issued by hand. Write to us and describe what you want to
-                do with it.
+                do with it. If you already have a key, paste it in Settings → Licence key; it is
+                checked on your machine.
               </p>
               <p>
                 The free download is personal use only. Nothing in the app enforces that today; the

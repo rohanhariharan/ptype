@@ -59,6 +59,7 @@ export default function TabBar({
       <div className="tabbar-tabs" role="tablist" aria-label="Open tabs" ref={strip}>
         {tabs.map((tab) => {
           const meta = tabType(tab.section);
+          const label = tab.title ?? meta.label;
           const on = tab.id === activeId;
           return (
             <div
@@ -67,7 +68,7 @@ export default function TabBar({
               role="tab"
               aria-selected={on}
               tabIndex={0}
-              title={meta.label}
+              title={label}
               onClick={() => onSelect(tab.id)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
@@ -77,7 +78,7 @@ export default function TabBar({
               }}
             >
               <span className="app-tab-icon">{meta.icon}</span>
-              <span className="app-tab-title">{meta.label}</span>
+              <span className="app-tab-title">{label}</span>
               <button
                 className="app-tab-close"
                 aria-label={`Close ${meta.label}`}

@@ -52,8 +52,9 @@ export default function DownloadsPage() {
             </dl>
 
             <p className={styles.body}>
-              Typecode does not ship a model. On first launch it picks one for you, including free
-              cloud presets that need no card, or you can point it at Ollama on your own machine.
+              Typecode does not ship a model. On first launch it starts with Ollama on this
+              machine. If there is no local model, it offers a free hosted one you can switch away
+              from at any time.
             </p>
           </div>
         </section>

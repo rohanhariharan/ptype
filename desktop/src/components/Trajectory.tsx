@@ -33,7 +33,7 @@ export default function Trajectory({ actions }: { actions: Action[] }) {
               <span className="tt">
                 <span className="tn">{a.tool ?? a.label}</span>
                 {a.args ? <span className="ta">{a.args}</span> : null}
-                {a.result ? <span className="tr">{a.result}</span> : null}
+                {a.result ? <span className="tr">{a.result.split("\n")[0]}</span> : null}
               </span>
             )}
           </div>

@@ -24,6 +24,17 @@ json('desktop/package.json');
 json('desktop/package-lock.json');
 json('desktop/src-tauri/tauri.conf.json');
 
+// The product was renamed from Motif to Typecode after v2.0.0 was published.
+// Keep the bundle name pinned here so a stale config cannot ship Motif_*.dmg
+// or Motif_*.exe again.
+const tauriPath = 'desktop/src-tauri/tauri.conf.json';
+const tauri = JSON.parse(readFileSync(tauriPath, 'utf8'));
+if (tauri.productName !== 'Typecode') {
+  console.log(`set-version: productName ${JSON.stringify(tauri.productName)} -> "Typecode"`);
+  tauri.productName = 'Typecode';
+  writeFileSync(tauriPath, JSON.stringify(tauri, null, 2) + '\n');
+}
+
 const cargoPath = 'desktop/src-tauri/Cargo.toml';
 const cargo = readFileSync(cargoPath, 'utf8');
 if (!/^version\s*=/m.test(cargo)) {

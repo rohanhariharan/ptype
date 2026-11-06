@@ -15,10 +15,11 @@ import { useControl } from "./lib/useControl";
 import { getBase, setBase } from "./lib/api";
 import { NAV_COMMANDS } from "./lib/navigation";
 import { TAB_TYPES, type AppTab } from "./lib/tabCatalog";
-import type { Section } from "./lib/types";
+import type { Section, SurfaceRequest } from "./lib/types";
 import Overview from "./panes/Overview";
 import Talk from "./panes/Talk";
 import Requests from "./panes/Requests";
+import Surface from "./panes/Surface";
 import Pips from "./panes/Pips";
 import Plugins from "./panes/Plugins";
 import MCPs from "./panes/MCPs";
@@ -277,7 +278,14 @@ export default function App() {
    *  the new-tab menu passes `newTab: true` so you can deliberately have two. */
   function openTab(
     section: Section,
-    opts: { focusProject?: string | null; draft?: string; autoSend?: boolean; newTab?: boolean } = {},
+    opts: {
+      focusProject?: string | null;
+      draft?: string;
+      autoSend?: boolean;
+      surface?: SurfaceRequest;
+      title?: string;
+      newTab?: boolean;
+    } = {},
   ) {
     if (!TAB_TYPES.some((tab) => tab.section === section)) return;
     if (!opts.newTab) {
@@ -287,6 +295,10 @@ export default function App() {
         if (opts.focusProject !== undefined) patch.focusProject = opts.focusProject;
         if (opts.draft !== undefined) patch.draft = opts.draft;
         if (opts.autoSend !== undefined) patch.autoSend = opts.autoSend;
+        if (opts.surface !== undefined) {
+          patch.surface = opts.surface;
+          patch.title = opts.title;
+        }
         if (Object.keys(patch).length) {
           setTabs((cur) => cur.map((tab) => (tab.id === existing.id ? { ...tab, ...patch } : tab)));
         }
@@ -302,6 +314,8 @@ export default function App() {
       focusProject: opts.focusProject ?? null,
       draft: opts.draft,
       autoSend: opts.autoSend,
+      surface: opts.surface,
+      title: opts.title,
     };
     setTabs((cur) => [...cur, tab]);
     setActiveTabId(id);
@@ -334,6 +348,26 @@ export default function App() {
   function openProject(id: string) {
     openTab("requests", { focusProject: id });
   }
+
+  /** The agent opened a surface; show it as a normal tab, not a menu item. */
+  function openSurface(surface: SurfaceRequest) {
+    openTab("surface", {
+      surface,
+      title:
+        surface.label ||
+        (surface.kind === "browser" ? "Preview" : surface.kind === "markdown" ? "Markdown" : "Terminal"),
+    });
+  }
+
+  const seenSurface = useRef("");
+  useEffect(() => {
+    const s = engine.snapshot?.surface;
+    if (!s?.id || seenSurface.current === s.id) return;
+    seenSurface.current = s.id;
+    // Reopen the last surface (but not one from a previous day).
+    if (s.ts && Date.now() - s.ts > 24 * 60 * 60 * 1000) return;
+    openSurface(s);
+  }, [engine.snapshot?.surface?.id]);
 
   function askPip(prompt: string) {
     setQuickOpen(false);
@@ -645,6 +679,8 @@ export default function App() {
             onAskPip={askPip}
           />
         );
+      case "surface":
+        return <Surface surface={tab.surface} />;
       case "talk":
         return (
           <Talk
@@ -718,7 +754,7 @@ export default function App() {
             return (
               <section
                 key={tab.id}
-                className={`tab-panel${on ? " on" : ""}${tab.section === "talk" ? " talk" : ""}${tab.section === "pips" ? " pips" : ""}`}
+                className={`tab-panel${on ? " on" : ""}${tab.section === "talk" ? " talk" : ""}${tab.section === "pips" ? " pips" : ""}${tab.section === "surface" ? " surface" : ""}`}
                 aria-hidden={!on}
               >
                 {pane(tab)}

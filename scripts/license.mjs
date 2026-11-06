@@ -25,7 +25,7 @@ const PRIVATE = join(dir, 'license-private.pem');
 const PUBLIC = join(dir, 'license-public.pem');
 
 /** Default validity (days) per plan. */
-const PLANS = { spark: 31, pro: 31 };
+const PLANS = { spark: 31, pro: 31, team: 31, admin: 365 };
 
 const b64u = (buf) => Buffer.from(buf).toString('base64url');
 
@@ -42,7 +42,7 @@ function keygen() {
   console.log('\nKeep the private key secret. Ship the public key so the engine can verify keys offline.');
 }
 
-function issue({ plan, email, days }) {
+function issue({ plan, email, days, org, seats }) {
   if (!existsSync(PRIVATE)) {
     console.error(`no private key at ${PRIVATE} — run \`node scripts/license.mjs keygen\` first`);
     process.exit(1);
@@ -54,6 +54,8 @@ function issue({ plan, email, days }) {
   const now = Math.floor(Date.now() / 1000);
   const ttl = (Number(days) || PLANS[plan]) * 86400;
   const payload = { v: 1, plan, sub: email ?? '', iat: now, exp: now + ttl };
+  if (org) payload.org = String(org);
+  if (Number(seats) > 0) payload.seats = Number(seats);
   const body = b64u(Buffer.from(JSON.stringify(payload), 'utf8'));
   const key = createPrivateKey(readFileSync(PRIVATE));
   const sig = b64u(sign(null, Buffer.from(body), key));
@@ -90,7 +92,13 @@ switch (cmd) {
     keygen();
     break;
   case 'issue': {
-    const key = issue({ plan: flag(args, 'plan'), email: flag(args, 'email', ''), days: flag(args, 'days') });
+    const key = issue({
+      plan: flag(args, 'plan'),
+      email: flag(args, 'email', ''),
+      days: flag(args, 'days'),
+      org: flag(args, 'org'),
+      seats: flag(args, 'seats'),
+    });
     console.log(key);
     break;
   }
@@ -104,7 +112,7 @@ switch (cmd) {
     console.error(
       'usage:\n' +
         '  node scripts/license.mjs keygen\n' +
-        '  node scripts/license.mjs issue --plan spark|pro --email <e> [--days N]\n' +
+        '  node scripts/license.mjs issue --plan spark|pro|team|admin --email <e> [--days N] [--org <name>] [--seats N]\n' +
         '  node scripts/license.mjs inspect <key>',
     );
     process.exit(cmd ? 1 : 0);

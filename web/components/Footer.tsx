@@ -10,7 +10,7 @@ const PRODUCT: [string, string][] = [
 ];
 
 const COMPANY: [string, string][] = [
-  ["/jobs", "Jobs"],
+  ["mailto:hello@ptype.app", "Contact"],
   ["/foragents", "For agents"],
   ["/legal", "Legal"],
 ];

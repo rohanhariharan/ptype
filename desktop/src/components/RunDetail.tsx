@@ -3,6 +3,7 @@ import { api } from "../lib/api";
 import type { DiffRecord, ThreadDetail, WorkspaceListing } from "../lib/types";
 import DiffView from "./DiffView";
 import Trajectory from "./Trajectory";
+import ResultPath from "./ResultPath";
 import { diffStat, sideBySide } from "../lib/diff";
 
 /** What a run actually produced: every file it wrote (replayed as a diff) and
@@ -85,6 +86,13 @@ export default function RunDetail({
           </button>
         ) : null}
       </div>
+
+      {detail?.result_path ? (
+        <div className="toolbar">
+          <span className="kicker">result</span>
+          <ResultPath path={detail.result_path} />
+        </div>
+      ) : null}
 
       {actions.length ? (
         <div className="panel" style={{ padding: "10px 12px" }}>

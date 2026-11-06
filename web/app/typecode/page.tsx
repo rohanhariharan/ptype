@@ -35,13 +35,13 @@ const FEATURES: [string, string][] = [
   ["Workbench", "File tree, editor, terminal and search in the same window."],
   ["Pips", "Five standing workers, each with a model and a job."],
   ["Memory", "Decisions saved as markdown files you can open and read."],
-  ["Your own model", "Ollama on your machine, any OpenAI compatible endpoint, or Anthropic."],
+  ["Your own model", "Ollama on your machine, any OpenAI compatible endpoint, or Anthropic. Local is the default; a hosted model is opt-in."],
 ];
 
 const PLANS: [string, string, string][] = [
   ["Free", "$0", "Available now. One person, one machine, your own model. Everything that runs locally is included."],
-  ["Spark", "$5 a month", "In the app today, not yet on sale."],
-  ["Pro", "$20 a month", "In the app today, not yet on sale."],
+  ["Spark", "$5 a month", "In the build, not on sale. Twenty Pips, priority runs, early builds, hosted models and the licence to use it at work."],
+  ["Pro", "$20 a month", "In the build, not on sale. A hundred Pips, sync and backup, hosted capacity and the licence to use it at work."],
 ];
 
 export default function TypecodePage() {
@@ -179,7 +179,7 @@ export default function TypecodePage() {
             <h2 className={styles.heading}>Get it</h2>
             <p className={styles.getBody}>
               Builds for macOS, Windows and Linux. The one line installer sets everything up, and
-              first launch picks a model for you.
+              first launch starts with Ollama on this machine before offering anything hosted.
             </p>
 
             <p className={styles.links}>

@@ -23,7 +23,7 @@ export default function Requests({
 }) {
   const projects = engine.snapshot?.projects ?? [];
   const [running, setRunning] = useState<string | null>(null);
-  const [result, setResult] = useState<{ id: string; title: string; text: string } | null>(null);
+  const [result, setResult] = useState<{ id: string; title: string; text: string; path?: string } | null>(null);
   const [newTitle, setNewTitle] = useState("");
   const [newProject, setNewProject] = useState("");
   const [resultPath, setResultPath] = useState("");
@@ -53,6 +53,7 @@ export default function Requests({
         id: todo.id,
         title: todo.title,
         text: msgs.length ? msgs[msgs.length - 1].text : "done.",
+        path: todo.result_path,
       });
       engine.refresh();
     } catch (e) {
@@ -162,6 +163,11 @@ export default function Requests({
           <div className="muted" style={{ fontSize: 13, lineHeight: 1.55, whiteSpace: "pre-wrap", maxHeight: 220, overflow: "auto" }}>
             {result.text}
           </div>
+          {result.path ? (
+            <div className="toolbar" style={{ marginTop: 4 }}>
+              <ResultPath path={result.path} />
+            </div>
+          ) : null}
         </div>
       ) : null}
 

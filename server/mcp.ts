@@ -4,6 +4,7 @@ import { runTodo } from './agent';
 import { awaitMessage, awaitTask } from './ledger';
 import { agentCode, agentForCode, formatWire, parseWire, roster as rosterCodes, OPS } from './wire';
 import { projectDir } from './workspace';
+import { resolvePath } from './files';
 import * as lsp from './lsp';
 import { webSearch } from './websearch';
 import { academicSearch } from './academic';
@@ -114,6 +115,24 @@ const TOOLS = [
     description: 'The active model provider (kind, url, model).',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: { title: 'Get provider', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: 'open_surface',
+    description:
+      'Open a tab in the Typecode app for the person to watch: a terminal mirroring this run, a browser showing a localhost/workspace page, or a markdown file they can edit with you. It does not run anything itself.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        kind: { type: 'string', enum: ['terminal', 'browser', 'markdown'], description: 'terminal, browser, or markdown.' },
+        url: { type: 'string', description: 'Absolute localhost or web URL for a browser surface.' },
+        path: { type: 'string', description: 'Workspace-relative page for a browser surface; served by the engine.' },
+        label: { type: 'string', description: 'Tab title.' },
+        todo_id: { type: 'string', description: 'Run to mirror in a terminal surface.' },
+        project_id: { type: 'string', description: 'Project for a workspace-relative path.' },
+      },
+      required: ['kind'],
+    },
+    annotations: { title: 'Open surface', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   },
   {
     name: 'task_create',
@@ -434,6 +453,44 @@ async function callTool(store: Store, name: string | undefined, args: Record<str
     case 'get_provider': {
       const p = getProvider();
       return `${p.kind} · ${p.model} · ${p.url}`;
+    }
+    case 'open_surface': {
+      const kind: 'terminal' | 'browser' | 'markdown' =
+        args.kind === 'browser' ? 'browser' : args.kind === 'markdown' ? 'markdown' : 'terminal';
+      const raw = String(args.path ?? '').trim();
+      const rel = raw.replace(/^\/+/, '');
+      const project = args.project_id
+        ? store.resolveProject(String(args.project_id))
+        : rel
+          ? store.projects()[0]
+          : undefined;
+      let absPath = '';
+      if (kind === 'markdown' && raw) {
+        try {
+          absPath = resolvePath(raw, project ? projectDir(project.title) : undefined).path;
+        } catch {
+          absPath = raw;
+        }
+      }
+      const url =
+        kind === 'browser'
+          ? String(args.url ?? '').trim() ||
+            (rel && project
+              ? `/preview/${encodeURIComponent(project.id)}/${rel.split('/').map(encodeURIComponent).join('/')}`
+              : '')
+          : '';
+      const fallback = kind === 'browser' ? 'Preview' : kind === 'markdown' ? 'Markdown' : 'Terminal';
+      store.setSurface({
+        id: `surface-${Date.now().toString(36)}`,
+        kind,
+        label: String(args.label ?? '').trim() || fallback,
+        url: url || undefined,
+        path: absPath || undefined,
+        todo_id: args.todo_id ? String(args.todo_id) : undefined,
+        project_id: project?.id,
+        ts: Date.now(),
+      });
+      return `opened ${kind}${absPath || url ? ` at ${absPath || url}` : ''}`;
     }
     case 'task_create': {
       const title = String(args.title ?? '').trim();

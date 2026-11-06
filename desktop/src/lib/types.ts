@@ -123,6 +123,8 @@ export interface DiffRecord {
 export interface ThreadDetail {
   thread: Thread;
   diffs: DiffRecord[];
+  /** Where the finished work was copied, when the request named a destination. */
+  result_path?: string;
 }
 
 export interface WorkspaceFile {
@@ -155,6 +157,31 @@ export interface Snapshot {
   agents: Agent[];
   handoffs: Handoff[];
   messageEdges: MessageEdge[];
+  /** The surface the agent most recently asked the app to show. */
+  surface?: SurfaceRequest | null;
+}
+
+/** A tab the agent can open: a terminal it is driving, a browser, or a
+ *  markdown file the person can edit alongside it. */
+export interface SurfaceRequest {
+  id: string;
+  kind: "terminal" | "browser" | "markdown";
+  label?: string;
+  url?: string;
+  path?: string;
+  todo_id?: string;
+  project_id?: string;
+  ts: number;
+}
+
+/** A raw text file for the markdown surface. */
+export interface FileText {
+  ok: boolean;
+  text: string;
+  path?: string;
+  size?: number;
+  mtime?: number;
+  output?: string;
 }
 
 /** A directed agent→agent message edge (for the mesh arrows). */
@@ -396,6 +423,7 @@ export type Section =
   | "overview"
   | "talk"
   | "requests"
+  | "surface"
   | "pips"
   | "plugins"
   | "mcps"

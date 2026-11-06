@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { Section } from "./types";
+import type { Section, SurfaceRequest } from "./types";
 
 /** Everything that can live in an app tab. The order here is the order of the
  *  new-tab menu: work first, then the system surfaces, then the mesh tools. */
@@ -8,6 +8,8 @@ export interface TabType {
   label: string;
   group: string;
   icon: ReactNode;
+  /** Opened by the agent, not offered in the new-tab menu. */
+  hidden?: boolean;
 }
 
 export interface AppTab {
@@ -19,6 +21,10 @@ export interface AppTab {
   draft?: string;
   /** Send the handed-over draft immediately (start-page prompt). */
   autoSend?: boolean;
+  /** The surface the agent opened in this tab. */
+  surface?: SurfaceRequest;
+  /** A per-tab label override (the surface's own name). */
+  title?: string;
 }
 
 const s = {
@@ -49,6 +55,13 @@ const icons = {
     <>
       <path d="M9 11l3 3 8-8" />
       <path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9" />
+    </>,
+  ),
+  surface: icon(
+    <>
+      <rect x="3" y="4" width="18" height="13" rx="2" />
+      <path d="M8 21h8M12 17v4" />
+      <path d="M3 11h18" />
     </>,
   ),
   pips: icon(
@@ -141,6 +154,7 @@ export const TAB_TYPES: TabType[] = [
   { section: "overview", label: "Overview", group: "work", icon: icons.overview },
   { section: "talk", label: "Talk", group: "work", icon: icons.talk },
   { section: "requests", label: "Requests", group: "work", icon: icons.requests },
+  { section: "surface", label: "Preview", group: "work", icon: icons.surface, hidden: true },
   { section: "pips", label: "Pips", group: "work", icon: icons.pips },
   { section: "mcps", label: "MCPs", group: "system", icon: icons.mcps },
   { section: "background", label: "Background", group: "system", icon: icons.background },

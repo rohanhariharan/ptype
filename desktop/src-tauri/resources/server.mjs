@@ -3268,7 +3268,7 @@ var init_pdf = __esm({
           var defineProperty = Object.defineProperty;
           var stringSlice = uncurryThis("".slice);
           var replace = uncurryThis("".replace);
-          var join12 = uncurryThis([].join);
+          var join13 = uncurryThis([].join);
           var CONFIGURABLE_LENGTH = DESCRIPTORS && !fails(function() {
             return defineProperty(function() {
             }, "length", { value: 8 }).length !== 8;
@@ -3295,7 +3295,7 @@ var init_pdf = __esm({
             }
             var state = enforceInternalState(value);
             if (!hasOwn(state, "source")) {
-              state.source = join12(TEMPLATE, typeof name == "string" ? name : "");
+              state.source = join13(TEMPLATE, typeof name == "string" ? name : "");
             }
             return value;
           };
@@ -25149,6 +25149,10 @@ var init_pdf = __esm({
 // server/index.ts
 import { createServer } from "node:http";
 
+// server/http.ts
+import { readFileSync as readFileSync9, statSync as statSync7 } from "node:fs";
+import { extname as extname6, join as join12, normalize as normalizePath } from "node:path";
+
 // server/llm.ts
 var DEFAULT = {
   kind: process.env.PTYPE_PROVIDER ?? "ollama",
@@ -25575,35 +25579,273 @@ function deriveTitle(description) {
 import { dirname as dirname5, join as join9 } from "node:path";
 
 // server/agent.ts
-import { existsSync as existsSync3, mkdirSync as mkdirSync5, readdirSync as readdirSync3, readFileSync as readFileSync4 } from "node:fs";
-import { join as join5 } from "node:path";
+import { existsSync as existsSync4, mkdirSync as mkdirSync6, readdirSync as readdirSync4, readFileSync as readFileSync5 } from "node:fs";
+import { join as join6 } from "node:path";
+
+// server/files.ts
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  statSync,
+  writeFileSync
+} from "node:fs";
+import { homedir } from "node:os";
+import { dirname, extname, isAbsolute, join, normalize, relative, sep } from "node:path";
+import { spawnSync } from "node:child_process";
+var HOME = homedir();
+var MAX_ENTRIES = 200;
+var MAX_READ = 24e4;
+var MAX_WRITE = 4e6;
+var DENY_WRITE = [".ssh", ".gnupg", ".aws", ".password-store", "Library/Keychains"];
+function expand(input) {
+  if (input === "~") return HOME;
+  if (input.startsWith("~/")) return join(HOME, input.slice(2));
+  return input;
+}
+function roots(base) {
+  return base ? [HOME, base] : [HOME];
+}
+function inside(root, target) {
+  const rel2 = relative(root, target);
+  return rel2 === "" || !rel2.startsWith("..") && !isAbsolute(rel2);
+}
+function realish(target) {
+  try {
+    return realpathSync(target);
+  } catch {
+    let parent = dirname(target);
+    while (parent !== dirname(parent) && !existsSync(parent)) parent = dirname(parent);
+    try {
+      return join(realpathSync(parent), relative(parent, target));
+    } catch {
+      return target;
+    }
+  }
+}
+function resolvePath(input, base) {
+  const raw = expand(String(input ?? "").trim() || ".");
+  const joined = isAbsolute(raw) ? raw : join(base ?? HOME, raw);
+  const path = normalize(joined);
+  const real = realish(path);
+  const root = roots(base).find((r) => inside(realish(r), real));
+  if (!root) throw new Error(`path is outside the home directory: ${input}`);
+  return { path: real, root };
+}
+function denyWrite(target, root) {
+  const rel2 = relative(root, target);
+  for (const d of DENY_WRITE) {
+    if (rel2 === d || rel2.startsWith(d + sep)) throw new Error(`refusing to write inside ${d}`);
+  }
+}
+function human(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+function listDir(input, base) {
+  try {
+    const { path } = resolvePath(input, base);
+    const st = statSync(path);
+    if (!st.isDirectory()) return { ok: false, output: `not a directory: ${path}`, path };
+    const entries2 = readdirSync(path, { withFileTypes: true }).filter((e) => e.name !== ".git").sort((a, b) => Number(b.isDirectory()) - Number(a.isDirectory()) || a.name.localeCompare(b.name));
+    const shown = entries2.slice(0, MAX_ENTRIES).map((e) => {
+      const full = join(path, e.name);
+      if (e.isDirectory()) return `${e.name}/`;
+      try {
+        return `${e.name} (${human(statSync(full).size)})`;
+      } catch {
+        return e.name;
+      }
+    });
+    const more = entries2.length > shown.length ? `
+\u2026 ${entries2.length - shown.length} more` : "";
+    return { ok: true, output: `${path}
+${shown.join("\n")}${more}`, path };
+  } catch (err) {
+    return { ok: false, output: err.message };
+  }
+}
+async function pdfText(path) {
+  const { getDocument: getDocument2 } = await Promise.resolve().then(() => (init_pdf(), pdf_exports));
+  const data = new Uint8Array(readFileSync(path));
+  const doc = await getDocument2({ data, useWorkerFetch: false, isEvalSupported: false }).promise;
+  const pages = [];
+  const last = Math.min(doc.numPages, 200);
+  for (let i = 1; i <= last; i++) {
+    const page = await doc.getPage(i);
+    const content = await page.getTextContent();
+    const text2 = content.items.map((item) => "str" in item ? item.str : "").join(" ").replace(/\s+/g, " ").trim();
+    if (text2) pages.push(`--- page ${i} ---
+${text2}`);
+  }
+  const more = doc.numPages > last ? `
+\u2026 (${doc.numPages - last} more pages)` : "";
+  return pages.join("\n") + more;
+}
+async function readFile(input, base, offset, limit) {
+  try {
+    const { path } = resolvePath(input, base);
+    const st = statSync(path);
+    if (!st.isDirectory()) {
+      const isPdf = extname(path).toLowerCase() === ".pdf";
+      let text2 = "";
+      if (isPdf) {
+        try {
+          text2 = await pdfText(path);
+        } catch (err) {
+          return { ok: false, output: `could not read PDF ${path}: ${err.message}`, path };
+        }
+      } else {
+        const buf = readFileSync(path);
+        if (buf.subarray(0, 8192).includes(0)) return { ok: false, output: `binary file: ${path}`, path };
+        text2 = buf.subarray(0, MAX_READ).toString("utf8");
+      }
+      const lines = text2.split("\n");
+      const start = Math.max(1, Number(offset ?? 1) || 1);
+      const count = Math.max(1, Math.min(2e3, Number(limit ?? 400) || 400));
+      const end = Math.min(lines.length, start + count - 1);
+      const body = lines.slice(start - 1, end).join("\n");
+      const clipped = !isPdf && Buffer.byteLength(text2, "utf8") >= MAX_READ ? "\n\u2026 (file truncated at 240 KB)" : "";
+      return {
+        ok: true,
+        output: `${path}${isPdf ? " (PDF text)" : ""} (lines ${start}-${end} of ${lines.length})
+${body}${clipped}`,
+        path
+      };
+    }
+    return { ok: false, output: `is a directory \u2014 use list_dir: ${path}`, path };
+  } catch (err) {
+    return { ok: false, output: err.message };
+  }
+}
+function readText(input, base) {
+  try {
+    const { path } = resolvePath(input, base);
+    const st = statSync(path);
+    if (st.isDirectory()) return { ok: false, text: "", path, output: `is a directory: ${path}` };
+    if (st.size > MAX_WRITE) {
+      return { ok: false, text: "", path, output: `file is larger than 4 MB: ${path}` };
+    }
+    const buf = readFileSync(path);
+    if (buf.subarray(0, 8192).includes(0)) {
+      return { ok: false, text: "", path, output: `binary file: ${path}` };
+    }
+    return { ok: true, text: buf.toString("utf8"), path, size: st.size, mtime: st.mtimeMs };
+  } catch (err) {
+    return { ok: false, text: "", output: err.message };
+  }
+}
+function writeFile(input, content, base) {
+  try {
+    const { path, root } = resolvePath(input, base);
+    denyWrite(path, root);
+    const text2 = String(content ?? "");
+    if (Buffer.byteLength(text2, "utf8") > MAX_WRITE) {
+      return { ok: false, output: "content is larger than 4 MB", path };
+    }
+    let before = "";
+    try {
+      before = readFileSync(path, "utf8");
+    } catch {
+    }
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, text2, "utf8");
+    return {
+      ok: true,
+      output: `wrote ${path} (${human(Buffer.byteLength(text2, "utf8"))})`,
+      path,
+      before,
+      after: text2
+    };
+  } catch (err) {
+    return { ok: false, output: err.message };
+  }
+}
+function runCommand(cmd, inputPath, base) {
+  try {
+    const command = String(cmd ?? "").trim();
+    if (!command) return { ok: false, output: "empty command" };
+    let cwd = base ?? HOME;
+    if (inputPath && inputPath.trim()) {
+      const { path } = resolvePath(inputPath, base);
+      cwd = statSync(path).isDirectory() ? path : dirname(path);
+    }
+    const shell = process.platform === "win32" ? { file: process.env.ComSpec || "cmd.exe", args: ["/d", "/s", "/c", command] } : { file: process.env.SHELL || "/bin/sh", args: ["-lc", command] };
+    const res = spawnSync(shell.file, shell.args, {
+      cwd,
+      timeout: 3e4,
+      encoding: "utf8",
+      maxBuffer: 4 * 1024 * 1024,
+      env: { ...process.env, HOME, LANG: process.env.LANG || "en_US.UTF-8" }
+    });
+    if (res.error) return { ok: false, output: res.error.message };
+    const out = `${res.stdout ?? ""}${res.stderr ?? ""}`.trim();
+    const clipped = out.length > 3e4 ? `${out.slice(0, 3e4)}
+\u2026 (output truncated)` : out;
+    return {
+      ok: (res.status ?? 1) === 0,
+      output: `${cwd}
+$ ${command}
+${clipped || `(exit ${res.status})`}`,
+      path: cwd
+    };
+  } catch (err) {
+    return { ok: false, output: err.message };
+  }
+}
+function browse(input, base) {
+  try {
+    const { path } = resolvePath(input, base);
+    const st = statSync(path);
+    if (!st.isDirectory()) return { ok: false, error: `not a directory: ${path}` };
+    const all = readdirSync(path, { withFileTypes: true }).map((e) => {
+      const full = join(path, e.name);
+      let size;
+      if (!e.isDirectory()) {
+        try {
+          size = statSync(full).size;
+        } catch {
+        }
+      }
+      return { name: e.name, path: full, dir: e.isDirectory(), size };
+    });
+    all.sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name));
+    const parent = path === HOME ? null : dirname(path);
+    return { ok: true, path, parent, entries: all.slice(0, 300) };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+}
 
 // server/workspace.ts
 import { execFile, execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { basename, dirname, extname, join, normalize } from "node:path";
+import { copyFileSync, existsSync as existsSync2, mkdirSync as mkdirSync2, readdirSync as readdirSync2, readFileSync as readFileSync2, rmSync, statSync as statSync2, writeFileSync as writeFileSync2 } from "node:fs";
+import { homedir as homedir2 } from "node:os";
+import { basename, dirname as dirname2, extname as extname2, join as join2, normalize as normalize2 } from "node:path";
 function rootDir() {
-  return process.env.PTYPE_HOME ?? join(homedir(), "ptype");
+  return process.env.PTYPE_HOME ?? join2(homedir2(), "ptype");
 }
 function projectSlug(title) {
   return title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "").slice(0, 40) || "project";
 }
 function projectDir(projectTitle) {
-  return join(rootDir(), projectSlug(projectTitle));
+  return join2(rootDir(), projectSlug(projectTitle));
 }
 function expandPath(input) {
   const raw = input.trim();
-  if (raw === "~") return homedir();
-  if (raw.startsWith("~/")) return join(homedir(), raw.slice(2));
+  if (raw === "~") return homedir2();
+  if (raw.startsWith("~/")) return join2(homedir2(), raw.slice(2));
   if (raw.startsWith("/")) return raw;
-  return join(homedir(), raw);
+  return join2(homedir2(), raw);
 }
 function pathInfo(input) {
-  const abs = normalize(expandPath(input));
+  const abs = normalize2(expandPath(input));
   const name = basename(abs) || abs;
   try {
-    const st = statSync(abs);
+    const st = statSync2(abs);
     const isDir = st.isDirectory();
     return {
       path: abs,
@@ -25615,7 +25857,7 @@ function pathInfo(input) {
       kind: isDir ? "folder" : "file"
     };
   } catch {
-    const looksFolder = input.trim().endsWith("/") || !extname(name);
+    const looksFolder = input.trim().endsWith("/") || !extname2(name);
     return {
       path: abs,
       name,
@@ -25628,10 +25870,10 @@ function pathInfo(input) {
   }
 }
 function revealPath(input) {
-  const abs = normalize(expandPath(input));
-  if (!existsSync(abs)) {
-    const parent = dirname(abs);
-    if (!existsSync(parent)) return;
+  const abs = normalize2(expandPath(input));
+  if (!existsSync2(abs)) {
+    const parent = dirname2(abs);
+    if (!existsSync2(parent)) return;
   }
   const cmd = process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer" : "xdg-open";
   const args = process.platform === "darwin" ? ["-R", abs] : [abs];
@@ -25639,8 +25881,8 @@ function revealPath(input) {
   });
 }
 function openPath(input) {
-  const abs = normalize(expandPath(input));
-  if (!existsSync(abs)) return;
+  const abs = normalize2(expandPath(input));
+  if (!existsSync2(abs)) return;
   const cmd = process.platform === "darwin" ? "open" : process.platform === "win32" ? "cmd" : "xdg-open";
   const args = process.platform === "win32" ? ["/c", "start", "", abs] : [abs];
   execFile(cmd, args, () => {
@@ -25653,7 +25895,7 @@ function tree(dir, limit = 600) {
     if (out.length >= limit) return;
     let names;
     try {
-      names = readdirSync(join(base, rel2));
+      names = readdirSync2(join2(base, rel2));
     } catch {
       return;
     }
@@ -25662,7 +25904,7 @@ function tree(dir, limit = 600) {
       const r = rel2 ? `${rel2}/${name}` : name;
       let st;
       try {
-        st = statSync(join(base, r));
+        st = statSync2(join2(base, r));
       } catch {
         continue;
       }
@@ -25699,11 +25941,11 @@ function digest(dir, maxFiles = 18, maxChars = 24e3) {
   let used = 0;
   for (const entry of tree(dir, maxFiles * 3)) {
     if (parts.length >= maxFiles || used >= maxChars) break;
-    const ext = extname(entry.path).toLowerCase();
+    const ext = extname2(entry.path).toLowerCase();
     if (!TEXT_EXT.has(ext) || entry.bytes > 12e4) continue;
     let text2 = "";
     try {
-      text2 = readFileSync(join(dir, entry.path), "utf8");
+      text2 = readFileSync2(join2(dir, entry.path), "utf8");
     } catch {
       continue;
     }
@@ -25720,28 +25962,32 @@ ${body}${text2.length > room ? "\n\u2026 (truncated)" : ""}`;
 var COPY_SKIP = /* @__PURE__ */ new Set([".DS_Store", "__pycache__", ".pytest_cache", "node_modules", ".venv", ".mypy_cache"]);
 function copyToResult(dir, resultPath) {
   const info2 = pathInfo(resultPath);
-  const root = normalize(dir);
-  if (normalize(info2.path) === root || normalize(info2.path).startsWith(root + "/")) return null;
+  const root = normalize2(dir);
+  if (normalize2(info2.path) === root || normalize2(info2.path).startsWith(root + "/")) return null;
   if (info2.kind === "file") {
-    const source = join(dir, info2.name);
-    if (!existsSync(source) || !statSync(source).isFile()) return null;
-    mkdirSync(dirname(info2.path), { recursive: true });
+    let source = join2(dir, info2.name);
+    if (!existsSync2(source) || !statSync2(source).isFile()) {
+      const top = readdirSync2(dir, { withFileTypes: true }).filter((e) => e.isFile() && !e.name.startsWith(".")).map((e) => e.name);
+      if (top.length !== 1) return null;
+      source = join2(dir, top[0]);
+    }
+    mkdirSync2(dirname2(info2.path), { recursive: true });
     rmSync(info2.path, { force: true });
     copyFileSync(source, info2.path);
     return { path: info2.path, files: 1 };
   }
   let files = 0;
   const copyDir = (from, to) => {
-    mkdirSync(to, { recursive: true });
-    for (const name of readdirSync(from)) {
+    mkdirSync2(to, { recursive: true });
+    for (const name of readdirSync2(from)) {
       if (COPY_SKIP.has(name)) continue;
-      const src = join(from, name);
-      const dest = join(to, name);
-      const st = statSync(src);
+      const src = join2(from, name);
+      const dest = join2(to, name);
+      const st = statSync2(src);
       if (st.isDirectory()) {
         copyDir(src, dest);
       } else if (st.isFile()) {
-        mkdirSync(dirname(dest), { recursive: true });
+        mkdirSync2(dirname2(dest), { recursive: true });
         rmSync(dest, { force: true });
         copyFileSync(src, dest);
         files++;
@@ -25752,8 +25998,8 @@ function copyToResult(dir, resultPath) {
   return { path: info2.path, files };
 }
 function safePath(dir, rel2) {
-  const root = normalize(dir);
-  const abs = normalize(join(root, rel2 || "."));
+  const root = normalize2(dir);
+  const abs = normalize2(join2(root, rel2 || "."));
   if (abs !== root && !abs.startsWith(root + "/")) throw new Error(`path escapes the workspace: ${rel2}`);
   return abs;
 }
@@ -25780,8 +26026,8 @@ function gitHash(dir) {
 }
 function gitCommit(dir, message) {
   try {
-    mkdirSync(dir, { recursive: true });
-    if (!existsSync(join(dir, ".git"))) {
+    mkdirSync2(dir, { recursive: true });
+    if (!existsSync2(join2(dir, ".git"))) {
       execFileSync("git", ["-C", dir, "init", "-q"], { stdio: "ignore" });
     }
     execFileSync("git", ["-C", dir, "add", "-A"], { stdio: "ignore" });
@@ -25796,9 +26042,9 @@ function gitCommit(dir, message) {
 }
 
 // server/tools.ts
-import { spawnSync } from "node:child_process";
-import { mkdirSync as mkdirSync2, readFileSync as readFileSync2, readdirSync as readdirSync2, statSync as statSync2, writeFileSync as writeFileSync2 } from "node:fs";
-import { dirname as dirname2, join as join2, normalize as normalize2, relative } from "node:path";
+import { spawnSync as spawnSync2 } from "node:child_process";
+import { mkdirSync as mkdirSync3, readFileSync as readFileSync3, readdirSync as readdirSync3, statSync as statSync3, writeFileSync as writeFileSync3 } from "node:fs";
+import { dirname as dirname3, join as join3, normalize as normalize3, relative as relative2 } from "node:path";
 var ALLOWED = /* @__PURE__ */ new Set([
   "node",
   "python3",
@@ -25823,45 +26069,45 @@ var ALLOWED = /* @__PURE__ */ new Set([
   "true"
 ]);
 function resolveIn(dir, rel2) {
-  const p = normalize2(join2(dir, rel2 || "."));
-  const root = normalize2(dir);
+  const p = normalize3(join3(dir, rel2 || "."));
+  const root = normalize3(dir);
   if (p !== root && !p.startsWith(root + "/")) throw new Error(`path escapes workspace: ${rel2}`);
   return p;
 }
 function rel(dir, abs) {
-  return relative(dir, abs) || ".";
+  return relative2(dir, abs) || ".";
 }
-function writeFile(dir, path, content) {
+function writeFile2(dir, path, content) {
   try {
     const p = resolveIn(dir, path);
     let text2 = content ?? "";
     if (p.endsWith(".py") && /^""[^"]/.test(text2) && text2.slice(0, 500).includes('"""')) {
       text2 = `"""${text2.slice(2)}`;
     }
-    mkdirSync2(dirname2(p), { recursive: true });
-    writeFileSync2(p, text2, "utf8");
+    mkdirSync3(dirname3(p), { recursive: true });
+    writeFileSync3(p, text2, "utf8");
     return { ok: true, output: `wrote ${rel(dir, p)} (${Buffer.byteLength(text2, "utf8")} bytes)` };
   } catch (err) {
     return { ok: false, output: err.message };
   }
 }
-function readFile(dir, path) {
+function readFile2(dir, path) {
   try {
-    return { ok: true, output: readFileSync2(resolveIn(dir, path), "utf8").slice(0, 4e3) };
+    return { ok: true, output: readFileSync3(resolveIn(dir, path), "utf8").slice(0, 4e3) };
   } catch (err) {
     return { ok: false, output: err.message };
   }
 }
 function readFull(dir, path) {
   try {
-    return readFileSync2(resolveIn(dir, path), "utf8");
+    return readFileSync3(resolveIn(dir, path), "utf8");
   } catch {
     return "";
   }
 }
-function listDir(dir, path = ".") {
+function listDir2(dir, path = ".") {
   try {
-    const entries2 = readdirSync2(resolveIn(dir, path)).filter((e) => e !== ".git");
+    const entries2 = readdirSync3(resolveIn(dir, path)).filter((e) => e !== ".git");
     return { ok: true, output: entries2.join("\n") || "(empty)" };
   } catch (err) {
     return { ok: false, output: err.message };
@@ -25881,8 +26127,8 @@ function run(dir, cmd) {
   if (parts.some((a) => a.includes("..") || a.startsWith("/"))) {
     return { ok: false, output: 'absolute paths and ".." are not allowed' };
   }
-  mkdirSync2(dir, { recursive: true });
-  const res = spawnSync(bin, parts.slice(1), {
+  mkdirSync3(dir, { recursive: true });
+  const res = spawnSync2(bin, parts.slice(1), {
     cwd: dir,
     timeout: 2e4,
     encoding: "utf8",
@@ -25909,8 +26155,8 @@ ${r.output}`);
 
 // server/memory.ts
 import { randomUUID } from "node:crypto";
-import { basename as basename2, join as join3 } from "node:path";
-import { mkdirSync as mkdirSync3, rmSync as rmSync2, writeFileSync as writeFileSync3 } from "node:fs";
+import { basename as basename2, join as join4 } from "node:path";
+import { mkdirSync as mkdirSync4, rmSync as rmSync2, writeFileSync as writeFileSync4 } from "node:fs";
 var SCHEMA = `
 CREATE TABLE IF NOT EXISTS memories (
   id TEXT PRIMARY KEY,
@@ -25939,10 +26185,10 @@ function db(store2) {
   return d;
 }
 function memoryDir(scope, projectId, agent) {
-  const base = join3(rootDir(), "memory");
-  if (scope === "project" && projectId) return join3(base, "projects", projectId);
-  if (scope === "agent" && agent) return join3(base, "agents", agent.replace(/[^a-z0-9_-]/gi, "-"));
-  return join3(base, "global");
+  const base = join4(rootDir(), "memory");
+  if (scope === "project" && projectId) return join4(base, "projects", projectId);
+  if (scope === "agent" && agent) return join4(base, "agents", agent.replace(/[^a-z0-9_-]/gi, "-"));
+  return join4(base, "global");
 }
 function memoryFileName(id, wanted) {
   const raw = String(wanted ?? "").trim();
@@ -25952,9 +26198,9 @@ function memoryFileName(id, wanted) {
 }
 function writeMemoryFile(scope, projectId, agent, id, text2, name) {
   const dir = memoryDir(scope, projectId, agent);
-  mkdirSync3(dir, { recursive: true });
-  const file = join3(dir, name ?? `${id}.md`);
-  writeFileSync3(file, text2.endsWith("\n") ? text2 : `${text2}
+  mkdirSync4(dir, { recursive: true });
+  const file = join4(dir, name ?? `${id}.md`);
+  writeFileSync4(file, text2.endsWith("\n") ? text2 : `${text2}
 `, "utf8");
   return file;
 }
@@ -26085,10 +26331,10 @@ function forget(store2, id) {
 
 // server/lsp.ts
 import { spawn } from "node:child_process";
-import { accessSync, constants, existsSync as existsSync2, mkdirSync as mkdirSync4, readFileSync as readFileSync3, statSync as statSync3 } from "node:fs";
+import { accessSync, constants, existsSync as existsSync3, mkdirSync as mkdirSync5, readFileSync as readFileSync4, statSync as statSync4 } from "node:fs";
 import { createRequire } from "node:module";
-import { homedir as homedir2 } from "node:os";
-import { basename as basename3, delimiter, extname as extname2, join as join4, normalize as normalize3, relative as relative2 } from "node:path";
+import { homedir as homedir3 } from "node:os";
+import { basename as basename3, delimiter, extname as extname3, join as join5, normalize as normalize4, relative as relative3 } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 function tsFamily(languageId) {
   return [
@@ -26140,7 +26386,7 @@ function loadServers() {
 }
 function isExecutable(path) {
   try {
-    if (!statSync3(path).isFile()) return false;
+    if (!statSync4(path).isFile()) return false;
     accessSync(path, constants.X_OK);
     return true;
   } catch {
@@ -26150,20 +26396,20 @@ function isExecutable(path) {
 var searchDirsCache = null;
 function searchDirs() {
   if (searchDirsCache) return searchDirsCache;
-  const home = homedir2();
+  const home = homedir3();
   const dirs = [
     ...(process.env.PATH ?? "").split(delimiter),
     "/opt/homebrew/bin",
     "/usr/local/bin",
     "/usr/bin",
     "/bin",
-    join4(home, ".cargo/bin"),
-    join4(home, ".local/bin"),
-    join4(home, ".volta/bin"),
-    join4(home, ".bun/bin"),
-    join4(home, ".deno/bin"),
-    join4(home, ".local/share/pnpm"),
-    join4(home, "go/bin")
+    join5(home, ".cargo/bin"),
+    join5(home, ".local/bin"),
+    join5(home, ".volta/bin"),
+    join5(home, ".bun/bin"),
+    join5(home, ".deno/bin"),
+    join5(home, ".local/share/pnpm"),
+    join5(home, "go/bin")
   ].filter(Boolean);
   searchDirsCache = [...new Set(dirs)];
   return searchDirsCache;
@@ -26171,7 +26417,7 @@ function searchDirs() {
 function which(command) {
   if (command.includes("/")) return isExecutable(command) ? command : null;
   for (const dir of searchDirs()) {
-    const full = join4(dir, command);
+    const full = join5(dir, command);
     if (isExecutable(full)) return full;
   }
   return null;
@@ -26181,7 +26427,7 @@ function findTsserver() {
   if (tsserverCache !== void 0) return tsserverCache;
   let found = null;
   const env = process.env.PTYPE_TSSERVER;
-  if (env && existsSync2(env)) found = env;
+  if (env && existsSync3(env)) found = env;
   else {
     try {
       found = createRequire(import.meta.url).resolve("typescript/lib/tsserver.js");
@@ -26193,12 +26439,12 @@ function findTsserver() {
   return found;
 }
 function specsFor(path) {
-  const ext = extname2(path).slice(1).toLowerCase();
+  const ext = extname3(path).slice(1).toLowerCase();
   return loadServers()[ext] ?? [];
 }
 function resolveIn2(dir, rel2) {
-  const p = normalize3(join4(dir, rel2 || "."));
-  const root = normalize3(dir);
+  const p = normalize4(join5(dir, rel2 || "."));
+  const root = normalize4(dir);
   if (p !== root && !p.startsWith(root + "/")) throw new Error(`path escapes workspace: ${rel2}`);
   return p;
 }
@@ -26386,7 +26632,7 @@ function connect(dir, spec) {
   let pending3 = clients.get(key);
   if (!pending3) {
     pending3 = (async () => {
-      mkdirSync4(dir, { recursive: true });
+      mkdirSync5(dir, { recursive: true });
       return LspClient.create(spec, dir);
     })();
     clients.set(key, pending3);
@@ -26395,10 +26641,10 @@ function connect(dir, spec) {
 }
 async function opened(dir, path) {
   const specs = specsFor(path);
-  if (specs.length === 0) return { ok: false, output: `no language server configured for ${extname2(path) || "that file type"}` };
+  if (specs.length === 0) return { ok: false, output: `no language server configured for ${extname3(path) || "that file type"}` };
   const installed = specs.filter((s) => which(s.command));
   if (installed.length === 0) {
-    return { ok: false, output: `language server not installed for ${extname2(path)} (tried ${specs.map((s) => s.command).join(", ")}; set PTYPE_LSP)` };
+    return { ok: false, output: `language server not installed for ${extname3(path)} (tried ${specs.map((s) => s.command).join(", ")}; set PTYPE_LSP)` };
   }
   let abs;
   try {
@@ -26406,8 +26652,8 @@ async function opened(dir, path) {
   } catch (err) {
     return { ok: false, output: err.message };
   }
-  if (!existsSync2(abs)) return { ok: false, output: `no such file: ${path}` };
-  const text2 = readFileSync3(abs, "utf8");
+  if (!existsSync3(abs)) return { ok: false, output: `no such file: ${path}` };
+  const text2 = readFileSync4(abs, "utf8");
   const uri = pathToFileURL(abs).href;
   let lastError = "";
   for (const spec of installed) {
@@ -26444,7 +26690,7 @@ function formatLocations(dir, result2) {
     const col = (range?.start?.character ?? 0) + 1;
     let file = uri;
     try {
-      file = relative2(dir, fileURLToPath(uri)) || ".";
+      file = relative3(dir, fileURLToPath(uri)) || ".";
     } catch {
     }
     out.push(`${file}:${line}:${col}`);
@@ -26727,6 +26973,10 @@ Reply with ONE JSON object per turn and nothing else. Tools:
 {"tool":"read_file","path":"relative/path"}
 {"tool":"list_dir","path":"."}
 {"tool":"run","cmd":"node script.js"}
+{"tool":"open_surface","kind":"terminal","label":"Run output"}
+{"tool":"open_surface","kind":"browser","url":"http://localhost:3000","label":"Preview"}
+{"tool":"open_surface","kind":"browser","path":"index.html","label":"Preview"}
+{"tool":"open_surface","kind":"markdown","path":"docs/plan.md","label":"Plan"}
 {"tool":"web_search","query":"current Python 3.14 release notes","limit":5}
 {"tool":"diagnostics","path":"src/app.ts"}
 {"tool":"definition","path":"src/app.ts","line":12,"col":5}
@@ -26739,6 +26989,8 @@ Reply with ONE JSON object per turn and nothing else. Tools:
 Path is relative to the workspace, and line/col are 1-based. diagnostics returns REAL compiler errors from the language server \u2014 after writing code, call diagnostics and fix every error before you finish. Honor the project brief above \u2014 never invent unrelated work. Prefer one write_files call that creates everything you need, then check it, then finish.
 When you learn a durable fact, constraint or decision that a future run should know, call remember. Its text is markdown and is saved as a real .md memory file the person can read and edit \u2014 keep it short and factual, not a diary.
 Allowed commands: node, python3, ls, cat, grep, wc, echo, mkdir, git, head, tail. No network through run.
+Use open_surface when seeing the work would help: open the terminal before a long command, the browser after you write a web page, or markdown when the deliverable is a document. A workspace-relative path is served from localhost or opened as a file; a url opens an existing localhost or web page. It only opens a tab \u2014 it does not run anything.
+After writing a document (a report, notes, a README), open it with open_surface kind "markdown" so the person can read and edit it while you work.
 run executes ONE program and its arguments. It is not a shell: no &&, |, ;, redirection, $(...), or globs. Use list_dir and read_file to inspect.
 Explore at most once. Do not list the same directory twice. For an existing project, read the files you will change, then write them.
 Existing tests and fixtures are contracts: never delete or rewrite a passing test or fixture just to make new work pass. Add new test/fixture files; fix the implementation when an old test fails.
@@ -26821,8 +27073,8 @@ function prose(text2) {
 function autoVerify(dir) {
   const hasPython = (() => {
     try {
-      if (existsSync3(join5(dir, "pyproject.toml")) || existsSync3(join5(dir, "requirements.txt"))) return true;
-      return readdirSync3(dir, { withFileTypes: true }).some((e) => e.isFile() && e.name.endsWith(".py"));
+      if (existsSync4(join6(dir, "pyproject.toml")) || existsSync4(join6(dir, "requirements.txt"))) return true;
+      return readdirSync4(dir, { withFileTypes: true }).some((e) => e.isFile() && e.name.endsWith(".py"));
     } catch {
       return false;
     }
@@ -26830,7 +27082,7 @@ function autoVerify(dir) {
   if (hasPython) {
     const compile = run(dir, "python3 -m compileall -q .");
     if (!compile.ok) return { pass: false, detail: `python compile failed: ${compile.output.slice(0, 700)}` };
-    if (existsSync3(join5(dir, "tests"))) {
+    if (existsSync4(join6(dir, "tests"))) {
       const tests = run(dir, "python3 -m pytest -q");
       if (!tests.ok && !/No module named pytest/i.test(tests.output)) {
         return { pass: false, detail: `pytest failed: ${tests.output.slice(0, 900)}` };
@@ -26840,7 +27092,7 @@ function autoVerify(dir) {
     return { pass: true, detail: "python compile passed" };
   }
   try {
-    const js = readdirSync3(dir, { withFileTypes: true }).filter((e) => e.isFile() && /\.[cm]?js$/.test(e.name));
+    const js = readdirSync4(dir, { withFileTypes: true }).filter((e) => e.isFile() && /\.[cm]?js$/.test(e.name));
     for (const file of js) {
       const check = run(dir, `node --check ${file.name}`);
       if (!check.ok) return { pass: false, detail: `node check failed for ${file.name}: ${check.output.slice(0, 500)}` };
@@ -26855,7 +27107,7 @@ async function runTodo(store2, todoId, opts = {}) {
   const { todo: todo2, project } = found;
   const aborted = () => opts.signal?.aborted === true;
   const dir = projectDir(project.title);
-  mkdirSync5(dir, { recursive: true });
+  mkdirSync6(dir, { recursive: true });
   store2.addEvent({ kind: "run", title: `ran agent on \u201C${todo2.title}\u201D`, detail: todoId, project_id: project.id, todo_id: todoId });
   const team = depute(store2.pips(), store2.presets());
   store2.delegate(opts.provider ?? "ptype", team.deputies.map((d) => d.pip));
@@ -26964,7 +27216,7 @@ ${snapshot || "(empty workspace)"}`;
             if (!f.path) continue;
             const before = readFull(dir, f.path);
             const after = f.content ?? "";
-            const r = writeFile(dir, f.path, after);
+            const r = writeFile2(dir, f.path, after);
             if (r.ok) {
               produced++;
               written.push(f.path);
@@ -26980,7 +27232,7 @@ ${snapshot || "(empty workspace)"}`;
           const path = call.path ?? "file.txt";
           const before = readFull(dir, path);
           const after = call.content ?? "";
-          const r = writeFile(dir, path, after);
+          const r = writeFile2(dir, path, after);
           if (r.ok) {
             produced++;
             written.push(path);
@@ -26992,14 +27244,14 @@ ${snapshot || "(empty workspace)"}`;
           break;
         }
         case "read_file": {
-          const r = readFile(dir, call.path ?? "");
+          const r = readFile2(dir, call.path ?? "");
           store2.addAction(todoId, "read", `read ${call.path}`, { tool: "Read", args: call.path ?? "", result: `${r.output ? r.output.split("\n").length : 0} lines` });
           history.push(`read_file ${call.path} ->
 ${r.output.slice(0, 4e3)}`);
           break;
         }
         case "list_dir": {
-          const r = listDir(dir, call.path ?? ".");
+          const r = listDir2(dir, call.path ?? ".");
           store2.addAction(todoId, "shell", `listed ${call.path ?? "."}`, { tool: "List", args: call.path ?? ".", result: `${r.output.split("\n").filter(Boolean).length} entries` });
           history.push(`list_dir ->
 ${r.output.slice(0, 1200)}`);
@@ -27019,9 +27271,46 @@ ${r.output.slice(0, 4e3)}`);
         }
         case "run": {
           const r = run(dir, call.cmd ?? "");
-          store2.addAction(todoId, "shell", `$ ${call.cmd}`, { tool: "Run", args: call.cmd ?? "", result: r.ok ? "ok" : "error" });
+          store2.addAction(todoId, "shell", `$ ${call.cmd}`, {
+            tool: "Run",
+            args: call.cmd ?? "",
+            result: r.output.slice(-6e3) || (r.ok ? "ok" : "error")
+          });
           history.push(`run \`${call.cmd}\` ->
 ${r.output.slice(0, 1e3)}`);
+          break;
+        }
+        case "open_surface": {
+          const kind = call.kind === "browser" ? "browser" : call.kind === "markdown" ? "markdown" : "terminal";
+          const raw = (call.path ?? "").trim();
+          const rel2 = raw.replace(/^\/+/, "");
+          let absPath = "";
+          if (kind === "markdown" && raw) {
+            try {
+              absPath = resolvePath(raw, dir).path;
+            } catch {
+              absPath = raw;
+            }
+          }
+          const url = kind === "browser" ? (call.url ?? "").trim() || (rel2 ? `/preview/${encodeURIComponent(project.id)}/${rel2.split("/").map(encodeURIComponent).join("/")}` : "") : "";
+          const fallback = kind === "browser" ? "Preview" : kind === "markdown" ? "Markdown" : "Terminal";
+          const label = (call.label ?? fallback).slice(0, 60);
+          store2.setSurface({
+            id: `surface-${Date.now().toString(36)}`,
+            kind,
+            label,
+            url: url || void 0,
+            path: absPath || void 0,
+            todo_id: todoId,
+            project_id: project.id,
+            ts: Date.now()
+          });
+          store2.addAction(todoId, "net", `opened ${label.toLowerCase()}`, {
+            tool: "Surface",
+            args: absPath || url || kind,
+            result: "open"
+          });
+          history.push(`opened ${kind} surface${absPath || url ? ` at ${absPath || url}` : ""}`);
           break;
         }
         case "diagnostics": {
@@ -27116,7 +27405,11 @@ ${r.output.slice(0, 800)}`);
     let verdict;
     if (testCmd) {
       const r = runSequence(dir, testCmd);
-      store2.addAction(todoId, "test", `test ${r.ok ? "passed" : "failed"}: ${testCmd}`);
+      store2.addAction(todoId, "test", `test ${r.ok ? "passed" : "failed"}: ${testCmd}`, {
+        tool: "Test",
+        args: testCmd,
+        result: r.output.slice(-6e3) || (r.ok ? "passed" : "failed")
+      });
       verdict = r.ok ? { pass: true, detail: `test passed \u2014 ${testCmd}` } : { pass: false, detail: `test failed: ${(r.output || testCmd).slice(0, 200)}` };
     } else if (written.length) {
       verdict = autoVerify(dir);
@@ -27217,6 +27510,8 @@ ${r.output.slice(0, 800)}`);
       if (copied) {
         store2.addAction(todoId, "write", `copied ${copied.files} file${copied.files === 1 ? "" : "s"} to ${copied.path}`);
         store2.addEvent({ kind: "commit", title: `delivered to ${copied.path}`, detail: copied.path, project_id: project.id, todo_id: todoId });
+      } else {
+        store2.addAction(todoId, "write", `nothing copied to ${todo2.result_path} \u2014 the result is still in the workspace`);
       }
     } catch (err) {
       store2.addAction(todoId, "write", `could not copy to ${todo2.result_path}: ${err.message}`);
@@ -27230,7 +27525,7 @@ async function reviewWork(dir, files, tester, ctx, signal) {
   for (const f of files.slice(0, 5)) {
     try {
       sample += `--- ${f} ---
-${readFileSync4(join5(dir, f), "utf8").slice(0, 1200)}
+${readFileSync5(join6(dir, f), "utf8").slice(0, 1200)}
 `;
     } catch {
     }
@@ -27394,12 +27689,12 @@ function stopAll() {
 
 // server/mcpClient.ts
 import { spawn as spawn2 } from "node:child_process";
-import { readFileSync as readFileSync5, mkdirSync as mkdirSync6, writeFileSync as writeFileSync4 } from "node:fs";
-import { homedir as homedir3 } from "node:os";
-import { dirname as dirname3, isAbsolute, join as join6 } from "node:path";
+import { readFileSync as readFileSync6, mkdirSync as mkdirSync7, writeFileSync as writeFileSync5 } from "node:fs";
+import { homedir as homedir4 } from "node:os";
+import { dirname as dirname4, isAbsolute as isAbsolute2, join as join7 } from "node:path";
 var PROTOCOL = "2024-11-05";
 var REQUEST_TIMEOUT_MS = 3e4;
-function expand(value) {
+function expand2(value) {
   return value.replace(/\$\{([A-Z0-9_]+)\}/gi, (_, key) => process.env[key] ?? "");
 }
 function parseSse(text2) {
@@ -27465,8 +27760,8 @@ var Connection = class {
   }
   startStdio() {
     const env = { ...process.env };
-    for (const [k, v] of Object.entries(this.cfg.env ?? {})) env[k] = expand(v);
-    this.proc = spawn2(this.cfg.command, (this.cfg.args ?? []).map(expand), {
+    for (const [k, v] of Object.entries(this.cfg.env ?? {})) env[k] = expand2(v);
+    this.proc = spawn2(this.cfg.command, (this.cfg.args ?? []).map(expand2), {
       env,
       stdio: ["pipe", "pipe", "pipe"]
     });
@@ -27547,7 +27842,7 @@ var Connection = class {
       "content-type": "application/json",
       accept: "application/json, text/event-stream"
     };
-    for (const [k, v] of Object.entries(this.cfg.headers ?? {})) headers2[k] = expand(v);
+    for (const [k, v] of Object.entries(this.cfg.headers ?? {})) headers2[k] = expand2(v);
     if (this.sessionId) headers2["mcp-session-id"] = this.sessionId;
     return headers2;
   }
@@ -27571,13 +27866,13 @@ var Connection = class {
 };
 function configPath() {
   const override = process.env.PTYPE_MCP_CONFIG;
-  if (override) return isAbsolute(override) ? override : join6(process.cwd(), override);
-  return join6(homedir3(), ".config", "ptype", "mcp.json");
+  if (override) return isAbsolute2(override) ? override : join7(process.cwd(), override);
+  return join7(homedir4(), ".config", "ptype", "mcp.json");
 }
 function readConfig() {
   let raw;
   try {
-    raw = readFileSync5(configPath(), "utf8");
+    raw = readFileSync6(configPath(), "utf8");
   } catch {
     return [];
   }
@@ -27593,8 +27888,8 @@ function readConfig() {
 }
 function writeConfig(servers) {
   const file = configPath();
-  mkdirSync6(dirname3(file), { recursive: true });
-  writeFileSync4(file, `${JSON.stringify({ servers }, null, 2)}
+  mkdirSync7(dirname4(file), { recursive: true });
+  writeFileSync5(file, `${JSON.stringify({ servers }, null, 2)}
 `);
 }
 var entries = null;
@@ -27704,8 +27999,8 @@ function answerQuestion(id, answers) {
 
 // server/rag.ts
 import { createHash } from "node:crypto";
-import { readdirSync as readdirSync4, readFileSync as readFileSync6, statSync as statSync4 } from "node:fs";
-import { extname as extname3, join as join7, relative as relative3 } from "node:path";
+import { readdirSync as readdirSync5, readFileSync as readFileSync7, statSync as statSync5 } from "node:fs";
+import { extname as extname4, join as join8, relative as relative4 } from "node:path";
 var EMBED_MODEL = "nomic-embed-text";
 var indexState = {
   running: false,
@@ -27787,27 +28082,27 @@ function walk(dir, base = dir, depth = 0) {
   if (depth > 4) return [];
   let entries2;
   try {
-    entries2 = readdirSync4(dir, { withFileTypes: true });
+    entries2 = readdirSync5(dir, { withFileTypes: true });
   } catch {
     return [];
   }
   const out = [];
   for (const e of entries2) {
     if (e.name.startsWith(".")) continue;
-    const full = join7(dir, e.name);
+    const full = join8(dir, e.name);
     if (e.isDirectory()) {
       if (!SKIP_DIRS.has(e.name)) out.push(...walk(full, base, depth + 1));
       continue;
     }
-    if (!TEXT_EXT2.has(extname3(e.name).toLowerCase())) continue;
+    if (!TEXT_EXT2.has(extname4(e.name).toLowerCase())) continue;
     try {
-      const st = statSync4(full);
+      const st = statSync5(full);
       if (!st.isFile() || st.size === 0 || st.size > 256 * 1024) continue;
     } catch {
       continue;
     }
     try {
-      out.push({ path: full, rel: relative3(base, full), text: readFileSync6(full, "utf8") });
+      out.push({ path: full, rel: relative4(base, full), text: readFileSync7(full, "utf8") });
     } catch {
     }
   }
@@ -28071,227 +28366,6 @@ function graph(store2) {
     }
   }
   return { nodes, edges, status: status(store2) };
-}
-
-// server/files.ts
-import {
-  existsSync as existsSync4,
-  mkdirSync as mkdirSync7,
-  readFileSync as readFileSync7,
-  readdirSync as readdirSync5,
-  realpathSync,
-  statSync as statSync5,
-  writeFileSync as writeFileSync5
-} from "node:fs";
-import { homedir as homedir4 } from "node:os";
-import { dirname as dirname4, extname as extname4, isAbsolute as isAbsolute2, join as join8, normalize as normalize4, relative as relative4, sep } from "node:path";
-import { spawnSync as spawnSync2 } from "node:child_process";
-var HOME = homedir4();
-var MAX_ENTRIES = 200;
-var MAX_READ = 24e4;
-var MAX_WRITE = 4e6;
-var DENY_WRITE = [".ssh", ".gnupg", ".aws", ".password-store", "Library/Keychains"];
-function expand2(input) {
-  if (input === "~") return HOME;
-  if (input.startsWith("~/")) return join8(HOME, input.slice(2));
-  return input;
-}
-function roots(base) {
-  return base ? [HOME, base] : [HOME];
-}
-function inside(root, target) {
-  const rel2 = relative4(root, target);
-  return rel2 === "" || !rel2.startsWith("..") && !isAbsolute2(rel2);
-}
-function realish(target) {
-  try {
-    return realpathSync(target);
-  } catch {
-    let parent = dirname4(target);
-    while (parent !== dirname4(parent) && !existsSync4(parent)) parent = dirname4(parent);
-    try {
-      return join8(realpathSync(parent), relative4(parent, target));
-    } catch {
-      return target;
-    }
-  }
-}
-function resolvePath(input, base) {
-  const raw = expand2(String(input ?? "").trim() || ".");
-  const joined = isAbsolute2(raw) ? raw : join8(base ?? HOME, raw);
-  const path = normalize4(joined);
-  const real = realish(path);
-  const root = roots(base).find((r) => inside(realish(r), real));
-  if (!root) throw new Error(`path is outside the home directory: ${input}`);
-  return { path: real, root };
-}
-function denyWrite(target, root) {
-  const rel2 = relative4(root, target);
-  for (const d of DENY_WRITE) {
-    if (rel2 === d || rel2.startsWith(d + sep)) throw new Error(`refusing to write inside ${d}`);
-  }
-}
-function human(bytes) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
-function listDir2(input, base) {
-  try {
-    const { path } = resolvePath(input, base);
-    const st = statSync5(path);
-    if (!st.isDirectory()) return { ok: false, output: `not a directory: ${path}`, path };
-    const entries2 = readdirSync5(path, { withFileTypes: true }).filter((e) => e.name !== ".git").sort((a, b) => Number(b.isDirectory()) - Number(a.isDirectory()) || a.name.localeCompare(b.name));
-    const shown = entries2.slice(0, MAX_ENTRIES).map((e) => {
-      const full = join8(path, e.name);
-      if (e.isDirectory()) return `${e.name}/`;
-      try {
-        return `${e.name} (${human(statSync5(full).size)})`;
-      } catch {
-        return e.name;
-      }
-    });
-    const more = entries2.length > shown.length ? `
-\u2026 ${entries2.length - shown.length} more` : "";
-    return { ok: true, output: `${path}
-${shown.join("\n")}${more}`, path };
-  } catch (err) {
-    return { ok: false, output: err.message };
-  }
-}
-async function pdfText(path) {
-  const { getDocument: getDocument2 } = await Promise.resolve().then(() => (init_pdf(), pdf_exports));
-  const data = new Uint8Array(readFileSync7(path));
-  const doc = await getDocument2({ data, useWorkerFetch: false, isEvalSupported: false }).promise;
-  const pages = [];
-  const last = Math.min(doc.numPages, 200);
-  for (let i = 1; i <= last; i++) {
-    const page = await doc.getPage(i);
-    const content = await page.getTextContent();
-    const text2 = content.items.map((item) => "str" in item ? item.str : "").join(" ").replace(/\s+/g, " ").trim();
-    if (text2) pages.push(`--- page ${i} ---
-${text2}`);
-  }
-  const more = doc.numPages > last ? `
-\u2026 (${doc.numPages - last} more pages)` : "";
-  return pages.join("\n") + more;
-}
-async function readFile2(input, base, offset, limit) {
-  try {
-    const { path } = resolvePath(input, base);
-    const st = statSync5(path);
-    if (!st.isDirectory()) {
-      const isPdf = extname4(path).toLowerCase() === ".pdf";
-      let text2 = "";
-      if (isPdf) {
-        try {
-          text2 = await pdfText(path);
-        } catch (err) {
-          return { ok: false, output: `could not read PDF ${path}: ${err.message}`, path };
-        }
-      } else {
-        const buf = readFileSync7(path);
-        if (buf.subarray(0, 8192).includes(0)) return { ok: false, output: `binary file: ${path}`, path };
-        text2 = buf.subarray(0, MAX_READ).toString("utf8");
-      }
-      const lines = text2.split("\n");
-      const start = Math.max(1, Number(offset ?? 1) || 1);
-      const count = Math.max(1, Math.min(2e3, Number(limit ?? 400) || 400));
-      const end = Math.min(lines.length, start + count - 1);
-      const body = lines.slice(start - 1, end).join("\n");
-      const clipped = !isPdf && Buffer.byteLength(text2, "utf8") >= MAX_READ ? "\n\u2026 (file truncated at 240 KB)" : "";
-      return {
-        ok: true,
-        output: `${path}${isPdf ? " (PDF text)" : ""} (lines ${start}-${end} of ${lines.length})
-${body}${clipped}`,
-        path
-      };
-    }
-    return { ok: false, output: `is a directory \u2014 use list_dir: ${path}`, path };
-  } catch (err) {
-    return { ok: false, output: err.message };
-  }
-}
-function writeFile2(input, content, base) {
-  try {
-    const { path, root } = resolvePath(input, base);
-    denyWrite(path, root);
-    const text2 = String(content ?? "");
-    if (Buffer.byteLength(text2, "utf8") > MAX_WRITE) {
-      return { ok: false, output: "content is larger than 4 MB", path };
-    }
-    let before = "";
-    try {
-      before = readFileSync7(path, "utf8");
-    } catch {
-    }
-    mkdirSync7(dirname4(path), { recursive: true });
-    writeFileSync5(path, text2, "utf8");
-    return {
-      ok: true,
-      output: `wrote ${path} (${human(Buffer.byteLength(text2, "utf8"))})`,
-      path,
-      before,
-      after: text2
-    };
-  } catch (err) {
-    return { ok: false, output: err.message };
-  }
-}
-function runCommand(cmd, inputPath, base) {
-  try {
-    const command = String(cmd ?? "").trim();
-    if (!command) return { ok: false, output: "empty command" };
-    let cwd = base ?? HOME;
-    if (inputPath && inputPath.trim()) {
-      const { path } = resolvePath(inputPath, base);
-      cwd = statSync5(path).isDirectory() ? path : dirname4(path);
-    }
-    const shell = process.platform === "win32" ? { file: process.env.ComSpec || "cmd.exe", args: ["/d", "/s", "/c", command] } : { file: process.env.SHELL || "/bin/sh", args: ["-lc", command] };
-    const res = spawnSync2(shell.file, shell.args, {
-      cwd,
-      timeout: 3e4,
-      encoding: "utf8",
-      maxBuffer: 4 * 1024 * 1024,
-      env: { ...process.env, HOME, LANG: process.env.LANG || "en_US.UTF-8" }
-    });
-    if (res.error) return { ok: false, output: res.error.message };
-    const out = `${res.stdout ?? ""}${res.stderr ?? ""}`.trim();
-    const clipped = out.length > 3e4 ? `${out.slice(0, 3e4)}
-\u2026 (output truncated)` : out;
-    return {
-      ok: (res.status ?? 1) === 0,
-      output: `${cwd}
-$ ${command}
-${clipped || `(exit ${res.status})`}`,
-      path: cwd
-    };
-  } catch (err) {
-    return { ok: false, output: err.message };
-  }
-}
-function browse(input, base) {
-  try {
-    const { path } = resolvePath(input, base);
-    const st = statSync5(path);
-    if (!st.isDirectory()) return { ok: false, error: `not a directory: ${path}` };
-    const all = readdirSync5(path, { withFileTypes: true }).map((e) => {
-      const full = join8(path, e.name);
-      let size;
-      if (!e.isDirectory()) {
-        try {
-          size = statSync5(full).size;
-        } catch {
-        }
-      }
-      return { name: e.name, path: full, dir: e.isDirectory(), size };
-    });
-    all.sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name));
-    const parent = path === HOME ? null : dirname4(path);
-    return { ok: true, path, parent, entries: all.slice(0, 300) };
-  } catch (err) {
-    return { ok: false, error: err.message };
-  }
 }
 
 // server/academic.ts
@@ -28575,7 +28649,7 @@ var READ_ONLY_TOOLS = /* @__PURE__ */ new Set([
   "hover",
   "memory_read"
 ]);
-var PLAN_BLOCKED_TOOLS = /* @__PURE__ */ new Set(["run_task", "write_file", "run", "memory_write", "memory_delete"]);
+var PLAN_BLOCKED_TOOLS = /* @__PURE__ */ new Set(["run_task", "write_file", "run", "memory_write", "memory_delete", "open_surface"]);
 var RESEARCH_BLOCKED_TOOLS = /* @__PURE__ */ new Set([
   "create_project",
   "create_request",
@@ -28588,7 +28662,7 @@ var RESEARCH_BLOCKED_TOOLS = /* @__PURE__ */ new Set([
   "memory_delete",
   "finish"
 ]);
-var ANSWER_AFTER = /* @__PURE__ */ new Set(["digest", "show_project", "show_projects", "search_workspace"]);
+var ANSWER_AFTER = /* @__PURE__ */ new Set(["digest", "show_project", "show_projects", "search_workspace", "open_surface"]);
 var lastProjectId = "";
 function pickProject(store2, ref) {
   if (ref && ref.trim()) return store2.resolveProject(ref);
@@ -28762,12 +28836,12 @@ async function callAction(store2, call, automode, emit, signal, research) {
     }
     case "list_dir": {
       const base = projectBase(store2, call.project_id);
-      const r = listDir2(call.path ?? ".", base);
+      const r = listDir(call.path ?? ".", base);
       return { label: `${r.ok ? "listed" : "could not list"} ${call.path ?? "."}`, result: r.output };
     }
     case "read_file": {
       const base = projectBase(store2, call.project_id);
-      const r = await readFile2(call.path ?? "", base, call.offset, call.limit);
+      const r = await readFile(call.path ?? "", base, call.offset, call.limit);
       return {
         label: `${r.ok ? "read" : "could not read"} ${call.path ?? ""}`,
         result: r.output
@@ -28805,13 +28879,52 @@ async function callAction(store2, call, automode, emit, signal, research) {
     }
     case "write_file": {
       const base = projectBase(store2, call.project_id);
-      const r = writeFile2(call.path ?? "", call.content, base);
+      const r = writeFile(call.path ?? "", call.content, base);
       if (r.ok && r.before !== r.after && r.path) {
         emit?.({ diff: { path: r.path, before: r.before ?? "", after: r.after ?? "" } });
       }
+      const isDoc = /\.(md|markdown)$/i.test(call.path ?? "");
       return {
         label: `${r.ok ? "wrote" : "could not write"} ${call.path ?? ""}`,
-        result: r.output
+        result: `${r.output}${r.ok && isDoc ? '\nThis is a document: open it with open_surface kind "markdown" and this path so the person can read and edit it.' : ""}`
+      };
+    }
+    case "open_surface": {
+      const kind = call.kind === "browser" ? "browser" : call.kind === "terminal" ? "terminal" : "markdown";
+      const raw = (call.path ?? "").trim();
+      if (kind === "markdown" && !raw) {
+        return { label: "needs a file to open", result: "no-op: open_surface kind markdown requires path" };
+      }
+      const project = call.project_id ? pickProject(store2, call.project_id) : void 0;
+      const base = projectBase(store2, call.project_id);
+      let abs = "";
+      if (kind === "markdown") {
+        try {
+          abs = resolvePath(raw, base).path;
+        } catch {
+          abs = raw;
+        }
+      }
+      const rel2 = raw.replace(/^\/+/, "");
+      const url = kind === "browser" ? (call.url ?? "").trim() || (rel2 && project ? `/preview/${encodeURIComponent(project.id)}/${rel2.split("/").map(encodeURIComponent).join("/")}` : "") : "";
+      if (kind === "browser" && !url) {
+        return { label: "needs a page to open", result: "no-op: open_surface kind browser requires url or a project path" };
+      }
+      const fallback = kind === "browser" ? "Preview" : kind === "markdown" ? abs.split("/").pop() || "Markdown" : "Terminal";
+      const label = (call.label ?? "").trim() || fallback;
+      store2.setSurface({
+        id: `surface-${Date.now().toString(36)}`,
+        kind,
+        label,
+        url: url || void 0,
+        path: abs || void 0,
+        todo_id: call.todo_id,
+        project_id: project?.id,
+        ts: Date.now()
+      });
+      return {
+        label: `opened ${label} in a tab`,
+        result: `surface ${kind}${abs ? ` at ${abs}` : url ? ` at ${url}` : ""}`
       };
     }
     case "search_workspace": {
@@ -28916,7 +29029,7 @@ ${clean}`;
       const stamp = `${now2.getFullYear()}-${pad(now2.getMonth() + 1)}-${pad(now2.getDate())}-${pad(now2.getHours())}${pad(now2.getMinutes())}`;
       const name = `${projectSlug(title)}-${stamp}.md`;
       const path = requested && /\.md$/i.test(requested) ? requested : join9(folder, name);
-      const r = writeFile2(path, report);
+      const r = writeFile(path, report);
       if (!r.ok) return { label: "could not write research report", result: r.output };
       if (r.path) emit?.({ diff: { path: r.path, before: r.before ?? "", after: r.after ?? report } });
       return {
@@ -29039,6 +29152,8 @@ Tool contract. Required fields are marked. Use only these names and fields; neve
 - symbols: {"tool":"symbols","path":"<required>","project_id":"<optional>"}
 - hover: {"tool":"hover","path":"<required>","line":"<1-based>","col":"<1-based>","project_id":"<optional>"}
 - write_file: {"tool":"write_file","path":"<required>","content":"<required>","project_id":"<optional: makes path relative to that project>"}
+- open_surface: {"tool":"open_surface","kind":"markdown|terminal|browser","path":"<required for markdown: file to open>","url":"<optional for browser>","label":"<optional tab title>","project_id":"<optional: resolve path inside that project>"}
+  Opens a tab in the app. For a markdown document (a report, notes, a README), use kind "markdown" and its path. The person can read and edit it live while you keep working. It does not write or run anything.
 - run: {"tool":"run","cmd":"<required>","path":"<optional working directory>"}
 - memory_create: {"tool":"memory_create","text":"<required markdown>","scope":"global|project|agent","project_id":"<required when scope is project>","file":"<optional short name>"}
 - memory_read: {"tool":"memory_read","query":"<required>"}
@@ -29064,6 +29179,7 @@ File rules:
 - For "write an md about <directory>" that is not an existing project: list_dir/read_file the directory, then write_file a new .md (for example ~/<directory>-summary.md). Do not modify files inside it.
 - When you write inside a project, pass that project's exact id as project_id and a relative path.
 - After a write result, your next reply is one short sentence with the path.
+- When the write is a document the person should read or edit, open it with open_surface kind "markdown" and its path. Do not just give them a path.
 
 Action rules:
 - One action per reply. If the person asked for several things, do them one at a time across replies, waiting for each result.
@@ -29768,6 +29884,23 @@ var TOOLS = [
     annotations: { title: "Get provider", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   },
   {
+    name: "open_surface",
+    description: "Open a tab in the Typecode app for the person to watch: a terminal mirroring this run, a browser showing a localhost/workspace page, or a markdown file they can edit with you. It does not run anything itself.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        kind: { type: "string", enum: ["terminal", "browser", "markdown"], description: "terminal, browser, or markdown." },
+        url: { type: "string", description: "Absolute localhost or web URL for a browser surface." },
+        path: { type: "string", description: "Workspace-relative page for a browser surface; served by the engine." },
+        label: { type: "string", description: "Tab title." },
+        todo_id: { type: "string", description: "Run to mirror in a terminal surface." },
+        project_id: { type: "string", description: "Project for a workspace-relative path." }
+      },
+      required: ["kind"]
+    },
+    annotations: { title: "Open surface", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }
+  },
+  {
     name: "task_create",
     description: "Create a task (with optional dependencies) on the ledger. It is ready immediately if it has no dependencies, otherwise blocked until they finish.",
     inputSchema: {
@@ -30049,6 +30182,33 @@ Question: ${q}`, system: "You are ptype. Answer concisely in one or two sentence
     case "get_provider": {
       const p = getProvider();
       return `${p.kind} \xB7 ${p.model} \xB7 ${p.url}`;
+    }
+    case "open_surface": {
+      const kind = args.kind === "browser" ? "browser" : args.kind === "markdown" ? "markdown" : "terminal";
+      const raw = String(args.path ?? "").trim();
+      const rel2 = raw.replace(/^\/+/, "");
+      const project = args.project_id ? store2.resolveProject(String(args.project_id)) : rel2 ? store2.projects()[0] : void 0;
+      let absPath = "";
+      if (kind === "markdown" && raw) {
+        try {
+          absPath = resolvePath(raw, project ? projectDir(project.title) : void 0).path;
+        } catch {
+          absPath = raw;
+        }
+      }
+      const url = kind === "browser" ? String(args.url ?? "").trim() || (rel2 && project ? `/preview/${encodeURIComponent(project.id)}/${rel2.split("/").map(encodeURIComponent).join("/")}` : "") : "";
+      const fallback = kind === "browser" ? "Preview" : kind === "markdown" ? "Markdown" : "Terminal";
+      store2.setSurface({
+        id: `surface-${Date.now().toString(36)}`,
+        kind,
+        label: String(args.label ?? "").trim() || fallback,
+        url: url || void 0,
+        path: absPath || void 0,
+        todo_id: args.todo_id ? String(args.todo_id) : void 0,
+        project_id: project?.id,
+        ts: Date.now()
+      });
+      return `opened ${kind}${absPath || url ? ` at ${absPath || url}` : ""}`;
     }
     case "task_create": {
       const title = String(args.title ?? "").trim();
@@ -30925,11 +31085,11 @@ MCowBQYDK2VwAyEAz950Vr7sWU/t3qDXrgLSlmulGWFpedfeBQiuuWH8aXY=
 var PLANS = [
   { id: "spark", name: "Spark", price: "$5", period: "per month", pips: 20, plugins: true },
   { id: "pro", name: "Pro", price: "$20", period: "per month", pips: 100, plugins: true, featured: true },
-  { id: "team", name: "Team", price: "$15", period: "per seat / month", pips: 100, plugins: true, seats: 2 }
+  { id: "team", name: "Team", price: "$15", period: "per seat / month", pips: 100, plugins: true, seats: 3 }
 ];
 var CAPABILITIES = {
   base: [],
-  spark: ["priority-runs", "early-access"],
+  spark: ["hosted-models", "priority-runs", "early-access"],
   pro: ["duplex", "sync", "hosted-models", "priority-runs", "early-access"],
   team: [
     "duplex",
@@ -31227,7 +31387,7 @@ function exportObsidian(store2, path, content) {
     throw new Error(`Obsidian vault not found: ${cfg.vaultPath}`);
   }
   const target = join11(vault.path, cfg.folder, basename4(path));
-  const r = writeFile2(target, content);
+  const r = writeFile(target, content);
   if (!r.ok) throw new Error(r.output);
   return {
     ok: true,
@@ -31419,6 +31579,27 @@ var CORS = {
   "access-control-allow-headers": "content-type, mcp-session-id",
   "access-control-expose-headers": "mcp-session-id"
 };
+var MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".htm": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+  ".ico": "image/x-icon",
+  ".txt": "text/plain; charset=utf-8",
+  ".md": "text/markdown; charset=utf-8",
+  ".wasm": "application/wasm"
+};
+function mimeOf(path) {
+  return MIME[extname6(path).toLowerCase()] ?? "application/octet-stream";
+}
 function createHandler(store2) {
   return async (req, res) => {
     if (req.method === "OPTIONS") {
@@ -31432,6 +31613,38 @@ function createHandler(store2) {
     };
     const url = new URL(req.url ?? "/", "http://localhost");
     const seg = url.pathname.split("/").filter(Boolean);
+    if (seg[0] === "preview" && seg[1]) {
+      const project = store2.project(decodeURIComponent(seg[1]));
+      if (!project) return send(404, { error: "project not found" });
+      const root = normalizePath(projectDir(project.title));
+      const rel2 = seg.slice(2).map((s) => decodeURIComponent(s)).join("/") || "index.html";
+      const abs = normalizePath(join12(root, rel2));
+      if (abs !== root && !abs.startsWith(root + "/")) {
+        return send(403, { error: "path escapes the workspace" });
+      }
+      try {
+        if (!statSync7(abs).isFile()) return send(404, { error: "not found" });
+        res.writeHead(200, { ...CORS, "content-type": mimeOf(abs), "cache-control": "no-store" });
+        res.end(readFileSync9(abs));
+      } catch {
+        return send(404, { error: "not found" });
+      }
+    }
+    if (seg[0] === "api" && seg[1] === "surface" && req.method === "POST") {
+      const body = await readJson2(req);
+      const kind = body?.kind === "browser" ? "browser" : body?.kind === "markdown" ? "markdown" : "terminal";
+      store2.setSurface({
+        id: `surface-${Date.now().toString(36)}`,
+        kind,
+        label: (body?.label ?? "").trim() || (kind === "browser" ? "Preview" : kind === "markdown" ? "Markdown" : "Terminal"),
+        url: (body?.url ?? "").trim() || void 0,
+        path: (body?.path ?? "").trim() || void 0,
+        todo_id: body?.todo_id,
+        project_id: body?.project_id,
+        ts: Date.now()
+      });
+      return send(200, { surface: store2.surface() });
+    }
     if (seg[0] === "mcp" || seg[0] === "api" && seg[1] === "mcp") {
       const sid = req.headers["mcp-session-id"] || void 0;
       if (req.method === "DELETE") {
@@ -31575,6 +31788,22 @@ ${context}`;
       return send(405, { error: "method not allowed" });
     }
     if (seg[0] === "api" && seg[1] === "fs") {
+      if (seg[2] === "file") {
+        const base = req.method === "GET" ? url.searchParams.get("project_id") ? memoryProjectBase(store2, url.searchParams.get("project_id")) : void 0 : void 0;
+        if (req.method === "GET") {
+          const path = url.searchParams.get("path") ?? "";
+          if (!path.trim()) return send(200, { ok: false, text: "", output: "path required" });
+          return send(200, readText(path, base));
+        }
+        if (req.method === "PUT") {
+          const body = await readJson2(req);
+          if (!body?.path?.trim()) return send(400, { ok: false, text: "", output: "path required", error: "path required" });
+          const projectBase2 = body.project_id ? memoryProjectBase(store2, body.project_id) : void 0;
+          const r = writeFile(body.path, body.text ?? "", projectBase2);
+          return send(r.ok ? 200 : 400, { ...r, error: r.ok ? void 0 : r.output });
+        }
+        return send(405, { error: "method not allowed" });
+      }
       if (req.method === "GET" && seg.length === 2) {
         const path = url.searchParams.get("path") ?? "~";
         const base = url.searchParams.get("project_id") ? memoryProjectBase(store2, url.searchParams.get("project_id")) : void 0;
@@ -32104,7 +32333,12 @@ ${context}`;
         const todoId = decodeURIComponent(seg[2]);
         const thread = store2.thread(todoId);
         if (!thread) return send(404, { error: "thread not found" });
-        return send(200, { thread, diffs: store2.diffs(todoId) });
+        const found = store2.todo(todoId);
+        return send(200, {
+          thread,
+          diffs: store2.diffs(todoId),
+          result_path: found?.todo.result_path ?? ""
+        });
       }
       if (seg[0] === "api" && seg[1] === "workspace" && seg[2]) {
         const project = store2.project(decodeURIComponent(seg[2]));
@@ -32949,7 +33183,21 @@ ${n++}`);
     const threads = this.listThreads();
     const actions = {};
     for (const p of projects) actions[p.id] = this.actions(p.id);
-    return { projects, threads, actions, events: this.listEvents(), jobs: this.jobs(), agents: this.agents(), handoffs: this.handoffs(), messageEdges: this.messageEdges(40, Date.now() - 10 * 60 * 1e3) };
+    return { projects, threads, actions, events: this.listEvents(), jobs: this.jobs(), agents: this.agents(), handoffs: this.handoffs(), messageEdges: this.messageEdges(40, Date.now() - 10 * 60 * 1e3), surface: this.surface() };
+  }
+  // ---- surfaces the agent opens for the person ----
+  setSurface(surface) {
+    this.putSetting("surface_last", JSON.stringify(surface));
+    notify();
+  }
+  surface() {
+    const raw = this.getSetting("surface_last");
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return null;
+    }
   }
   // ---- timeline (append-only log of every change) ----
   addEvent(e) {

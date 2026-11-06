@@ -1492,6 +1492,7 @@ select.input option,
 .tab-content { position: relative; flex: 1; min-height: 0; }
 .tab-panel { display: none; height: 100%; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
 .tab-panel.on { display: block; }
+.tab-panel.surface { overflow: hidden; }
 .tab-panel.talk { overflow: hidden; }
 
 .start-page {

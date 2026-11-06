@@ -30,14 +30,14 @@ const PLANS: {
     price: "$5",
     cadence: "a month, or $50 a year",
     state: "In the build, not on sale",
-    body: "For one person who uses Typecode every day, and wants the work to follow them between machines.",
+    body: "For one person who uses Typecode every day: twenty Pips, priority runs, early builds, hosted models when a local one will not do, and the licence to use it at work.",
   },
   {
     name: "Pro",
     price: "$20",
     cadence: "a month, or $200 a year",
     state: "In the build, not on sale",
-    body: "For professional use across several machines, with hosted capacity for the long jobs.",
+    body: "For professional use across several machines: a hundred Pips, cross-device sync and backup, more hosted capacity for the long jobs, and the licence to use it at work.",
   },
 ];
 
@@ -78,7 +78,7 @@ const INCLUDED: [string, string][] = [
 
 const CHANGES: [string, string, string, string][] = [
   ["Whole application", "Included", "Included", "Shipping"],
-  ["Commercial use licence", "Not permitted", "Included with any paid plan", "Planned"],
+  ["Commercial use licence", "Not permitted", "Included with any paid plan", "By arrangement"],
   ["Cross-device sync and backup", "Not included", "Pro and above", "Planned"],
   ["Hosted models and cloud runs", "Not included", "Spark and above, metered", "Planned"],
   ["Guest access on your network", "Not included", "Team", "Planned"],
@@ -208,8 +208,9 @@ export default function PricingPage() {
             <h2 className={styles.heading}>Nothing to buy yet</h2>
             <p className={styles.sectionBody}>
               Spark and Pro are in the build you can download today, and the engine already knows
-              the two prices. There is no checkout, no licence screen and nothing in the app is
-              locked, so there is nothing to buy. When paid plans go on sale, this page will say so
+              the plan prices. There is no checkout and nothing in the app is locked, so there is
+              nothing to buy yet. If you already have a licence key, paste it in Settings → Licence
+              key; it is checked on your machine. When paid plans go on sale, this page will say so
               and the checkout will be here.
             </p>
             <p className={styles.sectionBody}>

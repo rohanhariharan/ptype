@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { resolvePath as resolveFilePath } from './files';
 import { chat } from './llm';
 import * as workspace from './workspace';
 import * as tools from './tools';
@@ -50,6 +51,8 @@ interface ToolCall {
   text?: string;
   kind?: string;
   file?: string;
+  url?: string;
+  label?: string;
 }
 
 const workerSystem = `You are ptype's worker: a careful engineer who accomplishes a task by writing REAL files into a workspace and running commands.
@@ -59,6 +62,10 @@ Reply with ONE JSON object per turn and nothing else. Tools:
 {"tool":"read_file","path":"relative/path"}
 {"tool":"list_dir","path":"."}
 {"tool":"run","cmd":"node script.js"}
+{"tool":"open_surface","kind":"terminal","label":"Run output"}
+{"tool":"open_surface","kind":"browser","url":"http://localhost:3000","label":"Preview"}
+{"tool":"open_surface","kind":"browser","path":"index.html","label":"Preview"}
+{"tool":"open_surface","kind":"markdown","path":"docs/plan.md","label":"Plan"}
 {"tool":"web_search","query":"current Python 3.14 release notes","limit":5}
 {"tool":"diagnostics","path":"src/app.ts"}
 {"tool":"definition","path":"src/app.ts","line":12,"col":5}
@@ -71,6 +78,8 @@ Reply with ONE JSON object per turn and nothing else. Tools:
 Path is relative to the workspace, and line/col are 1-based. diagnostics returns REAL compiler errors from the language server — after writing code, call diagnostics and fix every error before you finish. Honor the project brief above — never invent unrelated work. Prefer one write_files call that creates everything you need, then check it, then finish.
 When you learn a durable fact, constraint or decision that a future run should know, call remember. Its text is markdown and is saved as a real .md memory file the person can read and edit — keep it short and factual, not a diary.
 Allowed commands: node, python3, ls, cat, grep, wc, echo, mkdir, git, head, tail. No network through run.
+Use open_surface when seeing the work would help: open the terminal before a long command, the browser after you write a web page, or markdown when the deliverable is a document. A workspace-relative path is served from localhost or opened as a file; a url opens an existing localhost or web page. It only opens a tab — it does not run anything.
+After writing a document (a report, notes, a README), open it with open_surface kind "markdown" so the person can read and edit it while you work.
 run executes ONE program and its arguments. It is not a shell: no &&, |, ;, redirection, $(...), or globs. Use list_dir and read_file to inspect.
 Explore at most once. Do not list the same directory twice. For an existing project, read the files you will change, then write them.
 Existing tests and fixtures are contracts: never delete or rewrite a passing test or fixture just to make new work pass. Add new test/fixture files; fix the implementation when an old test fails.
@@ -380,8 +389,52 @@ export async function runTodo(
       }
       case 'run': {
         const r = tools.run(dir, call.cmd ?? '');
-        store.addAction(todoId, 'shell', `$ ${call.cmd}`, { tool: 'Run', args: call.cmd ?? '', result: r.ok ? 'ok' : 'error' });
+        store.addAction(todoId, 'shell', `$ ${call.cmd}`, {
+          tool: 'Run',
+          args: call.cmd ?? '',
+          result: r.output.slice(-6000) || (r.ok ? 'ok' : 'error'),
+        });
         history.push(`run \`${call.cmd}\` ->\n${r.output.slice(0, 1000)}`);
+        break;
+      }
+      case 'open_surface': {
+        const kind: 'terminal' | 'browser' | 'markdown' =
+          call.kind === 'browser' ? 'browser' : call.kind === 'markdown' ? 'markdown' : 'terminal';
+        const raw = (call.path ?? '').trim();
+        const rel = raw.replace(/^\/+/, '');
+        let absPath = '';
+        if (kind === 'markdown' && raw) {
+          try {
+            absPath = resolveFilePath(raw, dir).path;
+          } catch {
+            absPath = raw;
+          }
+        }
+        const url =
+          kind === 'browser'
+            ? (call.url ?? '').trim() ||
+              (rel
+                ? `/preview/${encodeURIComponent(project.id)}/${rel.split('/').map(encodeURIComponent).join('/')}`
+                : '')
+            : '';
+        const fallback = kind === 'browser' ? 'Preview' : kind === 'markdown' ? 'Markdown' : 'Terminal';
+        const label = (call.label ?? fallback).slice(0, 60);
+        store.setSurface({
+          id: `surface-${Date.now().toString(36)}`,
+          kind,
+          label,
+          url: url || undefined,
+          path: absPath || undefined,
+          todo_id: todoId,
+          project_id: project.id,
+          ts: Date.now(),
+        });
+        store.addAction(todoId, 'net', `opened ${label.toLowerCase()}`, {
+          tool: 'Surface',
+          args: absPath || url || kind,
+          result: 'open',
+        });
+        history.push(`opened ${kind} surface${absPath || url ? ` at ${absPath || url}` : ''}`);
         break;
       }
       case 'diagnostics': {
@@ -474,7 +527,11 @@ export async function runTodo(
     let verdict: { pass: boolean; detail: string };
     if (testCmd) {
       const r = tools.runSequence(dir, testCmd);
-      store.addAction(todoId, 'test', `test ${r.ok ? 'passed' : 'failed'}: ${testCmd}`);
+      store.addAction(todoId, 'test', `test ${r.ok ? 'passed' : 'failed'}: ${testCmd}`, {
+        tool: 'Test',
+        args: testCmd,
+        result: r.output.slice(-6000) || (r.ok ? 'passed' : 'failed'),
+      });
       verdict = r.ok
         ? { pass: true, detail: `test passed — ${testCmd}` }
         : { pass: false, detail: `test failed: ${(r.output || testCmd).slice(0, 200)}` };
@@ -594,6 +651,8 @@ export async function runTodo(
       if (copied) {
         store.addAction(todoId, 'write', `copied ${copied.files} file${copied.files === 1 ? '' : 's'} to ${copied.path}`);
         store.addEvent({ kind: 'commit', title: `delivered to ${copied.path}`, detail: copied.path, project_id: project.id, todo_id: todoId });
+      } else {
+        store.addAction(todoId, 'write', `nothing copied to ${todo.result_path} — the result is still in the workspace`);
       }
     } catch (err) {
       store.addAction(todoId, 'write', `could not copy to ${todo.result_path}: ${(err as Error).message}`);

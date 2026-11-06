@@ -37,7 +37,7 @@ export default function NewTabMenu({
         <span className="keycap">esc</span>
       </div>
       <div className="newtab-list">
-        {TAB_TYPES.map((tab) => {
+        {TAB_TYPES.filter((tab) => !tab.hidden).map((tab) => {
           const showGroup = tab.group !== lastGroup;
           lastGroup = tab.group;
           return (

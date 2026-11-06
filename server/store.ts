@@ -5,7 +5,7 @@ import { SAMPLE_PROJECTS } from './data';
 import { DEFAULT_PRESETS, DEFAULT_PROMPT_ROOT, renderPrompt, slug } from './prompts';
 import { projectDir } from './workspace';
 import type { CatalogPlugin, Plugin } from './plugins';
-import type { ActionKind, AgentAction, Job, JobMessage, JobPreset, JobStatus, Pip, Project, Seed, SeedKind, Thread, ThreadMessage } from '../os';
+import type { ActionKind, AgentAction, Job, JobMessage, JobPreset, JobStatus, Pip, Project, Seed, SeedKind, SurfaceRequest, Thread, ThreadMessage } from '../os';
 
 export interface SeedInput {
   kind?: SeedKind;
@@ -101,7 +101,8 @@ CREATE TABLE IF NOT EXISTS notes (
 );
 `;
 
-export const MAX_PIPS = 5;
+/** Hard ceiling for the table; the plan limit is enforced in the HTTP layer. */
+export const MAX_PIPS = 100;
 
 export interface TimelineEvent {
   id: number;
@@ -733,7 +734,24 @@ export class Store {
     const threads = this.listThreads();
     const actions: Record<string, AgentAction[]> = {};
     for (const p of projects) actions[p.id] = this.actions(p.id);
-    return { projects, threads, actions, events: this.listEvents(), jobs: this.jobs(), agents: this.agents(), handoffs: this.handoffs(), messageEdges: this.messageEdges(40, Date.now() - 10 * 60 * 1000) };
+    return { projects, threads, actions, events: this.listEvents(), jobs: this.jobs(), agents: this.agents(), handoffs: this.handoffs(), messageEdges: this.messageEdges(40, Date.now() - 10 * 60 * 1000), surface: this.surface() };
+  }
+
+  // ---- surfaces the agent opens for the person ----
+
+  setSurface(surface: SurfaceRequest): void {
+    this.putSetting('surface_last', JSON.stringify(surface));
+    notify();
+  }
+
+  surface(): SurfaceRequest | null {
+    const raw = this.getSetting('surface_last');
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw) as SurfaceRequest;
+    } catch {
+      return null;
+    }
   }
 
   // ---- timeline (append-only log of every change) ----

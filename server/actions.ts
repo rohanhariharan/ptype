@@ -68,6 +68,9 @@ type Call = {
   limit?: number;
   line?: number;
   col?: number;
+  /** Surface actions: open a tab for a markdown file or a page. */
+  url?: string;
+  label?: string;
   /** Research report body and its source list. */
   markdown?: string;
   sources?: Array<{
@@ -101,7 +104,7 @@ const READ_ONLY_TOOLS = new Set([
   'hover',
   'memory_read',
 ]);
-const PLAN_BLOCKED_TOOLS = new Set(['run_task', 'write_file', 'run', 'memory_write', 'memory_delete']);
+const PLAN_BLOCKED_TOOLS = new Set(['run_task', 'write_file', 'run', 'memory_write', 'memory_delete', 'open_surface']);
 const RESEARCH_BLOCKED_TOOLS = new Set([
   'create_project',
   'create_request',
@@ -118,7 +121,7 @@ const RESEARCH_BLOCKED_TOOLS = new Set([
 /** Read-only tools whose result is the answer. After one of these the model
  *  must talk to the person, not reach for another action. This is what stops a
  *  digest from turning into "start the next request". */
-const ANSWER_AFTER = new Set(['digest', 'show_project', 'show_projects', 'search_workspace']);
+const ANSWER_AFTER = new Set(['digest', 'show_project', 'show_projects', 'search_workspace', 'open_surface']);
 
 /** The project created most recently in this session — new requests/plans fall
  *  back to it (not the oldest project, which is how work got misfiled before). */
@@ -370,9 +373,63 @@ export async function callAction(
       if (r.ok && r.before !== r.after && r.path) {
         emit?.({ diff: { path: r.path, before: r.before ?? '', after: r.after ?? '' } });
       }
+      const isDoc = /\.(md|markdown)$/i.test(call.path ?? '');
       return {
         label: `${r.ok ? 'wrote' : 'could not write'} ${call.path ?? ''}`,
-        result: r.output,
+        result: `${r.output}${
+          r.ok && isDoc
+            ? '\nThis is a document: open it with open_surface kind "markdown" and this path so the person can read and edit it.'
+            : ''
+        }`,
+      };
+    }
+    case 'open_surface': {
+      const kind = call.kind === 'browser' ? 'browser' : call.kind === 'terminal' ? 'terminal' : 'markdown';
+      const raw = (call.path ?? '').trim();
+      if (kind === 'markdown' && !raw) {
+        return { label: 'needs a file to open', result: 'no-op: open_surface kind markdown requires path' };
+      }
+      const project = call.project_id ? pickProject(store, call.project_id) : undefined;
+      const base = projectBase(store, call.project_id);
+      let abs = '';
+      if (kind === 'markdown') {
+        try {
+          abs = files.resolvePath(raw, base).path;
+        } catch {
+          abs = raw;
+        }
+      }
+      const rel = raw.replace(/^\/+/, '');
+      const url =
+        kind === 'browser'
+          ? (call.url ?? '').trim() ||
+            (rel && project
+              ? `/preview/${encodeURIComponent(project.id)}/${rel.split('/').map(encodeURIComponent).join('/')}`
+              : '')
+          : '';
+      if (kind === 'browser' && !url) {
+        return { label: 'needs a page to open', result: 'no-op: open_surface kind browser requires url or a project path' };
+      }
+      const fallback =
+        kind === 'browser'
+          ? 'Preview'
+          : kind === 'markdown'
+            ? abs.split('/').pop() || 'Markdown'
+            : 'Terminal';
+      const label = (call.label ?? '').trim() || fallback;
+      store.setSurface({
+        id: `surface-${Date.now().toString(36)}`,
+        kind,
+        label,
+        url: url || undefined,
+        path: abs || undefined,
+        todo_id: call.todo_id,
+        project_id: project?.id,
+        ts: Date.now(),
+      });
+      return {
+        label: `opened ${label} in a tab`,
+        result: `surface ${kind}${abs ? ` at ${abs}` : url ? ` at ${url}` : ''}`,
       };
     }
     case 'search_workspace': {
@@ -624,6 +681,8 @@ Tool contract. Required fields are marked. Use only these names and fields; neve
 - symbols: {"tool":"symbols","path":"<required>","project_id":"<optional>"}
 - hover: {"tool":"hover","path":"<required>","line":"<1-based>","col":"<1-based>","project_id":"<optional>"}
 - write_file: {"tool":"write_file","path":"<required>","content":"<required>","project_id":"<optional: makes path relative to that project>"}
+- open_surface: {"tool":"open_surface","kind":"markdown|terminal|browser","path":"<required for markdown: file to open>","url":"<optional for browser>","label":"<optional tab title>","project_id":"<optional: resolve path inside that project>"}
+  Opens a tab in the app. For a markdown document (a report, notes, a README), use kind "markdown" and its path. The person can read and edit it live while you keep working. It does not write or run anything.
 - run: {"tool":"run","cmd":"<required>","path":"<optional working directory>"}
 - memory_create: {"tool":"memory_create","text":"<required markdown>","scope":"global|project|agent","project_id":"<required when scope is project>","file":"<optional short name>"}
 - memory_read: {"tool":"memory_read","query":"<required>"}
@@ -649,6 +708,7 @@ File rules:
 - For "write an md about <directory>" that is not an existing project: list_dir/read_file the directory, then write_file a new .md (for example ~/<directory>-summary.md). Do not modify files inside it.
 - When you write inside a project, pass that project's exact id as project_id and a relative path.
 - After a write result, your next reply is one short sentence with the path.
+- When the write is a document the person should read or edit, open it with open_surface kind "markdown" and its path. Do not just give them a path.
 
 Action rules:
 - One action per reply. If the person asked for several things, do them one at a time across replies, waiting for each result.

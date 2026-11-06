@@ -21,6 +21,42 @@ export const metadata: Metadata = {
   },
 };
 
+/** A fair, plain comparison. Keep the rows factual; no invented claims. */
+const COMPARE: { label: string; typecode: string; cursor: string }[] = [
+  {
+    label: "Where the model runs",
+    typecode:
+      "Ollama on this machine, any OpenAI compatible endpoint, or Anthropic — chosen per worker.",
+    cursor: "Cursor's hosted models, through your Cursor plan.",
+  },
+  {
+    label: "Account",
+    typecode: "None. Install and use it.",
+    cursor: "Required.",
+  },
+  {
+    label: "Where the work happens",
+    typecode:
+      "On the machine in front of you. Nothing leaves unless you point it at a remote model.",
+    cursor: "Prompts and context go to Cursor's servers.",
+  },
+  {
+    label: "What counts as done",
+    typecode: "The checks pass, then the step is committed.",
+    cursor: "The agent edits; you review and accept.",
+  },
+  {
+    label: "The shape",
+    typecode: "A desktop harness: requests, workbench, terminal and mesh in one window.",
+    cursor: "An editor with AI inside.",
+  },
+  {
+    label: "Price",
+    typecode: "Free for local use. Paid plans add sync, hosting and teams.",
+    cursor: "Free tier; paid plans from $20 a month.",
+  },
+];
+
 /** The loop, spelled out — no animation, just the sequence. */
 const STEPS: [string, string, string][] = [
   [
@@ -103,7 +139,8 @@ export default function Home() {
         <Band panel={<LockMatrix />} statement="Your data remains yours">
           Typecode does the work on the machine in front of you. The model, the files it touches and
           the record of what changed all stay on your disk, in folders you can open, back up or hand
-          to someone else.
+          to someone else. Local is the default. If you point it at a hosted model, that provider
+          sees the prompts you send it — nothing else.
         </Band>
 
         <Band panel={<TerminalMatrix />} statement="You type and it does" flip>
@@ -126,31 +163,46 @@ export default function Home() {
             </ol>
           </div>
         </section>
-        <section className={styles.jobs} id="jobs">
+        <section className={styles.compare} id="compare">
           <div className="wrap">
-            <div className={styles.jobsGrid}>
-              <h2 className={styles.statement}>Work with us</h2>
+            <h2 className={styles.statement}>How it compares</h2>
+            <p className={styles.compareLede}>
+              Cursor is the comparison most people already know: an AI editor. The difference is
+              where the model and the work sit, and what has to be true before a step counts as
+              finished.
+            </p>
 
-              <div className={styles.jobsCopy}>
-                <p className={styles.lede}>
-                  ptype is a small team building software that runs on the machine in front of
-                  you. We are fifteen people at most, across research, technical, design and
-                  financial.
-                </p>
-                <p className={styles.jobsLine}>
-                  If you have shipped a desktop application, worked on local models, or built
-                  developer tools people keep open all day, look at the open roles.
-                </p>
-                <p className={styles.jobsMail}>
-                  <a className={styles.jobsLink} href="/jobs">
-                    See open roles
-                  </a>
-                  <a className={styles.jobsLink} href="mailto:jobs@ptype.app">
-                    jobs@ptype.app
-                  </a>
-                </p>
-              </div>
+            <div className={styles.compareTableWrap}>
+              <table className={styles.compareTable}>
+                <thead>
+                  <tr>
+                    <th scope="col" className={styles.compareBlank}>
+                      <span className={styles.vh}>Aspect</span>
+                    </th>
+                    <th scope="col">Typecode</th>
+                    <th scope="col">Cursor</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {COMPARE.map((row) => (
+                    <tr key={row.label}>
+                      <th scope="row">{row.label}</th>
+                      <td className={styles.compareUs} data-label="Typecode">
+                        {row.typecode}
+                      </td>
+                      <td data-label="Cursor">{row.cursor}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
+
+            <p className={styles.compareFoot}>
+              Cursor is a trademark of Anysphere, Inc. Compared as of November 2026. If you want an
+              editor with AI inside it, Cursor is good. Typecode is for the work you would rather
+              not hand to someone else&apos;s server.{" "}
+              <a href="/typecode">See what Typecode does</a>
+            </p>
           </div>
         </section>
       </main>

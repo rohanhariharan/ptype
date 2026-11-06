@@ -171,6 +171,34 @@ export async function readFile(input: string, base?: string, offset?: unknown, l
   }
 }
 
+/** Raw text for an editor: no line header, no clamping to a conversation. */
+export interface FileText {
+  ok: boolean;
+  text: string;
+  path?: string;
+  size?: number;
+  mtime?: number;
+  output?: string;
+}
+
+export function readText(input: string, base?: string): FileText {
+  try {
+    const { path } = resolvePath(input, base);
+    const st = statSync(path);
+    if (st.isDirectory()) return { ok: false, text: '', path, output: `is a directory: ${path}` };
+    if (st.size > MAX_WRITE) {
+      return { ok: false, text: '', path, output: `file is larger than 4 MB: ${path}` };
+    }
+    const buf = readFileSync(path);
+    if (buf.subarray(0, 8192).includes(0)) {
+      return { ok: false, text: '', path, output: `binary file: ${path}` };
+    }
+    return { ok: true, text: buf.toString('utf8'), path, size: st.size, mtime: st.mtimeMs };
+  } catch (err) {
+    return { ok: false, text: '', output: (err as Error).message };
+  }
+}
+
 export function writeFile(input: string, content: unknown, base?: string): FileResult {
   try {
     const { path, root } = resolvePath(input, base);

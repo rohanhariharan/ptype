@@ -1,4 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { readFileSync, statSync } from 'node:fs';
+import { extname, join, normalize as normalizePath } from 'node:path';
 import type { Store } from './store';
 import type { SeedInput } from './store';
 import { chat, chatStream, llmHealth, getProvider, setProvider, listModels, recommendedModels, contextLength, generateTitle, isConfigured, type ChatRequest } from './llm';
@@ -16,6 +18,7 @@ import * as lsp from './lsp';
 import { transcribe } from './stt';
 import { CATALOG, catalogEntry } from './plugins';
 import * as auth from './auth';
+import * as billing from './billing';
 import * as jobs from './jobs';
 import * as runs from './runs';
 import * as control from './control';
@@ -33,6 +36,29 @@ const CORS = {
   'access-control-allow-headers': 'content-type, mcp-session-id',
   'access-control-expose-headers': 'mcp-session-id',
 };
+
+const MIME: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.htm': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.ico': 'image/x-icon',
+  '.txt': 'text/plain; charset=utf-8',
+  '.md': 'text/markdown; charset=utf-8',
+  '.wasm': 'application/wasm',
+};
+
+function mimeOf(path: string): string {
+  return MIME[extname(path).toLowerCase()] ?? 'application/octet-stream';
+}
 
 /**
  * The device API:
@@ -57,6 +83,50 @@ export function createHandler(store: Store) {
 
     const url = new URL(req.url ?? '/', 'http://localhost');
     const seg = url.pathname.split('/').filter(Boolean);
+
+    // The agent's browser surface loads a project's real files from here, so
+    // a generated page can be previewed at localhost without another server.
+    if (seg[0] === 'preview' && seg[1]) {
+      const project = store.project(decodeURIComponent(seg[1]));
+      if (!project) return send(404, { error: 'project not found' });
+      const root = normalizePath(projectDir(project.title));
+      const rel = seg.slice(2).map((s) => decodeURIComponent(s)).join('/') || 'index.html';
+      const abs = normalizePath(join(root, rel));
+      if (abs !== root && !abs.startsWith(root + '/')) {
+        return send(403, { error: 'path escapes the workspace' });
+      }
+      try {
+        if (!statSync(abs).isFile()) return send(404, { error: 'not found' });
+        res.writeHead(200, { ...CORS, 'content-type': mimeOf(abs), 'cache-control': 'no-store' });
+        res.end(readFileSync(abs));
+      } catch {
+        return send(404, { error: 'not found' });
+      }
+    }
+
+    // A client (or the worker) asks the app to show a surface.
+    if (seg[0] === 'api' && seg[1] === 'surface' && req.method === 'POST') {
+      const body = (await readJson(req)) as {
+        kind?: string;
+        url?: string;
+        label?: string;
+        path?: string;
+        todo_id?: string;
+        project_id?: string;
+      };
+      const kind = body?.kind === 'browser' ? 'browser' : body?.kind === 'markdown' ? 'markdown' : 'terminal';
+      store.setSurface({
+        id: `surface-${Date.now().toString(36)}`,
+        kind,
+        label: (body?.label ?? '').trim() || (kind === 'browser' ? 'Preview' : kind === 'markdown' ? 'Markdown' : 'Terminal'),
+        url: (body?.url ?? '').trim() || undefined,
+        path: (body?.path ?? '').trim() || undefined,
+        todo_id: body?.todo_id,
+        project_id: body?.project_id,
+        ts: Date.now(),
+      });
+      return send(200, { surface: store.surface() });
+    }
 
     // ptype as an MCP server for agents.
     if (seg[0] === 'mcp' || (seg[0] === 'api' && seg[1] === 'mcp')) {
@@ -214,6 +284,27 @@ export function createHandler(store: Store) {
 
     // Filesystem browser for the chat path picker.
     if (seg[0] === 'api' && seg[1] === 'fs') {
+      if (seg[2] === 'file') {
+        const base =
+          req.method === 'GET'
+            ? url.searchParams.get('project_id')
+              ? memoryProjectBase(store, url.searchParams.get('project_id')!)
+              : undefined
+            : undefined;
+        if (req.method === 'GET') {
+          const path = url.searchParams.get('path') ?? '';
+          if (!path.trim()) return send(200, { ok: false, text: '', output: 'path required' });
+          return send(200, files.readText(path, base));
+        }
+        if (req.method === 'PUT') {
+          const body = (await readJson(req)) as { path?: string; text?: string; project_id?: string };
+          if (!body?.path?.trim()) return send(400, { ok: false, text: '', output: 'path required', error: 'path required' });
+          const projectBase = body.project_id ? memoryProjectBase(store, body.project_id) : undefined;
+          const r = files.writeFile(body.path, body.text ?? '', projectBase);
+          return send(r.ok ? 200 : 400, { ...r, error: r.ok ? undefined : r.output });
+        }
+        return send(405, { error: 'method not allowed' });
+      }
       if (req.method === 'GET' && seg.length === 2) {
         const path = url.searchParams.get('path') ?? '~';
         const base = url.searchParams.get('project_id')
@@ -528,6 +619,20 @@ export function createHandler(store: Store) {
         if (req.method === 'GET' && seg.length === 2) return send(200, store.pips());
         if (req.method === 'POST' && seg.length === 2) {
           const body = (await readJson(req)) as { name?: string; color?: string; model?: string; job?: string; project_id?: string };
+          const plan = billing.activePlan(store);
+          const limit = billing.pipsLimit(plan);
+          const have = store.pips().length;
+          if (have >= limit) {
+            return send(402, {
+              error:
+                plan === 'base'
+                  ? `Base includes ${limit} Pips. Add a licence in Settings → Account for more.`
+                  : `${plan} includes ${limit} Pips.`,
+              plan,
+              limit,
+              have,
+            });
+          }
           try {
             return send(201, store.createPip(body));
           } catch (err) {
@@ -682,6 +787,56 @@ export function createHandler(store: Store) {
         return send(405, { error: 'method not allowed' });
       }
 
+      if (seg[0] === 'api' && seg[1] === 'billing') {
+        if (req.method === 'GET' && seg.length === 2) {
+          const license = billing.summary(store);
+          return send(200, {
+            plans: billing.plans(store),
+            license,
+            capabilities: billing.capabilities(license.verified ? license.plan : 'base'),
+            limits: billing.limits(store),
+          });
+        }
+        if (seg[2] === 'license') {
+          if (req.method === 'PUT' || req.method === 'POST') {
+            const body = (await readJson(req)) as { key?: string };
+            const license = billing.setKey(store, String(body?.key ?? ''));
+            if (!license.signed) {
+              return send(400, { error: license.error ?? 'invalid licence key', license });
+            }
+            store.addEvent({
+              kind: 'billing',
+              title: license.verified
+                ? `licence on file (${license.plan ?? 'unknown'})`
+                : `licence expired (${license.plan ?? 'unknown'})`,
+            });
+            return send(200, {
+              license,
+              capabilities: billing.capabilities(license.verified ? license.plan : 'base'),
+              limits: billing.limits(store),
+            });
+          }
+          if (req.method === 'DELETE') {
+            return send(200, { license: billing.clearKey(store), limits: billing.limits(store) });
+          }
+        }
+        if (seg[2] === 'checkout' && req.method === 'POST') {
+          const body = (await readJson(req)) as { plan?: string; ref?: string };
+          const r = billing.checkoutUrl(store, String(body?.plan ?? ''), body?.ref);
+          if (r.error) return send(400, { error: r.error });
+          billing.openExternal(String(r.url));
+          return send(200, { url: r.url });
+        }
+        if (seg[2] === 'links' && req.method === 'PUT') {
+          const body = (await readJson(req)) as { spark?: string; pro?: string; team?: string };
+          if (typeof body?.spark === 'string') billing.setCheckout(store, 'spark', body.spark);
+          if (typeof body?.pro === 'string') billing.setCheckout(store, 'pro', body.pro);
+          if (typeof body?.team === 'string') billing.setCheckout(store, 'team', body.team);
+          return send(200, { plans: billing.plans(store) });
+        }
+        return send(405, { error: 'method not allowed' });
+      }
+
       if (seg[0] === 'api' && seg[1] === 'plugins') {
         if (req.method === 'GET' && seg.length === 2) {
           return send(200, { plugins: store.plugins(), catalog: CATALOG });
@@ -739,7 +894,12 @@ export function createHandler(store: Store) {
         const todoId = decodeURIComponent(seg[2]);
         const thread = store.thread(todoId);
         if (!thread) return send(404, { error: 'thread not found' });
-        return send(200, { thread, diffs: store.diffs(todoId) });
+        const found = store.todo(todoId);
+        return send(200, {
+          thread,
+          diffs: store.diffs(todoId),
+          result_path: found?.todo.result_path ?? '',
+        });
       }
 
       // The real workspace the agent wrote into: browse it, reveal it in Finder.

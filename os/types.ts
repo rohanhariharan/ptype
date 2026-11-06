@@ -113,6 +113,21 @@ export interface Thread {
   context_limit: number;
 }
 
+/** A live surface the agent opens for the person: a terminal it is driving,
+ *  or a browser pointed at a localhost/workspace page. */
+export interface SurfaceRequest {
+  id: string;
+  kind: 'terminal' | 'browser' | 'markdown';
+  label?: string;
+  /** Browser target. May be absolute, or an engine-relative /preview/... URL. */
+  url?: string;
+  /** Absolute path of the markdown file a markdown surface edits. */
+  path?: string;
+  todo_id?: string;
+  project_id?: string;
+  ts: number;
+}
+
 export type JobStatus = 'queued' | 'running' | 'done' | 'error' | 'stopped';
 
 export interface JobMessage {

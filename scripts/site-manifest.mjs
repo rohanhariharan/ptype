@@ -6,11 +6,44 @@
  *
  *   node scripts/site-manifest.mjs <downloadsDir> <latestTag>
  */
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const root = process.argv[2] ?? 'downloads';
 const latest = process.argv[3] ?? '';
+
+const PRODUCT = 'Typecode';
+
+/**
+ * v2.0.0 was built and published while the app was still called Motif, so its
+ * files are Motif_*. The product name has been Typecode since the rename; make
+ * the manifest say so. Renaming the published file keeps the download URL and
+ * the visible name in agreement (the installer reads this manifest, not a
+ * hard-coded filename).
+ */
+const LEGACY_PREFIX = /^(motif|axle|ptype)([_-])/i;
+
+function canonicalName(name) {
+  if (!LEGACY_PREFIX.test(name)) return name;
+  const sep = name.toLowerCase().endsWith('.rpm') ? '-' : '_';
+  return name.replace(LEGACY_PREFIX, `${PRODUCT}${sep}`);
+}
+
+function normaliseDir(dir) {
+  for (const name of readdirSync(dir)) {
+    const next = canonicalName(name);
+    if (next === name) continue;
+    const from = join(dir, name);
+    const to = join(dir, next);
+    if (existsSync(to)) continue;
+    try {
+      renameSync(from, to);
+      console.log(`manifest: renamed ${name} -> ${next}`);
+    } catch {
+      /* keep the original name if the filesystem refuses the rename */
+    }
+  }
+}
 
 function classify(name) {
   const n = name.toLowerCase();
@@ -45,6 +78,7 @@ const previousDates = new Map((previous.releases ?? []).map((r) => [r.tag, r.dat
 
 const releases = tagDirs.map((tag) => {
   const dir = join(root, tag);
+  normaliseDir(dir);
   const assets = readdirSync(dir)
     .map((name) => ({ name, c: classify(name) }))
     .filter((x) => x.c)
@@ -77,6 +111,7 @@ const top = releases.find((r) => r.tag === latest) ?? releases[0];
 const url = (pred) => top?.assets.find(pred)?.url ?? '';
 
 const manifest = {
+  product: PRODUCT,
   latest: top?.tag ?? '',
   version: (top?.tag ?? '').replace(/^v/, ''),
   published: top?.date ?? '',

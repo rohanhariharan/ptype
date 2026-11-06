@@ -72,9 +72,9 @@ export default function DocsPage() {
 
               <h2 id="first-run">First run</h2>
               <p>
-                On first launch Typecode picks a model for you and shows what it found. Free cloud
-                presets are offered without a card. If you already run a model on the machine,
-                point Typecode at it instead.
+                On first launch Typecode starts with a model on this machine and shows what it
+                found. If there is no local model, it offers a free hosted one without a card. Local
+                is the default; a hosted provider only sees the prompts you send it.
               </p>
               <p>
                 Nothing is created until you ask for work. Opening the app does not make a project,
@@ -221,7 +221,9 @@ MCP        http://localhost:8787/mcp   (JSON-RPC 2.0 over HTTP)`}</code>
               <p>
                 Typecode is free for one person on one machine, and everything that runs locally is
                 included. Spark at $5 a month and Pro at $20 a month are in the build, and neither
-                can be bought yet. Team and Enterprise are planned.
+                can be bought yet. Team and Enterprise are planned. If you already have a licence
+                key, paste it in Settings → Licence key; it is checked on your machine, with no
+                account and no phone home.
               </p>
               <p>
                 The free download is licensed for personal use only. Using it at work needs a

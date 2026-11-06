@@ -127,12 +127,22 @@ export default function ConnectModel({
 
         <div className="modal-body">
           <p className="muted" style={{ fontSize: 13.5, lineHeight: 1.6, margin: 0 }}>
-            Pip needs a model to think with. Pick a free one, or bring your own.
+            Pip needs a model to think with. Local is the default: Ollama on this machine, private
+            and free. If you would rather not run one, a hosted model works too.
           </p>
+
+          <div className="grid-3">
+            {OPTIONS.map((o) => (
+              <button key={o.kind} className={`conn-card${kind === o.kind ? " on" : ""}`} onClick={() => pick(o.kind)}>
+                <span className="conn-name">{o.name}</span>
+                <span className="conn-blurb">{o.blurb}</span>
+              </button>
+            ))}
+          </div>
 
           <div className="free-block">
             <div className="free-head">
-              <span className="kicker">Free models</span>
+              <span className="kicker">Hosted · free tier (optional)</span>
               <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer">
                 get a free key ↗
               </a>
@@ -151,20 +161,10 @@ export default function ConnectModel({
               ))}
             </div>
             <div className="set-note">
-              OpenRouter’s free tier — no card. One free key opens all of them; the lineup rotates,
-              so <b>Auto</b> is the safe pick.
+              For machines without a local model. OpenRouter’s free tier needs no card; one free key
+              opens all of them, the lineup rotates, so <b>Auto</b> is the safe pick. Prompts go to
+              OpenRouter, not to us.
             </div>
-          </div>
-
-          <div className="free-or"><span>or bring your own</span></div>
-
-          <div className="grid-3">
-            {OPTIONS.map((o) => (
-              <button key={o.kind} className={`conn-card${kind === o.kind ? " on" : ""}`} onClick={() => pick(o.kind)}>
-                <span className="conn-name">{o.name}</span>
-                <span className="conn-blurb">{o.blurb}</span>
-              </button>
-            ))}
           </div>
 
           <div className="hr" />

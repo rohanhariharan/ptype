@@ -35,7 +35,16 @@ function FolderGlyph() {
 /** The destination named by a request. Files get a little fanned paper stack;
  *  folders get a folder. Every form also carries the real path and a Finder
  *  button, so the person can always reveal the result. */
-export default function ResultPath({ path, compact = false }: { path?: string | null; compact?: boolean }) {
+export default function ResultPath({
+  path,
+  compact = false,
+  onOpen,
+}: {
+  path?: string | null;
+  compact?: boolean;
+  /** Open inside Typecode. Falls back to the OS when not provided. */
+  onOpen?: (path: string) => void;
+}) {
   const [info, setInfo] = useState<PathInfo | null>(null);
 
   useEffect(() => {
@@ -68,7 +77,8 @@ export default function ResultPath({ path, compact = false }: { path?: string | 
   }
 
   function open() {
-    void api.openPath(path!).catch(() => {});
+    if (onOpen) onOpen(path!);
+    else void api.openPath(path!).catch(() => {});
   }
 
   return (
