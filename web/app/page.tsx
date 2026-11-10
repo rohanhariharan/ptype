@@ -57,6 +57,34 @@ const COMPARE: { label: string; typecode: string; cursor: string }[] = [
   },
 ];
 
+/** New capabilities, in the order they change the daily loop. */
+const NEW_FEATURES: [string, string][] = [
+  [
+    "Connectors",
+    "Finished and failed runs post to Slack, Discord or any webhook. The agent can send a summary when you ask it to.",
+  ],
+  [
+    "Skills",
+    "Reusable working instructions, built in or written by you. The right one loads for the task, and project rules travel with the code.",
+  ],
+  [
+    "Visual checks",
+    "Headless Chrome at 390 and 1440. Console errors, overflow, broken images and markup/CSS drift are reported before the work counts as done.",
+  ],
+  [
+    "Rewind",
+    "Every message has a quiet rewind. Restore the files to that point and keep the conversation as a record.",
+  ],
+  [
+    "Project chats",
+    "Every project keeps its chats in a folder, one markdown log per conversation, searchable and renameable.",
+  ],
+  [
+    "Isolated worktrees",
+    "Open a repo and Typecode works on its own branch in a real worktree. Your checkout stays untouched, and only passing work is committed.",
+  ],
+];
+
 /** The loop, spelled out — no animation, just the sequence. */
 const STEPS: [string, string, string][] = [
   [
@@ -163,6 +191,25 @@ export default function Home() {
             </ol>
           </div>
         </section>
+        <section className={styles.features} id="features">
+          <div className="wrap">
+            <h2 className={styles.statement}>New in Typecode</h2>
+            <p className={styles.compareLede}>
+              The work is not only faster. It is more verifiable, more reversible and easier to
+              connect to the tools you already use.
+            </p>
+
+            <div className={styles.featureGrid}>
+              {NEW_FEATURES.map(([title, body]) => (
+                <article className={styles.feature} key={title}>
+                  <h3>{title}</h3>
+                  <p>{body}</p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
         <section className={styles.compare} id="compare">
           <div className="wrap">
             <h2 className={styles.statement}>How it compares</h2>

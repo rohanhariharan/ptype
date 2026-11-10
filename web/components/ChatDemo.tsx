@@ -10,7 +10,7 @@ type Item =
   | { kind: "diff"; at: number; path: string; added: number; lines: string[] }
   | { kind: "test"; at: number; ok: boolean; detail: string }
   | { kind: "mark"; at: number; text: string; hash?: string }
-  | { kind: "pip"; at: number; text: string };
+  | { kind: "agent"; at: number; text: string };
 
 export type Variant = "file" | "build" | "keep";
 
@@ -24,7 +24,7 @@ const SCRIPTS: Record<Variant, Item[]> = {
     { kind: "action", at: 1200, text: "created a project “Ledger”" },
     { kind: "action", at: 1900, text: "planned 5 requests" },
     { kind: "action", at: 2600, text: "set the result path to ~/projects/ledger" },
-    { kind: "pip", at: 3400, text: "Filed. Five requests are waiting in Ledger — start with the schema." },
+    { kind: "agent", at: 3400, text: "Filed. Five requests are waiting in Ledger — start with the schema." },
   ],
   build: [
     { kind: "you", at: 300, text: "Keep going. Don’t stop until the tests pass." },
@@ -49,19 +49,19 @@ const SCRIPTS: Record<Variant, Item[]> = {
     },
     { kind: "action", at: 4500, text: "fixed the duplicate guard in ledger/store.py" },
     { kind: "test", at: 5400, ok: true, detail: "12 passed in 0.41s" },
-    { kind: "pip", at: 6200, text: "Tests pass. The CLI imports all three CSVs without duplicating rows." },
+    { kind: "agent", at: 6200, text: "Tests pass. The CLI imports all three CSVs without duplicating rows." },
   ],
   keep: [
     { kind: "you", at: 300, text: "Commit it." },
     { kind: "mark", at: 1200, text: "tester passed" },
     { kind: "mark", at: 1900, text: "committed", hash: "a1f3c2e" },
     { kind: "action", at: 2700, text: "marked the request done in Ledger" },
-    { kind: "pip", at: 3500, text: "Committed. It’s in real git history, and the project is up to date." },
+    { kind: "agent", at: 3500, text: "Committed. It’s in real git history, and the project is up to date." },
   ],
 };
 
 const LABELS: Record<Variant, string> = {
-  file: "A demo of Pip filing a project and planning five requests.",
+  file: "A demo of Typecode filing a project and planning five requests.",
   build: "A demo of an agent writing a file, failing a test, fixing it and passing.",
   keep: "A demo of a tester passing and the work being committed.",
 };

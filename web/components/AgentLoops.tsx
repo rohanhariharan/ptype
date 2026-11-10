@@ -8,7 +8,7 @@ const LOOPS = [
     variant: "file" as const,
     n: "01",
     title: "It files the work.",
-    body: "Say what you want in one sentence. Pip creates the project, breaks it into a handful of requests, and gives every one a file or folder to land in.",
+    body: "Say what you want in one sentence. Typecode creates the project, breaks it into a handful of requests, and gives every one a file or folder to land in.",
   },
   {
     variant: "build" as const,

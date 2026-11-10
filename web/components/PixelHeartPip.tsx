@@ -64,7 +64,7 @@ export default function PixelHeartPip({ className }: { className?: string }) {
       viewBox="0 0 18 20"
       shapeRendering="crispEdges"
       role="img"
-      aria-label="Pip holding up a small heart"
+      aria-label="Typecode holding up a small heart"
     >
       <g className={styles.pip}>
         {PIP_CELLS.map(([x, y]) => (

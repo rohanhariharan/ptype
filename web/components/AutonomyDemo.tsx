@@ -54,7 +54,7 @@ export default function AutonomyDemo() {
           </div>
 
           <div className={s.composer}>
-            <span className={s.prompt}>Ask Pip anything</span>
+            <span className={s.prompt}>Ask Typecode anything</span>
             <span className={s.chip}>
               <Robot />
             </span>
@@ -100,8 +100,8 @@ export default function AutonomyDemo() {
             </ul>
 
             <div className={s.desc}>
-              <p className={s.descA}>One turn at a time. Pip answers and stops.</p>
-              <p className={s.descB}>Pip writes its own next prompt and starts again.</p>
+              <p className={s.descA}>One turn at a time. Typecode answers and stops.</p>
+              <p className={s.descB}>Typecode writes its own next prompt and starts again.</p>
             </div>
           </div>
 

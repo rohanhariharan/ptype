@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "ptype Autonomy",
     description:
-      "Pip writes the next prompt, runs it, and goes again until your policy says stop.",
+      "Typecode writes the next prompt, runs it, and goes again until your policy says stop.",
     url: "https://ptype.app/autonomy",
     siteName: "ptype",
     type: "website",
@@ -51,15 +51,15 @@ const FEATURES: [string, string][] = [
 const MODES: [string, string][] = [
   [
     "Agent loop",
-    "One turn at a time. Pip answers, files nothing extra, and stops.",
+    "One turn at a time. Typecode answers, files nothing extra, and stops.",
   ],
   [
     "Semi-autonomous",
-    "Pip writes the next prompt. You read it and press send.",
+    "Typecode writes the next prompt. You read it and press send.",
   ],
   [
     "Self prompting",
-    "Pip writes the prompt and sends it itself, until the policy says stop.",
+    "Typecode writes the prompt and sends it itself, until the policy says stop.",
   ],
 ];
 
@@ -73,7 +73,7 @@ export default function AutonomyPage() {
           <div className="wrap">
             <h1 className={styles.title}>Autonomy</h1>
             <p className={styles.lede}>
-              Pip can keep working after the first turn. Pick a mode, give it a policy, and it
+              Typecode can keep working after the first turn. Pick a mode, give it a policy, and it
               writes the next prompt, runs it, and goes again. You decide when it stops.
             </p>
           </div>

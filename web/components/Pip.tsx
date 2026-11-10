@@ -1,11 +1,11 @@
-// Pip — the little rainbow fire. Waving arm + blink, straight from the brand mark.
+// Typecode mascot — the little rainbow fire. Waving arm + blink, straight from the brand mark.
 export default function Pip({ className }: { className?: string }) {
   return (
     <svg
       className={className ?? "pip-svg"}
       viewBox="0 0 240 250"
       role="img"
-      aria-label="Pip, the ptype mascot, waving"
+      aria-label="Typecode mascot, waving"
     >
       <defs>
         <linearGradient id="pip-flame" gradientUnits="userSpaceOnUse" x1="70" y1="205" x2="170" y2="45">

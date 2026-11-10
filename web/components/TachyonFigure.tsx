@@ -8,7 +8,7 @@ const CX = 120;
 const CY = 120;
 const R = 82;
 const CH = 17; // chamber radius
-const PIP_R = 18; // Pip's chamber
+const PIP_R = 18; // Typecode chamber
 const LOGO = 19;
 const STEP_MS = 2000;
 
@@ -34,7 +34,7 @@ const head = (x: number, y: number, dx: number, dy: number, s = 6.5) => {
   return `${x},${y} ${bx + (s / 2) * px},${by + (s / 2) * py} ${bx - (s / 2) * px},${by - (s / 2) * py}`;
 };
 
-/** Tachyon: the working agent fires a ray into Pip; the instant it lands, Pip
+/** Tachyon: the working agent fires a ray into Typecode; the instant it lands, Typecode
  *  fans rays out to the others; then the next agent takes over (every 2s). */
 export default function TachyonFigure() {
   const [step, setStep] = useState(0);
@@ -53,12 +53,12 @@ export default function TachyonFigure() {
   const chambers = AGENT_LOGOS.map((logo, i) => ({ logo, i, ...at(i) }));
   const shooter = chambers[active];
 
-  // the incoming ray: shooter edge → Pip edge, arrowhead into Pip
+  // the incoming ray: shooter edge → Typecode edge, arrowhead into Typecode
   const dIn = unit(shooter.x, shooter.y, CX, CY);
   const inFrom = { x: shooter.x + dIn.x * (CH + 1), y: shooter.y + dIn.y * (CH + 1) };
   const inTo = { x: CX - dIn.x * (PIP_R + 2), y: CY - dIn.y * (PIP_R + 2) };
 
-  // the fanned-out rays: Pip edge → each other agent's edge, arrowhead outward
+  // the fanned-out rays: Typecode edge → each other agent's edge, arrowhead outward
   const out = chambers
     .filter((c) => c.i !== active)
     .map((c) => {
@@ -72,7 +72,7 @@ export default function TachyonFigure() {
     });
 
   return (
-    <figure className="tachyon-fig" aria-label="Tachyon — an agent fires a request into Pip, which fans it out to the others">
+    <figure className="tachyon-fig" aria-label="Tachyon — an agent fires a request into Typecode, which fans it out to the others">
       <svg viewBox="0 0 240 240" role="img">
         <g className="tz-shot" key={step}>
           {out.map((o) => (
@@ -99,7 +99,7 @@ export default function TachyonFigure() {
           ))}
         </g>
 
-        {/* Pip, in a chamber like the rest */}
+        {/* Typecode, in a chamber like the rest */}
         <g className="tz-pip">
           <circle cx={CX} cy={CY} r={PIP_R} />
           <svg x={CX - 12} y={CY - 13} width={24} height={26} viewBox="0 0 600 630">

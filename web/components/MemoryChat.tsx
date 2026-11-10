@@ -8,7 +8,7 @@ type Item =
   | { kind: "you"; at: number; text: string }
   | { kind: "action"; at: number; text: string }
   | { kind: "card"; at: number }
-  | { kind: "pip"; at: number; text: string };
+  | { kind: "agent"; at: number; text: string };
 
 const SCRIPT: Item[] = [
   { kind: "you", at: 300, text: "What did we decide about the Ledger schema?" },
@@ -17,7 +17,7 @@ const SCRIPT: Item[] = [
   { kind: "card", at: 2500 },
   { kind: "action", at: 3600, text: "index current · reindexed 1 changed file" },
   {
-    kind: "pip",
+    kind: "agent",
     at: 4400,
     text: "Integer cents, and imports that never duplicate a row. That’s in schema-decisions.md — the local index is already up to date.",
   },
@@ -59,7 +59,7 @@ export default function MemoryChat() {
   }, [reduced]);
 
   return (
-    <div className="loop-window memory-window" ref={ref} role="img" aria-label="A demo of Pip recalling a note from a local vector index and confirming it was reindexed.">
+    <div className="loop-window memory-window" ref={ref} role="img" aria-label="A demo of Typecode recalling a note from a local vector index and confirming it was reindexed.">
       <div className="loop-body">
         {SCRIPT.slice(0, step).map((item, i) => {
           if (item.kind === "you")
