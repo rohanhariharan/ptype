@@ -21,7 +21,8 @@ function platformOf(name) {
   const n = name.toLowerCase();
   const arm = /aarch64|arm64/.test(n);
   if (n.endsWith('.app.tar.gz')) return arm ? 'darwin-aarch64' : 'darwin-x86_64';
-  if (n.endsWith('.nsis.zip') || n.endsWith('.msi.zip')) return 'windows-x86_64';
+  // Windows updates install the NSIS setup executable itself.
+  if (n.endsWith('-setup.exe')) return 'windows-x86_64';
   if (n.endsWith('.appimage.tar.gz')) return arm ? 'linux-aarch64' : 'linux-x86_64';
   return null;
 }
