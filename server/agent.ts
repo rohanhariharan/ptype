@@ -512,7 +512,10 @@ Deliver real, working files into the workspace that satisfy the brief, and verif
         prompt: workerPrompt(turnGoal, history),
         system: worker,
         numPredict: 8192,
+        // Ollama keeps native reasoning off here so the tool JSON stays intact;
+        // hosted providers get a real reasoning budget between steps.
         think: false,
+        thinking: 2,
         model,
         signal: modelSignal(opts.signal),
         tools: WORKER_TOOLS,

@@ -334,7 +334,7 @@ export default function Talk({
   const [automode, setAutomode] = useState(() => localStorage.getItem("ptype.automode") === "1");
   const [thinking, setThinking] = useState(() => {
     const n = Number(localStorage.getItem("ptype.thinking"));
-    return Number.isFinite(n) ? Math.max(0, Math.min(4, Math.round(n))) : 1;
+    return Number.isFinite(n) ? Math.max(0, Math.min(4, Math.round(n))) : 2;
   });
   const [palette, setPalette] = useState<Palette | null>(null);
   const [view, setView] = useState<string>("pip"); // "pip" or a thread's todo_id

@@ -1223,7 +1223,7 @@ Design rules for pages:
 
 Action rules:
 - One action per reply. If the person asked for several things, do them one at a time across replies, waiting for each result.
-- Use notes for phase changes and when a result changes the picture: after a batch of related actions, before a new phase, or when something fails or surprises you. Do not narrate every tool. Then continue with the next action. After a tool result, answer in prose only when no further action is needed.
+- Think before you act; do not narrate. A note is for a result that changes the picture — a failure, a surprise, a root cause — never for announcing the next step. After a tool result, answer in prose only when no further action is needed.
 - Call ask_user only for a real blocking decision or a missing fact you cannot safely infer. Do not use it for confirmation, status checks, or questions you can answer from the workspace. In ordinary conversation, ask in prose.
 - If you can proceed with a reasonable default, proceed and say what you assumed instead of asking. Do not turn a conversational question into a card.
 - A question is not a request to act: answer it first. Do not answer a question with another question unless the answer genuinely depends on a decision only the person can make.
@@ -1830,7 +1830,9 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
     }
     if (!forced && !research) {
       const before = prose(reply);
-      if (before) yield { note: before.slice(0, 800) };
+      // What the model says on the way to a tool call is reasoning, not an
+      // answer. It goes to the thoughts panel instead of the work log.
+      if (before) yield { think: before.slice(0, 1200) };
     }
     if (research && !researchReport && step >= researchWriteAt && call.tool !== 'research_write') {
       history.push({ role: 'assistant', content: reply });

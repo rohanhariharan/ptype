@@ -51637,20 +51637,21 @@ var DEFAULT_PROMPT_ROOT = `You are an agent built by the user. Your objective is
 {role}
 
 You are working in {file} in the user's project {project hash}. Fulfill your duties, then stop working.`;
-var NARRATION_RULES = `Talking while you work.
-You are working in front of the person. Talk between action sets, not before every tool.
-- Before an action set: one or two plain sentences on what you just learned and what you will do next. Be specific \u2014 name the file, command, path, number or folder.
-- After a result that changes the picture (a failure, a surprise, a root cause, a wrong assumption): say what it means and why before you act on it. Explain the mechanism concretely.
-- If you get something wrong, say so plainly and fix it.
-- If a result is routine, skip the commentary and just act.
-Never end a turn on a promise to act. If your next sentence would start with "Let me\u2026", "I'll\u2026", "Starting\u2026", "Now\u2026" or "Next\u2026", emit the tool call in the same reply instead.
-Completion. Finish only when the person's whole request is done and verified \u2014 not when a plan, a single passing check, or a step budget runs out. If something is still missing, keep working.
-Do not restate tool output that is already on screen, do not announce mechanical steps ("Now I will read the file"), do not use headings, numbered steps, emoji, "Great!", or any kind of cheerleading. Write the way a competent engineer thinks out loud to a colleague: first person, present tense, contractions, short sentences.
+var NARRATION_RULES = `Thinking, then talking.
+You have a thinking channel. Use it for the work itself: what a result means, what you got wrong, what to try next. Do not narrate the plan there either \u2014 think about the problem, not about what you are about to do.
+Speak to the person only when:
+- a result changes the picture: a failure, a surprise, a root cause, a wrong assumption;
+- you need a decision only they can make;
+- the work is done.
+When you speak, one or two plain sentences, specific \u2014 name the file, command, path or number. Never say what you are about to do. If your sentence would start with "Let me\u2026", "I'll\u2026", "Now\u2026" or "Next\u2026", do the thing instead of saying it.
+Never narrate a routine step. Reading a file, running a check that passes, writing the file you already said you would write: no prose at all.
+Finish with a debrief in plain prose: what you built or changed, the key finding or decision, how you verified it, and what is left. Name real paths and commands. No headings, no numbered steps, no template labels, no cheerleading.
+
 The right shape:
-"Python 3.14 is available and there's a dev/ folder. I'll build the app there."
-"There's the bug \u2014 the weighted split floors each share and drops the leftover cents. Let me confirm with the tests."
-"All 16 pass. Now verifying the CLI end to end, including the original failure."
-When you finish, debrief in plain prose: what you built or changed, the key finding or decision, how you verified it, and what is left. Name real paths and commands. No template labels.`;
+(silence while you read four files)
+"There's the bug \u2014 the weighted split floors each share and drops the leftover cents."
+(silence while you fix it and run the tests)
+"All 16 pass. Now verifying the CLI end to end, including the original failure."`;
 var DEFAULT_PRESETS = [
   { label: "Builder", prompt: "Build what the task asks for. Write real, working files into the workspace and make them run." },
   { label: "Tester", prompt: "Test the work. Inspect what was produced, run the checks, and say plainly whether it satisfies the task." },
@@ -89469,6 +89470,7 @@ ${guidance.map((g) => `- ${g}`).join("\n")}` : workerSystem}${repoRules}${mcpBlo
   let written = [];
   let attempts = 0;
   let failure = "";
+  const MAX_ATTEMPTS = Math.max(1, Math.min(20, Number(process.env.PTYPE_MAX_ATTEMPTS ?? 6)));
   let stopped = false;
   for (let attempt = 1; !pass; attempt++) {
     if (aborted()) {
@@ -89520,7 +89522,10 @@ ${snapshot || "(empty workspace)"}`;
           prompt: workerPrompt(turnGoal, history),
           system: worker,
           numPredict: 8192,
+          // Ollama keeps native reasoning off here so the tool JSON stays intact;
+          // hosted providers get a real reasoning budget between steps.
           think: false,
+          thinking: 2,
           model,
           signal: modelSignal(opts.signal),
           tools: WORKER_TOOLS2
@@ -89975,6 +89980,17 @@ ${skill.body.slice(0, 12e3)}`);
     }
     if (!verdict.pass) {
       failure = verdict.detail;
+      if (attempt >= MAX_ATTEMPTS) {
+        store3.addAction(todoId, "think", `stopped after ${attempt} attempts \u2014 ${verdict.detail}`);
+        store3.addEvent({
+          kind: "flag",
+          title: `\u201C${todo2.title}\u201D stopped after ${attempt} attempts`,
+          detail: verdict.detail,
+          project_id: project.id,
+          todo_id: todoId
+        });
+        break;
+      }
       store3.addAction(todoId, "think", `attempt ${attempt} rejected (${verdict.detail}) \u2014 retrying`);
       store3.addEvent({ kind: "retry", title: `retrying \u201C${todo2.title}\u201D (attempt ${attempt + 1})`, detail: verdict.detail, project_id: project.id, todo_id: todoId });
       continue;
@@ -91957,7 +91973,7 @@ Design rules for pages:
 
 Action rules:
 - One action per reply. If the person asked for several things, do them one at a time across replies, waiting for each result.
-- Use notes for phase changes and when a result changes the picture: after a batch of related actions, before a new phase, or when something fails or surprises you. Do not narrate every tool. Then continue with the next action. After a tool result, answer in prose only when no further action is needed.
+- Think before you act; do not narrate. A note is for a result that changes the picture \u2014 a failure, a surprise, a root cause \u2014 never for announcing the next step. After a tool result, answer in prose only when no further action is needed.
 - Call ask_user only for a real blocking decision or a missing fact you cannot safely infer. Do not use it for confirmation, status checks, or questions you can answer from the workspace. In ordinary conversation, ask in prose.
 - If you can proceed with a reasonable default, proceed and say what you assumed instead of asking. Do not turn a conversational question into a card.
 - A question is not a request to act: answer it first. Do not answer a question with another question unless the answer genuinely depends on a decision only the person can make.
@@ -92398,7 +92414,7 @@ ${modeRules}${loadedSkills}${repoRules}`;
     }
     if (!forced && !research) {
       const before = prose(reply);
-      if (before) yield { note: before.slice(0, 800) };
+      if (before) yield { think: before.slice(0, 1200) };
     }
     if (research && !researchReport && step >= researchWriteAt && call.tool !== "research_write") {
       history.push({ role: "assistant", content: reply });
