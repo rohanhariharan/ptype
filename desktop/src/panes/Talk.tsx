@@ -1,5 +1,16 @@
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
-import { Add01Icon, ArrowUp01Icon, Copy01Icon, Folder01Icon, SidebarLeft01Icon, Tick02Icon, UndoIcon } from "@hugeicons/core-free-icons";
+import {
+  Add01Icon,
+  ArrowUp01Icon,
+  Copy01Icon,
+  Folder01Icon,
+  GitForkIcon,
+  PencilEdit01Icon,
+  Refresh01Icon,
+  SidebarLeft01Icon,
+  Tick02Icon,
+  UndoIcon,
+} from "@hugeicons/core-free-icons";
 import { api } from "../lib/api";
 import { isTauri, workbench } from "../lib/workbench";
 import type { EngineState } from "../lib/useEngine";
@@ -2235,42 +2246,21 @@ export default function Talk({
                       {showCopy ? <CopyBtn text={t.text} /> : null}
                       {t.usage && !streaming ? <UsageLine usage={t.usage} /> : null}
                       {canEdit ? (
-                        <button
-                          className="rewind-mini"
-                          onClick={() => startEdit(i)}
-                          title="Edit this message and send it again"
-                        >
-                          edit
-                        </button>
+                        <MessageAction icon={PencilEdit01Icon} label="Edit" onClick={() => startEdit(i)} />
                       ) : null}
                       {canRetry ? (
-                        <button
-                          className="rewind-mini"
-                          onClick={() => retryFrom(i)}
-                          title="Send this turn again"
-                        >
-                          retry
-                        </button>
+                        <MessageAction icon={Refresh01Icon} label="Retry" onClick={() => retryFrom(i)} />
                       ) : null}
                       {canFork ? (
-                        <button
-                          className="rewind-mini"
-                          onClick={() => forkAt(i)}
-                          title="Continue from here in a new chat"
-                        >
-                          fork
-                        </button>
+                        <MessageAction icon={GitForkIcon} label="Fork" onClick={() => forkAt(i)} />
                       ) : null}
                       {canRewind && point ? (
-                        <button
-                          className="rewind-mini"
+                        <MessageAction
+                          icon={UndoIcon}
+                          label="Revert the files from here"
                           disabled={rewindBusy}
                           onClick={() => void rewindTo(point)}
-                          title="Revert all file changes made from this message onward"
-                        >
-                          <Icon icon={UndoIcon} size={12} />
-                          rewind
-                        </button>
+                        />
                       ) : null}
                     </div>
                   ) : null}
@@ -2792,25 +2782,44 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
+function MessageAction({
+  icon,
+  label,
+  onClick,
+  disabled,
+}: {
+  icon: Parameters<typeof Icon>[0]["icon"];
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      className="msg-action"
+      type="button"
+      aria-label={label}
+      data-tip={label}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      <Icon icon={icon} size={13} />
+    </button>
+  );
+}
+
 function CopyBtn({ text }: { text: string }) {
   const [done, setDone] = useState(false);
   return (
-    <button
-      className={`copy-btn${done ? " done" : ""}`}
-      onClick={async () => {
-        if (await copyText(text)) {
+    <MessageAction
+      icon={done ? Tick02Icon : Copy01Icon}
+      label={done ? "Copied" : "Copy"}
+      onClick={() => {
+        void copyText(text).then((ok) => {
+          if (!ok) return;
           setDone(true);
           setTimeout(() => setDone(false), 1400);
-        }
+        });
       }}
-      title="Copy message"
-    >
-      {done ? (
-        <Icon icon={Tick02Icon} size={16} />
-      ) : (
-        <Icon icon={Copy01Icon} size={16} />
-      )}
-      {done ? "copied" : "copy"}
-    </button>
+    />
   );
 }

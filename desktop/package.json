@@ -29,6 +29,7 @@
     "@icons-pack/react-simple-icons": "^13.15.1",
     "@tauri-apps/api": "^2.12.4",
     "@tauri-apps/plugin-dialog": "^2.8.3",
+    "@tauri-apps/plugin-process": "^2.4.0",
     "@tauri-apps/plugin-updater": "^2.14.1",
     "codemirror": "^6.0.2",
     "katex": "^0.19.1",

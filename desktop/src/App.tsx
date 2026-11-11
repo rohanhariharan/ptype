@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { getCurrentWindow, UserAttentionType } from "@tauri-apps/api/window";
 import Settings from "./components/Settings";
+import UpdateBadge from "./components/UpdateBadge";
 import { allThemes, themeById } from "./lib/themes";
 import ConnectModel from "./components/ConnectModel";
 import CommandPalette, { type Command } from "./components/CommandPalette";
@@ -950,6 +951,7 @@ export default function App() {
           onAskPip={askPip}
         />
       ) : null}
+      <UpdateBadge />
     </div>
   );
 }

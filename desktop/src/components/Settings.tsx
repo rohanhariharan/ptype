@@ -363,10 +363,7 @@ export default function Settings({
                 {TITLES[id]}
               </button>
             ))}
-            <div className="settings-version">
-              Typecode {__APP_VERSION__}
-              <span>local-first</span>
-            </div>
+            <div className="settings-version">Typecode {__APP_VERSION__}</div>
           </nav>
 
           <div className="settings-pane">
@@ -375,27 +372,27 @@ export default function Settings({
               <>
                 <section className="settings-section">
                   <h3>Engine</h3>
-                  <p className="settings-desc">The local ptype engine Typecode talks to.</p>
-                  <div className="settings-status">
-                    <span>{engine.online ? "online" : "offline"}</span>
-                    <span className="settings-note">{engine.online ? "connected on this machine" : "no answer from the engine"}</span>
+                  <div className="settings-row">
+                    <div>
+                      <h4>{engine.online ? "Running" : "Not running"}</h4>
+                      <p>{engine.online ? "The ptype engine on this machine." : "Nothing answered on the engine address."}</p>
+                    </div>
                   </div>
-                  <div className="settings-field">
-                    <label htmlFor="settings-base">Base URL</label>
-                    <div className="settings-inline">
+                  <details className="settings-details">
+                    <summary>Connection</summary>
+                    <div className="settings-inline" style={{ marginTop: 10 }}>
                       <input
                         id="settings-base"
                         className="input mono"
                         value={url}
+                        aria-label="Engine base URL"
                         onChange={(e) => setUrl(e.target.value)}
                         onKeyDown={(e) => e.key === "Enter" && onBase(url)}
                       />
                       <button className="btn btn-sm" onClick={() => onBase(url)}>Save</button>
                     </div>
-                  </div>
+                  </details>
                 </section>
-
-                <div className="settings-rule" />
 
                 <section className="settings-section">
                   <h3>Layout</h3>
@@ -413,8 +410,6 @@ export default function Settings({
                     ))}
                   </div>
                 </section>
-
-                <div className="settings-rule" />
 
                 <section className="settings-section">
                   <h3>System prompt</h3>
@@ -435,8 +430,6 @@ export default function Settings({
                     The rule against guessing and falsifying information is always on, whatever you write here.
                   </p>
                 </section>
-
-                <div className="settings-rule" />
 
                 <section className="settings-section">
                   <h3>Tool permissions</h3>
@@ -463,8 +456,6 @@ export default function Settings({
                   )}
                 </section>
 
-                <div className="settings-rule" />
-
                 <section className="settings-section">
                   <h3>Updates</h3>
                   <div className="settings-row">
@@ -487,8 +478,6 @@ export default function Settings({
                     )}
                   </div>
                 </section>
-
-                <div className="settings-rule" />
 
                 <section className="settings-section">
                   <h3>Data</h3>
@@ -535,8 +524,6 @@ export default function Settings({
                   ) : null}
                 </section>
 
-                <div className="settings-rule" />
-
                 <section className="settings-section">
                   <h3>Licence key</h3>
                   <p className="settings-desc">Paste the key from your receipt. Keys are issued by hand until checkout is live, and there is no account to create.</p>
@@ -565,8 +552,6 @@ export default function Settings({
                   </div>
                   {licenseNote ? <p className="settings-note">{licenseNote}</p> : null}
                 </section>
-
-                <div className="settings-rule" />
 
                 <section className="settings-section">
                   <h3>What each plan includes</h3>
@@ -641,8 +626,6 @@ export default function Settings({
                   </div>
                 </section>
 
-                <div className="settings-rule" />
-
                 <section className="settings-section">
                   <h3>Connect a model</h3>
                   <p className="settings-desc">Pick an endpoint and model without editing fields by hand.</p>
@@ -662,8 +645,6 @@ export default function Settings({
                   {themes(lightThemes)}
                 </section>
 
-                <div className="settings-rule" />
-
                 <section className="settings-section">
                   <h3>Mascot</h3>
                   <div className="settings-row">
@@ -681,8 +662,6 @@ export default function Settings({
                     </div>
                   </div>
                 </section>
-
-                <div className="settings-rule" />
 
                 <section className="settings-section">
                   <h3>Custom themes</h3>
@@ -794,8 +773,6 @@ export default function Settings({
                     ~/ptype/research.
                   </p>
                 </section>
-
-                <div className="settings-rule" />
 
                 <section className="settings-section">
                   <div className="settings-row">
