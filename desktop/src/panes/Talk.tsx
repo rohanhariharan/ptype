@@ -2501,8 +2501,9 @@ export default function Talk({
               <Icon icon={Add01Icon} size={16} />
             </button>
 
+            <div className="composer-meta">
             <button
-              className="model-chip"
+              className="meta-seg model-chip"
               onClick={onChooseModel}
               title={activeModel || "Choose a model"}
             >
@@ -2511,7 +2512,7 @@ export default function Talk({
 
             <div className="mode-wrap" ref={replyMenu}>
               <button
-                className={`mode-chip${replyOpen ? " open" : ""}`}
+                className={`mode-chip meta-seg${replyOpen ? " open" : ""}`}
                 onClick={toggleReply}
                 title="Reply mode"
                 aria-haspopup="dialog"
@@ -2542,7 +2543,7 @@ export default function Talk({
 
             <div className="mode-wrap" ref={modeMenu}>
               <button
-                className={`mode-chip${modeOpen ? " open" : ""}`}
+                className={`mode-chip meta-seg${modeOpen ? " open" : ""}`}
                 onClick={toggleMode}
                 title="Thinking and automode"
                 aria-haspopup="dialog"
@@ -2588,7 +2589,7 @@ export default function Talk({
 
             <div className="mode-wrap" ref={autonomyMenu}>
               <button
-                className={`mode-chip autonomy-chip${autonomyOpen ? " open" : ""}`}
+                className={`mode-chip meta-seg autonomy-chip${autonomyOpen ? " open" : ""}`}
                 onClick={() => setAutonomyOpen((v) => !v)}
                 title={`Agent autonomy: ${AUTONOMY_MODES[autonomy].name}`}
                 aria-haspopup="dialog"
@@ -2697,6 +2698,8 @@ export default function Talk({
                   </p>
                 </div>
               ) : null}
+            </div>
+
             </div>
 
             <span className="spacer" />
