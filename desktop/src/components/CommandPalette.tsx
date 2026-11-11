@@ -1,4 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { Search01Icon } from "@hugeicons/core-free-icons";
+import Icon from "./Icon";
 
 export interface Command {
   id: string;
@@ -73,10 +75,7 @@ export default function CommandPalette({
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="cmd-search">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
-            <circle cx="11" cy="11" r="6.5" />
-            <path d="m16 16 4 4" />
-          </svg>
+          <Icon icon={Search01Icon} size={18} />
           <input
             ref={input}
             value={query}
@@ -119,7 +118,7 @@ export default function CommandPalette({
         </div>
         <div className="cmd-foot">
           <span>⌘K or Ctrl+C</span>
-          <span>↑↓ select · ↵ run · esc close</span>
+          <span>↑↓ select / ↵ run / esc close</span>
         </div>
       </div>
     </div>

@@ -49,6 +49,27 @@ export interface Todo {
   claimed_at?: number;
 }
 
+export interface Skill {
+  id: string;
+  name: string;
+  description: string;
+  triggers: string[];
+  body: string;
+  builtin?: boolean;
+  updatedAt?: number;
+}
+
+export interface ProjectCommands {
+  language?: string;
+  packageManager?: string;
+  install?: string;
+  test?: string;
+  build?: string;
+  lint?: string;
+  dev?: string;
+  detectedAt?: number;
+}
+
 export interface Project {
   id: string;
   title: string;
@@ -58,6 +79,30 @@ export interface Project {
   todos: Todo[];
   due?: number;
   target_finish?: number;
+  /** Absolute working directory: a repo worktree or ~/ptype/<slug>. */
+  root?: string;
+  /** Original repository when this project came from one. */
+  repo?: string;
+  /** Branch checked out in the worktree. */
+  branch?: string;
+  /** The project's own commands, detected from its manifests. */
+  commands?: ProjectCommands;
+}
+
+export interface DevServer {
+  id: string;
+  projectId: string;
+  command: string;
+  cwd: string;
+  pid: number | null;
+  status: "starting" | "running" | "stopped" | "failed";
+  port: number | null;
+  url: string;
+  label: string;
+  startedAt: number;
+  endedAt: number | null;
+  logs: string;
+  error?: string;
 }
 
 export interface Message {
@@ -112,6 +157,108 @@ export interface Job {
   messages: JobMessage[];
 }
 
+export interface ChangeRecord {
+  id: string;
+  project_id: string;
+  todo_id: string;
+  path: string;
+  before: string;
+  after: string;
+  before_exists: boolean;
+  truncated: boolean;
+  ts: number;
+}
+
+export type ConnectorKind = "slack" | "discord" | "webhook" | "email";
+export type ConnectorEvent = "run_done" | "run_error";
+
+export interface EmailConnectorConfig {
+  host: string;
+  port: number;
+  secure: boolean;
+  user: string;
+  pass: string;
+  from: string;
+  to: string;
+  /** Optional IMAP endpoint for read-only mail access. */
+  imapHost?: string;
+  imapPort?: number;
+  imapSecure?: boolean;
+}
+
+export interface Connector {
+  id: string;
+  kind: ConnectorKind;
+  name: string;
+  url: string;
+  enabled: boolean;
+  events: ConnectorEvent[];
+  config?: EmailConnectorConfig;
+  created_at: number;
+}
+
+/** Real token counts for a turn, with a cost when the model is known. */
+export interface TurnUsage {
+  prompt: number;
+  completion: number;
+  model?: string;
+  cost?: number;
+  /** Time the model spent generating, excluding tool work. */
+  ms?: number;
+  /** Wall clock from the message being sent to the answer landing. */
+  total?: number;
+}
+
+export interface ChatSummary {
+  id: string;
+  project_id: string;
+  title: string;
+  path: string;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface ChatMessage {
+  chat_id: string;
+  role: "user" | "assistant";
+  text: string;
+  ts: number;
+}
+
+export interface ChatDetail {
+  chat: ChatSummary;
+  messages: ChatMessage[];
+}
+
+/** A transcript hit from the cross-chat search. */
+export interface ChatSearchHit {
+  chat_id: string;
+  project_id: string;
+  title: string;
+  text: string;
+  ts: number;
+  role: string;
+  project: string;
+  snippet: string;
+}
+
+export interface RepoSetupEvent {
+  step: string;
+  status: "active" | "done" | "error" | "info";
+  label: string;
+  detail?: string;
+  progress: number;
+  project?: { id: string; title: string };
+}
+
+export interface RewindResult {
+  ok: boolean;
+  restored: string[];
+  deleted: string[];
+  skipped: string[];
+  errors: string[];
+}
+
 export interface DiffRecord {
   id: string;
   path: string;
@@ -131,6 +278,29 @@ export interface WorkspaceFile {
   path: string;
   bytes: number;
   mtime: number;
+}
+
+export interface GitCommitFile {
+  path: string;
+  additions: number;
+  deletions: number;
+}
+
+export interface GitCommit {
+  hash: string;
+  short: string;
+  subject: string;
+  author: string;
+  ts: number;
+  files: GitCommitFile[];
+  insertions: number;
+  deletions: number;
+}
+
+export interface GitHistory {
+  dir: string;
+  branch: string;
+  commits: GitCommit[];
 }
 
 export interface WorkspaceListing {
@@ -165,7 +335,7 @@ export interface Snapshot {
  *  markdown file the person can edit alongside it. */
 export interface SurfaceRequest {
   id: string;
-  kind: "terminal" | "browser" | "markdown";
+  kind: "terminal" | "browser" | "markdown" | "code";
   label?: string;
   url?: string;
   path?: string;
@@ -264,6 +434,16 @@ export interface AskQuestion {
   options: string[];
 }
 
+/** A tool waiting on the person's yes. Mirrors the engine's card body. */
+export interface PermissionAsk {
+  id: string;
+  tool: string;
+  title: string;
+  detail: string;
+  hint?: string;
+  project?: string;
+}
+
 export interface ModelsResp {
   models: string[];
   recommended: string[];
@@ -284,19 +464,6 @@ export interface NewRequest {
   estimate?: number;
   /** File or folder where the finished work should land. */
   result_path: string;
-}
-
-export interface Pip {
-  id: string;
-  name: string;
-  color: string;
-  model: string;
-  job: string;
-  project_id?: string | null;
-  created_at: number;
-  ord: number;
-  /** The provider whose run last deputed this pip (its working group). */
-  provider?: string;
 }
 
 export interface PathInfo {
@@ -424,9 +591,9 @@ export type Section =
   | "talk"
   | "requests"
   | "surface"
-  | "pips"
-  | "plugins"
+  | "skills"
   | "mcps"
+  | "connectors"
   | "providers"
   | "filesystems"
   | "background"
@@ -545,7 +712,6 @@ export interface Plan {
   name: string;
   price: string;
   period: string;
-  pips: number;
   plugins: boolean;
   seats?: number;
   featured?: boolean;
@@ -568,5 +734,5 @@ export interface Billing {
   plans: Plan[];
   license: License;
   capabilities: string[];
-  limits: { plan: string; pips: number };
+  limits: { plan: string };
 }

@@ -33,15 +33,6 @@ export function buildTable(store: Store): Topic[] {
     bool(`/tachyon/agents/${a.name}/working`, now - a.last_seen < 15000);
   }
 
-  // providers — working groups keyed off pip attribution
-  const byProvider = new Map<string, number>();
-  for (const p of store.pips()) {
-    const k = (p.provider || 'ptype').toLowerCase();
-    byProvider.set(k, (byProvider.get(k) ?? 0) + 1);
-  }
-  num('/tachyon/providers/count', byProvider.size);
-  for (const [prov, n] of byProvider) num(`/tachyon/providers/${prov}/workers`, n);
-
   // tasks — Interlink projection (blocked/ready/running/done/flagged)
   const tasks = store.ledgerTasks();
   num('/tachyon/tasks/total', tasks.length);

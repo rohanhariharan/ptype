@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState } from "react";
 import Markdown from "../components/Markdown";
+import SurfaceRefine, { type SelectionTarget } from "../components/SurfaceRefine";
 import { api } from "../lib/api";
 import type { SurfaceRequest } from "../lib/types";
 import "./markdown-surface.css";
@@ -200,6 +201,10 @@ function htmlToMd(root: Element): string {
   return out.replace(/\u00a0/g, " ").replace(/\n{3,}/g, "\n\n").trim() + "\n";
 }
 
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
 function placeCaret(el: HTMLElement): void {
   const range = document.createRange();
   range.selectNodeContents(el);
@@ -280,6 +285,7 @@ export default function MarkdownSurface({ surface }: { surface: SurfaceRequest }
 
   const reader = useRef<HTMLDivElement | null>(null);
   const page = useRef<HTMLDivElement | null>(null);
+  const surfaceRef = useRef<HTMLDivElement | null>(null);
   const dirty = useRef(false);
   const lastDisk = useRef("");
   const textRef = useRef("");
@@ -323,6 +329,56 @@ export default function MarkdownSurface({ surface }: { surface: SurfaceRequest }
     textRef.current = next;
     setStatus("saving");
     scheduleSave(next);
+  }
+
+  function insertRefined(next: string, range: Range | null) {
+    const md = page.current?.querySelector(".md");
+    if (!md) return;
+    try {
+      if (range) {
+        const selection = window.getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+      }
+    } catch {
+      /* the saved range can go stale after an agent write */
+    }
+    const html = `<span class="pip-refined" style="white-space:pre-wrap">${escapeHtml(next)}</span>`;
+    const ok = document.execCommand("insertHTML", false, html);
+    if (!ok) document.execCommand("insertText", false, next);
+    sync();
+    window.setTimeout(() => {
+      page.current?.querySelectorAll(".pip-refined").forEach((node) => {
+        node.classList.add("pip-refined-out");
+        window.setTimeout(() => {
+          node.classList.remove("pip-refined");
+          node.classList.remove("pip-refined-out");
+        }, 280);
+      });
+    }, 900);
+  }
+
+  function getSelectionTarget(): SelectionTarget | null {
+    const md = page.current?.querySelector(".md");
+    const selection = window.getSelection();
+    if (!md || !selection || !selection.rangeCount || selection.isCollapsed) return null;
+    const range = selection.getRangeAt(0);
+    if (!md.contains(range.commonAncestorContainer)) return null;
+    const text = selection.toString();
+    if (!text.trim()) return null;
+    const saved = range.cloneRange();
+    return { text, apply: (next) => insertRefined(next, saved) };
+  }
+
+  function getCaretTarget(): SelectionTarget {
+    const md = page.current?.querySelector(".md");
+    const selection = window.getSelection();
+    let saved: Range | null = null;
+    if (md && selection && selection.rangeCount) {
+      const range = selection.getRangeAt(0);
+      if (md.contains(range.commonAncestorContainer)) saved = range.cloneRange();
+    }
+    return { text: "", apply: (next) => insertRefined(next, saved) };
   }
 
   function applyRemote(next: string, live: boolean) {
@@ -454,7 +510,7 @@ export default function MarkdownSurface({ surface }: { surface: SurfaceRequest }
   }
 
   return (
-    <div className="surface md-surface">
+    <div className="surface md-surface" ref={surfaceRef}>
       {pending ? (
         <div className="md-banner">
           <span>Pip changed this file while you were typing.</span>
@@ -479,6 +535,8 @@ export default function MarkdownSurface({ surface }: { surface: SurfaceRequest }
         <div
           className="md-page"
           ref={page}
+          data-status={status}
+          aria-busy={status === "saving" || status === "typing"}
           onInput={sync}
           onKeyDown={(event) => {
             if ((event.metaKey || event.ctrlKey) && !event.altKey) {
@@ -500,15 +558,12 @@ export default function MarkdownSurface({ surface }: { surface: SurfaceRequest }
         </div>
       </div>
 
-      <div className="md-float">
-        {status === "typing" ? (
-          <span className="md-live-pill">
-            <span className="md-status-dot" /> Pip is editing
-          </span>
-        ) : status === "saving" ? (
-          <span className="md-live-pill">saving</span>
-        ) : null}
-      </div>
+      <SurfaceRefine
+        kind="markdown"
+        rootRef={surfaceRef}
+        getSelection={getSelectionTarget}
+        getCaret={getCaretTarget}
+      />
     </div>
   );
 }

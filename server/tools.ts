@@ -1,16 +1,12 @@
-import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, normalize, relative } from 'node:path';
+import { runShell } from './shell';
 
 /**
- * Real tools, confined to the project workspace. The agent can write/read real
- * files and run a set of allowlisted commands. No command outside the allowlist,
- * no path that escapes the workspace, every command time-boxed.
+ * Real tools. File writes/reads are still confined to the project workspace;
+ * `run` is a full shell in the workspace (package managers, git, pipes and
+ * builds all work), guarded only against irreversible system commands.
  */
-export const ALLOWED = new Set([
-  'node', 'python3', 'python', 'pwd', 'ls', 'cat', 'head', 'tail', 'wc',
-  'grep', 'echo', 'mkdir', 'touch', 'git', 'sort', 'uniq', 'find', 'printf', 'sed', 'awk', 'true',
-]);
 
 export interface ToolResult {
   ok: boolean;
@@ -89,45 +85,14 @@ export function isFile(dir: string, path: string): boolean {
   }
 }
 
-/** Run an allowlisted command in the workspace. */
-export function run(dir: string, cmd: string): ToolResult {
-  if (/[|&;]|\$\(|(^|\s)[<>]/.test(cmd)) {
-    return {
-      ok: false,
-      output: 'run executes one program and its arguments — no &&, |, ;, redirection, $(...) or globs. Use list_dir/read_file; use python3 -m pytest -q for checks.',
-    };
-  }
-  const parts = cmd.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return { ok: false, output: 'empty command' };
-  const bin = parts[0];
-  if (!ALLOWED.has(bin)) return { ok: false, output: `command not allowed: ${bin}` };
-  if (parts.some((a) => a.includes('..') || a.startsWith('/'))) {
-    return { ok: false, output: 'absolute paths and ".." are not allowed' };
-  }
+/** Run a full shell command in the workspace. */
+export function run(dir: string, cmd: string, timeoutMs = 120_000): ToolResult {
   mkdirSync(dir, { recursive: true });
-  const res = spawnSync(bin, parts.slice(1), {
-    cwd: dir,
-    timeout: 20_000,
-    encoding: 'utf8',
-    maxBuffer: 1024 * 1024,
-    env: { PATH: process.env.PATH ?? '', HOME: dir, LANG: process.env.LANG ?? 'en_US.UTF-8' },
-  });
-  const out = `${res.stdout ?? ''}${res.stderr ?? ''}`.trim().slice(0, 4000);
-  if (res.error) return { ok: false, output: `${res.error.message}\n${out}` };
-  return { ok: (res.status ?? 1) === 0, output: out || `(exit ${res.status})` };
+  const result = runShell(dir, cmd, timeoutMs);
+  return { ok: result.ok, output: result.output };
 }
 
-/** A small, explicit `&&` chain. Models often write "compile && test" as one
- *  command; running the allowed pieces in order is safer than rejecting the
- *  whole verification step and burning an attempt. */
-export function runSequence(dir: string, cmd: string): ToolResult {
-  const parts = cmd.split(/\s*&&\s*/).filter(Boolean);
-  if (parts.length <= 1) return run(dir, cmd);
-  const outputs: string[] = [];
-  for (const part of parts) {
-    const r = run(dir, part);
-    outputs.push(`$ ${part}\n${r.output}`);
-    if (!r.ok) return { ok: false, output: outputs.join('\n\n') };
-  }
-  return { ok: true, output: outputs.join('\n\n') };
+/** Kept for callers that hand over a chain; the shell now owns `&&`. */
+export function runSequence(dir: string, cmd: string, timeoutMs = 120_000): ToolResult {
+  return run(dir, cmd, timeoutMs);
 }

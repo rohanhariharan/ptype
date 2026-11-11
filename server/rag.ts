@@ -19,7 +19,7 @@ export interface RagNode {
   id: string;
   label: string;
   kind: RagKind;
-  /** Which island the node belongs to (project id, or "pip-memory"). */
+  /** Which island the node belongs to (project id, or "agent-memory"). */
   group?: string;
 }
 
@@ -257,7 +257,7 @@ export async function indexWorkspace(
 
   const files: { project: { id: string; title: string }; file: FileEntry }[] = [];
   for (const project of store.projects()) {
-    for (const file of walk(projectDir(project.title)).slice(0, 40)) {
+    for (const file of walk(projectDir(project)).slice(0, 40)) {
       files.push({ project, file });
     }
   }
@@ -406,7 +406,7 @@ export function graph(store: Store): { nodes: RagNode[]; edges: RagEdge[]; statu
 
   const filesByProject = new Map<string, FileEntry[]>();
   for (const p of projects) {
-    const files = walk(projectDir(p.title)).slice(0, 8);
+    const files = walk(projectDir(p)).slice(0, 8);
     filesByProject.set(p.id, files);
     for (const f of files) {
       const id = `f:${p.id}:${f.rel}`;
@@ -437,13 +437,13 @@ export function graph(store: Store): { nodes: RagNode[]; edges: RagEdge[]; statu
     addEdge(`p:${e.project_id}`, `e:${e.id}`);
   }
 
-  // Memories: project-scoped ones hang off their project; Pip's and global
+  // Memories: project-scoped ones hang off their project; the agent's and global
   // facts get their own island. Every one is clickable (opens its .md file).
   try {
     const memRows = db(store)
       .prepare('SELECT id, text, scope, project_id, agent FROM memories ORDER BY updated_at DESC LIMIT 40')
       .all() as unknown as { id: string; text: string; scope: string; project_id: string | null; agent: string | null }[];
-    let pipHub = false;
+    let agentHub = false;
     for (const m of memRows) {
       const inProject = m.scope === 'project' && m.project_id && seen.has(`p:${m.project_id}`);
       if (inProject) {
@@ -452,12 +452,12 @@ export function graph(store: Store): { nodes: RagNode[]; edges: RagEdge[]; statu
         continue;
       }
       if (m.scope === 'global' || m.agent === 'pip') {
-        if (!pipHub) {
-          addNode({ id: 'mem:pip', label: "pip's memory", kind: 'index', group: 'pip-memory' });
-          pipHub = true;
+        if (!agentHub) {
+          addNode({ id: 'mem:agent', label: "agent memory", kind: 'index', group: 'agent-memory' });
+          agentHub = true;
         }
-        addNode({ id: `m:${m.id}`, label: m.text.slice(0, 24), kind: 'memory', group: 'pip-memory' });
-        addEdge('mem:pip', `m:${m.id}`);
+        addNode({ id: `m:${m.id}`, label: m.text.slice(0, 24), kind: 'memory', group: 'agent-memory' });
+        addEdge('mem:agent', `m:${m.id}`);
       }
     }
   } catch {

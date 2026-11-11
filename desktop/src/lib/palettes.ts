@@ -1,5 +1,4 @@
-/** Pip palettes — mirrored from os/palette.ts so the console tints each pip
- *  with the same ramps the device OS uses. */
+/** The mascot's colour ramps — mirrored from os/palette.ts. */
 export const PIP_PALETTES: Record<string, string[]> = {
   rainbow: ["#FFB59E", "#FFE2A0", "#B7F0C8", "#A6E8FF", "#C3B8FF"],
   sunset: ["#FFE0A0", "#FFC08A", "#FF9A66", "#FF6A3D", "#D8451E"],
@@ -13,23 +12,6 @@ export const PIP_PALETTES: Record<string, string[]> = {
   ice: ["#F0FEFF", "#C7F2FA", "#8FD9EC", "#4FA9CC", "#2A6E93"],
   sand: ["#FFF3E0", "#F3D9AE", "#E0B57C", "#C08A4E", "#8A5A2B"],
   midnight: ["#DDE3FF", "#A9B4F0", "#727FD6", "#454FA0", "#1E2358"],
-};
-
-export const PIP_COLORS = Object.keys(PIP_PALETTES);
-
-export const PIP_COLOR_NAMES: Record<string, string> = {
-  rainbow: "Rainbow",
-  sunset: "Sunset",
-  ocean: "Ocean",
-  mint: "Mint",
-  grape: "Grape",
-  mono: "Mono",
-  candy: "Candy",
-  forest: "Forest",
-  ember: "Ember",
-  ice: "Ice",
-  sand: "Sand",
-  midnight: "Midnight",
 };
 
 export function paletteOf(color: string): string[] {

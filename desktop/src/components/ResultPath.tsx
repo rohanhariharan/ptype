@@ -1,6 +1,8 @@
 import { useEffect, useState, type MouseEvent } from "react";
+import { Folder01Icon, FolderOpenIcon } from "@hugeicons/core-free-icons";
 import { api } from "../lib/api";
 import type { PathInfo } from "../lib/types";
+import Icon from "./Icon";
 
 function shortPath(path: string): string {
   const home = path.match(/^\/Users\/[^/]+/);
@@ -12,24 +14,12 @@ function extOf(name: string): string {
   return ext.length > 0 && ext.length <= 5 ? ext.toUpperCase() : "FILE";
 }
 
-/** Font Awesome solid folder-open (f07c) for revealing the result in Finder.
- *  Inlined from the official icon rather than shipping the whole library. */
 function FinderIcon() {
-  return (
-    <svg viewBox="0 0 576 512" width="16" height="16" fill="currentColor" aria-hidden="true">
-      <path d="M56 225.6L32.4 296.2 32.4 96c0-35.3 28.7-64 64-64l138.7 0c13.8 0 27.3 4.5 38.4 12.8l38.4 28.8c5.5 4.2 12.3 6.4 19.2 6.4l117.3 0c35.3 0 64 28.7 64 64l0 16-365.4 0c-41.3 0-78 26.4-91.1 65.6zM477.8 448L99 448c-32.8 0-55.9-32.1-45.5-63.2l48-144C108 221.2 126.4 208 147 208l378.8 0c32.8 0 55.9 32.1 45.5 63.2l-48 144c-6.5 19.6-24.9 32.8-45.5 32.8z" />
-    </svg>
-  );
+  return <Icon icon={FolderOpenIcon} size={16} />;
 }
 
-/** Font Awesome solid folder (f07b), kept inline so the whole icon library
- *  doesn't ship for one glyph. */
 function FolderGlyph() {
-  return (
-    <svg viewBox="0 0 512 512" width="20" height="20" fill="currentColor" aria-hidden="true">
-      <path d="M64 448l384 0c35.3 0 64-28.7 64-64l0-240c0-35.3-28.7-64-64-64L298.7 80c-6.9 0-13.7-2.2-19.2-6.4L241.1 44.8C230 36.5 216.5 32 202.7 32L64 32C28.7 32 0 60.7 0 96L0 384c0 35.3 28.7 64 64 64z" />
-    </svg>
-  );
+  return <Icon icon={Folder01Icon} size={20} />;
 }
 
 /** The destination named by a request. Files get a little fanned paper stack;

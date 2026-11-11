@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import type { EngineState } from "../lib/useEngine";
 import type { Billing, Integrations } from "../lib/types";
 import { useModels } from "../lib/useEngine";
+import { isTauri } from "../lib/workbench";
 import { LegalDocument } from "./Legal";
 import { BUILTIN_THEMES, loadCustomThemes, saveCustomThemes, slug, themeById, type Theme } from "../lib/themes";
 
@@ -15,6 +16,15 @@ const LAYOUTS: { id: string; name: string; note: string }[] = [
 ];
 
 type Section = "general" | "account" | "model" | "appearance" | "integrations" | "legal";
+
+const TITLES: Record<Section, string> = {
+  general: "General",
+  model: "Model",
+  appearance: "Appearance",
+  integrations: "Integrations",
+  account: "Account",
+  legal: "Legal",
+};
 
 export default function Settings({
   engine,
@@ -67,6 +77,12 @@ export default function Settings({
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [permRules, setPermRules] = useState<{ tool: string; project: string }[]>([]);
+  const [updateState, setUpdateState] = useState<"idle" | "checking" | "latest" | "ready" | "error">("idle");
+  const [updateNote, setUpdateNote] = useState<string | null>(null);
+  const [updateVersion, setUpdateVersion] = useState<string | null>(null);
+  const updaterRef = useRef<{ downloadAndInstall: () => Promise<void> } | null>(null);
+  const inTauri = isTauri();
   const [customThemes, setCustomThemes] = useState<Theme[]>(() => loadCustomThemes());
   const [customName, setCustomName] = useState("");
   const [customMode, setCustomMode] = useState<"dark" | "light">(() => themeById(theme)?.mode ?? "dark");
@@ -84,6 +100,72 @@ export default function Settings({
   const [notionClearToken, setNotionClearToken] = useState(false);
 
   useEffect(() => setUrl(base), [base]);
+
+  useEffect(() => {
+    void checkUpdates(false);
+    // A launch check stays quiet unless there is something to install.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    void api
+      .permissions()
+      .then((r) => setPermRules(r.rules))
+      .catch(() => {});
+  }, []);
+
+  /** Ask the update endpoint once. Quietly on launch, loudly from the button. */
+  async function checkUpdates(loud = true) {
+    if (!inTauri) {
+      if (loud) setUpdateNote("Updates are checked inside the desktop app.");
+      return;
+    }
+    if (loud) setUpdateState("checking");
+    try {
+      const { check } = await import("@tauri-apps/plugin-updater");
+      const found = await check();
+      if (!found) {
+        if (loud) {
+          setUpdateState("latest");
+          setUpdateNote("No newer build yet.");
+        }
+        return;
+      }
+      updaterRef.current = found;
+      setUpdateVersion(found.version);
+      setUpdateState("ready");
+      setUpdateNote(`Version ${found.version} is available.`);
+    } catch (err) {
+      if (loud) {
+        setUpdateState("error");
+        setUpdateNote(err instanceof Error ? err.message : "Could not reach the update service.");
+      }
+    }
+  }
+
+  async function installUpdate() {
+    const updater = updaterRef.current;
+    if (!updater) return;
+    setUpdateState("checking");
+    setUpdateNote("Downloading the update…");
+    try {
+      await updater.downloadAndInstall();
+      setUpdateState("ready");
+      setUpdateNote("Installed. Quit and open Typecode again to finish.");
+    } catch (err) {
+      setUpdateState("error");
+      setUpdateNote(err instanceof Error ? err.message : "The update did not install.");
+    }
+  }
+
+  async function clearPermissions() {
+    try {
+      await api.clearPermissions();
+      setPermRules([]);
+    } catch {
+      /* the list stays as it was */
+    }
+  }
 
   useEffect(() => {
     void api
@@ -223,7 +305,6 @@ export default function Settings({
                   <i key={i} style={{ background: c }} />
                 ))}
               </span>
-              <span className="theme-mode">{t.mode === "dark" ? "ink" : "paper"}</span>
             </button>
             <span className="theme-name">{t.name}</span>
           </div>
@@ -263,7 +344,7 @@ export default function Settings({
     <div className="modal-backdrop" onMouseDown={onClose}>
       <div className="modal panel settings-modal" onMouseDown={(e) => e.stopPropagation()}>
         <div className="settings-head">
-          <h2>Settings</h2>
+          <h2>{TITLES[section]}</h2>
           <span className="spacer" style={{ flex: 1 }} />
           <button className="btn-icon" onClick={onClose} aria-label="Close settings">
             ✕
@@ -272,24 +353,16 @@ export default function Settings({
 
         <div className="settings-body">
           <nav className="settings-nav" aria-label="Settings sections">
-            <button className={section === "general" ? "on" : ""} onClick={() => setSection("general")}>
-              General
-            </button>
-            <button className={section === "account" ? "on" : ""} onClick={() => setSection("account")}>
-              Account
-            </button>
-            <button className={section === "model" ? "on" : ""} onClick={() => setSection("model")}>
-              Model
-            </button>
-            <button className={section === "appearance" ? "on" : ""} onClick={() => setSection("appearance")}>
-              Appearance
-            </button>
-            <button className={section === "integrations" ? "on" : ""} onClick={() => setSection("integrations")}>
-              Integrations
-            </button>
-            <button className={section === "legal" ? "on" : ""} onClick={() => setSection("legal")}>
-              Legal
-            </button>
+            {(["general", "model", "appearance", "integrations", "account", "legal"] as Section[]).map((id) => (
+              <button
+                key={id}
+                className={section === id ? "on" : ""}
+                aria-current={section === id ? "page" : undefined}
+                onClick={() => setSection(id)}
+              >
+                {TITLES[id]}
+              </button>
+            ))}
             <div className="settings-version">
               Typecode {__APP_VERSION__}
               <span>local-first</span>
@@ -297,13 +370,14 @@ export default function Settings({
           </nav>
 
           <div className="settings-pane">
+            <div className="settings-pane-inner">
             {section === "general" ? (
               <>
                 <section className="settings-section">
                   <h3>Engine</h3>
                   <p className="settings-desc">The local ptype engine Typecode talks to.</p>
                   <div className="settings-status">
-                    <span className={`pill ${engine.online ? "ok" : "err"}`}>{engine.online ? "online" : "offline"}</span>
+                    <span>{engine.online ? "online" : "offline"}</span>
                     <span className="settings-note">{engine.online ? "connected on this machine" : "no answer from the engine"}</span>
                   </div>
                   <div className="settings-field">
@@ -365,6 +439,58 @@ export default function Settings({
                 <div className="settings-rule" />
 
                 <section className="settings-section">
+                  <h3>Tool permissions</h3>
+                  <p className="settings-desc">
+                    Pip asks before it runs a command, writes a file, or reaches outside this machine. What you
+                    saved with “Always allow” is listed here.
+                  </p>
+                  {permRules.length ? (
+                    <>
+                      <ul className="settings-perms">
+                        {permRules.map((rule) => (
+                          <li key={`${rule.tool}:${rule.project}`}>
+                            <span className="settings-perm-tool">{rule.tool}</span>
+                            <span className="settings-note">{rule.project || "every project"}</span>
+                          </li>
+                        ))}
+                      </ul>
+                      <button className="btn btn-sm" onClick={() => void clearPermissions()}>
+                        Clear saved permissions
+                      </button>
+                    </>
+                  ) : (
+                    <p className="settings-note">Nothing saved. Pip asks each time.</p>
+                  )}
+                </section>
+
+                <div className="settings-rule" />
+
+                <section className="settings-section">
+                  <h3>Updates</h3>
+                  <div className="settings-row">
+                    <div>
+                      <h4>Typecode {__APP_VERSION__}</h4>
+                      <p>{updateNote ?? "Fixes and features arrive as a signed update, checked when the app opens."}</p>
+                    </div>
+                    {updateState === "ready" && updateVersion ? (
+                      <button className="btn btn-primary btn-sm" onClick={() => void installUpdate()}>
+                        Install {updateVersion}
+                      </button>
+                    ) : (
+                      <button
+                        className="btn btn-sm"
+                        disabled={updateState === "checking" || !inTauri}
+                        onClick={() => void checkUpdates(true)}
+                      >
+                        {updateState === "checking" ? "Checking…" : "Check for updates"}
+                      </button>
+                    )}
+                  </div>
+                </section>
+
+                <div className="settings-rule" />
+
+                <section className="settings-section">
                   <h3>Data</h3>
                   <p className="settings-desc">Projects, requests and the timeline live on this machine. Clearing them cannot be undone.</p>
                   {confirmReset ? (
@@ -389,22 +515,22 @@ export default function Settings({
                     A licence is a signed key. It verifies on this machine, works offline, and never phones home.
                   </p>
                   <div className="settings-status">
-                    <span className={`pill ${billing?.license.verified ? "ok" : billing?.license.present ? "err" : ""}`}>
+                    <span>
                       {billing?.license.verified ? billing.license.plan : billing?.license.present ? "expired" : "free"}
                     </span>
                     <span className="settings-note">
                       {billing?.license.verified
-                        ? `${billing.license.daysLeft ?? 0} days left · ${billing.limits?.pips ?? 5} Pips`
+                        ? `${billing.license.daysLeft ?? 0} days left`
                         : billing?.license.present
                           ? "the key on file has expired"
-                          : "free forever · 5 Pips"}
+                          : "free forever / local work is unlimited"}
                     </span>
                   </div>
                   {billing?.license.verified && (billing.license.sub || billing.license.org || billing.license.seats) ? (
                     <p className="settings-note">
                       {[billing.license.sub, billing.license.org, billing.license.seats ? `${billing.license.seats} seats` : null]
                         .filter(Boolean)
-                        .join(" · ")}
+                        .join(" / ")}
                     </p>
                   ) : null}
                 </section>
@@ -444,19 +570,19 @@ export default function Settings({
 
                 <section className="settings-section">
                   <h3>What each plan includes</h3>
-                  <p className="settings-desc">Only the Pips count is enforced today; everything marked soon is still in development.</p>
+                  <p className="settings-desc">Local work is unlimited; everything marked soon is still in development.</p>
                   <div className="settings-plans">
                     <div className="settings-plan">
                       <b>Free</b>
-                      <span>5 Pips · one machine · your own model</span>
+                      <span>one machine / your own model / local work</span>
                     </div>
                     <div className="settings-plan">
                       <b>Spark</b>
-                      <span>20 Pips · priority runs · hosted models (soon)</span>
+                      <span>priority runs / hosted models (soon)</span>
                     </div>
                     <div className="settings-plan">
                       <b>Pro</b>
-                      <span>100 Pips · sync and backup (soon) · Duplex (soon)</span>
+                      <span>sync and backup (soon) / Duplex (soon)</span>
                     </div>
                     <div className="settings-plan">
                       <b>Team</b>
@@ -473,7 +599,7 @@ export default function Settings({
                   <h3>Model endpoint</h3>
                   <p className="settings-desc">Where Pip sends its turns. Local Ollama, or a hosted API.</p>
                   <div className="settings-status">
-                    <span className={`pill ${modelOnline ? "ok" : "err"}`}>{modelOnline ? "reachable" : "unreachable"}</span>
+                    <span>{modelOnline ? "reachable" : "unreachable"}</span>
                     <span className="settings-note">{provider.model || "no model selected"}</span>
                   </div>
 
@@ -540,18 +666,19 @@ export default function Settings({
 
                 <section className="settings-section">
                   <h3>Mascot</h3>
-                  <p className="settings-desc">
-                    Pip sits on the prompt bar, reacts while it works, and plays on the bar when nothing is happening.
-                  </p>
-                  <div className="settings-layouts">
-                    <button className={`settings-layout${showPip ? " on" : ""}`} onClick={() => onShowPip(true)}>
-                      <strong>On</strong>
-                      <span>show Pip on the prompt bar</span>
-                    </button>
-                    <button className={`settings-layout${!showPip ? " on" : ""}`} onClick={() => onShowPip(false)}>
-                      <strong>Off</strong>
-                      <span>a quiet prompt bar</span>
-                    </button>
+                  <div className="settings-row">
+                    <div>
+                      <h4>Pip on the prompt bar</h4>
+                      <p>Reacts while it works and plays when nothing is happening.</p>
+                    </div>
+                    <div className="settings-seg" role="group" aria-label="Mascot">
+                      <button className={showPip ? "on" : ""} onClick={() => onShowPip(true)}>
+                        On
+                      </button>
+                      <button className={!showPip ? "on" : ""} onClick={() => onShowPip(false)}>
+                        Off
+                      </button>
+                    </div>
                   </div>
                 </section>
 
@@ -627,22 +754,22 @@ export default function Settings({
             {section === "integrations" ? (
               <>
                 <section className="settings-section">
-                  <h3>Integrations</h3>
-                  <p className="settings-desc">
+                  <p className="settings-desc" style={{ marginTop: 0 }}>
                     Export finished research reports from the diff view into your notes. Nothing is
                     sent until you choose Obsidian or Notion on a report.
                   </p>
-                  <div className="settings-status">
-                    <span className={`pill ${obsidianEnabled ? "ok" : ""}`}>{obsidianEnabled ? "on" : "off"}</span>
-                    <span className="settings-note">Obsidian · local vault</span>
-                    <span className={`pill ${notionEnabled && notionHasToken ? "ok" : ""}`}>
-                      {notionEnabled && notionHasToken ? "on" : "off"}
-                    </span>
-                    <span className="settings-note">Notion · API</span>
+                  <div className="settings-row">
+                    <h4>Obsidian</h4>
+                    <div className="settings-seg" role="group" aria-label="Obsidian export">
+                      <button className={obsidianEnabled ? "on" : ""} onClick={() => setObsidianEnabled(true)}>
+                        On
+                      </button>
+                      <button className={!obsidianEnabled ? "on" : ""} onClick={() => setObsidianEnabled(false)}>
+                        Off
+                      </button>
+                    </div>
                   </div>
-
-                  <h4 className="settings-subhead">Obsidian</h4>
-                  <div className="settings-grid">
+                  <div className="settings-grid" style={{ marginTop: 14 }}>
                     <label className="settings-field span-2">
                       <span>Vault path</span>
                       <input
@@ -661,14 +788,6 @@ export default function Settings({
                         placeholder="Typecode"
                       />
                     </label>
-                    <label className="settings-check">
-                      <input
-                        type="checkbox"
-                        checked={obsidianEnabled}
-                        onChange={(e) => setObsidianEnabled(e.target.checked)}
-                      />
-                      Enable Obsidian export
-                    </label>
                   </div>
                   <p className="settings-desc" style={{ marginTop: 10 }}>
                     Reports are copied as .md files into the folder. The original report stays in
@@ -679,7 +798,17 @@ export default function Settings({
                 <div className="settings-rule" />
 
                 <section className="settings-section">
-                  <h4 className="settings-subhead" style={{ marginTop: 0 }}>Notion</h4>
+                  <div className="settings-row">
+                    <h4>Notion</h4>
+                    <div className="settings-seg" role="group" aria-label="Notion export">
+                      <button className={notionEnabled ? "on" : ""} onClick={() => setNotionEnabled(true)}>
+                        On
+                      </button>
+                      <button className={!notionEnabled ? "on" : ""} onClick={() => setNotionEnabled(false)}>
+                        Off
+                      </button>
+                    </div>
+                  </div>
                   <p className="settings-desc">
                     Create an internal integration, share the parent page with it, then paste the
                     token here. Typecode creates a child page with the report content.
@@ -706,14 +835,6 @@ export default function Settings({
                         }}
                         placeholder={notionHasToken ? "saved — leave blank to keep" : "secret_…"}
                       />
-                    </label>
-                    <label className="settings-check">
-                      <input
-                        type="checkbox"
-                        checked={notionEnabled}
-                        onChange={(e) => setNotionEnabled(e.target.checked)}
-                      />
-                      Enable Notion export
                     </label>
                     {notionHasToken ? (
                       <button
@@ -745,6 +866,7 @@ export default function Settings({
             ) : null}
 
             {section === "legal" ? <LegalDocument /> : null}
+            </div>
           </div>
         </div>
       </div>

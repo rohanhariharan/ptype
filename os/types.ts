@@ -17,6 +17,17 @@ export interface Todo {
   claimed_at?: number;
 }
 
+export interface ProjectCommands {
+  language?: string;
+  packageManager?: string;
+  install?: string;
+  test?: string;
+  build?: string;
+  lint?: string;
+  dev?: string;
+  detectedAt?: number;
+}
+
 export interface Project {
   id: string;
   title: string;
@@ -31,22 +42,14 @@ export interface Project {
   todos: Todo[];
   /** Short git hash of the project workspace, if it is a repo. */
   git?: string;
-}
-
-/** A pip — one of up to five little workers, each with its own colour, model
- *  and job. The console lets you name them, tint them, and point each at a
- *  different model. */
-export interface Pip {
-  id: string;
-  name: string;
-  color: PaletteId;
-  model: string;
-  job: string;
-  project_id?: string | null;
-  created_at: number;
-  ord: number;
-  /** Interlink: the provider whose run last deputed this pip (a working-group). */
-  provider?: string;
+  /** Absolute working directory: a repo worktree or ~/ptype/<slug>. */
+  root?: string;
+  /** Original repository when this project came from one. */
+  repo?: string;
+  /** Branch checked out in the worktree. */
+  branch?: string;
+  /** The project's own commands, detected from its manifests. */
+  commands?: ProjectCommands;
 }
 
 /** A job preset: a labelled prompt body, appended into the prompt root. */
@@ -78,7 +81,7 @@ export interface DeviceEvent {
 }
 
 /** A tool call Pip made while working a thread. */
-export type ActionKind = 'read' | 'write' | 'shell' | 'test' | 'search' | 'net' | 'think' | 'voice';
+export type ActionKind = 'read' | 'write' | 'shell' | 'test' | 'search' | 'net' | 'think' | 'voice' | 'ui';
 
 export interface AgentAction {
   id: string;
@@ -117,11 +120,11 @@ export interface Thread {
  *  or a browser pointed at a localhost/workspace page. */
 export interface SurfaceRequest {
   id: string;
-  kind: 'terminal' | 'browser' | 'markdown';
+  kind: 'terminal' | 'browser' | 'markdown' | 'code';
   label?: string;
   /** Browser target. May be absolute, or an engine-relative /preview/... URL. */
   url?: string;
-  /** Absolute path of the markdown file a markdown surface edits. */
+  /** Absolute path of the file a markdown or code surface shows. */
   path?: string;
   todo_id?: string;
   project_id?: string;
@@ -222,4 +225,66 @@ export function progressOf(project: Project): Progress {
     fraction: total === 0 ? 0 : done / total,
     health: open === 0 ? 1 : timely / open,
   };
+}
+
+
+/** One recorded file write, kept in full so it can be reviewed and rewound. */
+export interface ChangeRecord {
+  id: string;
+  project_id: string;
+  todo_id: string;
+  path: string;
+  before: string;
+  after: string;
+  before_exists: boolean;
+  truncated: boolean;
+  ts: number;
+}
+
+
+/** A saved chat conversation, one markdown log per chat in the project. */
+export interface ChatRecord {
+  id: string;
+  project_id: string;
+  title: string;
+  path: string;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface ChatMessageRecord {
+  chat_id: string;
+  role: 'user' | 'assistant';
+  text: string;
+  ts: number;
+}
+
+
+export type ConnectorKind = 'slack' | 'discord' | 'webhook' | 'email';
+export type ConnectorEvent = 'run_done' | 'run_error';
+
+export interface EmailConnectorConfig {
+  host: string;
+  port: number;
+  secure: boolean;
+  user: string;
+  pass: string;
+  from: string;
+  to: string;
+  /** Optional IMAP endpoint for read-only mail access. Gmail defaults to
+   *  imap.gmail.com:993 from the SMTP host. */
+  imapHost?: string;
+  imapPort?: number;
+  imapSecure?: boolean;
+}
+
+export interface ConnectorRecord {
+  id: string;
+  kind: ConnectorKind;
+  name: string;
+  url: string;
+  enabled: boolean;
+  events: ConnectorEvent[];
+  config?: EmailConnectorConfig;
+  created_at: number;
 }

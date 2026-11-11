@@ -31,7 +31,6 @@ export interface Plan {
   name: string;
   price: string;
   period: string;
-  pips: number;
   plugins: boolean;
   seats?: number;
   featured?: boolean;
@@ -53,9 +52,9 @@ export interface License {
 }
 
 export const PLANS: Plan[] = [
-  { id: 'spark', name: 'Spark', price: '$5', period: 'per month', pips: 20, plugins: true },
-  { id: 'pro', name: 'Pro', price: '$20', period: 'per month', pips: 100, plugins: true, featured: true },
-  { id: 'team', name: 'Team', price: '$15', period: 'per seat / month', pips: 100, plugins: true, seats: 3 },
+  { id: 'spark', name: 'Spark', price: '$5', period: 'per month', plugins: true },
+  { id: 'pro', name: 'Pro', price: '$20', period: 'per month', plugins: true, featured: true },
+  { id: 'team', name: 'Team', price: '$15', period: 'per seat / month', plugins: true, seats: 3 },
 ];
 
 /**
@@ -92,22 +91,14 @@ const CAPABILITIES: Record<string, string[]> = {
   ],
 };
 
-/** How many standing workers each plan allows. The DB ceiling is higher. */
-const PIP_LIMITS: Record<string, number> = { base: 5, spark: 20, pro: 100, team: 100, admin: 100 };
-
-export function pipsLimit(plan?: string): number {
-  return PIP_LIMITS[plan ?? 'base'] ?? PIP_LIMITS.base;
-}
-
 /** The plan in force right now: verified keys only, expired degrades to base. */
 export function activePlan(store: Store): string {
   const l = summary(store);
   return l.verified && l.plan ? l.plan : 'base';
 }
 
-export function limits(store: Store): { plan: string; pips: number } {
-  const plan = activePlan(store);
-  return { plan, pips: pipsLimit(plan) };
+export function limits(store: Store): { plan: string } {
+  return { plan: activePlan(store) };
 }
 
 export function capabilities(plan?: string): string[] {

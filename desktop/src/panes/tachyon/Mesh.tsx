@@ -1,19 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../../lib/api";
 import type { EngineState } from "../../lib/useEngine";
-import type { MeshResp, Pip } from "../../lib/types";
-import MeshFigure, { type MeshMessage, type MeshProvider, type MeshWorker } from "./MeshFigure";
+import type { MeshResp } from "../../lib/types";
+import MeshFigure, { type MeshMessage, type MeshProvider } from "./MeshFigure";
 import { agentIndexFor } from "./meshAgents";
 
 const EMPTY: MeshResp = { agents: [], running: [] };
 
-/** Tachyon · Mesh — the live agent network. Start an agent on a project, stop
+/** Tachyon / Mesh — the live agent network. Start an agent on a project, stop
  *  everything, and watch what each agent is doing right now. */
 export default function Mesh({ engine }: { engine: EngineState }) {
   const agents = engine.snapshot?.agents ?? [];
   const projects = engine.snapshot?.projects ?? [];
   const events = engine.snapshot?.events ?? [];
-  const [pips, setPips] = useState<Pip[]>([]);
   const [mesh, setMesh] = useState<MeshResp>(EMPTY);
   const [project, setProject] = useState("");
   const [agent, setAgent] = useState("");
@@ -21,7 +20,6 @@ export default function Mesh({ engine }: { engine: EngineState }) {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    void api.pips().then(setPips).catch(() => {});
     void api.mesh().then(setMesh).catch(() => {});
   }, [engine.snapshot]);
 
@@ -30,23 +28,9 @@ export default function Mesh({ engine }: { engine: EngineState }) {
     if (!agent && mesh.agents.length) setAgent(mesh.agents[0].id);
   }, [projects, mesh.agents, project, agent]);
 
-  const { providers, centerWorkers } = useMemo(() => {
-    const groups = new Map<number, MeshWorker[]>();
-    const center: MeshWorker[] = [];
-    for (const p of pips) {
-      const idx = agentIndexFor(p.provider ?? "");
-      if (idx.length) {
-        for (const i of idx) {
-          const arr = groups.get(i) ?? [];
-          arr.push({ kind: "pip" });
-          groups.set(i, arr);
-        }
-      } else {
-        center.push({ kind: "pip" });
-      }
-    }
+  const providers = useMemo<MeshProvider[]>(() => {
     const now = Date.now();
-    const present = new Set<number>(groups.keys());
+    const present = new Set<number>();
     const working = new Set<number>();
     agents.forEach((a) => {
       agentIndexFor(a.name).forEach((i) => {
@@ -54,11 +38,10 @@ export default function Mesh({ engine }: { engine: EngineState }) {
         if (now - a.last_seen < 15000) working.add(i);
       });
     });
-    const providers: MeshProvider[] = [...present]
+    return [...present]
       .sort((a, b) => a - b)
-      .map((i) => ({ index: i, working: working.has(i), workers: groups.get(i) ?? [] }));
-    return { providers, centerWorkers: center };
-  }, [pips, agents]);
+      .map((i) => ({ index: i, working: working.has(i) }));
+  }, [agents]);
 
   const messages = useMemo<MeshMessage[]>(() => {
     const now = Date.now();
@@ -142,14 +125,13 @@ export default function Mesh({ engine }: { engine: EngineState }) {
       <div className="page-head">
         <h1 className="page-title">Tachyon</h1>
         <span className="muted" style={{ fontSize: 12.5 }}>
-          {providers.length} providers · {mesh.running.length} running · one ledger
+          {providers.length} providers / {mesh.running.length} running / one ledger
         </span>
       </div>
 
       {/* control panel */}
       <div className="panel pad" style={{ display: "grid", gap: 12 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <span className="kicker">Start an agent</span>
           <span className="spacer" style={{ flex: 1 }} />
           <button className="btn btn-sm" onClick={() => void stopAll()} disabled={busy || mesh.running.length === 0}>
             Stop all
@@ -178,23 +160,21 @@ export default function Mesh({ engine }: { engine: EngineState }) {
       </div>
 
       <div className="panel" style={{ padding: 14, overflow: "hidden" }}>
-        <MeshFigure providers={providers} centerWorkers={centerWorkers} messages={messages} />
+        <MeshFigure providers={providers} messages={messages} />
       </div>
 
       {/* doing now */}
       <div className="panel" style={{ padding: "12px 14px" }}>
-        <div className="kicker" style={{ marginBottom: 8 }}>Doing now</div>
         {live.length === 0 ? (
           <div className="faint" style={{ fontSize: 12.5 }}>No agents active.</div>
         ) : (
           <div className="rows">
             {live.map((r) => (
               <div className="rowline" key={r.key}>
-                <span className={`pill ${r.working ? "ok" : "idle"}`}>{r.starting ? "starting" : r.working ? "working" : "idle"}</span>
                 <div className="grow">
                   <div className="t">
                     {r.agent}
-                    {r.project ? ` · ${r.project}` : ""}
+                    {r.project ? ` / ${r.project}` : ""}
                   </div>
                   <div className="d">{r.task ?? r.action ?? (r.starting ? "spinning up…" : "waiting for work")}</div>
                 </div>

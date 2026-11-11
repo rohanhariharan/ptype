@@ -1,3 +1,5 @@
+import type { NativeTool } from './toolSchema';
+
 export type ProviderKind = 'ollama' | 'openai' | 'anthropic';
 
 export interface ProviderConfig {
@@ -37,6 +39,7 @@ export function loadProvider(saved: Partial<ProviderConfig>): void {
   if (saved.model) provider.model = saved.model;
   if (saved.apiKey !== undefined) provider.apiKey = saved.apiKey;
   configured = true;
+  noTools.clear();
 }
 
 export function getProvider(): ProviderConfig {
@@ -54,6 +57,7 @@ export function setProvider(p: Partial<ProviderConfig>): ProviderConfig {
   if (p.model) provider.model = p.model;
   if (p.apiKey !== undefined) provider.apiKey = p.apiKey;
   configured = true;
+  noTools.clear();
   save?.(getProvider());
   return getProvider();
 }
@@ -72,6 +76,8 @@ export interface ChatRequest {
   system?: string;
   /** Full conversation (multi-turn memory). If set, `prompt` is ignored. */
   messages?: Array<{ role: 'user' | 'assistant'; content: string }>;
+  /** Images pasted or dropped into this message, as data URLs or bare base64. */
+  images?: string[];
   /** Cancels the provider request (the Stop button / a stopped run). */
   signal?: AbortSignal;
   /** Thinking level 0..4. Local models get a prompt injection; Anthropic and
@@ -79,6 +85,8 @@ export interface ChatRequest {
   thinking?: number;
   /** Force native Ollama reasoning off for tool loops that must return JSON. */
   think?: boolean;
+  /** Provider-native function tools. Omit to use the text-JSON contract. */
+  tools?: NativeTool[];
 }
 
 function thinkingLevel(level: number | undefined): number {
@@ -109,6 +117,10 @@ function openaiTokens(input: ChatRequest): number | undefined {
 }
 
 const thinkingSupport = new Map<string, boolean>();
+
+/** Models that rejected native tools once are not asked again this session. */
+const noTools = new Set<string>();
+const toolKey = (kind: ProviderKind, model: string) => `${kind}:${model}`;
 
 /** Ollama exposes capabilities on /api/show; only thinking models accept the
  *  native `think` flag. Cache the answer per model. */
@@ -190,9 +202,59 @@ function userMessages(input: ChatRequest): Array<{ role: 'user' | 'assistant'; c
   return input.messages && input.messages.length > 0 ? input.messages : [{ role: 'user', content: input.prompt }];
 }
 
-/** OpenAI/Ollama-style message list (system as a message). */
+/** Split a data URL into the media type and the base64 payload. */
+export function splitImage(input: string): { mediaType: string; data: string } {
+  const match = /^data:([^;,]+);base64,(.*)$/s.exec(input.trim());
+  if (match) return { mediaType: match[1], data: match[2] };
+  return { mediaType: 'image/png', data: input.trim() };
+}
+
+/** Anthropic wants image blocks, not content strings. */
+function anthropicMessages(input: ChatRequest) {
+  const list = userMessages(input).map((m) => ({ role: m.role, content: m.content as unknown }));
+  const images = (input.images ?? []).filter(Boolean).slice(0, 4);
+  if (!images.length) return list;
+  for (let i = list.length - 1; i >= 0; i--) {
+    if (list[i].role !== 'user') continue;
+    list[i] = {
+      role: 'user',
+      content: [
+        { type: 'text', text: String(list[i].content ?? '') || 'What is in this image?' },
+        ...images.map((img) => {
+          const { mediaType, data } = splitImage(img);
+          return { type: 'image', source: { type: 'base64', media_type: mediaType, data } };
+        }),
+      ],
+    };
+    break;
+  }
+  return list;
+}
+
+/** OpenAI/Ollama-style message list (system as a message). Images ride on the
+ *  last user message only — that is the message the person just sent. */
 function messages(input: ChatRequest) {
-  return [{ role: 'system', content: systemOf(input) }, ...userMessages(input)];
+  const list = userMessages(input).map((m) => ({ ...m }) as Record<string, unknown>);
+  const images = (input.images ?? []).filter(Boolean).slice(0, 4);
+  if (images.length) {
+    for (let i = list.length - 1; i >= 0; i--) {
+      if (list[i].role !== 'user') continue;
+      const text = String(list[i].content ?? '');
+      if (provider.kind === 'ollama') {
+        list[i] = { ...list[i], images: images.map((img) => splitImage(img).data) };
+      } else {
+        list[i] = {
+          ...list[i],
+          content: [
+            { type: 'text', text: text || 'What is in this image?' },
+            ...images.map((img) => ({ type: 'image_url', image_url: { url: img.startsWith('data:') ? img : `data:image/png;base64,${img}` } })),
+          ],
+        };
+      }
+      break;
+    }
+  }
+  return [{ role: 'system', content: systemOf(input) }, ...list];
 }
 
 function headers(): Record<string, string> {
@@ -221,7 +283,7 @@ export async function chat(input: ChatRequest): Promise<string> {
           ? { thinking: { type: 'enabled', budget_tokens: thinkingBudget(input.thinking) }, max_tokens: anthropicTokens(input) }
           : { max_tokens: anthropicTokens(input), temperature: 0.7 }),
         system: systemOf(input),
-        messages: userMessages(input),
+        messages: anthropicMessages(input),
       }),
     });
     if (!res.ok) throw new Error(`anthropic ${res.status} ${res.statusText}`);
@@ -269,6 +331,63 @@ export async function chat(input: ChatRequest): Promise<string> {
   return data.message?.content?.trim() ?? '';
 }
 
+function parseToolArgs(value: unknown): unknown {
+  if (typeof value !== 'string') return value ?? {};
+  try {
+    return JSON.parse(value);
+  } catch {
+    return {};
+  }
+}
+
+/** One-shot completion that can return a provider-native tool call. */
+export async function chatTool(input: ChatRequest): Promise<{ text: string; call?: { name: string; args: unknown } }> {
+  const model = input.model ?? provider.model;
+  const kind = provider.kind;
+  if (kind === 'anthropic' || !input.tools?.length || noTools.has(toolKey(kind, model))) {
+    return { text: await chat(input) };
+  }
+  const think = kind === 'ollama' ? await ollamaThink(input, model) : undefined;
+  const base =
+    kind === 'openai'
+      ? {
+          model,
+          messages: messages(input),
+          max_tokens: openaiTokens(input),
+          ...(input.thinking != null ? { reasoning_effort: reasoningEffort(input.thinking) } : { temperature: 0.7 }),
+          tools: input.tools,
+          tool_choice: 'auto',
+          stream: false,
+        }
+      : {
+          model,
+          messages: messages(input),
+          options: ollamaOptions(input, 8192),
+          ...(think !== undefined ? { think } : {}),
+          tools: input.tools,
+          stream: false,
+        };
+  const endpoint = kind === 'openai' ? `${provider.url}/v1/chat/completions` : `${provider.url}/api/chat`;
+  let res = await fetch(endpoint, { method: 'POST', headers: headers(), signal: input.signal, body: JSON.stringify(base) });
+  if (!res.ok && res.status === 400) {
+    // The model or gateway does not accept tools; keep the text contract.
+    noTools.add(toolKey(kind, model));
+    const { tools: _tools, tool_choice: _choice, ...without } = base as Record<string, unknown>;
+    res = await fetch(endpoint, { method: 'POST', headers: headers(), signal: input.signal, body: JSON.stringify(without) });
+  }
+  if (!res.ok) throw new Error(`${kind} ${res.status} ${res.statusText}`);
+  const data = (await res.json()) as {
+    choices?: Array<{ message?: { content?: string; tool_calls?: Array<{ function?: { name?: string; arguments?: unknown } }> } }>;
+    message?: { content?: string; tool_calls?: Array<{ function?: { name?: string; arguments?: unknown } }> };
+  };
+  const message = kind === 'openai' ? data.choices?.[0]?.message : data.message;
+  const first = message?.tool_calls?.[0]?.function;
+  return {
+    text: (message?.content ?? '').trim(),
+    ...(first?.name ? { call: { name: first.name, args: parseToolArgs(first.arguments) } } : {}),
+  };
+}
+
 /** Streaming completion: yields tokens as they are generated. */
 export async function* chatStream(input: ChatRequest): AsyncGenerator<string> {
   const model = input.model ?? provider.model;
@@ -277,6 +396,13 @@ export async function* chatStream(input: ChatRequest): AsyncGenerator<string> {
   const endpoint =
     kind === 'anthropic' ? `${provider.url}/v1/messages` : kind === 'openai' ? `${provider.url}/v1/chat/completions` : `${provider.url}/api/chat`;
   const think = kind === 'ollama' ? await ollamaThink(input, model) : undefined;
+  const useTools = !!input.tools?.length && kind !== 'anthropic' && !noTools.has(toolKey(kind, model));
+  const toolBody =
+    useTools
+      ? kind === 'openai'
+        ? { tools: input.tools, tool_choice: 'auto' }
+        : { tools: input.tools }
+      : {};
   const body =
     kind === 'anthropic'
       ? {
@@ -285,7 +411,7 @@ export async function* chatStream(input: ChatRequest): AsyncGenerator<string> {
             ? { thinking: { type: 'enabled', budget_tokens: thinkingBudget(input.thinking) }, max_tokens: anthropicTokens(input) }
             : { max_tokens: anthropicTokens(input), temperature: 0.7 }),
           system: systemOf(input),
-          messages: userMessages(input),
+          messages: anthropicMessages(input),
           stream: true,
         }
       : kind === 'openai'
@@ -294,6 +420,7 @@ export async function* chatStream(input: ChatRequest): AsyncGenerator<string> {
             messages: messages(input),
             max_tokens: openaiTokens(input),
             ...(input.thinking != null ? { reasoning_effort: reasoningEffort(input.thinking) } : { temperature: 0.7 }),
+            ...toolBody,
             stream: true,
           }
         : {
@@ -302,9 +429,16 @@ export async function* chatStream(input: ChatRequest): AsyncGenerator<string> {
             messages: messages(input),
             options: ollamaOptions(input, 512),
             ...(think !== undefined ? { think } : {}),
+            ...toolBody,
           };
 
-  const res = await fetch(endpoint, { method: 'POST', headers: headers(), signal: input.signal, body: JSON.stringify(body) });
+  let res = await fetch(endpoint, { method: 'POST', headers: headers(), signal: input.signal, body: JSON.stringify(body) });
+  if (!res.ok && res.status === 400 && useTools) {
+    // A provider that does not understand tools still gets the text contract.
+    noTools.add(toolKey(kind, model));
+    const { tools: _tools, tool_choice: _choice, ...without } = body as Record<string, unknown>;
+    res = await fetch(endpoint, { method: 'POST', headers: headers(), signal: input.signal, body: JSON.stringify(without) });
+  }
   if (!res.ok || !res.body) throw new Error(`${kind} ${res.status} ${res.statusText}`);
 
   const reader = res.body.getReader();
@@ -352,6 +486,10 @@ export async function* chatStream(input: ChatRequest): AsyncGenerator<string> {
 export interface StreamChunk {
   token?: string;
   think?: string;
+  /** A provider-native function call, already parsed. */
+  toolCall?: { name: string; args: unknown };
+  /** Real token counts for this call, when the provider reports them. */
+  usage?: { prompt: number; completion: number };
 }
 
 /** Streaming completion that separates a model's hidden reasoning ("think")
@@ -363,6 +501,13 @@ export async function* streamChunks(input: ChatRequest): AsyncGenerator<StreamCh
   const endpoint =
     kind === 'anthropic' ? `${provider.url}/v1/messages` : kind === 'openai' ? `${provider.url}/v1/chat/completions` : `${provider.url}/api/chat`;
   const think = kind === 'ollama' ? await ollamaThink(input, model) : undefined;
+  const useTools = !!input.tools?.length && kind !== 'anthropic' && !noTools.has(toolKey(kind, model));
+  const toolBody =
+    useTools
+      ? kind === 'openai'
+        ? { tools: input.tools, tool_choice: 'auto' }
+        : { tools: input.tools }
+      : {};
   const body =
     kind === 'anthropic'
       ? {
@@ -371,7 +516,7 @@ export async function* streamChunks(input: ChatRequest): AsyncGenerator<StreamCh
             ? { thinking: { type: 'enabled', budget_tokens: thinkingBudget(input.thinking) }, max_tokens: anthropicTokens(input) }
             : { max_tokens: anthropicTokens(input), temperature: 0.7 }),
           system: systemOf(input),
-          messages: userMessages(input),
+          messages: anthropicMessages(input),
           stream: true,
         }
       : kind === 'openai'
@@ -380,7 +525,9 @@ export async function* streamChunks(input: ChatRequest): AsyncGenerator<StreamCh
             messages: messages(input),
             max_tokens: openaiTokens(input),
             ...(input.thinking != null ? { reasoning_effort: reasoningEffort(input.thinking) } : { temperature: 0.7 }),
+            ...toolBody,
             stream: true,
+            stream_options: { include_usage: true },
           }
         : {
             model,
@@ -388,13 +535,26 @@ export async function* streamChunks(input: ChatRequest): AsyncGenerator<StreamCh
             messages: messages(input),
             options: ollamaOptions(input, 512),
             ...(think !== undefined ? { think } : {}),
+            ...toolBody,
           };
 
-  const res = await fetch(endpoint, { method: 'POST', headers: headers(), signal: input.signal, body: JSON.stringify(body) });
+  let res = await fetch(endpoint, { method: 'POST', headers: headers(), signal: input.signal, body: JSON.stringify(body) });
+  if (!res.ok && res.status === 400 && useTools) {
+    // A provider that does not understand tools still gets the text contract.
+    noTools.add(toolKey(kind, model));
+    const { tools: _tools, tool_choice: _choice, ...without } = body as Record<string, unknown>;
+    res = await fetch(endpoint, { method: 'POST', headers: headers(), signal: input.signal, body: JSON.stringify(without) });
+  }
   if (!res.ok || !res.body) throw new Error(`${kind} ${res.status} ${res.statusText}`);
 
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
+  const native = new Map<number, { name: string; args: string }>();
+  const takeNative = () => {
+    const out = [...native.values()].filter((call) => call.name);
+    native.clear();
+    return out;
+  };
   let buf = '';
   for (;;) {
     if (input.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
@@ -408,7 +568,10 @@ export async function* streamChunks(input: ChatRequest): AsyncGenerator<StreamCh
       nl = buf.indexOf('\n');
       if (!line || line.startsWith('event:')) continue;
       const payload = line.startsWith('data: ') ? line.slice(6) : line;
-      if (payload === '[DONE]') return;
+      if (payload === '[DONE]') {
+        for (const call of takeNative()) yield { toolCall: { name: call.name, args: parseToolArgs(call.args) } };
+        return;
+      }
       let obj: Record<string, unknown>;
       try {
         obj = JSON.parse(payload) as Record<string, unknown>;
@@ -417,7 +580,17 @@ export async function* streamChunks(input: ChatRequest): AsyncGenerator<StreamCh
       }
       if (kind === 'anthropic') {
         const type = obj.type as string;
-        if (type === 'content_block_delta') {
+        if (type === 'message_start') {
+          const start = (obj.message as { usage?: { input_tokens?: number; output_tokens?: number } } | undefined)?.usage;
+          if (start) {
+            yield {
+              usage: { prompt: Number(start.input_tokens ?? 0), completion: Number(start.output_tokens ?? 0) },
+            };
+          }
+        } else if (type === 'message_delta') {
+          const out = (obj.usage as { output_tokens?: number } | undefined)?.output_tokens;
+          if (typeof out === 'number') yield { usage: { prompt: 0, completion: out } };
+        } else if (type === 'content_block_delta') {
           const delta = obj.delta as { type?: string; text?: string; thinking?: string } | undefined;
           if (delta?.type === 'thinking_delta' && delta.thinking) yield { think: delta.thinking };
           else if (delta?.text) yield { token: delta.text };
@@ -425,17 +598,64 @@ export async function* streamChunks(input: ChatRequest): AsyncGenerator<StreamCh
           return;
         }
       } else if (kind === 'openai') {
-        const delta = (obj as { choices?: Array<{ delta?: { content?: string; reasoning_content?: string } }> }).choices?.[0]?.delta;
+        const counts = (obj as { usage?: { prompt_tokens?: number; completion_tokens?: number } }).usage;
+        if (counts) {
+          yield {
+            usage: { prompt: Number(counts.prompt_tokens ?? 0), completion: Number(counts.completion_tokens ?? 0) },
+          };
+        }
+        const choice = (obj as {
+          choices?: Array<{
+            delta?: {
+              content?: string;
+              reasoning_content?: string;
+              tool_calls?: Array<{ index?: number; function?: { name?: string; arguments?: string } }>;
+            };
+            finish_reason?: string;
+          }>;
+        }).choices?.[0];
+        const delta = choice?.delta;
         if (delta?.reasoning_content) yield { think: delta.reasoning_content };
         if (delta?.content) yield { token: delta.content };
+        for (const call of delta?.tool_calls ?? []) {
+          const index = call.index ?? 0;
+          const entry = native.get(index) ?? { name: '', args: '' };
+          if (call.function?.name) entry.name += call.function.name;
+          if (call.function?.arguments) entry.args += call.function.arguments;
+          native.set(index, entry);
+        }
+        if (choice?.finish_reason === 'tool_calls') {
+          for (const call of takeNative()) yield { toolCall: { name: call.name, args: parseToolArgs(call.args) } };
+        }
       } else {
-        const msg = (obj as { message?: { content?: string; thinking?: string } }).message;
+        const msg = (obj as {
+          message?: {
+            content?: string;
+            thinking?: string;
+            tool_calls?: Array<{ function?: { name?: string; arguments?: unknown } }>;
+          };
+        }).message;
         if (msg?.thinking) yield { think: msg.thinking };
         if (msg?.content) yield { token: msg.content };
-        if ((obj as { done?: boolean }).done) return;
+        for (const call of msg?.tool_calls ?? []) {
+          if (call.function?.name) {
+            yield { toolCall: { name: call.function.name, args: parseToolArgs(call.function.arguments) } };
+          }
+        }
+        if ((obj as { done?: boolean }).done) {
+          const final = obj as { prompt_eval_count?: number; eval_count?: number };
+          yield {
+            usage: {
+              prompt: Number(final.prompt_eval_count ?? 0),
+              completion: Number(final.eval_count ?? 0),
+            },
+          };
+          return;
+        }
       }
     }
   }
+  for (const call of takeNative()) yield { toolCall: { name: call.name, args: parseToolArgs(call.args) } };
 }
 
 export async function llmHealth(): Promise<boolean> {
@@ -530,22 +750,56 @@ export async function generateTitle(description: string, signal?: AbortSignal): 
   if (!clean) return 'Untitled project';
   try {
     const text = await chat({
-      prompt: `Write a short project title for this project. 2 to 6 words, title case, no quotes, no trailing period, no emoji.\n\nProject: ${clean}`,
+      prompt: `Name this project in 2 to 5 words, title case, no quotes, no trailing period, no emoji. Name the subject and the artifact, like "Ember & Oak Coffee Site". Do not start with Build, Create, Make or Design.\n\nProject: ${clean}`,
       system: 'You name projects. Reply with only the title, nothing else.',
-      numPredict: 24,
+      numPredict: 40,
       signal,
     });
-    const title = text
+    const words = text
       .split('\n')[0]
       .replace(/^\s*title\s*[:\-]\s*/i, '')
       .replace(/^["'`#*\-\s]+|["'`.!?\s]+$/g, '')
-      .slice(0, 60)
-      .trim();
-    if (title) return title;
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 6);
+    const STOP = new Set(['a', 'an', 'the', 'and', 'or', 'for', 'with', 'of', 'to', 'in', 'on', 'at', 'by']);
+    while (words.length > 1 && STOP.has(words[words.length - 1].toLowerCase())) words.pop();
+    if (words.length > 1 && /^(build|create|make|design)$/i.test(words[0])) words.shift();
+    const title = words.join(' ').slice(0, 60).trim();
+    if (title && title.split(/\s+/).length >= 2) return title;
   } catch {
     /* offline — fall back to the words themselves */
   }
   return deriveTitle(clean);
+}
+
+/** Name a chat from its first exchange. Returns "" when the model is offline. */
+export async function generateChatTitle(user: string, assistant: string): Promise<string> {
+  const first = (user ?? '').replace(/\s+/g, ' ').trim().slice(0, 600);
+  const reply = (assistant ?? '').replace(/\s+/g, ' ').trim().slice(0, 900);
+  if (!first && !reply) return '';
+  try {
+    const text = await chat({
+      prompt: `Name this chat in 2 to 5 words, title case, no quotes, no trailing period, no emoji. Base it on the first exchange between the person and Pip. Do not start with "Chat" or "Conversation".\n\nPerson: ${first}\n\nPip: ${reply}`,
+      system: 'You name chats. Reply with only the title, nothing else.',
+      numPredict: 32,
+    });
+    const words = text
+      .split('\n')[0]
+      .replace(/^\s*(title|chat)\s*[:\-]\s*/i, '')
+      .replace(/^["'`#*\-\s]+|["'`.!?\s]+$/g, '')
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 6);
+    const STOP = new Set(['a', 'an', 'the', 'and', 'or', 'for', 'with', 'of', 'to', 'in', 'on', 'at', 'by']);
+    while (words.length > 1 && STOP.has(words[words.length - 1].toLowerCase())) words.pop();
+    if (words.length > 1 && /^(chat|conversation|discussion)$/i.test(words[0])) words.shift();
+    const title = words.join(' ').slice(0, 60).trim();
+    if (title && title.split(/\s+/).length >= 2) return title;
+  } catch {
+    /* offline or provider failure — caller falls back to the first message */
+  }
+  return '';
 }
 
 /** Best-effort title when no model is reachable. */

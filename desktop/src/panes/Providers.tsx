@@ -37,7 +37,6 @@ export default function Providers({ engine }: { engine: EngineState }) {
   }
 
   const list = models?.models ?? [];
-  const recommended = models?.recommended ?? [];
 
   return (
     <div className="page-inner stack">
@@ -45,11 +44,10 @@ export default function Providers({ engine }: { engine: EngineState }) {
 
       <div className="panel pad stack sm">
         <div className="toolbar">
-          <span className="pill ok">{provider.kind}</span>
+          <span className="faint">{provider.kind}</span>
           <span className="hash" style={{ fontSize: 13 }}>{provider.model || "—"}</span>
-          {models ? <span className="faint" style={{ fontSize: 12 }}>· {models.contextLength}-token context</span> : null}
+          {models ? <span className="faint" style={{ fontSize: 12 }}>/ {models.contextLength}-token context</span> : null}
         </div>
-        <div className="hr" />
         <div className="toolbar">
           <select className="input select" value={kind} onChange={(e) => setKind(e.target.value)}>
             {KINDS.map((k) => <option key={k} value={k}>{k}</option>)}
@@ -77,12 +75,11 @@ export default function Providers({ engine }: { engine: EngineState }) {
           <div className="rows">
             {list.map((m) => {
               const active = m === provider.model;
-              const rec = recommended.includes(m);
               return (
                 <div key={m} className="rowline">
                   <span className={`tick ${active ? "on" : ""}`}>{active ? "✓" : ""}</span>
                   <div className="grow"><div className="t mono">{m}</div></div>
-                  {rec ? <span className="pill ok">recommended</span> : null}
+                  
                   <button className="btn btn-sm" disabled={busy || active} onClick={() => void apply(m)}>{active ? "active" : "Use"}</button>
                 </div>
               );

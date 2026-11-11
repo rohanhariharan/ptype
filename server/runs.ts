@@ -2,6 +2,7 @@ import type { Store } from './store';
 import type { Thread } from '../os';
 import { runTodo, type EmitEvent } from './agent';
 import * as control from './control';
+import { notifyConnectors } from './connectors';
 
 export type RunStatus = 'queued' | 'running' | 'done' | 'error' | 'stopped';
 
@@ -133,6 +134,16 @@ export function startRun(
         });
       }
       return undefined;
+    } finally {
+      if (record.status === 'done' || record.status === 'error') {
+        const text =
+          record.status === 'done'
+            ? `Finished ${found.project.title}: ${found.todo.title}`
+            : `Failed ${found.project.title}: ${found.todo.title}${record.error ? `\n${record.error}` : ''}`;
+        void notifyConnectors(store, record.status === 'done' ? 'run_done' : 'run_error', text).catch(() => {
+          /* connector failures never change the run result */
+        });
+      }
     }
   })();
 

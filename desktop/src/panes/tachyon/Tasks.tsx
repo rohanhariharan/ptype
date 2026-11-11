@@ -4,17 +4,17 @@ import type { EngineState } from "../../lib/useEngine";
 type Interlink = "running" | "ready" | "blocked" | "flagged" | "done";
 
 /** Interlink task states — a projection of the stored state + dependencies. */
-const STATE: Record<Interlink, { pill: string; label: string }> = {
-  running: { pill: "warn", label: "running" },
-  ready: { pill: "ok", label: "ready" },
-  blocked: { pill: "idle", label: "blocked" },
-  flagged: { pill: "err", label: "flagged" },
-  done: { pill: "idle", label: "done" },
+const STATE: Record<Interlink, { label: string }> = {
+  running: { label: "running" },
+  ready: { label: "ready" },
+  blocked: { label: "blocked" },
+  flagged: { label: "flagged" },
+  done: { label: "done" },
 };
 
 const ORDER: Interlink[] = ["running", "ready", "blocked", "flagged", "done"];
 
-/** Tachyon · Tasks — the ledger's task projection. A task is `ready` iff every id
+/** Tachyon / Tasks — the ledger's task projection. A task is `ready` iff every id
  *  in its `depends_on` is `done`; finishing a task releases its dependents. */
 export default function Tasks({ engine }: { engine: EngineState }) {
   const projects = engine.snapshot?.projects ?? [];
@@ -46,7 +46,7 @@ export default function Tasks({ engine }: { engine: EngineState }) {
       <div className="page-head">
         <h1 className="page-title">Tasks</h1>
         <span className="muted" style={{ fontSize: 12.5 }}>
-          {rows.length} tasks · {rows.filter((r) => stateOf(r) !== "done").length} open
+          {rows.length} tasks / {rows.filter((r) => stateOf(r) !== "done").length} open
         </span>
       </div>
 
@@ -75,19 +75,18 @@ export default function Tasks({ engine }: { engine: EngineState }) {
                 <span style={{ display: "inline-block", transition: "transform 0.15s ease", transform: isOpen ? "rotate(90deg)" : "none" }}>
                   ▸
                 </span>
-                {STATE[g.state].label} · {g.items.length}
+                {STATE[g.state].label} / {g.items.length}
               </button>
               {isOpen ? (
                 <div className="rows">
                   {g.items.map((t) => (
                     <div className={`rowline${t.state === "done" ? " done" : ""}`} key={t.id}>
-                      <span className={`pill ${STATE[stateOf(t)].pill}`}>{STATE[stateOf(t)].label}</span>
                       <div className="grow">
                         <div className="t">{t.title}</div>
                         <div className="d">
                           {t.project}
-                          {t.owner ? ` · ${t.owner}` : ""}
-                          {t.depends_on?.length ? ` · after ${t.depends_on.join(", ")}` : ""}
+                          {t.owner ? ` / ${t.owner}` : ""}
+                          {t.depends_on?.length ? ` / after ${t.depends_on.join(", ")}` : ""}
                         </div>
                       </div>
                     </div>

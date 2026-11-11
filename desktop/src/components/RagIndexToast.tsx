@@ -67,7 +67,7 @@ export default function RagIndexToast() {
         ? "chunking files…"
         : `${p.done.toLocaleString()} / ${p.total.toLocaleString()} chunks`
     : p.phase === "done"
-      ? `${status?.chunks.toLocaleString() ?? 0} chunks · ${status?.files.toLocaleString() ?? 0} files`
+      ? `${status?.chunks.toLocaleString() ?? 0} chunks / ${status?.files.toLocaleString() ?? 0} files`
       : p.error ?? "unknown error";
 
   return (

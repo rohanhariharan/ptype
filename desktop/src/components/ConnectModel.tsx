@@ -39,10 +39,10 @@ const OPENROUTER = "https://openrouter.ai/api";
 /** OpenRouter is OpenAI-compatible and its free tier needs one free, no-card
  *  key. The model IDs rotate, so Auto is the stable choice. */
 const FREE_MODELS = [
-  { name: "Auto · free router", model: "openrouter/free", meta: "200K · picks a live free model" },
-  { name: "Nemotron 3 Ultra", model: "nvidia/nemotron-3-ultra-550b-a55b:free", meta: "1M · deep work" },
-  { name: "Laguna S 2.1", model: "poolside/laguna-s-2.1:free", meta: "262K · coding" },
-  { name: "Qwen3.8 27B", model: "qwen/qwen3.8-27b:free", meta: "262K · general" },
+  { name: "Auto / free router", model: "openrouter/free", meta: "200K / picks a live free model" },
+  { name: "Nemotron 3 Ultra", model: "nvidia/nemotron-3-ultra-550b-a55b:free", meta: "1M / deep work" },
+  { name: "Laguna S 2.1", model: "poolside/laguna-s-2.1:free", meta: "262K / coding" },
+  { name: "Qwen3.8 27B", model: "qwen/qwen3.8-27b:free", meta: "262K / general" },
 ];
 
 export default function ConnectModel({
@@ -63,7 +63,7 @@ export default function ConnectModel({
   const [apiKey, setApiKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
-  const [ok, setOk] = useState<boolean | null>(null);
+  const [, setOk] = useState<boolean | null>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -73,7 +73,6 @@ export default function ConnectModel({
 
   const opt = OPTIONS.find((o) => o.kind === kind) ?? OPTIONS[0];
   const storedKey = !!models?.provider.apiKey && models.provider.url === url;
-  const endpointName = url === OPENROUTER ? "OpenRouter · free" : opt.name;
   const keyNeeded = opt.needsKey && !apiKey && !storedKey;
 
   function pick(k: Kind) {
@@ -142,7 +141,6 @@ export default function ConnectModel({
 
           <div className="free-block">
             <div className="free-head">
-              <span className="kicker">Hosted · free tier (optional)</span>
               <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer">
                 get a free key ↗
               </a>
@@ -167,10 +165,7 @@ export default function ConnectModel({
             </div>
           </div>
 
-          <div className="hr" />
-
           <div className="set-block">
-            <span className="kicker">{endpointName}</span>
             <div className="set-row">
               <input
                 className="input mono"
@@ -206,16 +201,14 @@ export default function ConnectModel({
               </>
             ) : (
               <div className="set-note">
-                Needs <span className="mono">ollama serve</span> running locally —{" "}
-                <span className="mono">ollama pull {model}</span> to fetch a model. Nothing is required if you pick a hosted option instead.
+                Needs <code>ollama serve</code> running locally —{" "}
+                <code>ollama pull {model}</code> to fetch a model. Nothing is required if you pick a hosted option instead.
               </div>
             )}
             <div className="set-row">
               <button className="btn btn-primary" disabled={busy || keyNeeded} onClick={() => void save()}>
                 {busy ? "Testing…" : "Save & test"}
               </button>
-              {ok === true ? <span className="pill ok">reachable</span> : null}
-              {ok === false ? <span className="pill err">no response</span> : null}
             </div>
             {note ? <div className="set-note">{note}</div> : null}
           </div>

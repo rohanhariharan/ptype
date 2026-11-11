@@ -9,6 +9,7 @@ import type {
   DeviceInfo,
   DeviceStart,
   FileText,
+  GitHistory,
   Job,
   IntegrationExport,
   Integrations,
@@ -26,21 +27,33 @@ import type {
   RagResult,
   RagStatus,
   ResearchConfig,
+  RepoSetupEvent,
   MeshLaunch,
   MeshResp,
   ModelsResp,
   NewRequest,
   PathInfo,
-  Pip,
+  PermissionAsk,
+  TurnUsage,
   Plugin,
   PluginsResp,
   PresetsResp,
+  ChangeRecord,
+  ChatDetail,
+  ChatSearchHit,
+  ChatSummary,
+  Connector,
+  Project,
   ProjectCard,
+  ProjectCommands,
   ProviderConfig,
   Run,
+  Skill,
   Snapshot,
   TableResp,
   ThreadDetail,
+  RewindResult,
+  DevServer,
   Todo,
   WorkspaceListing,
 } from "./types";
@@ -87,12 +100,15 @@ async function j<T>(path: string, init?: RequestInit): Promise<T> {
 
 type StreamEvent = {
   token?: string;
-  action?: { name?: string; label: string; memory?: MemoryEntry; sources?: RagResult[] };
+  note?: string;
+  action?: { name?: string; label: string; result?: string; memory?: MemoryEntry; sources?: RagResult[]; integration?: { kind: string; name: string } };
   status?: string;
   think?: string;
   card?: ProjectCard;
-  diff?: { path: string; before: string; after: string };
+  diff?: { path: string; before: string; after: string; beforeExists?: boolean };
   question?: { id: string; questions: AskQuestion[] };
+  permission?: PermissionAsk;
+  usage?: TurnUsage;
   sources?: RagResult[];
   stopped?: boolean;
   error?: string;
@@ -136,6 +152,52 @@ async function openStream(body: unknown, onEvent: (ev: StreamEvent) => void, sig
   return openSse("/api/llm/stream", body, onEvent, signal);
 }
 
+/** Initialize a folder as a repo and stream each setup step. */
+async function setupRepo(
+  path: string,
+  opts: { name?: string; visibility?: "private" | "public"; github?: boolean },
+  onEvent: (ev: RepoSetupEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const res = await fetch(getBase() + "/api/repos/init", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ path, ...opts }),
+    signal,
+  });
+  if (!res.ok || !res.body) {
+    let message = `${res.status} ${res.statusText}`;
+    try {
+      const data = (await res.json()) as { error?: string };
+      if (data.error) message = data.error;
+    } catch {
+      /* non-json */
+    }
+    throw new Error(message);
+  }
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let idx: number;
+    while ((idx = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, idx).trim();
+      buf = buf.slice(idx + 1);
+      if (!line.startsWith("data:")) continue;
+      const data = line.slice(5).trim();
+      if (!data || data === "[DONE]") continue;
+      try {
+        onEvent(JSON.parse(data) as RepoSetupEvent);
+      } catch {
+        /* ignore malformed line */
+      }
+    }
+  }
+}
+
 export const api = {
   health: () => j<{ ok: boolean }>("/api/health").then(() => true).catch(() => false),
 
@@ -166,15 +228,142 @@ export const api = {
   answerQuestions: (id: string, answers: Record<string, string>) =>
     j<{ ok: boolean }>("/api/llm/answer", { method: "POST", body: JSON.stringify({ id, answers }) }),
 
+  /** Put one file back to the state a run found it in, or remove a created one. */
+  restoreFile: (path: string, text: string, exists: boolean, projectId?: string) =>
+    j<{ ok: boolean; output: string }>("/api/fs/restore", {
+      method: "POST",
+      body: JSON.stringify({ path, text, exists, project_id: projectId }),
+    }),
+
+  answerPermission: (id: string, decision: "allow" | "always" | "deny") =>
+    j<{ ok: boolean }>("/api/llm/permission", { method: "POST", body: JSON.stringify({ id, decision }) }),
+
+  permissions: () => j<{ rules: { tool: string; project: string }[] }>("/api/permissions"),
+
+  clearPermissions: () => j<{ rules: [] }>("/api/permissions", { method: "DELETE" }),
+
   info: (key = getDeviceKey()) => j<DeviceInfo>(`/api/device/${encodeURIComponent(key)}`),
 
   snapshot: (key = getDeviceKey()) => j<Snapshot>(`/api/device/${encodeURIComponent(key)}/snapshot`),
 
   createProject: (title: string, description = "", dueHours?: number, bufferHours?: number) =>
-    j<{ project: { id: string; title: string } }>(`/api/device/${encodeURIComponent(getDeviceKey())}/projects`, {
+    j<{ project: Project }>(`/api/device/${encodeURIComponent(getDeviceKey())}/projects`, {
       method: "POST",
       body: JSON.stringify({ title, description, dueHours, bufferHours }),
     }),
+
+  /** Open a real repository. Default mode is an isolated worktree. */
+  openRepo: (
+    path: string,
+    opts: { mode?: "worktree" | "direct"; branch?: string; title?: string; description?: string } = {},
+  ) =>
+    j<{
+      project: Project;
+      opened: {
+        repo: string;
+        root: string;
+        branch: string;
+        name: string;
+        mode: "worktree" | "direct";
+        worktree: boolean;
+        dirty: boolean;
+        commands: ProjectCommands;
+      };
+      reused: boolean;
+    }>("/api/projects/open", { method: "POST", body: JSON.stringify({ path, ...opts }) }),
+
+  repoInspect: (path: string) =>
+    j<{ repo: { repo: string; name: string; branch: string; head: string; dirty: boolean }; commands: ProjectCommands }>(
+      "/api/repos/inspect",
+      { method: "POST", body: JSON.stringify({ path }) },
+    ),
+
+  setupRepo,
+
+  git: (projectId: string, limit = 30) =>
+    j<GitHistory>(`/api/projects/${encodeURIComponent(projectId)}/git?limit=${limit}`),
+
+  changes: (projectId: string, limit = 100) =>
+    j<{ changes: ChangeRecord[] }>(`/api/projects/${encodeURIComponent(projectId)}/changes?limit=${limit}`),
+
+  chats: (projectId: string) =>
+    j<{ chats: ChatSummary[] }>(`/api/projects/${encodeURIComponent(projectId)}/chats`),
+
+  connectors: () => j<{ connectors: Connector[] }>("/api/connectors"),
+
+  saveConnector: (body: Partial<Connector> & { kind: Connector["kind"]; name: string; url: string }) =>
+    j<{ connector: Connector; connectors: Connector[] }>("/api/connectors", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  deleteConnector: (id: string) =>
+    j<{ ok: boolean; connectors: Connector[] }>(`/api/connectors/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }),
+
+  readInbox: (id: string, body: { query?: string; limit?: number; mailbox?: string }) =>
+    j<{
+      connector: Connector;
+      messages: Array<{ uid: number; subject: string; from: string; date: string; seen: boolean }>;
+    }>(`/api/connectors/${encodeURIComponent(id)}/inbox`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  testConnector: (id: string) =>
+    j<{ ok: boolean; status: number; error?: string }>(`/api/connectors/${encodeURIComponent(id)}/test`, {
+      method: "POST",
+    }),
+
+  chat: (chatId: string) => j<ChatDetail>(`/api/chats/${encodeURIComponent(chatId)}`),
+
+  deleteChat: (chatId: string) => j<{ ok: boolean }>(`/api/chats/${encodeURIComponent(chatId)}`, { method: "DELETE" }),
+
+  searchChats: (query: string) =>
+    j<{ results: ChatSearchHit[] }>(`/api/chats/search?q=${encodeURIComponent(query)}`),
+
+  renameChat: (chatId: string, title: string) =>
+    j<{ chat: ChatSummary; path: string }>(`/api/chats/${encodeURIComponent(chatId)}/rename`, {
+      method: "POST",
+      body: JSON.stringify({ title }),
+    }),
+
+  logChat: (body: { projectId: string; chatId: string; title?: string; user: string; assistant: string; userTs?: number }) =>
+    j<{ chat: ChatSummary; path: string }>("/api/chats/log", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  rewind: (projectId: string, body: { changeId?: string; beforeTs?: number }) =>
+    j<RewindResult>(`/api/projects/${encodeURIComponent(projectId)}/rewind`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  commands: (projectId: string) =>
+    j<{ commands: ProjectCommands }>(`/api/projects/${encodeURIComponent(projectId)}/commands`),
+
+  refreshCommands: (projectId: string) =>
+    j<{ commands: ProjectCommands }>(`/api/projects/${encodeURIComponent(projectId)}/commands`, {
+      method: "POST",
+    }),
+
+  startServer: (projectId: string, opts: { command?: string; port?: number; label?: string; waitMs?: number } = {}) =>
+    j<{ server: DevServer; surface?: unknown }>(`/api/projects/${encodeURIComponent(projectId)}/serve`, {
+      method: "POST",
+      body: JSON.stringify(opts),
+    }),
+
+  stopServer: (projectId: string) =>
+    j<{ server: DevServer | null }>(`/api/projects/${encodeURIComponent(projectId)}/serve/stop`, {
+      method: "POST",
+    }),
+
+  server: (projectId: string) =>
+    j<{ server: DevServer | null }>(`/api/projects/${encodeURIComponent(projectId)}/serve`),
+
+  servers: () => j<{ servers: DevServer[] }>("/api/servers"),
 
   createRequests: (requests: NewRequest[]) =>
     j<{ created: Todo[] }>(`/api/device/${encodeURIComponent(getDeviceKey())}/requests`, {
@@ -199,6 +388,17 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ name }),
     }),
+
+  skills: () => j<{ skills: Skill[] }>("/api/skills"),
+
+  saveSkill: (input: { name: string; description?: string; triggers?: string[] | string; body: string }, id?: string) =>
+    j<{ skill: Skill; skills: Skill[] }>(id ? `/api/skills/${encodeURIComponent(id)}` : "/api/skills", {
+      method: id ? "PUT" : "POST",
+      body: JSON.stringify(input),
+    }),
+
+  deleteSkill: (id: string) =>
+    j<{ ok: boolean; skills: Skill[] }>(`/api/skills/${encodeURIComponent(id)}`, { method: "DELETE" }),
 
   mcps: () => j<{ servers: McpServerStatus[] }>("/api/mcps"),
 
@@ -269,29 +469,12 @@ export const api = {
 
   billing: () => j<Billing>("/api/billing"),
   setLicense: (key: string) =>
-    j<{ license: License; capabilities: string[]; limits: { plan: string; pips: number } }>("/api/billing/license", {
+    j<{ license: License; capabilities: string[]; limits: { plan: string } }>("/api/billing/license", {
       method: "PUT",
       body: JSON.stringify({ key }),
     }),
   clearLicense: () =>
-    j<{ license: License; limits: { plan: string; pips: number } }>("/api/billing/license", { method: "DELETE" }),
-
-  pips: () => j<Pip[]>("/api/pips"),
-
-  createPip: (p: { name?: string; color?: string; model?: string; job?: string; project_id?: string }) =>
-    j<Pip>("/api/pips", { method: "POST", body: JSON.stringify(p) }),
-
-  updatePip: (id: string, p: Partial<Pick<Pip, "name" | "color" | "model" | "job" | "project_id">>) =>
-    j<Pip>(`/api/pips/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(p) }),
-
-  deletePip: (id: string) =>
-    j<{ ok: boolean }>(`/api/pips/${encodeURIComponent(id)}`, { method: "DELETE" }),
-
-  runPip: (id: string) =>
-    j<{ pip: Pip; thread: { messages: { role: string; text: string }[] }; snapshot: Snapshot }>(
-      `/api/pips/${encodeURIComponent(id)}/run`,
-      { method: "POST" },
-    ),
+    j<{ license: License; limits: { plan: string } }>("/api/billing/license", { method: "DELETE" }),
 
   thread: (todoId: string) => j<ThreadDetail>(`/api/threads/${encodeURIComponent(todoId)}`),
 
@@ -309,6 +492,11 @@ export const api = {
     j<FileText>("/api/fs/file", {
       method: "PUT",
       body: JSON.stringify({ path, text, project_id: projectId }),
+    }),
+  refine: (text: string, instruction: string, kind: "markdown" | "code") =>
+    j<{ text: string }>("/api/refine", {
+      method: "POST",
+      body: JSON.stringify({ text, instruction, kind }),
     }),
 
   workspace: (projectId: string) => j<WorkspaceListing>(`/api/workspace/${encodeURIComponent(projectId)}`),
@@ -417,13 +605,20 @@ export const api = {
       mode?: "talk" | "code" | "plan" | "explain" | "research";
       research?: ResearchConfig;
       conversation?: { id: string; title: string };
+      /** Bind the turn to one project. */
+      projectId?: string;
       onToken: (t: string) => void;
-      onAction: (a: { name?: string; label: string; memory?: MemoryEntry; sources?: RagResult[] }) => void;
+      onNote?: (text: string) => void;
+      onAction: (a: { name?: string; label: string; result?: string; memory?: MemoryEntry; sources?: RagResult[]; integration?: { kind: string; name: string } }) => void;
       onStatus?: (s: string) => void;
       onThink?: (t: string) => void;
       onCard?: (c: ProjectCard) => void;
-      onDiff?: (d: { path: string; before: string; after: string }) => void;
+      onDiff?: (d: { path: string; before: string; after: string; beforeExists?: boolean }) => void;
       onQuestion?: (q: { id: string; questions: AskQuestion[] }) => void;
+      onPermission?: (ask: PermissionAsk) => void;
+      onUsage?: (usage: TurnUsage) => void;
+      /** Images pasted or dropped with this message, as data URLs. */
+      images?: string[];
       onStopped?: () => void;
       signal?: AbortSignal;
     },
@@ -438,6 +633,8 @@ export const api = {
         mode: opts.mode,
         research: opts.research,
         conversation: opts.conversation,
+        projectId: opts.projectId,
+        images: opts.images,
         name: "Pip",
       },
       (ev) => {
@@ -445,9 +642,12 @@ export const api = {
         if (ev.status) opts.onStatus?.(ev.status);
         if (ev.think) opts.onThink?.(ev.think);
         if (ev.token) opts.onToken(ev.token);
+        if (ev.note) opts.onNote?.(ev.note);
         if (ev.card) opts.onCard?.(ev.card);
         if (ev.diff) opts.onDiff?.(ev.diff);
         if (ev.question) opts.onQuestion?.(ev.question);
+        if (ev.permission) opts.onPermission?.(ev.permission);
+        if (ev.usage) opts.onUsage?.(ev.usage);
         if (ev.stopped) opts.onStopped?.();
         if (ev.action) opts.onAction(ev.action);
       },

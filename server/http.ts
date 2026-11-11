@@ -6,7 +6,8 @@ import type { SeedInput } from './store';
 import { chat, chatStream, llmHealth, getProvider, setProvider, listModels, recommendedModels, contextLength, generateTitle, isConfigured, type ChatRequest } from './llm';
 import { toolStream } from './actions';
 import { answerQuestion } from './questions';
-import { rootDir, projectDir, tree, reveal, openFile, pathInfo, revealPath, openPath } from './workspace';
+import { answerPermission, clear as clearPermissions, rules as permissionRules, type Decision } from './permissions';
+import { rootDir, projectDir, tree, reveal, openFile, pathInfo, revealPath, openPath, gitLog, gitBranch } from './workspace';
 import { handleMcp, endSession } from './mcp';
 import { addServer as addMcpServer, listServers as listMcpServers, removeServer as removeMcpServer, setEnabled as setMcpEnabled, reload as reloadMcp } from './mcpClient';
 import * as rag from './rag';
@@ -15,6 +16,13 @@ import * as files from './files';
 import { listAgents as listMeshAgents, listRunning as listMeshRunning, launch as launchMeshAgent, stopAll as stopMeshAgents } from './mesh';
 import { buildTable, cursorOf } from './table';
 import * as lsp from './lsp';
+import { openRepo, repoInfo, commandsFor } from './repo';
+import * as serve from './serve';
+import * as skills from './skills';
+import { checksRoot } from './browser';
+import { applyRewind } from './rewind';
+import { setupRepository } from './repoSetup';
+import { deleteChatLog, renameChatLog, saveChatTurn } from './chats';
 import { transcribe } from './stt';
 import { CATALOG, catalogEntry } from './plugins';
 import * as auth from './auth';
@@ -23,11 +31,12 @@ import * as jobs from './jobs';
 import * as runs from './runs';
 import * as control from './control';
 import * as integrations from './integrations';
+import * as connectors from './connectors';
 import { bus } from './bus';
 
 function memoryProjectBase(store: Store, id: string): string | undefined {
   const p = store.resolveProject(id);
-  return p ? projectDir(p.title) : undefined;
+  return p ? projectDir(p) : undefined;
 }
 
 const CORS = {
@@ -85,11 +94,29 @@ export function createHandler(store: Store) {
     const seg = url.pathname.split('/').filter(Boolean);
 
     // The agent's browser surface loads a project's real files from here, so
+    // UI-check reports live outside the repo so `git add -A` never commits them.
+    if (seg[0] === 'checks' && seg[1]) {
+      if (!/^[\w.-]+$/.test(seg[1])) return send(404, { error: 'not found' });
+      const root = normalizePath(join(checksRoot(), seg[1]));
+      const rel = seg.slice(2).map((s) => decodeURIComponent(s)).join('/') || 'report.html';
+      const abs = normalizePath(join(root, rel));
+      if (abs !== root && !abs.startsWith(root + '/')) {
+        return send(403, { error: 'path escapes the checks directory' });
+      }
+      try {
+        if (!statSync(abs).isFile()) return send(404, { error: 'not found' });
+        res.writeHead(200, { ...CORS, 'content-type': mimeOf(abs), 'cache-control': 'no-store' });
+        res.end(readFileSync(abs));
+      } catch {
+        return send(404, { error: 'not found' });
+      }
+    }
+
     // a generated page can be previewed at localhost without another server.
     if (seg[0] === 'preview' && seg[1]) {
       const project = store.project(decodeURIComponent(seg[1]));
       if (!project) return send(404, { error: 'project not found' });
-      const root = normalizePath(projectDir(project.title));
+      const root = normalizePath(projectDir(project));
       const rel = seg.slice(2).map((s) => decodeURIComponent(s)).join('/') || 'index.html';
       const abs = normalizePath(join(root, rel));
       if (abs !== root && !abs.startsWith(root + '/')) {
@@ -114,11 +141,20 @@ export function createHandler(store: Store) {
         todo_id?: string;
         project_id?: string;
       };
-      const kind = body?.kind === 'browser' ? 'browser' : body?.kind === 'markdown' ? 'markdown' : 'terminal';
+      const kind: 'terminal' | 'browser' | 'markdown' | 'code' =
+        body?.kind === 'browser'
+          ? 'browser'
+          : body?.kind === 'markdown'
+            ? 'markdown'
+            : body?.kind === 'code'
+              ? 'code'
+              : 'terminal';
       store.setSurface({
         id: `surface-${Date.now().toString(36)}`,
         kind,
-        label: (body?.label ?? '').trim() || (kind === 'browser' ? 'Preview' : kind === 'markdown' ? 'Markdown' : 'Terminal'),
+        label:
+          (body?.label ?? '').trim() ||
+          (kind === 'browser' ? 'Preview' : kind === 'markdown' ? 'Markdown' : kind === 'code' ? 'Code' : 'Terminal'),
         url: (body?.url ?? '').trim() || undefined,
         path: (body?.path ?? '').trim() || undefined,
         todo_id: body?.todo_id,
@@ -126,6 +162,36 @@ export function createHandler(store: Store) {
         ts: Date.now(),
       });
       return send(200, { surface: store.surface() });
+    }
+
+    // A one-shot editor pass for the surface wand: text in, revised text out.
+    if (seg[0] === 'api' && seg[1] === 'refine' && req.method === 'POST') {
+      const body = (await readJson(req)) as { text?: string; instruction?: string; kind?: string };
+      const text = String(body?.text ?? '').trim();
+      const instruction = String(body?.instruction ?? '').trim();
+      if (!text && !instruction) return send(400, { error: 'text or instruction required' });
+
+      const kind = body?.kind === 'code' ? 'code' : 'markdown';
+      const system =
+        kind === 'code'
+          ? 'You are a precise code editor. You receive a fragment extracted from a larger file. Revise the fragment in place. Preserve behavior, language and formatting. Return only the revised fragment: no surrounding code, imports, class definitions, fences or explanation.'
+          : 'You are a precise prose editor. You receive a passage from a larger document. Revise the passage in place. Preserve its meaning and tone. Return only the revised passage, as plain text with no markdown syntax, quotes or explanation.';
+      const prompt = instruction
+        ? text
+          ? `Instruction: ${instruction}\n\nRevise this ${kind} accordingly:\n\n${text}`
+          : `Instruction: ${instruction}\n\nReturn only the ${kind === 'code' ? 'code' : 'text'} to insert.`
+        : `Refine this ${kind} in place:\n\n${text}`;
+
+      try {
+        const out = (await chat({ prompt, system, numPredict: 2000, uncapped: true })).trim();
+        const cleaned =
+          kind === 'code'
+            ? out.replace(/^```[\w-]*\n?/, '').replace(/\n?```$/, '').trim()
+            : out;
+        return send(200, { text: cleaned });
+      } catch (err) {
+        return send(502, { error: (err as Error).message });
+      }
     }
 
     // ptype as an MCP server for agents.
@@ -282,6 +348,20 @@ export function createHandler(store: Store) {
       return send(405, { error: 'method not allowed' });
     }
 
+    // Revert one file to the state a run found it in — the diff's Revert.
+    if (seg[0] === 'api' && seg[1] === 'fs' && seg[2] === 'restore' && req.method === 'POST') {
+      const body = (await readJson(req)) as {
+        path?: string;
+        text?: string;
+        exists?: boolean;
+        project_id?: string;
+      };
+      if (!body?.path?.trim()) return send(400, { error: 'path required' });
+      const base = body.project_id ? memoryProjectBase(store, body.project_id) : undefined;
+      const r = files.restoreFile(body.path, body.text ?? '', body.exists !== false, base);
+      return send(r.ok ? 200 : 400, { ...r, error: r.ok ? undefined : r.output });
+    }
+
     // Filesystem browser for the chat path picker.
     if (seg[0] === 'api' && seg[1] === 'fs') {
       if (seg[2] === 'file') {
@@ -302,8 +382,7 @@ export function createHandler(store: Store) {
           const projectBase = body.project_id ? memoryProjectBase(store, body.project_id) : undefined;
           const r = files.writeFile(body.path, body.text ?? '', projectBase);
           return send(r.ok ? 200 : 400, { ...r, error: r.ok ? undefined : r.output });
-        }
-        return send(405, { error: 'method not allowed' });
+        }        return send(405, { error: 'method not allowed' });
       }
       if (req.method === 'GET' && seg.length === 2) {
         const path = url.searchParams.get('path') ?? '~';
@@ -493,6 +572,18 @@ export function createHandler(store: Store) {
         return send(405, { error: 'method not allowed' });
       }
 
+      // Remembered permission answers: what "always allow" saved, and the one
+      // place to take it back.
+      if (seg[0] === 'api' && seg[1] === 'permissions') {
+        if (req.method === 'GET') return send(200, { rules: permissionRules(store) });
+        if (req.method === 'DELETE') {
+          clearPermissions(store);
+          store.addEvent({ kind: 'system', title: 'cleared saved permissions' });
+          return send(200, { rules: [] });
+        }
+        return send(405, { error: 'method not allowed' });
+      }
+
       if (seg[0] === 'api' && seg[1] === 'runs') {
         if (req.method === 'GET' && seg.length === 2) {
           return send(200, { runs: runs.list(), paused: control.isPaused() });
@@ -543,6 +634,86 @@ export function createHandler(store: Store) {
             });
           }
           return send(result.ok ? 200 : 400, result);
+        }
+        return send(405, { error: 'method not allowed' });
+      }
+
+      // Outbound connectors: Slack, Discord and generic JSON webhooks.
+      if (seg[0] === 'api' && seg[1] === 'connectors') {
+        if (seg.length === 2 && req.method === 'GET') {
+          return send(200, { connectors: connectors.listConnectors(store) });
+        }
+        if (seg.length === 2 && req.method === 'POST') {
+          const body = (await readJson(req)) as connectors.ConnectorInput;
+          try {
+            const connector = connectors.saveConnector(store, body ?? {});
+            store.addEvent({ kind: 'integration', title: `saved ${connector.name}` });
+            return send(200, { connector, connectors: connectors.listConnectors(store) });
+          } catch (err) {
+            return send(400, { error: (err as Error).message });
+          }
+        }
+        const id = seg[2] ? decodeURIComponent(seg[2]) : '';
+        if (id && seg.length === 3 && req.method === 'DELETE') {
+          return send(200, { ok: connectors.deleteConnector(store, id), connectors: connectors.listConnectors(store) });
+        }
+        if (id && seg[3] === 'test' && req.method === 'POST') {
+          const result = await connectors.testConnector(store, id);
+          return send(result.ok ? 200 : 400, result);
+        }
+        // Read-only mailbox access over IMAP.
+        if (id && seg[3] === 'inbox' && req.method === 'POST') {
+          const body = (await readJson(req).catch(() => ({}))) as { query?: string; limit?: number; mailbox?: string };
+          try {
+            return send(200, await connectors.readInbox(store, id, body ?? {}));
+          } catch (err) {
+            return send(400, { error: (err as Error).message });
+          }
+        }
+        if (id && seg[3] === 'message' && req.method === 'POST') {
+          const body = (await readJson(req).catch(() => ({}))) as { uid?: number; mailbox?: string };
+          try {
+            return send(200, await connectors.readMessage(store, id, Number(body?.uid), body?.mailbox));
+          } catch (err) {
+            return send(400, { error: (err as Error).message });
+          }
+        }
+        return send(405, { error: 'method not allowed' });
+      }
+
+      // Reusable working instructions: built-in frontend/backend plus user
+      // markdown skills in ~/.config/ptype/skills/.
+      if (seg[0] === 'api' && seg[1] === 'skills') {
+        if (req.method === 'GET' && seg.length === 2) {
+          return send(200, { skills: skills.listSkills() });
+        }
+        if (req.method === 'POST' && seg.length === 2) {
+          const body = (await readJson(req)) as { name?: string; description?: string; triggers?: string[] | string; body?: string };
+          try {
+            return send(201, { skill: skills.saveSkill(body), skills: skills.listSkills() });
+          } catch (err) {
+            return send(400, { error: (err as Error).message });
+          }
+        }
+        const id = seg[2] ? decodeURIComponent(seg[2]) : '';
+        if (id && req.method === 'GET' && seg.length === 3) {
+          const skill = skills.getSkill(id);
+          return skill ? send(200, { skill }) : send(404, { error: 'skill not found' });
+        }
+        if (id && req.method === 'PUT' && seg.length === 3) {
+          const body = (await readJson(req)) as { name?: string; description?: string; triggers?: string[] | string; body?: string };
+          try {
+            return send(200, { skill: skills.saveSkill(body, id), skills: skills.listSkills() });
+          } catch (err) {
+            return send(400, { error: (err as Error).message });
+          }
+        }
+        if (id && req.method === 'DELETE' && seg.length === 3) {
+          try {
+            return send(200, { ok: skills.deleteSkill(id), skills: skills.listSkills() });
+          } catch (err) {
+            return send(400, { error: (err as Error).message });
+          }
         }
         return send(405, { error: 'method not allowed' });
       }
@@ -599,7 +770,7 @@ export function createHandler(store: Store) {
           const body = (await readJson(req)) as { op?: string; path?: string; line?: number; col?: number; project_id?: string };
           if (!body?.path) return send(400, { error: 'path required' });
           const project = body.project_id ? store.project(body.project_id) : undefined;
-          const dir = project ? projectDir(project.title) : rootDir();
+          const dir = project ? projectDir(project) : rootDir();
           const op = body.op ?? 'diagnostics';
           const result =
             op === 'definition'
@@ -613,64 +784,6 @@ export function createHandler(store: Store) {
                     : await lsp.diagnostics(dir, body.path);
           return send(200, { op, path: body.path, ok: result.ok, result: result.output });
         }
-      }
-
-      if (seg[0] === 'api' && seg[1] === 'pips') {
-        if (req.method === 'GET' && seg.length === 2) return send(200, store.pips());
-        if (req.method === 'POST' && seg.length === 2) {
-          const body = (await readJson(req)) as { name?: string; color?: string; model?: string; job?: string; project_id?: string };
-          const plan = billing.activePlan(store);
-          const limit = billing.pipsLimit(plan);
-          const have = store.pips().length;
-          if (have >= limit) {
-            return send(402, {
-              error:
-                plan === 'base'
-                  ? `Base includes ${limit} Pips. Add a licence in Settings → Account for more.`
-                  : `${plan} includes ${limit} Pips.`,
-              plan,
-              limit,
-              have,
-            });
-          }
-          try {
-            return send(201, store.createPip(body));
-          } catch (err) {
-            return send(409, { error: (err as Error).message });
-          }
-        }
-        const id = seg[2] ? decodeURIComponent(seg[2]) : '';
-        if (id && req.method === 'PUT' && seg.length === 3) {
-          const body = (await readJson(req)) as { name?: string; color?: string; model?: string; job?: string; project_id?: string | null };
-          const pip = store.updatePip(id, body);
-          return pip ? send(200, pip) : send(404, { error: 'pip not found' });
-        }
-        if (id && req.method === 'DELETE' && seg.length === 3) {
-          return store.deletePip(id) ? send(200, { ok: true }) : send(404, { error: 'pip not found' });
-        }
-        if (id && req.method === 'POST' && seg[3] === 'run') {
-          const pip = store.pip(id);
-          if (!pip) return send(404, { error: 'pip not found' });
-          const next = store
-            .projects()
-            .filter((p) => !pip.project_id || p.id === pip.project_id)
-            .flatMap((p) => p.todos.filter((t) => t.state !== 'done').map((t) => ({ t, p })))[0];
-          if (!next) return send(409, { error: `${pip.name} has nothing to do` });
-          store.addEvent({ kind: 'pip', title: `${pip.name} started “${next.t.title}”`, detail: pip.model || 'default model', project_id: next.p.id, todo_id: next.t.id });
-          const persona = pip.job ? `${pip.name} — ${pip.job}` : `${pip.name}, a ptype worker.`;
-          try {
-            const started = runs.startRun(store, next.t.id, { model: pip.model || undefined, persona });
-            const thread = await started.done;
-            if (!thread) {
-              const run = runs.get(started.run.id);
-              return send(500, { error: run?.error ?? 'run failed' });
-            }
-            return send(200, { pip, thread, run: runs.get(started.run.id), snapshot: store.snapshot() });
-          } catch (e) {
-            return send(423, { error: (e as Error).message });
-          }
-        }
-        return send(405, { error: 'method not allowed' });
       }
 
       if (seg[0] === 'api' && seg[1] === 'auth') {
@@ -889,6 +1002,84 @@ export function createHandler(store: Store) {
         return send(405, { error: 'method not allowed' });
       }
 
+      // Chat logs: one markdown file per conversation in the project's chats/.
+      if (seg[0] === 'api' && seg[1] === 'chats' && seg[2] === 'log' && req.method === 'POST') {
+        const body = (await readJson(req)) as {
+          projectId?: string;
+          chatId?: string;
+          title?: string;
+          user?: string;
+          assistant?: string;
+          userTs?: number;
+        };
+        const project = body?.projectId ? store.project(body.projectId) : undefined;
+        if (!project) return send(404, { error: 'project not found' });
+        if (!body.user?.trim() && !body.assistant?.trim()) return send(400, { error: 'empty chat turn' });
+        try {
+          const saved = await saveChatTurn(store, project, {
+            projectId: project.id,
+            chatId: body.chatId ?? '',
+            title: body.title,
+            user: body.user ?? '',
+            assistant: body.assistant ?? '',
+            userTs: Number.isFinite(Number(body.userTs)) ? Number(body.userTs) : undefined,
+          });
+          return send(200, saved);
+        } catch (err) {
+          return send(500, { error: (err as Error).message });
+        }
+      }
+
+      if (seg[0] === 'api' && seg[1] === 'chats' && seg[2] && seg[3] === 'rename' && req.method === 'POST') {
+        const chat = store.chat(decodeURIComponent(seg[2]));
+        if (!chat) return send(404, { error: 'chat not found' });
+        const project = store.project(chat.project_id);
+        if (!project) return send(404, { error: 'project not found' });
+        const body = (await readJson(req)) as { title?: string };
+        if (!body?.title?.trim()) return send(400, { error: 'title required' });
+        try {
+          return send(200, renameChatLog(store, project, chat, body.title));
+        } catch (err) {
+          return send(500, { error: (err as Error).message });
+        }
+      }
+
+      if (seg[0] === 'api' && seg[1] === 'projects' && seg[2] && seg[3] === 'chats' && req.method === 'GET') {
+        const project = store.project(decodeURIComponent(seg[2]));
+        if (!project) return send(404, { error: 'project not found' });
+        return send(200, { chats: store.chats(project.id) });
+      }
+
+      // Search every saved conversation, not just the open one.
+      if (seg[0] === 'api' && seg[1] === 'chats' && seg[2] === 'search' && req.method === 'GET') {
+        const q = url.searchParams.get('q') ?? '';
+        if (q.trim().length < 2) return send(200, { results: [] });
+        const results = store.searchChats(q).map((row) => ({
+          ...row,
+          project: store.project(row.project_id)?.title ?? '',
+          snippet: (() => {
+            const text = row.text.replace(/\s+/g, ' ').trim();
+            const at = text.toLowerCase().indexOf(q.trim().toLowerCase());
+            if (at < 0) return text.slice(0, 160);
+            const from = Math.max(0, at - 60);
+            return `${from ? '…' : ''}${text.slice(from, at + 120)}${from + 120 < text.length ? '…' : ''}`;
+          })(),
+        }));
+        return send(200, { results });
+      }
+
+      if (seg[0] === 'api' && seg[1] === 'chats' && seg[2] && req.method === 'GET') {
+        const chat = store.chat(decodeURIComponent(seg[2]));
+        if (!chat) return send(404, { error: 'chat not found' });
+        return send(200, { chat, messages: store.chatMessages(chat.id) });
+      }
+
+      if (seg[0] === 'api' && seg[1] === 'chats' && seg[2] && req.method === 'DELETE') {
+        const chat = store.chat(decodeURIComponent(seg[2]));
+        if (!chat) return send(404, { error: 'chat not found' });
+        return send(200, { ok: deleteChatLog(store, chat) });
+      }
+
       // A run in full: the conversation, its actions and every file it wrote.
       if (seg[0] === 'api' && seg[1] === 'threads' && seg[2] && req.method === 'GET') {
         const todoId = decodeURIComponent(seg[2]);
@@ -906,7 +1097,7 @@ export function createHandler(store: Store) {
       if (seg[0] === 'api' && seg[1] === 'workspace' && seg[2]) {
         const project = store.project(decodeURIComponent(seg[2]));
         if (!project) return send(404, { error: 'project not found' });
-        const dir = projectDir(project.title);
+        const dir = projectDir(project);
         if (req.method === 'GET' && seg.length === 3) {
           return send(200, { dir, files: tree(dir) });
         }
@@ -922,6 +1113,184 @@ export function createHandler(store: Store) {
           }
         }
         return send(405, { error: 'method not allowed' });
+      }
+
+      // Open a real repository in an isolated worktree and attach it to a
+      // project. The original checkout is never touched; the worktree lives
+      // under ~/ptype/repos/<slug>-<hash> on a typecode/<slug> branch.
+      if (seg[0] === 'api' && seg[1] === 'projects' && seg[2] === 'open' && req.method === 'POST') {
+        const body = (await readJson(req)) as {
+          path?: string;
+          mode?: 'worktree' | 'direct';
+          branch?: string;
+          title?: string;
+          description?: string;
+        };
+        const input = (body?.path ?? '').trim();
+        if (!input) return send(400, { error: 'path required' });
+        try {
+          const opened = openRepo(input, { mode: body?.mode, branch: body?.branch });
+          const existing = store.projectByRepo(opened.repo);
+          if (existing) {
+            store.setProjectRoot(existing.id, opened);
+            store.setProjectCommands(existing.id, opened.commands);
+            const project = store.project(existing.id);
+            return send(200, { project, opened, reused: true });
+          }
+          const title = (body?.title ?? '').trim() || opened.name;
+          const description = (body?.description ?? '').trim() || `Repository: ${opened.repo}`;
+          const project = store.createProject(title, description, undefined, undefined, 'dev-demo');
+          store.setProjectRoot(project.id, opened);
+          store.setProjectCommands(project.id, opened.commands);
+          store.addEvent({
+            kind: 'project',
+            title: `opened “${opened.name}” from ${opened.repo}`,
+            detail: `${opened.mode === 'worktree' ? 'worktree' : 'checkout'} on ${opened.branch} → ${opened.root}`,
+            project_id: project.id,
+          });
+          return send(201, { project: store.project(project.id), opened, reused: false });
+        } catch (err) {
+          return send(400, { error: (err as Error).message });
+        }
+      }
+
+      // Initialize a plain folder as a repository (and optionally on GitHub),
+      // streaming each step so the setup modal can show real progress.
+      if (seg[0] === 'api' && seg[1] === 'repos' && seg[2] === 'init' && req.method === 'POST') {
+        const body = (await readJson(req)) as {
+          path?: string;
+          name?: string;
+          visibility?: 'private' | 'public';
+          github?: boolean;
+        };
+        res.writeHead(200, {
+          ...CORS,
+          'content-type': 'text/event-stream',
+          'cache-control': 'no-cache',
+          connection: 'keep-alive',
+        });
+        try {
+          for await (const event of setupRepository(store, body ?? {})) {
+            res.write(`data: ${JSON.stringify(event)}\n\n`);
+          }
+        } catch (err) {
+          res.write(`data: ${JSON.stringify({ step: 'project', status: 'error', label: (err as Error).message, progress: 100 })}\n\n`);
+        } finally {
+          res.end();
+        }
+        return;
+      }
+
+      // Any repository's status without opening it (used by the folder picker).
+      if (seg[0] === 'api' && seg[1] === 'repos' && seg[2] === 'inspect' && req.method === 'POST') {
+        const body = (await readJson(req)) as { path?: string };
+        if (!body?.path?.trim()) return send(400, { error: 'path required' });
+        try {
+          return send(200, { repo: repoInfo(body.path), commands: commandsFor(body.path) });
+        } catch (err) {
+          return send(400, { error: (err as Error).message });
+        }
+      }
+
+      // A project's own commands, and the background dev server that uses them.
+      if (seg[0] === 'api' && seg[1] === 'projects' && seg[2] && seg[3] === 'git' && req.method === 'GET') {
+        const project = store.project(decodeURIComponent(seg[2]));
+        if (!project) return send(404, { error: 'project not found' });
+        const dir = projectDir(project);
+        const limit = Number(url.searchParams.get('limit') ?? 30);
+        const branch = project.branch || gitBranch(dir);
+        return send(200, { dir, branch, commits: gitLog(dir, limit) });
+      }
+
+      // A project's recorded writes and the rewind operation that undoes them.
+      if (seg[0] === 'api' && seg[1] === 'projects' && seg[2] && seg[3] === 'changes' && req.method === 'GET') {
+        const project = store.project(decodeURIComponent(seg[2]));
+        if (!project) return send(404, { error: 'project not found' });
+        const limit = Number(url.searchParams.get('limit') ?? 100);
+        return send(200, { changes: store.changes(project.id, Number.isFinite(limit) ? limit : 100) });
+      }
+
+      if (seg[0] === 'api' && seg[1] === 'projects' && seg[2] && seg[3] === 'rewind' && req.method === 'POST') {
+        const project = store.project(decodeURIComponent(seg[2]));
+        if (!project) return send(404, { error: 'project not found' });
+        if (runs.active().some((run) => run.project_id === project.id)) {
+          return send(409, { error: 'a run is writing to this project; stop it before rewinding' });
+        }
+        const body = (await readJson(req)) as { changeId?: string; beforeTs?: number };
+        const all = store.changes(project.id, 1000);
+        let targets = all;
+        if (body?.changeId) {
+          const target = all.find((c) => c.id === body.changeId);
+          if (!target) return send(404, { error: 'change not found' });
+          targets = all.filter((c) => c.path === target.path && c.ts >= target.ts);
+        } else if (body?.beforeTs != null && Number.isFinite(Number(body.beforeTs))) {
+          const ts = Number(body.beforeTs);
+          targets = all.filter((c) => c.ts >= ts);
+        } else {
+          return send(400, { error: 'changeId or beforeTs required' });
+        }
+        if (!targets.length) {
+          return send(200, { ok: true, restored: [], deleted: [], skipped: [], errors: [] });
+        }
+        const result = applyRewind(projectDir(project), targets);
+        // The rewind is itself a change, so it can be undone too.
+        for (const entry of result.entries) {
+          store.addChange(project.id, '', entry.path, entry.before, entry.after, entry.beforeExists);
+        }
+        store.addEvent({
+          kind: 'project',
+          title: `rewound ${project.title}`,
+          detail: `${result.restored.length} restored, ${result.deleted.length} deleted, ${result.errors.length} failed`,
+          project_id: project.id,
+        });
+        return send(200, {
+          ok: result.ok && result.errors.length === 0,
+          restored: result.restored,
+          deleted: result.deleted,
+          skipped: result.skipped,
+          errors: result.errors,
+        });
+      }
+
+      if (seg[0] === 'api' && seg[1] === 'projects' && seg[2] && seg[3] === 'commands') {
+        const project = store.project(decodeURIComponent(seg[2]));
+        if (!project) return send(404, { error: 'project not found' });
+        if (req.method === 'GET') return send(200, { commands: project.commands ?? {} });
+        if (req.method === 'POST') {
+          const commands = commandsFor(projectDir(project));
+          store.setProjectCommands(project.id, commands);
+          return send(200, { commands });
+        }
+        return send(405, { error: 'method not allowed' });
+      }
+
+      if (seg[0] === 'api' && seg[1] === 'projects' && seg[2] && seg[3] === 'serve' && seg[4] === 'stop' && req.method === 'POST') {
+        const project = store.project(decodeURIComponent(seg[2]));
+        if (!project) return send(404, { error: 'project not found' });
+        return send(200, { server: serve.stopServer(project.id) ?? null });
+      }
+
+      if (seg[0] === 'api' && seg[1] === 'projects' && seg[2] && seg[3] === 'serve') {
+        const project = store.project(decodeURIComponent(seg[2]));
+        if (!project) return send(404, { error: 'project not found' });
+        if (req.method === 'GET') return send(200, { server: serve.getServer(project.id) ?? null });
+        if (req.method === 'POST') {
+          const body = (await readJson(req)) as { command?: string; port?: number; label?: string; waitMs?: number };
+          try {
+            const server = await serve.startServer(store, project.id, body ?? {});
+            return send(200, { server, surface: store.surface() });
+          } catch (err) {
+            return send(400, { error: (err as Error).message });
+          }
+        }
+        if (req.method === 'DELETE') {
+          return send(200, { server: serve.stopServer(project.id) ?? null });
+        }
+        return send(405, { error: 'method not allowed' });
+      }
+
+      if (seg[0] === 'api' && seg[1] === 'servers' && req.method === 'GET') {
+        return send(200, { servers: serve.listServers() });
       }
 
       if (seg[0] === 'api' && seg[1] === 'presets') {
@@ -1001,6 +1370,14 @@ export function createHandler(store: Store) {
           );
           const ok = answerQuestion(body.id, answers);
           return send(ok ? 200 : 404, { ok, error: ok ? undefined : 'no open question set' });
+        }
+        if (seg[2] === 'permission' && req.method === 'POST') {
+          const body = (await readJson(req)) as { id?: string; decision?: string };
+          if (!body?.id) return send(400, { error: 'id required' });
+          const decision: Decision =
+            body.decision === 'always' ? 'always' : body.decision === 'deny' ? 'deny' : 'allow';
+          const ok = answerPermission(body.id, decision);
+          return send(ok ? 200 : 404, { ok, error: ok ? undefined : 'no open permission request' });
         }
         if (seg[2] === 'stream' && req.method === 'POST') {
           const input = (await readJson(req)) as ChatRequest & {

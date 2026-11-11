@@ -31,8 +31,6 @@ export default function VectorDatabases() {
 
       <div className="panel pad stack sm">
         <div className="toolbar">
-          <span className="pill ok">local</span>
-          <span className="pill">{status?.embedded ? "embedded" : "keyword only"}</span>
           <span style={{ flex: 1 }} />
           <button className="btn btn-sm" disabled={busy} onClick={() => void build()}>
             {busy ? "indexing…" : "Rebuild index"}
@@ -47,39 +45,36 @@ export default function VectorDatabases() {
 
       <div className="grid-2">
         <div className="panel pad stack sm">
-          <div className="kicker">backend</div>
           <div className="rows">
             <div className="rowline">
-              <span className="mono">SQLite · local file</span>
-              <span className="pill ok">live</span>
+              <span className="mono">SQLite / local file</span>
             </div>
             <div className="rowline">
               <span className="mono">vectors</span>
-              <span className="pill">{status?.chunks ?? 0}</span>
+              <span className="faint mono">{status?.chunks ?? 0}</span>
             </div>
             <div className="rowline">
               <span className="mono">files</span>
-              <span className="pill">{status?.files ?? 0}</span>
+              <span className="faint mono">{status?.files ?? 0}</span>
             </div>
           </div>
         </div>
 
         <div className="panel pad stack sm">
-          <div className="kicker">embeddings</div>
           <div className="rows">
             <div className="rowline">
               <span className="mono">{status?.model ?? "nomic-embed-text"}</span>
-              <span className="pill">{status?.embedded ? "via Ollama" : "unavailable"}</span>
+              <span className="faint">{status?.embedded ? "via Ollama" : "unavailable"}</span>
             </div>
             <div className="rowline">
               <span className="mono">last indexed</span>
-              <span className="pill">
+              <span className="faint">
                 {status?.lastIndexed ? new Date(status.lastIndexed).toLocaleString() : "never"}
               </span>
             </div>
             <div className="rowline">
               <span className="mono">projects</span>
-              <span className="pill">{status?.projects ?? 0}</span>
+              <span className="faint mono">{status?.projects ?? 0}</span>
             </div>
           </div>
         </div>
@@ -90,7 +85,7 @@ export default function VectorDatabases() {
           <h2 style={{ fontSize: 22 }}>Collections</h2>
           <span style={{ flex: 1 }} />
           <span className="faint" style={{ fontSize: 12.5 }}>
-            {status?.chunks ?? 0} vectors · {status?.files ?? 0} documents
+            {status?.chunks ?? 0} vectors / {status?.files ?? 0} documents
           </span>
         </div>
         {status?.chunks ? (
@@ -100,7 +95,6 @@ export default function VectorDatabases() {
               <div className="grow">
                 <div className="d" style={{ marginTop: 0 }}>file passages with line ranges</div>
               </div>
-              <span className="pill ok">{status.chunks}</span>
             </div>
           </div>
         ) : (

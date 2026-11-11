@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api } from "../lib/api";
 import type { DiffRecord, ThreadDetail, WorkspaceListing } from "../lib/types";
 import DiffView from "./DiffView";
@@ -22,7 +22,6 @@ function statOf(d: DiffRecord): { add: number; del: number } {
 
 export default function RunDetail({
   projectId,
-  projectTitle,
   todoId,
   defaultTab = "changes",
 }: {
@@ -53,32 +52,9 @@ export default function RunDetail({
   const files = ws?.files ?? [];
   const actions = detail?.thread.actions ?? [];
 
-  const counts = useMemo(() => {
-    const actions = detail?.thread.actions ?? [];
-    return {
-      shell: actions.filter((a) => a.kind === "shell").length,
-      tests: actions.filter((a) => a.kind === "test").length,
-      steps: actions.length,
-    };
-  }, [detail]);
-
-  const verdict = useMemo(() => {
-    const tests = (detail?.thread.actions ?? []).filter((a) => a.kind === "test");
-    const last = tests[tests.length - 1]?.label ?? "";
-    if (/pass/i.test(last)) return "pass";
-    if (/fail|flag/i.test(last)) return "fail";
-    return "";
-  }, [detail]);
-
   return (
     <div className="stack sm">
       <div className="toolbar">
-        <span className="kicker">what it built</span>
-        {projectTitle ? <span className="pill idle">{projectTitle}</span> : null}
-        <span className="pill idle">{diffs.length} change{diffs.length === 1 ? "" : "s"}</span>
-        <span className="pill idle">{files.length} file{files.length === 1 ? "" : "s"}</span>
-        {counts.shell ? <span className="pill idle">{counts.shell} command{counts.shell === 1 ? "" : "s"}</span> : null}
-        {verdict ? <span className={`pill ${verdict === "pass" ? "ok" : "err"}`}>{verdict}</span> : null}
         <span className="spacer" style={{ flex: 1 }} />
         {ws ? (
           <button className="btn btn-sm" onClick={() => void api.revealFile(projectId, "").catch(() => {})} title={ws.dir}>
@@ -89,7 +65,6 @@ export default function RunDetail({
 
       {detail?.result_path ? (
         <div className="toolbar">
-          <span className="kicker">result</span>
           <ResultPath path={detail.result_path} />
         </div>
       ) : null}
@@ -133,7 +108,6 @@ export default function RunDetail({
                   >
                     <span className="chev">{isOpen ? "▾" : "▸"}</span>
                     <span className="mono grow" style={{ fontSize: 12.5 }}>{d.path}</span>
-                    {!d.before ? <span className="pill ok">new</span> : null}
                     <span className="diff-stat">
                       <span style={{ color: "var(--r3)" }}>+{st.add}</span>{" "}
                       <span style={{ color: "var(--ember)" }}>−{st.del}</span>

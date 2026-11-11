@@ -92,7 +92,7 @@ Interdependency is the whole point: agents block on *tasks*, not on each other, 
 
 ## 5. Transport & topology
 
-- **Local (today's engine):** ledger + in-process **event bus** + MCP endpoint (`/mcp`) + SSE (`/api/events`). Agents on the machine connect by MCP or HTTP. ptype's own **pips** and **background jobs** are first-class agents.
+- **Local (today's engine):** ledger + in-process **event bus** + MCP endpoint (`/mcp`) + SSE (`/api/events`). Agents on the machine connect by MCP or HTTP. ptype's own **background jobs** are first-class agents.
 - **Remote (future ptype server):** the *same* protocol over the network — sync a ledger across machines, relay events, team ledgers. The engine keeps working **offline**; the server merges events when reachable.
 
 ---

@@ -78,21 +78,17 @@ export default function MemoryPapers({
       </div>
 
       <div className={`mem-titlecard${count === 1 ? " single" : ""}`}>
-        <span className="mem-tc-kicker">Memory</span>
-        <span className="mem-tc-count">
-          {count} file{count === 1 ? "" : "s"}
-        </span>
         <span className="mem-tc-links">
           {projectId ? (
             <button className="mem-link" onClick={() => onOpenProject?.(projectId)}>
-              Project · {project}
+              Project / {project}
             </button>
           ) : (
             <span className="mem-link muted">Global</span>
           )}
           {conversation ? (
             <button className="mem-link" onClick={() => onOpenConversation?.(conversation)}>
-              Conversation · {conversation.conversation_title || conversation.conversation_id}
+              Conversation / {conversation.conversation_title || conversation.conversation_id}
             </button>
           ) : null}
         </span>
@@ -108,13 +104,12 @@ export default function MemoryPapers({
                 Close
               </button>
             </div>
-            <div className="hr" />
-            <Markdown text={open.text} />
+              <Markdown text={open.text} />
             <div className="faint mem-modal-foot">
               updated {new Date(open.updated_at).toLocaleString()}
-              {open.agent ? ` · ${open.agent}` : ""}
-              {open.conversation_title ? ` · from “${open.conversation_title}”` : ""}
-              {open.project_id ? ` · ${projectName?.(open.project_id) ?? open.project_id}` : ""}
+              {open.agent ? ` / ${open.agent}` : ""}
+              {open.conversation_title ? ` / from “${open.conversation_title}”` : ""}
+              {open.project_id ? ` / ${projectName?.(open.project_id) ?? open.project_id}` : ""}
             </div>
           </div>
         </div>

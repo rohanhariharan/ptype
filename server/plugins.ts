@@ -1,11 +1,11 @@
 /**
- * Plugins. A plugin is a small, declarative capability pack: a job role a pip
+ * Plugins. A plugin is a small, declarative capability pack: a job role a
  * can take on, plus extra working guidance the agent follows while it runs.
  * Nothing is executed and nothing leaves the box — a plugin only shapes how a
- * pip works, which is exactly what "Plugin support" buys on the paid tiers.
+ * preset works, which is exactly what "Plugin support" buys on the paid tiers.
  *
  * The curated catalog below is the marketplace. Installing one records it in
- * the ledger; enabling it feeds its role into the pips and its guidance into
+ * the ledger; enabling it feeds its role into the preset pool and its guidance into
  * the worker prompt.
  */
 export type PluginCategory =
@@ -26,7 +26,7 @@ export interface CatalogPlugin {
   author: string;
   category: PluginCategory;
   description: string;
-  /** One-line job role appended into the prompt root when a pip takes it on. */
+  /** One-line job role appended into the prompt root when a preset takes it on. */
   preset: string;
   /** Extra instruction merged into the agent's worker prompt while enabled. */
   guidance: string;

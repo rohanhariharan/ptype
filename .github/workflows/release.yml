@@ -118,6 +118,12 @@ jobs:
 
       - name: Build the app
         working-directory: desktop
+        env:
+          # Signs the updater artifacts. Without this the build cannot produce
+          # an update payload, so a release fails loudly rather than shipping
+          # something the updater will refuse.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: npx tauri build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
 
       - uses: actions/upload-artifact@v4
@@ -129,6 +135,9 @@ jobs:
             desktop/src-tauri/target/**/release/bundle/**/*.msi
             desktop/src-tauri/target/**/release/bundle/**/*.deb
             desktop/src-tauri/target/**/release/bundle/**/*.rpm
+            desktop/src-tauri/target/**/release/bundle/**/*.sig
+            desktop/src-tauri/target/**/release/bundle/**/*.tar.gz
+            desktop/src-tauri/target/**/release/bundle/**/*.zip
           if-no-files-found: error
 
   publish:
@@ -164,7 +173,8 @@ jobs:
           mkdir -p stage
           find dist -type f \( \
             -name '*.dmg' -o -name '*.exe' -o -name '*.msi' -o \
-            -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' \
+            -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o \
+            -name '*.sig' -o -name '*.tar.gz' -o -name '*.zip' \
           \) -exec cp {} stage/ \;
           test -n "$(ls -A stage)"
           ls -la stage
@@ -220,6 +230,8 @@ jobs:
           mkdir -p "site/downloads/${TAG}"
           cp stage/* "site/downloads/${TAG}/"
           node scripts/site-manifest.mjs site/downloads "${TAG}"
+          # The in-app updater reads this next to the manifest.
+          node scripts/update-manifest.mjs site/downloads "${TAG}"
 
           cd site
           git config user.name "ptype-bot"

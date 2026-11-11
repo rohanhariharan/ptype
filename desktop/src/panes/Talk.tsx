@@ -1,30 +1,37 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
+import { Add01Icon, ArrowUp01Icon, Copy01Icon, Folder01Icon, SidebarLeft01Icon, Tick02Icon, UndoIcon } from "@hugeicons/core-free-icons";
 import { api } from "../lib/api";
+import { isTauri, workbench } from "../lib/workbench";
 import type { EngineState } from "../lib/useEngine";
 import { builtSystem, stateContext } from "../lib/instrument";
 import { projectFor, projectRecord, relTime } from "../lib/useEngine";
 import { playChatDoneSound, primeChatDoneSound } from "../lib/chatSound";
-import PixelMark from "../components/PixelMark";
 import DiffView from "../components/DiffView";
+import Icon from "../components/Icon";
+import ChatsModal from "../components/ChatsModal";
+import IntegrationIcon from "../components/IntegrationIcon";
 import ProjectCard from "../components/ProjectCard";
 import Mentions from "../components/Mentions";
-import TypecodeSpinner from "../components/TypecodeSpinner";
 import PixelPip, { type PipAction, type PipState } from "../components/PixelPip";
 import PipStage from "../components/PipStage";
 import AutonomyPolicyModal from "../components/AutonomyPolicy";
 import { compilePolicy, policyComplete, stripAutonomy, type AutonomyPolicy, type CompiledPolicy } from "../lib/autonomy";
-import ActionIcon from "../components/ActionIcon";
 import Markdown from "../components/Markdown";
+import WorkLog from "../components/WorkLog";
 import AskIsland from "../components/AskIsland";
+import PermissionCard from "../components/PermissionCard";
 import RunDetail from "../components/RunDetail";
 import MemoryPapers from "../components/MemoryPapers";
 import RagSources from "../components/RagSources";
 import type {
   AskQuestion,
+  ChatSummary,
   LspServerStatus,
   McpServerStatus,
+  GitCommit,
   MemoryEntry,
-  Pip as PipModel,
+  PermissionAsk,
+  TurnUsage,
   ProjectCard as ProjectCardData,
   RagResult,
   ResearchConfig,
@@ -34,17 +41,44 @@ import type {
 } from "../lib/types";
 
 interface Turn {
-  role: "you" | "pip" | "tool" | "cue" | "stop" | "diff" | "card" | "memory" | "sources";
+  role: "you" | "pip" | "tool" | "note" | "cue" | "stop" | "diff" | "card" | "memory" | "sources" | "integrations";
   text: string;
   tool?: string;
   running?: boolean;
+  result?: string;
+  ts?: number;
+  endedAt?: number;
   id?: number;
   path?: string;
   before?: string;
   after?: string;
+  beforeExists?: boolean;
+  reverted?: boolean;
+  usage?: TurnUsage;
   card?: ProjectCardData;
   memories?: MemoryEntry[];
   sources?: RagResult[];
+  integrations?: Array<{ kind: string; name: string }>;
+}
+
+/** What the answer cost, how fast it came out, and how long it took. */
+function UsageLine({ usage }: { usage: TurnUsage }) {
+  const parts = [`${usage.prompt.toLocaleString()} in`, `${usage.completion.toLocaleString()} out`];
+  if (typeof usage.cost === "number") {
+    parts.push(usage.cost <= 0 ? "free" : `$${usage.cost < 0.01 ? usage.cost.toFixed(4) : usage.cost.toFixed(2)}`);
+  }
+  if (typeof usage.ms === "number" && usage.ms > 0 && usage.completion > 0) {
+    parts.push(`${Math.round(usage.completion / (usage.ms / 1000))} tok/s`);
+    parts.push(`${(usage.ms / 1000).toFixed(1)}s`);
+  }
+  if (typeof usage.total === "number" && typeof usage.ms === "number" && usage.total - usage.ms > 900) {
+    parts.push(`${(usage.total / 1000).toFixed(1)}s total`);
+  }
+  return (
+    <span className="turn-usage" title="Tokens, speed, and how long the model spent generating">
+      {parts.join(" · ")}
+    </span>
+  );
 }
 
 const TOOL_STATUS: Record<string, string> = {
@@ -61,8 +95,6 @@ const TOOL_STATUS: Record<string, string> = {
   web_search: "searching the web",
   academic_search: "searching academic sources",
   research_write: "writing the research report",
-  depute: "deputing a pip",
-  mention: "handing off",
 };
 
 function actionForTool(tool?: string): PipAction | null {
@@ -151,7 +183,6 @@ const COMMANDS: Array<{ cmd: string; hint: string }> = [
   { cmd: "/memory", hint: "search what Pip remembers" },
   { cmd: "/remember", hint: "save a memory" },
   { cmd: "/open", hint: "reveal a result path in Finder" },
-  { cmd: "/agents", hint: "open the pip roster" },
   { cmd: "/model", hint: "show the active model and context" },
   { cmd: "/plan", hint: "plan a goal into steps" },
   { cmd: "/research", hint: "deep research → one .md report" },
@@ -159,6 +190,7 @@ const COMMANDS: Array<{ cmd: string; hint: string }> = [
   { cmd: "/show", hint: "show your projects" },
   { cmd: "/help", hint: "what Pip can do" },
   { cmd: "/clear", hint: "clear the conversation" },
+  { cmd: "/chats", hint: "switch chats in this project" },
 ];
 
 /** Turn a slash command into the ask Pip actually gets. */
@@ -201,17 +233,48 @@ interface PaletteItem {
   insert: string;
 }
 interface Palette {
-  kind: "slash" | "mention";
   items: PaletteItem[];
   index: number;
+  /** Where the "@" that opened a file mention starts in the input. */
+  mentionStart?: number;
 }
 
 function newConversation() {
   const at = new Date();
   return {
     id: `conv-${at.getTime().toString(36)}`,
-    title: `Pip chat · ${at.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`,
+    title: `Pip chat / ${at.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`,
   };
+}
+
+const HEAT_WEEKS = 18;
+
+function startOfLocalDay(ts: number): Date {
+  const d = new Date(ts);
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+function heatKey(d: Date): string {
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+}
+
+function heatLabel(d: Date): string {
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+function compactCount(value: number): string {
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(value % 1_000_000 ? 1 : 0)}m`;
+  if (value >= 1_000) return `${(value / 1_000).toFixed(value % 1_000 ? 1 : 0)}k`;
+  return String(value);
+}
+
+function heatLevel(count: number): number {
+  if (count <= 0) return 0;
+  if (count === 1) return 1;
+  if (count <= 3) return 2;
+  if (count <= 6) return 3;
+  return 4;
 }
 
 /** Compact token label for the context dial (512k, 1.2m). */
@@ -228,6 +291,8 @@ export default function Talk({
   onOpenProject,
   onOpenControl,
   onChooseModel,
+  projectId,
+  onProjectChange,
   draft,
   autoSend,
   onDraftUsed,
@@ -239,6 +304,10 @@ export default function Talk({
   onOpenProject?: (projectId: string) => void;
   onOpenControl?: () => void;
   onChooseModel?: () => void;
+  /** The project this Talk tab is bound to. */
+  projectId?: string;
+  /** Rebind this tab after the person picks another folder. */
+  onProjectChange?: (project: { id: string; title: string }) => void;
   draft?: string;
   autoSend?: boolean;
   onDraftUsed?: () => void;
@@ -267,10 +336,9 @@ export default function Talk({
     const n = Number(localStorage.getItem("ptype.thinking"));
     return Number.isFinite(n) ? Math.max(0, Math.min(4, Math.round(n))) : 1;
   });
-  const [pips, setPips] = useState<PipModel[]>([]);
   const [palette, setPalette] = useState<Palette | null>(null);
   const [view, setView] = useState<string>("pip"); // "pip" or a thread's todo_id
-  const [threadsOpen, setThreadsOpen] = useState(false);
+  const [chatsOpen, setChatsOpen] = useState(false);
   const [modeOpen, setModeOpen] = useState(false);
   const [autonomyOpen, setAutonomyOpen] = useState(false);
   const [autonomy, setAutonomy] = useState<Autonomy>(() => {
@@ -309,15 +377,28 @@ export default function Talk({
   const [mcpServers, setMcpServers] = useState<McpServerStatus[]>([]);
   const [sideBusy, setSideBusy] = useState(false);
   const [sideErr, setSideErr] = useState<string | null>(null);
+  const [gitProjectId, setGitProjectId] = useState(projectId ?? "");
+  const [dirBusy, setDirBusy] = useState(false);
+  const [rewindBusy, setRewindBusy] = useState(false);
+  const [gitCommits, setGitCommits] = useState<GitCommit[]>([]);
+  const [gitBusy, setGitBusy] = useState(false);
+  const [gitErr, setGitErr] = useState<string | null>(null);
+  const [selectedDayKey, setSelectedDayKey] = useState("");
   const [questions, setQuestions] = useState<{ id: string; questions: AskQuestion[] } | null>(null);
   const [qIndex, setQIndex] = useState(0);
   const [qAnswers, setQAnswers] = useState<Record<string, string>>({});
   const [qDraft, setQDraft] = useState("");
   const [qBusy, setQBusy] = useState(false);
   const [qErr, setQErr] = useState<string | null>(null);
+  const [permission, setPermission] = useState<PermissionAsk | null>(null);
+  const [permissionBusy, setPermissionBusy] = useState(false);
+  const [permissionErr, setPermissionErr] = useState<string | null>(null);
+  const [editing, setEditing] = useState<number | null>(null);
+  const [queued, setQueued] = useState<Array<{ text: string; images: string[] }>>([]);
+  const [attachments, setAttachments] = useState<Array<{ id: string; name: string; dataUrl: string }>>([]);
+  const [workspaceFiles, setWorkspaceFiles] = useState<Array<{ path: string; bytes: number }>>([]);
   const scroller = useRef<HTMLDivElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
-  const chatMenu = useRef<HTMLDivElement>(null);
   const modeMenu = useRef<HTMLDivElement>(null);
   const autonomyMenu = useRef<HTMLDivElement>(null);
   const replyMenu = useRef<HTMLDivElement>(null);
@@ -329,6 +410,8 @@ export default function Talk({
   const sourcesRef = useRef<RagResult[]>([]);
   const pipId = useRef<number | null>(null); // id of the bubble we stream prose into
   const seq = useRef(0);
+  const turnStartedAt = useRef(0);
+  const firstToolOfTurn = useRef(true);
   // Memories Pip writes are anchored to this chat, so they can be linked back.
   const conversation = useRef(newConversation());
 
@@ -345,15 +428,23 @@ export default function Talk({
   const stateRef = useRef(state);
   const snapshotRef = useRef(engine.snapshot);
   const questionsRef = useRef(questions);
+  const permissionRef = useRef(permission);
+  /** Messages typed while Pip is working, in the order they were sent. */
+  const queuedRef = useRef<Array<{ text: string; images: string[] }>>([]);
+  /** Usage for the turn in flight; stamped onto the answer when it lands. */
+  const turnUsage = useRef<TurnUsage | null>(null);
   const busyRef = useRef(busy);
   const failuresRef = useRef<string[]>([]);
   const replyRef = useRef("");
+  const usedIntegrations = useRef<Array<{ kind: string; name: string }>>([]);
   const autoSteps = useRef(0);
   const lastFailures = useRef("");
   const writerAbort = useRef<AbortController | null>(null);
   const loopTimer = useRef<number | null>(null);
   const streamResolve = useRef<((ok: boolean) => void) | null>(null);
-  const sendRef = useRef<(prompt?: string, auto?: boolean) => Promise<void>>(async () => {});
+  const sendRef = useRef<(prompt?: string, auto?: boolean, base?: Turn[], images?: string[]) => Promise<void>>(
+    async () => {},
+  );
 
   useEffect(() => {
     autonomyRef.current = autonomy;
@@ -374,8 +465,31 @@ export default function Talk({
     questionsRef.current = questions;
   }, [questions]);
   useEffect(() => {
+    permissionRef.current = permission;
+  }, [permission]);
+  useEffect(() => {
     busyRef.current = busy;
   }, [busy]);
+
+  // The file list behind @mentions. Only a bound project has one.
+  useEffect(() => {
+    if (!projectId) {
+      setWorkspaceFiles([]);
+      return;
+    }
+    let alive = true;
+    void api
+      .workspace(projectId)
+      .then((r) => {
+        if (alive) setWorkspaceFiles(r.files ?? []);
+      })
+      .catch(() => {
+        if (alive) setWorkspaceFiles([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [projectId]);
   useEffect(() => {
     sendRef.current = send;
   });
@@ -386,6 +500,10 @@ export default function Talk({
     return [...list].sort((a, b) => (b.messages.at(-1)?.ts ?? 0) - (a.messages.at(-1)?.ts ?? 0));
   }, [engine.snapshot]);
   const thread = view === "pip" ? null : threads.find((t) => t.todo_id === view) ?? null;
+  const projects = engine.snapshot?.projects ?? [];
+  const threadProjectId = thread ? projectFor(engine.snapshot, thread.todo_id) : "";
+  const gitProject = projects.find((p) => p.id === gitProjectId);
+  const gitRevision = gitProject?.git ?? "";
 
   const openTodos = useMemo(() => {
     const rows: Array<{ id: string; title: string; state: string; projectId: string; projectTitle: string; owner?: string }> = [];
@@ -432,23 +550,6 @@ export default function Talk({
     el.style.height = `${el.scrollHeight}px`;
   }, [input]);
 
-  // The chat switcher is a quiet header menu now; close it on an outside click.
-  useEffect(() => {
-    if (!threadsOpen) return;
-    const onPointer = (e: MouseEvent) => {
-      if (!chatMenu.current?.contains(e.target as Node)) setThreadsOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setThreadsOpen(false);
-    };
-    document.addEventListener("mousedown", onPointer);
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onPointer);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [threadsOpen]);
-
   useEffect(() => {
     if (!modeOpen) return;
     const onPointer = (e: MouseEvent) => {
@@ -464,6 +565,10 @@ export default function Talk({
       window.removeEventListener("keydown", onKey);
     };
   }, [modeOpen]);
+
+  useEffect(() => {
+    if (projectId) setGitProjectId(projectId);
+  }, [projectId]);
 
   useEffect(() => {
     localStorage.setItem("typecode.replyMode", replyMode);
@@ -588,6 +693,39 @@ export default function Talk({
     }
   }
 
+  async function loadGit(projectId = gitProjectId) {
+    if (!engine.online || !projectId) {
+      setGitCommits([]);
+      return;
+    }
+    setGitBusy(true);
+    setGitErr(null);
+    try {
+      const history = await api.git(projectId, 365);
+      setGitCommits(history.commits);
+    } catch (e) {
+      setGitErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setGitBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!sideOpen) return;
+    const list = engine.snapshot?.projects ?? [];
+    setGitProjectId((current) => {
+      if (current && list.some((p) => p.id === current)) return current;
+      return threadProjectId || list.find((p) => p.repo || p.root)?.id || list[list.length - 1]?.id || "";
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sideOpen, engine.snapshot, threadProjectId]);
+
+  useEffect(() => {
+    if (!sideOpen || !gitProjectId) return;
+    void loadGit(gitProjectId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sideOpen, gitProjectId, gitRevision]);
+
   useEffect(() => {
     if (!sideOpen) return;
     void loadSide();
@@ -623,40 +761,35 @@ export default function Talk({
   useEffect(() => {
     localStorage.setItem("ptype.thinking", String(thinking));
   }, [thinking]);
-  // Fetch pips once the engine is actually up (Talk mounts before it boots),
-  // and re-fetch so newly hatched pips show up in the @ palette.
-  useEffect(() => {
-    if (!engine.online) return;
-    void api.pips().then(setPips).catch(() => {});
-  }, [engine.online]);
-  // Rebuild the palette when the pip list arrives/changes.
-  useEffect(() => {
-    setPalette(palettesFor(input));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pips]);
-
-  /** The floating palette: slash commands at the start, @mentions anywhere. */
+  /** The floating palette: slash commands at the start. */
   function palettesFor(value: string): Palette | null {
     const slash = /^\/(\w*)$/.exec(value);
     if (slash) {
       const q = slash[1].toLowerCase();
       const items = COMMANDS.filter((c) => c.cmd.slice(1).startsWith(q)).map((c) => ({ label: c.cmd, hint: c.hint, insert: `${c.cmd} ` }));
-      return items.length ? { kind: "slash", items, index: 0 } : null;
+      return items.length ? { items, index: 0 } : null;
     }
-    const at = /(^|\s)@([\w-]*)$/.exec(value);
-    if (at) {
-      const q = at[2].toLowerCase();
-      const items = pips
-        .filter((p) => p.name.toLowerCase().includes(q))
-        .map((p) => ({ label: `@${p.name}`, hint: p.job || "pip", insert: `@${p.name} ` }));
-      return items.length ? { kind: "mention", items, index: 0 } : null;
+    // @file — the workspace listing, offered from the caret's word.
+    const mention = /(^|\s)@([\w./-]*)$/.exec(value);
+    if (mention && workspaceFiles.length) {
+      const q = mention[2].toLowerCase();
+      const items = workspaceFiles
+        .filter((file) => !q || file.path.toLowerCase().includes(q))
+        .slice(0, 8)
+        .map((file) => ({
+          label: file.path,
+          hint: file.bytes >= 1024 ? `${Math.round(file.bytes / 1024)} KB` : `${file.bytes} B`,
+          insert: file.path,
+        }));
+      return items.length ? { items, index: 0, mentionStart: value.length - q.length - 1 } : null;
     }
     return null;
   }
 
   function acceptPalette(item: PaletteItem) {
-    if (palette?.kind === "slash") setInput(item.insert);
-    else setInput((v) => v.replace(/@[\w-]*$/, item.insert));
+    const start = palette?.mentionStart;
+    if (start != null) setInput(`${input.slice(0, start)}@${item.insert} `);
+    else setInput(item.insert);
     setPalette(null);
   }
 
@@ -839,9 +972,28 @@ export default function Talk({
     setAutonomy(level);
   }
 
-  async function send(prompt?: string, auto = false) {
+  async function send(prompt?: string, auto = false, base?: Turn[], images?: string[]) {
     const raw = (prompt ?? input).trim();
-    if (!raw || busy || (!auto && streaming)) return;
+    if (!raw) return;
+    const carrying = images ?? attachments.map((a) => a.dataUrl);
+    // A message typed while Pip is working waits its turn instead of being
+    // dropped. It is sent as soon as the current turn lands.
+    if (busy && !auto) {
+      queuedRef.current = [...queuedRef.current, { text: raw, images: carrying }];
+      setQueued(queuedRef.current);
+      setInput("");
+      setAttachments([]);
+      setPalette(null);
+      return;
+    }
+    if (!auto && streaming) return;
+    // Editing an earlier message rewinds the conversation to that point and
+    // sends the new text in its place.
+    const history = base ?? (editing != null ? turns.slice(0, editing) : undefined);
+    if (editing != null) setEditing(null);
+    turnStartedAt.current = Date.now();
+    firstToolOfTurn.current = true;
+    usedIntegrations.current = [];
     if (!auto) {
       if (loopTimer.current) window.clearTimeout(loopTimer.current);
       loopTimer.current = null;
@@ -851,7 +1003,6 @@ export default function Talk({
     cancelStream();
     setModeOpen(false);
     setContextOpen(false);
-    setThreadsOpen(false);
 
     // Local commands never need a model turn: they open a surface or use the
     // engine directly. Unknown slash commands fall through to Pip.
@@ -878,10 +1029,6 @@ export default function Talk({
           case "review":
             cue("opened Requests — review the latest run");
             onOpenSection?.("requests");
-            return;
-          case "agents":
-            cue("opened Pips");
-            onOpenSection?.("pips");
             return;
           case "control":
             cue("opened run control");
@@ -921,13 +1068,13 @@ export default function Talk({
             const c = await api.control();
             const pending = (engine.snapshot?.projects ?? []).flatMap((p) => p.todos).filter((t) => t.state !== "done").length;
             const jobs = (engine.snapshot?.jobs ?? []).filter((j) => j.status === "running" || j.status === "queued").length;
-            cue(`status: ${pending} pending · ${c.activeRuns} runs · ${jobs} jobs · ${c.activeAgents} agents · ${c.paused ? "paused" : "live"}`);
+            cue(`status: ${pending} pending / ${c.activeRuns} runs / ${jobs} jobs / ${c.activeAgents} agents / ${c.paused ? "paused" : "live"}`);
             return;
           }
           case "model": {
             const model = engine.models?.provider.model ?? engine.config?.model ?? "no model";
             const ctx = engine.models?.contextLength ?? engine.config?.contextLength;
-            cue(`${model}${ctx ? ` · ${ctx.toLocaleString()} token context` : ""}`);
+            cue(`${model}${ctx ? ` / ${ctx.toLocaleString()} token context` : ""}`);
             return;
           }
           case "open": {
@@ -963,9 +1110,46 @@ export default function Talk({
             setTurns((cur) => [
               ...cur,
               { role: "you", text: raw },
-              { role: "memory", text: rest ? `memory · ${rest}` : "memory", memories: r.memories },
+              { role: "memory", text: rest ? `memory / ${rest}` : "memory", memories: r.memories },
             ]);
             return;
+          }
+          case "chats": {
+            if (!projectId) {
+              cue("open a project folder first — use the folder button at the top left");
+              return;
+            }
+            if (rest.toLowerCase() === "new") {
+              startNewChat();
+              return;
+            }
+            if (!rest) {
+              setInput("");
+              setPalette(null);
+              setErr(null);
+                        setModeOpen(false);
+              setReplyOpen(false);
+              setContextOpen(false);
+              setChatsOpen(true);
+              return;
+            }
+            try {
+              const list = await api.chats(projectId);
+              const number = Number(rest);
+              const chosen =
+                Number.isFinite(number) && number >= 1
+                  ? list.chats[number - 1]
+                  : list.chats.find((c) => c.title.toLowerCase().includes(rest.toLowerCase()));
+              if (!chosen) {
+                cue(`no chat matched “${rest}”`);
+                return;
+              }
+              await openChat(chosen);
+              return;
+            } catch (e) {
+              setErr(e instanceof Error ? e.message : String(e));
+              return;
+            }
           }
           default:
             break;
@@ -1012,17 +1196,23 @@ export default function Talk({
     }
     if (!q) return;
 
-    const hist = turns
+    const source = history ?? turns;
+    const hist = source
       .filter((t) => t.role === "you" || t.role === "pip")
       .map((t) => ({ role: t.role === "you" ? "user" : "assistant", content: t.text }));
 
     failuresRef.current = [];
     replyRef.current = "";
     questionsRef.current = null;
-    setTurns((cur) => [...cur, { role: "you", text: q }]);
+    setTurns((cur) => [...(history ?? cur), { role: "you", text: q, ts: turnStartedAt.current || Date.now() }]);
     setBusy(true);
     setQuestions(null);
     setQErr(null);
+    setPermission(null);
+    setPermissionErr(null);
+    setPermissionBusy(false);
+    setAttachments([]);
+    turnUsage.current = null;
     setStatus("thinking");
     pipWorked.current = false;
     setThoughts("");
@@ -1042,6 +1232,8 @@ export default function Talk({
         mode: replyMode,
         research: researchConfig(),
         conversation: conversation.current,
+        projectId,
+        images: carrying.length ? carrying : undefined,
         onStatus: (s) => setStatus(s),
         onThink: (t) => setThoughts((cur) => cur + t),
         onQuestion: (q) => {
@@ -1050,6 +1242,13 @@ export default function Talk({
           setQAnswers({});
           setQDraft("");
           setQErr(null);
+        },
+        onPermission: (ask) => {
+          setPermission(ask);
+          setPermissionErr(null);
+        },
+        onUsage: (counts) => {
+          turnUsage.current = counts;
         },
         onCard: (c) => {
           pipWorked.current = true;
@@ -1063,10 +1262,21 @@ export default function Talk({
             const i = cur.findIndex((t) => t.role === "diff" && t.path === d.path);
             if (i >= 0) {
               const copy = [...cur];
-              copy[i] = { ...copy[i], before: d.before, after: d.after };
+              copy[i] = { ...copy[i], before: d.before, after: d.after, beforeExists: d.beforeExists, reverted: false };
               return copy;
             }
-            return [...cur, { role: "diff", text: d.path, path: d.path, before: d.before, after: d.after }];
+            return [
+              ...cur,
+              {
+                role: "diff",
+                text: d.path,
+                path: d.path,
+                before: d.before,
+                after: d.after,
+                beforeExists: d.beforeExists,
+                reverted: false,
+              },
+            ];
           });
         },
         onToken: (tok) => {
@@ -1077,9 +1287,13 @@ export default function Talk({
             const copy = [...cur];
             const i = copy.findIndex((t) => t.id === id);
             if (i >= 0) copy[i] = { ...copy[i], text: copy[i].text + tok };
-            else copy.push({ role: "pip", text: tok, id });
+            else copy.push({ role: "pip", text: tok, id, ts: Date.now() });
             return copy;
           });
+        },
+        onNote: (text) => {
+          const note = text.trim();
+          if (note) setTurns((cur) => [...cur, { role: "note", text: note }]);
         },
         onStopped: () => {
           // The server stopped at a tool boundary (for example a stopped run).
@@ -1089,6 +1303,12 @@ export default function Talk({
           setTurns((cur) => [...cur, { role: "cue", text: "stopped" }]);
         },
         onAction: (a) => {
+          if (a.integration) {
+            const exists = usedIntegrations.current.some(
+              (item) => item.kind === a.integration!.kind && item.name === a.integration!.name,
+            );
+            if (!exists) usedIntegrations.current.push({ kind: a.integration.kind, name: a.integration.name });
+          }
           if (/failed|not ok|blocked/i.test(a.label)) failuresRef.current.push(a.label);
           // RAG results stay quiet until the answer is finished; then they land
           // as citations underneath it.
@@ -1125,7 +1345,9 @@ export default function Talk({
                 break;
               }
             }
-            copy.push({ role: "tool", text: a.label, tool: a.name, running });
+            const ts = firstToolOfTurn.current ? turnStartedAt.current || Date.now() : Date.now();
+            firstToolOfTurn.current = false;
+            copy.push({ role: "tool", text: a.label, tool: a.name, result: a.result, running, ts });
             return copy;
           });
         },
@@ -1142,21 +1364,75 @@ export default function Talk({
       }
     } finally {
       setBusy(false);
-      setTurns((cur) =>
-        cur.map((t) => {
-          if (t.role === "tool" && t.running) return { ...t, running: false };
-          if (t.role === "pip") return { ...t, text: stripAutonomy(t.text) };
-          return t;
-        }),
-      );
+      setTurns((cur) => {
+        const endedAt = Date.now();
+        const copy = cur.map((t) => (t.role === "pip" ? { ...t, text: stripAutonomy(t.text) } : t));
+        // Stamp the end of this turn's work log, even when no action was marked
+        // as "starting". This is what keeps the elapsed timer from resetting.
+        if (!firstToolOfTurn.current) {
+          for (let i = copy.length - 1; i >= 0; i--) {
+            const item = copy[i];
+            if (item?.role === "tool") {
+              copy[i] = { ...item, running: false, endedAt };
+              break;
+            }
+          }
+        }
+        const settled = copy.map((t) => (t.role === "tool" && t.running ? { ...t, running: false, endedAt } : t));
+        // Usage arrives before the answer text does, so it is stamped here,
+        // once the final bubble exists.
+        const counts = turnUsage.current;
+        if (counts) {
+          for (let i = settled.length - 1; i >= 0; i--) {
+            if (settled[i]?.role !== "pip") continue;
+            settled[i] = { ...settled[i], usage: counts };
+            break;
+          }
+        }
+        return settled;
+      });
+      // A turn that ends while the card is up leaves nothing to answer.
+      setPermission(null);
+      setPermissionErr(null);
+      setPermissionBusy(false);
+      // Send whatever was typed while this turn was running. A stopped turn
+      // keeps the queue; the person can clear or resume it themselves.
+      const next = stopped.current ? undefined : queuedRef.current.shift();
+      if (next) {
+        setQueued(queuedRef.current);
+        window.setTimeout(() => void sendRef.current(next.text, false, undefined, next.images), 350);
+      }
       engine.refresh();
       if (completed && !stopped.current && !abort.current?.signal.aborted) {
         setPipBurst(pipWorked.current);
         setMood("done");
         playChatDoneSound();
         window.dispatchEvent(new CustomEvent("typecode:chat-finished"));
-        if (!questionsRef.current && autonomyRef.current > 0 && policyRef.current) {
+        if (!questionsRef.current && !permissionRef.current && !next && autonomyRef.current > 0 && policyRef.current) {
           window.setTimeout(scheduleNext, 500);
+        }
+        const assistant = stripAutonomy(replyRef.current).trim();
+        if (usedIntegrations.current.length) {
+          const integrations = [...usedIntegrations.current];
+          usedIntegrations.current = [];
+          setTurns((cur) => [...cur, { role: "integrations", text: "", integrations }]);
+        }
+        if (projectId && raw.trim() && assistant) {
+          void api
+            .logChat({
+              projectId,
+              chatId: conversation.current.id,
+              title: conversation.current.title,
+              user: raw,
+              assistant,
+              userTs: turnStartedAt.current || undefined,
+            })
+            .then((saved) => {
+              if (saved?.chat) conversation.current = { id: saved.chat.id, title: saved.chat.title };
+            })
+            .catch(() => {
+              /* a log write must never break the chat */
+            });
         }
       }
     }
@@ -1176,6 +1452,9 @@ export default function Talk({
       setTurns((cur) => [...cur, { role: "stop", text: "stopped" }]);
     }
     abort.current?.abort();
+    setPermission(null);
+    setPermissionBusy(false);
+    setPermissionErr(null);
     engine.refresh();
   }
 
@@ -1184,6 +1463,9 @@ export default function Talk({
   // Escape twice in quick succession stops the running turn.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // The permission card owns Escape while it is up: one press is Deny,
+      // not the start of a double-press stop.
+      if (permissionRef.current) return;
       if (e.key !== "Escape" || !busy) {
         if (e.key === "Escape") escapeAt.current = 0;
         return;
@@ -1212,7 +1494,7 @@ export default function Talk({
   const runningTool = [...turns].reverse().find((t) => t.role === "tool" && t.running)?.tool;
   const pipAction = pipState === "working" ? actionForTool(runningTool) : null;
   const last = turns[turns.length - 1];
-  const showThinking = busy && !questions && !(last?.role === "pip" && last.text.trim()) && !(last?.role === "tool" && last.running);
+  const showThinking = busy && !questions && !permission && !(last?.role === "pip" && last.text.trim()) && !(last?.role === "tool" && last.running);
   const activeModel = engine.models?.provider.model ?? engine.config?.model ?? "";
   const providerKind = engine.models?.provider.kind ?? engine.config?.kind ?? "ollama";
   const thinkingLevels =
@@ -1256,15 +1538,39 @@ export default function Talk({
     var(--ctx-3) ${sysArc + stateArc}% ${usedArc}%,
     var(--hair) ${usedArc}% 100%
   )`;
-  const conversationTitle = view === "pip" ? "Pip" : thread?.title ?? "Pip";
-
-  function selectView(next: string) {
-    setView(next);
-    setThreadsOpen(false);
-    setModeOpen(false);
-    setReplyOpen(false);
-    setContextOpen(false);
-  }
+  const boundProject = projectId ? engine.snapshot?.projects.find((p) => p.id === projectId) : undefined;
+  const heat = useMemo(() => {
+    const today = startOfLocalDay(Date.now());
+    const start = new Date(today);
+    start.setDate(today.getDate() - today.getDay() - (HEAT_WEEKS - 1) * 7);
+    const byDay = new Map<string, GitCommit[]>();
+    for (const commit of gitCommits) {
+      const key = heatKey(startOfLocalDay(commit.ts));
+      const list = byDay.get(key) ?? [];
+      list.push(commit);
+      byDay.set(key, list);
+    }
+    const days: Array<{ date: Date; key: string; commits: GitCommit[]; level: number }> = [];
+    for (let i = 0; i < HEAT_WEEKS * 7; i++) {
+      const date = new Date(start);
+      date.setDate(start.getDate() + i);
+      const key = heatKey(date);
+      const commits = byDay.get(key) ?? [];
+      days.push({ date, key, commits, level: heatLevel(commits.length) });
+    }
+    const inRange = gitCommits.filter((commit) => startOfLocalDay(commit.ts).getTime() >= start.getTime());
+    return {
+      days,
+      total: inRange.length,
+      insertions: inRange.reduce((sum, commit) => sum + commit.insertions, 0),
+      deletions: inRange.reduce((sum, commit) => sum + commit.deletions, 0),
+    };
+  }, [gitCommits]);
+  const selectedDay =
+    heat.days.find((day) => day.key === selectedDayKey) ??
+    [...heat.days].reverse().find((day) => day.commits.length) ??
+    heat.days[heat.days.length - 1];
+  const mcpLive = activeMcps.filter((server) => server.connected).length;
 
   function clearConversation() {
     setTurns([]);
@@ -1272,7 +1578,6 @@ export default function Talk({
     setInput("");
     setPalette(null);
     conversation.current = newConversation();
-    setThreadsOpen(false);
     setModeOpen(false);
     setContextOpen(false);
     setView("pip");
@@ -1282,7 +1587,6 @@ export default function Talk({
     setReplyOpen((v) => !v);
     setModeOpen(false);
     setContextOpen(false);
-    setThreadsOpen(false);
   }
 
   function chooseMode(mode: ReplyMode) {
@@ -1306,25 +1610,16 @@ export default function Talk({
     };
   }
 
-  function toggleThreads() {
-    setThreadsOpen((v) => !v);
-    setModeOpen(false);
-    setReplyOpen(false);
-    setContextOpen(false);
-  }
-
   function toggleMode() {
     setModeOpen((v) => !v);
     setReplyOpen(false);
     setContextOpen(false);
-    setThreadsOpen(false);
   }
 
   function toggleContext() {
     setContextOpen((v) => !v);
     setModeOpen(false);
     setReplyOpen(false);
-    setThreadsOpen(false);
   }
 
   function startCommands() {
@@ -1393,62 +1688,235 @@ export default function Talk({
     setQDraft("");
     setQErr(null);
     setQBusy(false);
+    setPermission(null);
+    setPermissionErr(null);
+    setPermissionBusy(false);
     stopTurn();
+  }
+
+  async function decidePermission(decision: "allow" | "always" | "deny") {
+    if (!permission || permissionBusy) return;
+    setPermissionBusy(true);
+    setPermissionErr(null);
+    try {
+      await api.answerPermission(permission.id, decision);
+      setPermission(null);
+    } catch (e) {
+      setPermissionErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setPermissionBusy(false);
+    }
+  }
+
+  /** Load an earlier message back into the composer. Sending rewinds the chat
+   *  to that point so the new wording replaces the old turn. */
+  function readAsDataUrl(file: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result ?? ""));
+      reader.onerror = () => reject(reader.error ?? new Error("could not read that file"));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  /** Images attach to the message; text files are pasted in as context. */
+  function attachFiles(files: File[] | FileList) {
+    const list = Array.from(files).slice(0, 4);
+    for (const file of list) {
+      const isImage = file.type.startsWith("image/");
+      const isText =
+        file.size <= 400_000 &&
+        (file.type.startsWith("text/") ||
+          /^(application\/(json|javascript|xml|x-yaml))$/.test(file.type) ||
+          /\.(md|markdown|txt|ts|tsx|js|jsx|mjs|cjs|json|css|scss|html|py|go|rs|java|rb|sql|sh|ya?ml|toml|csv)$/i.test(
+            file.name,
+          ));
+      if (isImage) {
+        void readAsDataUrl(file).then((dataUrl) =>
+          setAttachments((cur) =>
+            [...cur, { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, name: file.name || "image", dataUrl }].slice(
+              0,
+              4,
+            ),
+          ),
+        );
+      } else if (isText) {
+        void file.text().then((text) => {
+          const name = file.name || "file";
+          setInput((cur) => `${cur}${cur.trim() ? "\n\n" : ""}${name}:\n\`\`\`\n${text.slice(0, 40_000)}\n\`\`\``);
+        });
+      }
+    }
+  }
+
+  function handlePaste(event: ClipboardEvent<HTMLTextAreaElement>) {
+    const files = Array.from(event.clipboardData?.files ?? []);
+    const images = files.filter((file) => file.type.startsWith("image/"));
+    if (!images.length) return;
+    event.preventDefault();
+    attachFiles(images);
+  }
+
+  function handleDrop(event: DragEvent<HTMLDivElement>) {
+    const files = Array.from(event.dataTransfer?.files ?? []);
+    if (!files.length) return;
+    event.preventDefault();
+    attachFiles(files);
+  }
+
+  function removeAttachment(id: string) {
+    setAttachments((cur) => cur.filter((a) => a.id !== id));
+  }
+
+  function startEdit(index: number) {
+    const turn = turns[index];
+    if (!turn || turn.role !== "you" || busy) return;
+    setEditing(index);
+    setInput(turn.text);
+    setPalette(null);
+    composer.current?.focus();
+  }
+
+  function cancelEdit() {
+    setEditing(null);
+    setInput("");
+  }
+
+  /** Send the turn that produced this answer again, dropping everything after it. */
+  function retryFrom(index: number) {
+    if (busy) return;
+    let at = index;
+    while (at >= 0 && turns[at]?.role !== "you") at--;
+    if (at < 0) return;
+    const prompt = turns[at].text;
+    const base = turns.slice(0, at);
+    setTurns(base);
+    void send(prompt, false, base);
+  }
+
+  /** Keep this conversation up to here and carry on in a fresh chat. */
+  function forkAt(index: number) {
+    if (busy) return;
+    const kept = turns.slice(0, index + 1);
+    conversation.current = newConversation();
+    queuedRef.current = [];
+    setQueued([]);
+    setEditing(null);
+    setTurns([...kept, { role: "cue", text: "forked into a new chat" }]);
+  }
+
+  function clearQueue() {
+    queuedRef.current = [];
+    setQueued([]);
+  }
+
+  async function openChat(chat: ChatSummary) {
+    try {
+      const detail = await api.chat(chat.id);
+      setInput("");
+      setPalette(null);
+      setErr(null);
+      setView("pip");
+      setGitProjectId(chat.project_id);
+      conversation.current = { id: chat.id, title: chat.title };
+      setTurns([
+        ...detail.messages.map((m) => ({
+          role: m.role === "user" ? ("you" as const) : ("pip" as const),
+          text: m.text,
+          ts: m.ts,
+        })),
+        { role: "cue", text: `opened chat “${chat.title}”` },
+      ]);
+      setChatsOpen(false);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  function startNewChat() {
+    setChatsOpen(false);
+    setInput("");
+    setPalette(null);
+    setErr(null);
+    setView("pip");
+    conversation.current = newConversation();
+    setTurns([{ role: "cue", text: "started a new chat — the next turn will be saved in this project's chats folder" }]);
+  }
+
+  function rewindPoint(index: number): { ts: number; cut: number } | null {
+    const turn = turns[index];
+    if (!turn) return null;
+    if (turn.role === "you") return turn.ts ? { ts: turn.ts, cut: index } : null;
+    if (turn.role !== "pip") return null;
+    for (let j = index - 1; j >= 0; j--) {
+      const previous = turns[j];
+      if (previous.role === "you") return previous.ts ? { ts: previous.ts, cut: j } : null;
+    }
+    return null;
+  }
+
+  async function rewindTo(point: { ts: number; cut: number }) {
+    if (!projectId || rewindBusy) return;
+    if (!window.confirm("Revert all file changes made from this message onward?")) return;
+    setRewindBusy(true);
+    try {
+      const result = await api.rewind(projectId, { beforeTs: point.ts });
+      const count = result.restored.length + result.deleted.length;
+      setTurns((cur) => [
+        ...cur,
+        {
+          role: "cue",
+          text: count ? `rewound ${count} file${count === 1 ? "" : "s"} to this point` : "no file changes to rewind here",
+        },
+      ]);
+      engine.refresh();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setRewindBusy(false);
+    }
+  }
+
+  async function changeDirectory() {
+    if (dirBusy) return;
+    try {
+      let picked: string | null = null;
+      if (isTauri()) {
+        const home = await workbench.root().catch(() => "");
+        picked = await workbench.pickFolder(home);
+      } else {
+        picked = window.prompt("Project folder path");
+      }
+      if (!picked) return;
+      setDirBusy(true);
+      setErr(null);
+      const result = await api.openRepo(picked);
+      onProjectChange?.(result.project);
+      setGitProjectId(result.project.id);
+      conversation.current = newConversation();
+      setTurns([{ role: "cue", text: `changed folder to ${result.project.title}` }]);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : typeof err === "string" ? err : "";
+      setErr(message || "could not change folder");
+    } finally {
+      setDirBusy(false);
+    }
   }
 
   return (
     <div className={`chat${sideOpen ? " side-open" : ""}`}>
       <header className="talk-head">
+        <button
+          className="talk-dir"
+          onClick={() => void changeDirectory()}
+          title={boundProject?.root ?? "Choose a project folder"}
+          disabled={dirBusy}
+        >
+          <Icon icon={Folder01Icon} size={14} />
+          <span>{dirBusy ? "changing…" : boundProject?.title ?? "Choose folder"}</span>
+        </button>
+
         <div className="talk-head-right">
-        <div className="talk-head-left" ref={chatMenu}>
-          <button
-            className="talk-conv"
-            onClick={toggleThreads}
-            aria-haspopup="menu"
-            aria-expanded={threadsOpen}
-            title="Chats"
-          >
-            <PixelMark className="talk-conv-mark" />
-            <span className="talk-conv-title">{conversationTitle}</span>
-            <span className={`talk-conv-chev${threadsOpen ? " open" : ""}`}>
-              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="m6 9 6 6 6-6" />
-              </svg>
-            </span>
-          </button>
-
-          {threadsOpen ? (
-            <div className="talk-chat-menu panel" role="menu" aria-label="Chats">
-              <div className="talk-menu-head">chats</div>
-              <button
-                className={`talk-menu-item${view === "pip" ? " on" : ""}`}
-                role="menuitem"
-                onClick={() => selectView("pip")}
-              >
-                <span className="grow">Pip</span>
-                <span className="talk-menu-meta">chat</span>
-              </button>
-              {threads.map((t) => (
-                <button
-                  key={t.todo_id}
-                  className={`talk-menu-item${view === t.todo_id ? " on" : ""}`}
-                  role="menuitem"
-                  onClick={() => selectView(t.todo_id)}
-                  title={t.title}
-                >
-                  <span className="grow">{t.title}</span>
-                  <span className="talk-menu-meta">{t.messages.length ? relTime(t.messages.at(-1)?.ts ?? 0) : ""}</span>
-                </button>
-              ))}
-              <div className="talk-menu-sep" />
-              <button className="talk-menu-item" role="menuitem" onClick={clearConversation}>
-                <span className="talk-menu-clear">✕</span>
-                <span className="grow">Clear conversation</span>
-              </button>
-            </div>
-          ) : null}
-        </div>
-
         <div className="ctx-wrap" ref={contextMenu}>
           <button
             className={`ctx-dial${contextOpen ? " open" : ""}`}
@@ -1522,15 +1990,12 @@ export default function Talk({
         <button
           className={`talk-side-toggle${sideOpen ? " on" : ""}`}
           onClick={() => setSideOpen((v) => !v)}
-          title="Workspace context"
-          aria-label="Toggle workspace context sidebar"
+          title="Project history"
+          aria-label="Toggle project history sidebar"
           aria-expanded={sideOpen}
           aria-controls="talk-sidebar"
         >
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <rect x="3.5" y="4.5" width="17" height="15" rx="3" />
-            <path d="M9 4.5v15" />
-          </svg>
+          <Icon icon={SidebarLeft01Icon} size={14} />
         </button>
         </div>
       </header>
@@ -1539,11 +2004,10 @@ export default function Talk({
         <aside className="talk-side" id="talk-sidebar" aria-label="Workspace context">
           <div className="talk-side-head">
             <div>
-              <span className="talk-side-kicker">workspace</span>
-              <h2>Context</h2>
+              <h2>{gitProject?.title || "History"}</h2>
             </div>
             <div className="talk-side-head-actions">
-              <button className="talk-side-refresh" onClick={() => void loadSide()} disabled={sideBusy} title="Refresh">
+              <button className="talk-side-refresh" onClick={() => { void loadSide(); void loadGit(); }} disabled={sideBusy || gitBusy} title="Refresh history and context">
                 {sideBusy ? "…" : "↻"}
               </button>
               <button className="talk-side-close" onClick={() => setSideOpen(false)} title="Close sidebar" aria-label="Close sidebar">
@@ -1555,69 +2019,121 @@ export default function Talk({
           <div className="talk-side-scroll">
             {sideErr ? <div className="talk-side-error">{sideErr}</div> : null}
 
-            <section className="talk-side-section">
-              <div className="talk-side-label">
-                <span>Language servers</span>
-                <span>{installedLsps}/{lspServers.length || 0}</span>
-              </div>
-              {lspServers.length ? (
-                lspServers.map((s) => (
-                  <div className="talk-side-item" key={s.command}>
-                    <div className="talk-side-item-body">
-                      <b title={s.command}>{s.command}</b>
-                      <span title={s.extensions.map((e) => `.${e}`).join(" ")}>
-                        {s.extensions.slice(0, 5).map((e) => `.${e}`).join(" ")}
-                        {s.extensions.length > 5 ? ` +${s.extensions.length - 5}` : ""}
-                      </span>
-                    </div>
-                    <em className={s.installed ? "on" : ""}>{s.installed ? "ready" : "missing"}</em>
-                  </div>
-                ))
-              ) : (
-                <p className="talk-side-empty">{sideBusy ? "checking…" : "No language servers configured."}</p>
-              )}
-              {lspWorkspace ? <p className="talk-side-path" title={lspWorkspace}>{lspWorkspace}</p> : null}
+            <section className="talk-side-section talk-side-project">
+              <select
+                className="talk-side-select"
+                value={gitProjectId}
+                onChange={(e) => setGitProjectId(e.target.value)}
+                aria-label="Choose a project"
+              >
+                <option value="">Choose a project…</option>
+                {projects.map((project) => (
+                  <option key={project.id} value={project.id}>{project.title}</option>
+                ))}
+              </select>
             </section>
 
-            <section className="talk-side-section">
-              <div className="talk-side-label">
-                <span>Active MCPs</span>
-                <span>{activeMcps.length}</span>
+            <section className="talk-side-section talk-side-activity">
+              {gitErr ? <div className="talk-side-error">{gitErr}</div> : null}
+              <div className="talk-heat" role="grid" aria-label="Commits over the last 18 weeks">
+                {heat.days.map((day) => (
+                  <button
+                    key={day.key}
+                    type="button"
+                    className={`heat-cell lvl-${day.level}${selectedDay?.key === day.key ? " sel" : ""}`}
+                    title={`${heatLabel(day.date)} / ${day.commits.length} commit${day.commits.length === 1 ? "" : "s"}`}
+                    aria-label={`${heatLabel(day.date)}, ${day.commits.length} commits`}
+                    onClick={() => setSelectedDayKey(day.key)}
+                  />
+                ))}
               </div>
-              {activeMcps.length ? (
-                activeMcps.map((s) => (
-                  <div className="talk-side-item" key={s.name}>
-                    <div className="talk-side-item-body">
-                      <b title={s.name}>{s.name}</b>
-                      <span>{s.transport} · {s.toolCount} tool{s.toolCount === 1 ? "" : "s"}</span>
-                    </div>
-                    <em className={s.connected ? "on" : ""}>{s.connected ? "live" : "off"}</em>
+              {selectedDay ? (
+                <div className="talk-day">
+                  <div className="talk-day-head">
+                    <b>{heatLabel(selectedDay.date)}</b>
                   </div>
-                ))
-              ) : (
-                <p className="talk-side-empty">No active MCP servers.</p>
-              )}
+                  {selectedDay.commits.slice(0, 3).map((commit) => (
+                    <div className="talk-day-commit" key={commit.hash} title={commit.subject}>
+                      <span className="mono">{commit.short}</span>
+                      <span className="talk-day-subject">{commit.subject}</span>
+                      <i>+{compactCount(commit.insertions)} −{compactCount(commit.deletions)}</i>
+                    </div>
+                  ))}
+                  {selectedDay.commits.length > 3 ? (
+                    <span className="talk-day-more">+{selectedDay.commits.length - 3} more</span>
+                  ) : null}
+                </div>
+              ) : null}
             </section>
 
-            <section className="talk-side-section">
-              <div className="talk-side-label">
-                <span>Todo</span>
-                <span>{openTodos.length}</span>
+            <section className="talk-side-section talk-side-vitals">
+              <div className="talk-vitals">
+                <div className="talk-vital" title={lspWorkspace || "Language servers"}>
+                  <span className="talk-vital-label">LSP</span>
+                  <span className="talk-vital-cells">
+                    {lspServers.length ? (
+                      lspServers.map((server) => (
+                        <i
+                          key={server.command}
+                          className={`vital-cell ${server.installed ? "on" : "off"}`}
+                          title={`${server.command} / ${server.installed ? "ready" : "missing"}`}
+                        />
+                      ))
+                    ) : (
+                      <i className="vital-cell empty" />
+                    )}
+                  </span>
+                  <span className="talk-vital-count">{installedLsps}/{lspServers.length}</span>
+                </div>
+                <div className="talk-vital" title="MCP servers">
+                  <span className="talk-vital-label">MCP</span>
+                  <span className="talk-vital-cells">
+                    {activeMcps.length ? (
+                      activeMcps.map((server) => (
+                        <button
+                          type="button"
+                          key={server.name}
+                          className={`vital-cell ${server.connected ? "on" : "off"}`}
+                          title={`${server.name} / ${server.connected ? "live" : "off"}`}
+                          aria-label={`${server.name}, ${server.connected ? "live" : "off"}`}
+                          onClick={() => {
+                            setSideOpen(false);
+                            onOpenSection?.("mcps");
+                          }}
+                        />
+                      ))
+                    ) : (
+                      <i className="vital-cell empty" />
+                    )}
+                  </span>
+                  <span className="talk-vital-count">{mcpLive}/{activeMcps.length}</span>
+                </div>
+                <div className="talk-vital" title="Open todos">
+                  <span className="talk-vital-label">Todo</span>
+                  <span className="talk-vital-cells">
+                    {openTodos.length ? (
+                      openTodos.slice(0, 12).map((todo) => (
+                        <button
+                          type="button"
+                          key={todo.id}
+                          className="vital-cell todo"
+                          title={todo.title}
+                          aria-label={todo.title}
+                          onClick={() => {
+                            setSideOpen(false);
+                            onOpenProject?.(todo.projectId);
+                          }}
+                        />
+                      ))
+                    ) : (
+                      <i className="vital-cell empty" />
+                    )}
+                  </span>
+                  <span className="talk-vital-count">{openTodos.length}</span>
+                </div>
               </div>
-              {openTodos.length ? (
-                openTodos.map((t) => (
-                  <button className="talk-side-todo" key={t.id} onClick={() => { setSideOpen(false); openProject(t.projectId); }}>
-                    <span className="talk-side-item-body">
-                      <b>{t.title}</b>
-                      <span>{t.projectTitle}{t.owner ? ` · ${t.owner}` : ""}</span>
-                    </span>
-                    <em>{t.state}</em>
-                  </button>
-                ))
-              ) : (
-                <p className="talk-side-empty">No open todos.</p>
-              )}
             </section>
+
           </div>
         </aside>
       ) : null}
@@ -1638,7 +2154,17 @@ export default function Talk({
           </div>
         ) : (
           turns.map((t, i) => {
-            if (t.role === "cue") return <div key={i} className="cue-line">✦ {t.text}</div>;
+            if (t.role === "cue") return <div key={i} className="cue-line">{t.text}</div>;
+            if (t.role === "integrations")
+              return (
+                <div className="turn-integrations" key={i}>
+                  <span className="turn-integrations-icons">
+                    {(t.integrations ?? []).map((item) => (
+                      <IntegrationIcon key={`${item.kind}:${item.name}`} kind={item.kind} name={item.name} />
+                    ))}
+                  </span>
+                </div>
+              );
             if (t.role === "stop")
               return (
                 <div key={i} className="stop-rule" role="separator" aria-label="stopped">
@@ -1646,7 +2172,21 @@ export default function Talk({
                 </div>
               );
             if (t.role === "sources") return <RagSources key={i} sources={t.sources ?? []} />;
-            if (t.role === "diff") return <DiffView key={i} path={t.path ?? t.text} before={t.before ?? ""} after={t.after ?? ""} />;
+            if (t.role === "diff")
+              return (
+                <DiffView
+                  key={i}
+                  path={t.path ?? t.text}
+                  before={t.before ?? ""}
+                  after={t.after ?? ""}
+                  projectId={projectId}
+                  beforeExists={t.beforeExists}
+                  reverted={t.reverted}
+                  onReverted={() =>
+                    setTurns((cur) => cur.map((item, at) => (at === i ? { ...item, reverted: true } : item)))
+                  }
+                />
+              );
             if (t.role === "card" && t.card) return <ProjectCard key={i} card={t.card} />;
             if (t.role === "memory")
               return (
@@ -1658,17 +2198,31 @@ export default function Talk({
                   onOpenConversation={openConversation}
                 />
               );
-            if (t.role === "tool")
+            if (t.role === "note")
               return (
-                <div key={i} className="action-line">
-                  <ActionIcon tool={t.tool} />
-                  <span className="txt">
-                    {t.text}
-                    {t.running ? <TypecodeSpinner size={11} /> : null}
-                  </span>
+                <div key={i} className="worklog-note">
+                  {t.text}
                 </div>
               );
+            if (t.role === "tool") {
+              // Consecutive tool steps are one work log. The first row owns the
+              // group; the rest render nothing so the timeline stays together.
+              if (i > 0 && turns[i - 1]?.role === "tool") return null;
+              const group: Turn[] = [];
+              for (let j = i; j < turns.length; j++) {
+                const item = turns[j];
+                if (!item || item.role !== "tool") break;
+                group.push(item);
+              }
+              return <WorkLog key={`work-${i}`} actions={group} active={busy && i + group.length === turns.length} />;
+            }
             const streaming = t.role === "pip" && busy && i === turns.length - 1;
+            const point = rewindPoint(i);
+            const canRewind = !!point && !!projectId && !streaming;
+            const showCopy = t.role === "pip" && t.text.trim() && !streaming;
+            const canEdit = t.role === "you" && !busy;
+            const canRetry = t.role === "pip" && !streaming && !busy && i === turns.length - 1;
+            const canFork = t.role === "pip" && !streaming && !busy;
             return (
               <div key={i} className={`turn ${t.role}`}>
                 <div className="body">
@@ -1676,7 +2230,50 @@ export default function Talk({
                     {t.role === "pip" ? <Markdown text={t.text} /> : <Mentions text={t.text} />}
                     {streaming ? <span className="blink">▍</span> : null}
                   </div>
-                  {t.role === "pip" && t.text.trim() && !streaming ? <CopyBtn text={t.text} /> : null}
+                  {showCopy || canRewind || canEdit || canRetry || canFork || (!!t.usage && !streaming) ? (
+                    <div className="bubble-actions">
+                      {showCopy ? <CopyBtn text={t.text} /> : null}
+                      {t.usage && !streaming ? <UsageLine usage={t.usage} /> : null}
+                      {canEdit ? (
+                        <button
+                          className="rewind-mini"
+                          onClick={() => startEdit(i)}
+                          title="Edit this message and send it again"
+                        >
+                          edit
+                        </button>
+                      ) : null}
+                      {canRetry ? (
+                        <button
+                          className="rewind-mini"
+                          onClick={() => retryFrom(i)}
+                          title="Send this turn again"
+                        >
+                          retry
+                        </button>
+                      ) : null}
+                      {canFork ? (
+                        <button
+                          className="rewind-mini"
+                          onClick={() => forkAt(i)}
+                          title="Continue from here in a new chat"
+                        >
+                          fork
+                        </button>
+                      ) : null}
+                      {canRewind && point ? (
+                        <button
+                          className="rewind-mini"
+                          disabled={rewindBusy}
+                          onClick={() => void rewindTo(point)}
+                          title="Revert all file changes made from this message onward"
+                        >
+                          <Icon icon={UndoIcon} size={12} />
+                          rewind
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </div>
               </div>
             );
@@ -1686,7 +2283,17 @@ export default function Talk({
         {!questions && (showThinking || thoughts) ? (
           <div className={`thinking ${showThoughts ? "open" : ""}`}>
             <button className="ghost-toggle" onClick={() => setShowThoughts((v) => !v)} disabled={!thoughts}>
-              {busy ? <TypecodeSpinner size={16} /> : null}
+              {busy ? (
+                <img
+                  className="spinner-gif"
+                  src="/spinner.gif"
+                  width={22}
+                  height={22}
+                  alt=""
+                  aria-hidden="true"
+                  draggable={false}
+                />
+              ) : null}
               <span className={`lbl ${busy ? "live" : ""}`}>{busy ? `${status}…` : "thoughts"}</span>
               {thoughts ? <span className="chev">{showThoughts ? "▾" : "▸"}</span> : null}
             </button>
@@ -1699,6 +2306,32 @@ export default function Talk({
       </div>
 
       <div className="composer-wrap">
+        {editing != null ? (
+          <div className="composer-edit">
+            <span>Editing an earlier message. Sending starts the conversation again from here.</span>
+            <button type="button" onClick={cancelEdit}>
+              Cancel
+            </button>
+          </div>
+        ) : null}
+        {queued.length ? (
+          <div className="composer-queue">
+            <span>
+              {queued.length === 1 ? "1 message waiting" : `${queued.length} messages waiting`}
+            </span>
+            <button type="button" onClick={clearQueue}>
+              Clear
+            </button>
+          </div>
+        ) : null}
+        {permission ? (
+          <PermissionCard
+            ask={permission}
+            busy={permissionBusy}
+            error={permissionErr}
+            onDecide={decidePermission}
+          />
+        ) : null}
         {questions ? (
           <AskIsland
             set={questions}
@@ -1733,14 +2366,10 @@ export default function Talk({
         ) : null}
 
         <div
-          className={`composer-float${questions ? " is-hidden" : ""}${autonomy > 0 ? " autonomous" : ""}${streaming ? " streaming" : ""}`}
+          className={`composer-float${questions || permission ? " is-hidden" : ""}${autonomy > 0 ? " autonomous" : ""}${streaming ? " streaming" : ""}`}
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={handleDrop}
         >
-          {autonomy > 0 ? (
-            <span className="composer-badge">
-              <RobotMark />
-              Autonomous
-            </span>
-          ) : null}
           <PipStage state={pipState} celebrate={pipBurst} enabled={showPip} action={pipAction} />
           {palette ? (
             <div className="palette">
@@ -1803,27 +2432,37 @@ export default function Talk({
                   disabled={busy}
                   aria-label="Research report path"
                 />
-                <span className="research-strip-hint">one .md · every source</span>
+                <span className="research-strip-hint">one .md / every source</span>
               </div>
             </div>
           ) : null}
 
+          {attachments.length ? (
+            <div className="composer-attachments">
+              {attachments.map((a) => (
+                <figure className="attachment" key={a.id}>
+                  <img src={a.dataUrl} alt={a.name} />
+                  <button type="button" onClick={() => removeAttachment(a.id)} aria-label={`Remove ${a.name}`}>
+                    ×
+                  </button>
+                </figure>
+              ))}
+            </div>
+          ) : null}
           <div className="composer-input">
           <textarea
             ref={composer}
             className={`${autonomy > 0 ? "autonomous-input" : ""}${streaming ? " streaming-input" : ""}`}
             value={input}
-            disabled={busy}
             rows={1}
-            placeholder={busy ? "Pip is working…" : "Ask Pip — / commands, @ pips"}
+            placeholder={busy ? "Pip is working — type to queue the next message" : "Ask Pip — / commands"}
             onChange={(e) => {
               if (streaming) cancelStream();
               const v = e.target.value;
               setInput(v);
               setPalette(palettesFor(v));
-              // Keep the @ list fresh while a mention is being typed.
-              if (/(^|\s)@[\w-]*$/.test(v)) void api.pips().then(setPips).catch(() => {});
             }}
+            onPaste={handlePaste}
             onKeyDown={(e) => {
               if (palette) {
                 if (e.key === "ArrowDown") {
@@ -1869,9 +2508,7 @@ export default function Talk({
               title="Commands (/)"
               aria-label="Open commands"
             >
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
-                <path d="M12 5v14M5 12h14" />
-              </svg>
+              <Icon icon={Add01Icon} size={16} />
             </button>
 
             <button
@@ -1974,7 +2611,6 @@ export default function Talk({
               {autonomyOpen ? (
                 <div className="mode-popover panel autonomy-pop" role="dialog" aria-label="Agent autonomy">
                   <div className="auto-head">
-                    <span className="auto-kicker">Agent autonomy</span>
                     <span className="auto-level">{autonomy + 1} / 3</span>
                   </div>
 
@@ -2089,15 +2725,22 @@ export default function Talk({
                 {autonomy > 0 ? (
                   <RobotMark />
                 ) : (
-                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M12 19V5M5 12l7-7 7 7" />
-                  </svg>
+                  <Icon icon={ArrowUp01Icon} size={17} />
                 )}
               </button>
             )}
           </div>
         </div>
       </div>
+      {chatsOpen && projectId ? (
+        <ChatsModal
+          projectId={projectId}
+          projectTitle={boundProject?.title}
+          onClose={() => setChatsOpen(false)}
+          onOpen={(chat) => void openChat(chat)}
+          onNew={startNewChat}
+        />
+      ) : null}
     </div>
   );
 }
@@ -2112,7 +2755,6 @@ function ThreadView({ thread, projectId, projectTitle }: { thread: ThreadModel; 
         <span className="faint" style={{ fontSize: 12 }}>{relTime(last)}</span>
       </div>
       <RunDetail projectId={projectId} projectTitle={projectTitle} todoId={thread.todo_id} />
-      <div className="hr" />
       {thread.messages.map((m, i) => (
         <div className={`turn ${m.role === "agent" ? "pip" : "you"}`} key={i}>
           <div className="body">
@@ -2122,6 +2764,7 @@ function ThreadView({ thread, projectId, projectTitle }: { thread: ThreadModel; 
           </div>
         </div>
       ))}
+
     </div>
   );
 }
@@ -2163,9 +2806,9 @@ function CopyBtn({ text }: { text: string }) {
       title="Copy message"
     >
       {done ? (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+        <Icon icon={Tick02Icon} size={16} />
       ) : (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" /></svg>
+        <Icon icon={Copy01Icon} size={16} />
       )}
       {done ? "copied" : "copy"}
     </button>

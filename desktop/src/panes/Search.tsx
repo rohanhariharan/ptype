@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowRight01Icon, Search01Icon } from "@hugeicons/core-free-icons";
 import { api } from "../lib/api";
+import Icon from "../components/Icon";
 import type { RagResult, RagStatus } from "../lib/types";
 import RagSources from "../components/RagSources";
 
@@ -78,10 +80,7 @@ export default function Search() {
     <div className="search-page">
       <div className="search-top">
         <div className="search-bar">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
-            <circle cx="11" cy="11" r="6.5" />
-            <path d="m16 16 4 4" />
-          </svg>
+          <Icon icon={Search01Icon} size={18} />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -93,9 +92,7 @@ export default function Search() {
             aria-label="Search project files"
           />
           <button className="search-bar-go" onClick={() => void search()} disabled={!query.trim() || busy} aria-label="Search">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M5 12h14M13 6l6 6-6 6" />
-            </svg>
+            <Icon icon={ArrowRight01Icon} size={16} />
           </button>
         </div>
         <button className="search-reindex" onClick={() => void reindex()} disabled={indexing || busy}>

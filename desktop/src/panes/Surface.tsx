@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, getBase } from "../lib/api";
 import type { Action, SurfaceRequest } from "../lib/types";
 import MarkdownSurface from "./MarkdownSurface";
+import CodeSurface from "./CodeSurface";
 import "./surface.css";
 
 /** A surface the agent opens for the person: a terminal it is driving, or a
@@ -40,6 +41,8 @@ export default function Surface({ surface }: { surface?: SurfaceRequest }) {
     <Browser surface={surface} />
   ) : surface.kind === "markdown" ? (
     <MarkdownSurface surface={surface} />
+  ) : surface.kind === "code" ? (
+    <CodeSurface surface={surface} />
   ) : (
     <Terminal surface={surface} />
   );

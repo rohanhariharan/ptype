@@ -83,10 +83,9 @@ export default function Overview({
         <header className="ov-head">
           <h1 className="page-title">Overview</h1>
           <span className="ov-meta">
-            {projects.length} project{projects.length === 1 ? "" : "s"} · {done}/{total} done
-            {pending.length ? ` · ${pending.length} open` : ""}
+            {projects.length} project{projects.length === 1 ? "" : "s"} / {done}/{total} done
+            {pending.length ? ` / ${pending.length} open` : ""}
           </span>
-          {paused ? <span className="pill warn">paused</span> : null}
         </header>
 
         <section className="ov-section">

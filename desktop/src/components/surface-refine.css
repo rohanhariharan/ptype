@@ -1,0 +1,180 @@
+/* The surface wand: a transient refine affordance above the pointer. */
+
+.refine-tip {
+  position: fixed;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.refine-wand {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 8px;
+  background: #131316;
+  color: #f4f2ea;
+  box-shadow: 0 12px 30px -16px rgba(0, 0, 0, 0.7);
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.refine-wand:hover {
+  background: #25252a;
+  transform: translateY(-1px);
+}
+
+.refine-label {
+  color: #b7b3a9;
+}
+
+.refine-err {
+  max-width: 240px;
+  padding: 4px 7px;
+  border-radius: 6px;
+  background: #131316;
+  color: #ff7b59;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.refine-prompt {
+  position: fixed;
+  z-index: 121;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  background: #131316;
+  color: #f4f2ea;
+  box-shadow: 0 18px 44px -24px rgba(0, 0, 0, 0.75);
+}
+
+.refine-prompt input {
+  width: min(300px, 52vw);
+  padding: 6px 8px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #f4f2ea;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.refine-prompt input::placeholder {
+  color: #74706a;
+}
+
+/* the tooltip and prompt fade rather than pop out */
+
+.refine-tip,
+.refine-prompt {
+  animation: refine-in 140ms ease-out;
+}
+
+.refine-tip.closing,
+.refine-prompt.closing {
+  animation: refine-out 160ms ease-in forwards;
+  pointer-events: none;
+}
+
+@keyframes refine-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes refine-out {
+  to {
+    opacity: 0;
+  }
+}
+
+.refine-prompt input:disabled {
+  opacity: 0.5;
+}
+
+.refine-send {
+  width: 28px;
+  height: 28px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f4f2ea;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.refine-send:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.refine-send:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.refine-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  border-top-color: #f4f2ea;
+  border-radius: 50%;
+  animation: refine-spin 0.7s linear infinite;
+}
+
+@keyframes refine-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* One second of rainbow sweeping through the refined text, then normal ink. */
+
+.pip-refined,
+.pip-refined * {
+  background-image: linear-gradient(
+    90deg,
+    #ff5b2e,
+    #ffb02e,
+    #ffe2a0,
+    #b7f0c8,
+    #a6e8ff,
+    #c3b8ff,
+    #ff5b2e
+  );
+  background-size: 300% 100%;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+  color: transparent !important;
+  animation: pip-sweep 1s linear;
+}
+
+@keyframes pip-sweep {
+  from {
+    background-position: 100% 50%;
+  }
+  to {
+    background-position: 0% 50%;
+  }
+}
+
+.pip-refined-out,
+.pip-refined-out * {
+  animation: none !important;
+  -webkit-text-fill-color: var(--ink) !important;
+  color: var(--ink) !important;
+  transition: -webkit-text-fill-color 280ms ease, color 280ms ease;
+}

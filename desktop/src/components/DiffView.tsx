@@ -3,15 +3,34 @@ import { diffStat, sideBySide } from "../lib/diff";
 import { api } from "../lib/api";
 
 /** A streamed file write, rendered side by side (before | after). */
-export default function DiffView({ path, before, after }: { path: string; before: string; after: string }) {
+export default function DiffView({
+  path,
+  before,
+  after,
+  projectId,
+  beforeExists = true,
+  reverted,
+  onReverted,
+}: {
+  path: string;
+  before: string;
+  after: string;
+  /** Lets the revert write stay inside the same workspace as the write. */
+  projectId?: string;
+  /** False when the agent created the file, so reverting removes it. */
+  beforeExists?: boolean;
+  reverted?: boolean;
+  onReverted?: () => void;
+}) {
   const rows = useMemo(() => sideBySide(before, after), [before, after]);
   const stat = useMemo(() => diffStat(rows), [rows]);
-  const isNew = !before;
   const isReport = path.toLowerCase().endsWith(".md");
   const [exporting, setExporting] = useState<"obsidian" | "notion" | null>(null);
   const [exportNote, setExportNote] = useState<string | null>(null);
   const [exportUrl, setExportUrl] = useState<string | null>(null);
   const [exportPath, setExportPath] = useState<string | null>(null);
+  const [reverting, setReverting] = useState(false);
+  const [revertNote, setRevertNote] = useState<string | null>(null);
 
   async function exportReport(target: "obsidian" | "notion") {
     setExporting(target);
@@ -27,6 +46,20 @@ export default function DiffView({ path, before, after }: { path: string; before
       setExportNote(err instanceof Error ? err.message : String(err));
     } finally {
       setExporting(null);
+    }
+  }
+
+  async function revert() {
+    setReverting(true);
+    setRevertNote(null);
+    try {
+      const result = await api.restoreFile(path, before, beforeExists, projectId);
+      if (!result.ok) setRevertNote(result.output || "could not revert");
+      else onReverted?.();
+    } catch (err) {
+      setRevertNote(err instanceof Error ? err.message : String(err));
+    } finally {
+      setReverting(false);
     }
   }
 
@@ -48,7 +81,6 @@ export default function DiffView({ path, before, after }: { path: string; before
         <span className="mono" style={{ fontSize: 12.5 }}>
           {path}
         </span>
-        {isNew ? <span className="pill ok">new</span> : null}
         <span className="spacer" style={{ flex: 1 }} />
         {isReport ? (
           <span className="diff-export">
@@ -70,10 +102,23 @@ export default function DiffView({ path, before, after }: { path: string; before
             </button>
           </span>
         ) : null}
+        {reverted ? (
+          <span className="diff-reverted">reverted</span>
+        ) : (
+          <button
+            className="btn btn-sm diff-revert"
+            disabled={reverting}
+            onClick={() => void revert()}
+            title={beforeExists ? "Put this file back the way it was" : "Remove the file the agent created"}
+          >
+            {reverting ? "reverting…" : "Revert"}
+          </button>
+        )}
         <span className="diff-stat">
           <span style={{ color: "var(--r3)" }}>+{stat.add}</span> <span style={{ color: "var(--ember)" }}>−{stat.del}</span>
         </span>
       </div>
+      {revertNote ? <div className="diff-export-note">{revertNote}</div> : null}
       {exportNote ? (
         <div className="diff-export-note">
           <span>{exportNote}</span>

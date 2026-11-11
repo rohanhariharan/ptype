@@ -29,6 +29,8 @@ export default function Requests({
   const [resultPath, setResultPath] = useState("");
   const [query, setQuery] = useState("");
   const [err, setErr] = useState<string | null>(null);
+  const [serving, setServing] = useState(false);
+  const [serverNote, setServerNote] = useState("");
 
   const all: Item[] = useMemo(
     () => projects.flatMap((p) => p.todos.map((t) => ({ ...t, project: p }))),
@@ -63,6 +65,39 @@ export default function Requests({
     }
   }
 
+  async function preview() {
+    if (!focused) return;
+    setServing(true);
+    setServerNote("");
+    setErr(null);
+    try {
+      const out = await api.startServer(focused.id);
+      setServerNote(
+        out.server.url
+          ? `running at ${out.server.url}`
+          : out.server.status === "failed"
+            ? out.server.error || "the dev server failed to start"
+            : "starting — no localhost URL printed yet",
+      );
+      engine.refresh();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setServing(false);
+    }
+  }
+
+  async function stopPreview() {
+    if (!focused) return;
+    try {
+      await api.stopServer(focused.id);
+      setServerNote("stopped");
+      engine.refresh();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    }
+  }
+
   async function addRequest() {
     const title = newTitle.trim();
     const path = resultPath.trim();
@@ -82,11 +117,38 @@ export default function Requests({
       <div className="toolbar" style={{ alignItems: "center" }}>
         <h1 className="page-title">Requests</h1>
         {focused ? (
-          <button className="pill ok" onClick={onClearFocus} title="Show every project">
-            {focused.title} · show all ✕
+          <button className="btn btn-sm" onClick={onClearFocus} title="Show every project">
+            {focused.title} / show all ✕
           </button>
         ) : null}
       </div>
+
+      {focused?.repo ? (
+        <div className="panel pad stack sm">
+          <div className="toolbar" style={{ alignItems: "center" }}>
+            <span className="mono faint" style={{ fontSize: 12 }}>{focused.repo}</span>
+            {focused.branch ? <span className="mono faint" style={{ fontSize: 12 }}>{focused.branch}</span> : null}
+          </div>
+          <span className="faint" style={{ fontSize: 12 }}>
+            working tree: <span className="mono">{focused.root}</span>
+          </span>
+          {focused.commands ? (
+            <span className="faint" style={{ fontSize: 12 }}>
+              {(["test", "build", "lint", "dev"] as const)
+                .filter((k) => focused.commands?.[k])
+                .map((k) => `${k}: ${focused.commands?.[k]}`)
+                .join("  /  ") || "no commands detected"}
+            </span>
+          ) : null}
+          <div className="toolbar">
+            <button className="btn btn-sm" onClick={() => void preview()} disabled={serving || !focused.commands?.dev}>
+              {serving ? "starting…" : "Start preview"}
+            </button>
+            <button className="btn btn-sm" onClick={() => void stopPreview()}>Stop preview</button>
+            {serverNote ? <span className="faint" style={{ fontSize: 12 }}>{serverNote}</span> : null}
+          </div>
+        </div>
+      ) : null}
 
       <div className="panel pad stack sm">
         <div className="toolbar">
@@ -136,7 +198,6 @@ export default function Requests({
           aria-label="Filter requests"
         />
         <span className="faint" style={{ fontSize: 12.5 }}>{pending.length} pending</span>
-        {paused ? <span className="pill warn">paused</span> : null}
         <button
           className="btn btn-sm"
           disabled={!pending.length || running !== null || paused}
@@ -152,8 +213,6 @@ export default function Requests({
       {result ? (
         <div className="panel pad stack sm">
           <div className="toolbar">
-            <span className="kicker">pip finished</span>
-            <span className="pill ok">done</span>
             <span className="spacer" style={{ flex: 1 }} />
             <button className="btn-icon" onClick={() => setResult(null)} aria-label="Dismiss result">
               ✕
@@ -174,7 +233,6 @@ export default function Requests({
       <section className="stack">
         <div className="toolbar">
           <h2 style={{ fontSize: 22 }}>Pending</h2>
-          <span className="pill idle">{pending.length}</span>
         </div>
         {pending.length === 0 ? (
           <div className="panel empty">
@@ -187,7 +245,7 @@ export default function Requests({
                 <span className="tick" />
                 <div className="grow">
                   <div className="t">{t.title}</div>
-                  <div className="d">{t.project.title}{t.estimate ? ` · est ${t.estimate}` : ""}</div>
+                  <div className="d">{t.project.title}{t.estimate ? ` / est ${t.estimate}` : ""}</div>
                   <ResultPath path={t.result_path} />
                 </div>
                 <button
@@ -207,7 +265,6 @@ export default function Requests({
       <section className="stack">
         <div className="toolbar">
           <h2 style={{ fontSize: 22 }}>Completed</h2>
-          <span className="pill ok">{done.length}</span>
         </div>
         {done.length === 0 ? (
           <div className="panel empty">

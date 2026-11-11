@@ -1,13 +1,8 @@
 import { AGENT_LOGOS, FLAME, CX, CY, PIP_R, CH, LOGO, at, unit, head } from "./meshAgents";
 
-export interface MeshWorker {
-  /** "pip" draws the Pip flame; "provider" draws the owner's logo. */
-  kind: "pip" | "provider";
-}
 export interface MeshProvider {
   index: number;
   working: boolean;
-  workers: MeshWorker[];
 }
 /** A directed message between two providers (roster indices). */
 export interface MeshMessage {
@@ -17,51 +12,13 @@ export interface MeshMessage {
   opacity?: number;
 }
 
-const SAT_R = 10;
-const SAT_LOGO = 12;
-const SAT_DIST = CH + SAT_R + 6; // outward from the provider
-const SAT_SPREAD = 0.24; // radians between satellites
-const CENTER_DIST = PIP_R + SAT_R + 8;
-
-/** Position of satellite j of k, fanned outward from (cx,cy) along `base`. */
-function satPos(cx: number, cy: number, base: number, j: number, k: number, dist: number) {
-  const theta = base + (j - (k - 1) / 2) * SAT_SPREAD;
-  return { x: cx + Math.cos(theta) * dist, y: cy + Math.sin(theta) * dist };
-}
-
-function Satellite({ x, y, kind, index, live }: { x: number; y: number; kind: "pip" | "provider"; index: number; live: boolean }) {
-  return (
-    <g className={`tz-sat${live ? " live" : ""}`} transform={`translate(${x} ${y})`}>
-      <circle r={SAT_R} />
-      {kind === "pip" ? (
-        <svg x={-SAT_LOGO / 2} y={-SAT_LOGO / 2} width={SAT_LOGO} height={SAT_LOGO} viewBox="0 0 600 630">
-          <g className="flame" transform="translate(0,630) scale(0.1,-0.1)">
-            {FLAME.map((d, i) => (
-              <path key={i} d={d} />
-            ))}
-          </g>
-        </svg>
-      ) : (
-        <svg x={-SAT_LOGO / 2} y={-SAT_LOGO / 2} width={SAT_LOGO} height={SAT_LOGO} viewBox={AGENT_LOGOS[index].viewBox ?? "0 0 24 24"}>
-          {AGENT_LOGOS[index].paths.map((d, k) => (
-            <path key={k} d={d} />
-          ))}
-        </svg>
-      )}
-    </g>
-  );
-}
-
 /** The Tachyon figure, live. Working providers fire their ray into Pip; Pip fans
- *  rays out to the rest. A provider's working group — the pips/agents it deputed —
- *  hangs off it as smaller satellites. */
+ *  rays out to the rest. */
 export default function MeshFigure({
   providers,
-  centerWorkers,
   messages = [],
 }: {
   providers: MeshProvider[];
-  centerWorkers: MeshWorker[];
   messages?: MeshMessage[];
 }) {
   const byIndex = new Map(providers.map((p) => [p.index, p]));
@@ -147,23 +104,6 @@ export default function MeshFigure({
             );
           })}
         </g>
-
-        {/* working groups — satellites hanging off each provider */}
-        {providers.map((p) => {
-          const c = chambers[p.index];
-          const base = Math.atan2(c.y - CY, c.x - CX);
-          return p.workers.map((w, j) => {
-            const pos = satPos(c.x, c.y, base, j, p.workers.length, SAT_DIST);
-            return <Satellite key={`w-${p.index}-${j}`} x={pos.x} y={pos.y} kind={w.kind} index={p.index} live={p.working} />;
-          });
-        })}
-
-        {/* Pip's own working group — the pips it deputed */}
-        {centerWorkers.map((w, j) => {
-          const theta = -Math.PI / 2 + (j * (2 * Math.PI)) / Math.max(centerWorkers.length, 1);
-          const pos = { x: CX + Math.cos(theta) * CENTER_DIST, y: CY + Math.sin(theta) * CENTER_DIST };
-          return <Satellite key={`cw-${j}`} x={pos.x} y={pos.y} kind={w.kind} index={0} live={false} />;
-        })}
 
         <g className="tz-pip">
           <circle cx={CX} cy={CY} r={PIP_R} />

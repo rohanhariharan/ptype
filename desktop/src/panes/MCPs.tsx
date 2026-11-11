@@ -140,9 +140,6 @@ export default function MCPs({ engine }: { engine: EngineState }) {
 
       <div className="panel pad stack sm">
         <div className="toolbar">
-          <span className="pill ok">json-rpc 2.0 over http</span>
-        </div>
-        <div className="toolbar">
           <span className="mono" style={{ color: "var(--r4)", fontSize: 13 }}>{mcp}</span>
           <button
             className="btn btn-sm"
@@ -225,8 +222,7 @@ export default function MCPs({ engine }: { engine: EngineState }) {
           <div className="rows">
             {servers.map((s) => (
               <div className="rowline" key={s.name}>
-                <span className="tool-tag">{s.name}</span>
-                <span className={`pill ${s.connected ? "ok" : s.error ? "warn" : ""}`}>{s.transport}</span>
+                <span className="mono" style={{ color: "var(--r4)", fontSize: 12.5 }}>{s.name}</span>
                 <div className="grow">
                   <div className="d" style={{ marginTop: 0 }}>
                     {!s.enabled ? "disabled" : s.error ? s.error : s.connected ? `${s.toolCount} tools` : "connecting…"}
@@ -249,7 +245,7 @@ export default function MCPs({ engine }: { engine: EngineState }) {
           <button className="btn btn-sm" disabled={busy} onClick={() => void loadLevels()}>Refresh</button>
         </div>
         <p className="muted" style={{ fontSize: 13, marginTop: -6 }}>
-          <b>superbot</b> — rwcd · <b>subbot</b> — rwc · <b>nobot</b> — r
+          <b>superbot</b> — rwcd / <b>subbot</b> — rwc / <b>nobot</b> — r
         </p>
         {levels.length === 0 ? (
           <div className="panel empty">No agents yet — connect one and its level appears here.</div>
@@ -260,7 +256,7 @@ export default function MCPs({ engine }: { engine: EngineState }) {
                 <span className="tool-tag">{row.agent}</span>
                 <div className="grow">
                   <div className="d" style={{ marginTop: 0 }}>
-                    {row.level === "superbot" ? "read · write · create · delete" : row.level === "subbot" ? "read · write · create" : "read only"}
+                    {row.level === "superbot" ? "read / write / create / delete" : row.level === "subbot" ? "read / write / create" : "read only"}
                   </div>
                 </div>
                 <select

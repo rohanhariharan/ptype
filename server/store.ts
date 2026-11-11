@@ -5,7 +5,7 @@ import { SAMPLE_PROJECTS } from './data';
 import { DEFAULT_PRESETS, DEFAULT_PROMPT_ROOT, renderPrompt, slug } from './prompts';
 import { projectDir } from './workspace';
 import type { CatalogPlugin, Plugin } from './plugins';
-import type { ActionKind, AgentAction, Job, JobMessage, JobPreset, JobStatus, Pip, Project, Seed, SeedKind, SurfaceRequest, Thread, ThreadMessage } from '../os';
+import type { ActionKind, AgentAction, ChangeRecord, ChatMessageRecord, ChatRecord, ConnectorEvent, ConnectorKind, ConnectorRecord, EmailConnectorConfig, Job, JobMessage, JobPreset, JobStatus, Project, Seed, SeedKind, SurfaceRequest, Thread, ThreadMessage } from '../os';
 
 export interface SeedInput {
   kind?: SeedKind;
@@ -21,7 +21,9 @@ CREATE TABLE IF NOT EXISTS projects (
   description TEXT NOT NULL DEFAULT '', code TEXT NOT NULL DEFAULT '',
   due INTEGER NOT NULL, target_finish INTEGER NOT NULL, buffer_hours INTEGER NOT NULL,
   seed_ids TEXT NOT NULL DEFAULT '[]',
-  git TEXT NOT NULL DEFAULT ''
+  git TEXT NOT NULL DEFAULT '',
+  root TEXT NOT NULL DEFAULT '', repo TEXT NOT NULL DEFAULT '',
+  branch TEXT NOT NULL DEFAULT '', commands TEXT NOT NULL DEFAULT '{}'
 );
 CREATE TABLE IF NOT EXISTS todos (
   id TEXT PRIMARY KEY, project_id TEXT NOT NULL, ord INTEGER NOT NULL,
@@ -50,12 +52,6 @@ CREATE TABLE IF NOT EXISTS events (
   ts INTEGER NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL,
   detail TEXT, project_id TEXT, todo_id TEXT
 );
-CREATE TABLE IF NOT EXISTS pips (
-  id TEXT PRIMARY KEY, name TEXT NOT NULL, color TEXT NOT NULL DEFAULT 'rainbow',
-  model TEXT NOT NULL DEFAULT '', job TEXT NOT NULL DEFAULT '',
-  project_id TEXT, created_at INTEGER NOT NULL, ord INTEGER NOT NULL DEFAULT 0,
-  provider TEXT NOT NULL DEFAULT ''
-);
 CREATE TABLE IF NOT EXISTS job_presets (
   id TEXT PRIMARY KEY, key TEXT NOT NULL, label TEXT NOT NULL, prompt TEXT NOT NULL,
   created_at INTEGER NOT NULL, ord INTEGER NOT NULL DEFAULT 0
@@ -64,6 +60,28 @@ CREATE TABLE IF NOT EXISTS diffs (
   id TEXT PRIMARY KEY, todo_id TEXT NOT NULL, path TEXT NOT NULL,
   before TEXT NOT NULL, after TEXT NOT NULL, ts INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS changes (
+  id TEXT PRIMARY KEY, project_id TEXT NOT NULL, todo_id TEXT NOT NULL DEFAULT '',
+  path TEXT NOT NULL, before TEXT NOT NULL, after TEXT NOT NULL,
+  before_exists INTEGER NOT NULL DEFAULT 1, truncated INTEGER NOT NULL DEFAULT 0,
+  ts INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS chats (
+  id TEXT PRIMARY KEY, project_id TEXT NOT NULL, title TEXT NOT NULL,
+  path TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS chat_messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id TEXT NOT NULL,
+  role TEXT NOT NULL, text TEXT NOT NULL, ts INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_chats_project ON chats(project_id, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_chat_messages ON chat_messages(chat_id, id);
+CREATE TABLE IF NOT EXISTS connectors (
+  id TEXT PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, url TEXT NOT NULL,
+  enabled INTEGER NOT NULL DEFAULT 1, events TEXT NOT NULL DEFAULT '["run_done","run_error"]',
+  config TEXT NOT NULL DEFAULT '{}', created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_changes_project ON changes(project_id, ts DESC);
 CREATE TABLE IF NOT EXISTS plugins (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, mark TEXT NOT NULL DEFAULT '',
   version TEXT NOT NULL DEFAULT '', author TEXT NOT NULL DEFAULT '',
@@ -102,8 +120,6 @@ CREATE TABLE IF NOT EXISTS notes (
 `;
 
 /** Hard ceiling for the table; the plan limit is enforced in the HTTP layer. */
-export const MAX_PIPS = 100;
-
 export interface TimelineEvent {
   id: number;
   ts: number;
@@ -149,6 +165,10 @@ interface ProjectRow {
   buffer_hours: number;
   seed_ids: string;
   git: string;
+  root: string;
+  repo: string;
+  branch: string;
+  commands: string;
 }
 interface TodoRow {
   id: string;
@@ -170,17 +190,6 @@ interface ThreadRow {
   title: string;
   context_used: number;
   context_limit: number;
-}
-interface PipRow {
-  id: string;
-  name: string;
-  color: string;
-  model: string;
-  job: string;
-  project_id: string | null;
-  created_at: number;
-  ord: number;
-  provider: string;
 }
 interface PresetRow {
   id: string;
@@ -222,9 +231,18 @@ interface PluginRow {
   installed_at: number;
 }
 
+function parseCommands(raw: string): Project['commands'] {
+  try {
+    const parsed = JSON.parse(raw || '{}') as Project['commands'];
+    return parsed && typeof parsed === 'object' && Object.keys(parsed).length ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * SQLite-backed store. The ledger is the single source of truth now: projects,
- * todos, seeds, threads, messages and Pip's real actions all live here.
+ * todos, seeds, threads, messages and the agent's real actions all live here.
  */
 export class Store {
   constructor(private db: DatabaseSync) {
@@ -245,7 +263,7 @@ export class Store {
   private backfillResultPaths() {
     for (const project of this.projects()) {
       if (project.todos.every((todo) => todo.result_path)) continue;
-      const fallback = projectDir(project.title);
+      const fallback = projectDir(project);
       this.db
         .prepare("UPDATE todos SET result_path = ? WHERE project_id = ? AND (result_path IS NULL OR result_path = '')")
         .run(fallback, project.id);
@@ -271,6 +289,18 @@ export class Store {
     const names = new Set(cols.map((c) => c.name));
     if (!names.has('description')) this.db.exec("ALTER TABLE projects ADD COLUMN description TEXT NOT NULL DEFAULT ''");
     if (!names.has('code')) this.db.exec("ALTER TABLE projects ADD COLUMN code TEXT NOT NULL DEFAULT ''");
+    if (!names.has('root')) this.db.exec("ALTER TABLE projects ADD COLUMN root TEXT NOT NULL DEFAULT ''");
+    if (!names.has('repo')) this.db.exec("ALTER TABLE projects ADD COLUMN repo TEXT NOT NULL DEFAULT ''");
+    if (!names.has('branch')) this.db.exec("ALTER TABLE projects ADD COLUMN branch TEXT NOT NULL DEFAULT ''");
+    if (!names.has('commands')) this.db.exec("ALTER TABLE projects ADD COLUMN commands TEXT NOT NULL DEFAULT '{}'");
+    // connectors gained an email config block
+    try {
+      const ccols = this.db.prepare('PRAGMA table_info(connectors)').all() as unknown as Array<{ name: string }>;
+      const cnames = new Set(ccols.map((c) => c.name));
+      if (ccols.length && !cnames.has('config')) this.db.exec("ALTER TABLE connectors ADD COLUMN config TEXT NOT NULL DEFAULT '{}'");
+    } catch {
+      /* table may not exist yet */
+    }
     // actions gained the trajectory fields (tool / args / result / ms)
     const acols = this.db.prepare('PRAGMA table_info(actions)').all() as unknown as Array<{ name: string }>;
     const anames = new Set(acols.map((c) => c.name));
@@ -278,10 +308,6 @@ export class Store {
     if (!anames.has('args')) this.db.exec('ALTER TABLE actions ADD COLUMN args TEXT');
     if (!anames.has('result')) this.db.exec('ALTER TABLE actions ADD COLUMN result TEXT');
     if (!anames.has('ms')) this.db.exec('ALTER TABLE actions ADD COLUMN ms INTEGER');
-    // pips gained a provider (the working-group they belong to)
-    const ipcols = this.db.prepare('PRAGMA table_info(pips)').all() as unknown as Array<{ name: string }>;
-    const ipnames = new Set(ipcols.map((c) => c.name));
-    if (!ipnames.has('provider')) this.db.exec("ALTER TABLE pips ADD COLUMN provider TEXT NOT NULL DEFAULT ''");
     // todos gained Interlink fields: dependencies, the claiming agent, when claimed
     const tcols = this.db.prepare('PRAGMA table_info(todos)').all() as unknown as Array<{ name: string }>;
     const tnames = new Set(tcols.map((c) => c.name));
@@ -386,6 +412,10 @@ export class Store {
       buffer_hours: r.buffer_hours,
       seed_ids: JSON.parse(r.seed_ids) as string[],
       git: r.git || undefined,
+      root: r.root || undefined,
+      repo: r.repo || undefined,
+      branch: r.branch || undefined,
+      commands: parseCommands(r.commands),
       todos: (this.db.prepare('SELECT * FROM todos WHERE project_id = ? ORDER BY ord').all(r.id) as unknown as TodoRow[]).map(
         (t) => ({
           id: t.id,
@@ -407,47 +437,6 @@ export class Store {
 
   project(id: string): Project | undefined {
     return this.projects().find((p) => p.id === id);
-  }
-
-  // ---- pips (up to five little workers, each with its own model) ----
-
-  pips(): Pip[] {
-    const rows = this.db.prepare('SELECT * FROM pips ORDER BY ord, rowid').all() as unknown as PipRow[];
-    return rows.map((r) => ({
-      id: r.id,
-      name: r.name,
-      color: r.color as Pip['color'],
-      model: r.model,
-      job: r.job,
-      project_id: r.project_id ?? undefined,
-      created_at: r.created_at,
-      ord: r.ord,
-      provider: r.provider || undefined,
-    }));
-  }
-
-  /** Record that `provider` deputed this working-group — its pips. When a pip moves
-   *  from another provider, that's a handoff between the two. */
-  delegate(provider: string, pips: Pip[]): void {
-    const who = provider.trim();
-    if (!who || !pips.length) return;
-    const read = this.db.prepare('SELECT provider FROM pips WHERE id = ?');
-    const update = this.db.prepare('UPDATE pips SET provider = ? WHERE id = ?');
-    for (const p of pips) {
-      const from = ((read.get(p.id) as { provider: string } | undefined)?.provider ?? '').trim();
-      if (from && from !== who) this.recordHandoff(from, who);
-      update.run(who, p.id);
-    }
-    notify();
-  }
-
-  private recordHandoff(from: string, to: string): void {
-    this.db
-      .prepare(
-        `INSERT INTO handoffs (from_provider, to_provider, count, last_ts) VALUES (?, ?, 1, ?)
-         ON CONFLICT(from_provider, to_provider) DO UPDATE SET count = count + 1, last_ts = excluded.last_ts`,
-      )
-      .run(from, to, Date.now());
   }
 
   handoffs(): Handoff[] {
@@ -498,56 +487,6 @@ export class Store {
       )
       .all(sinceMs, limit) as unknown as Array<{ from_agent: string; to_agent: string; count: number; last_ts: number }>;
     return rows.map((r) => ({ from: r.from_agent, to: r.to_agent, count: r.count, last_ts: r.last_ts }));
-  }
-
-  pip(id: string): Pip | undefined {
-    return this.pips().find((p) => p.id === id);
-  }
-
-  createPip(input: { name?: string; color?: string; model?: string; job?: string; project_id?: string | null }): Pip {
-    const n = (this.db.prepare('SELECT COUNT(*) AS n FROM pips').get() as { n: number }).n;
-    if (n >= MAX_PIPS) throw new Error(`up to ${MAX_PIPS} pips`);
-    const id = `pip-${Date.now().toString(36)}-${n + 1}`;
-    const pip: Pip = {
-      id,
-      name: (input.name ?? '').trim() || `Pip ${n + 1}`,
-      color: (input.color as Pip['color']) ?? 'rainbow',
-      model: input.model ?? '',
-      job: (input.job ?? '').trim(),
-      project_id: input.project_id ?? undefined,
-      created_at: Date.now(),
-      ord: n,
-    };
-    this.db
-      .prepare('INSERT INTO pips (id, name, color, model, job, project_id, created_at, ord) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(pip.id, pip.name, pip.color, pip.model, pip.job, pip.project_id ?? null, pip.created_at, pip.ord);
-    this.addEvent({ kind: 'pip', title: `hatched “${pip.name}”`, detail: pip.model || 'default model' });
-    return pip;
-  }
-
-  updatePip(id: string, patch: { name?: string; color?: string; model?: string; job?: string; project_id?: string | null }): Pip | undefined {
-    const pip = this.pip(id);
-    if (!pip) return undefined;
-    const next: Pip = {
-      ...pip,
-      name: patch.name !== undefined ? patch.name.trim() || pip.name : pip.name,
-      color: patch.color !== undefined ? (patch.color as Pip['color']) : pip.color,
-      model: patch.model !== undefined ? patch.model : pip.model,
-      job: patch.job !== undefined ? patch.job : pip.job,
-      project_id: patch.project_id !== undefined ? patch.project_id ?? undefined : pip.project_id,
-    };
-    this.db
-      .prepare('UPDATE pips SET name = ?, color = ?, model = ?, job = ?, project_id = ? WHERE id = ?')
-      .run(next.name, next.color, next.model, next.job, next.project_id ?? null, id);
-    return next;
-  }
-
-  deletePip(id: string): boolean {
-    const pip = this.pip(id);
-    if (!pip) return false;
-    this.db.prepare('DELETE FROM pips WHERE id = ?').run(id);
-    this.addEvent({ kind: 'pip', title: `retired “${pip.name}”` });
-    return true;
   }
 
   // ---- job presets (editable prompts appended into the root) ----
@@ -613,7 +552,7 @@ export class Store {
     const preset = this.preset(id);
     if (!preset) return undefined;
     const label = patch.label !== undefined ? patch.label.trim() || preset.label : preset.label;
-    // The key is stable: renaming a preset must not break the pips pointing at it.
+    // The key is stable: renaming a preset must not break the jobs pointing at it.
     const next: JobPreset = {
       ...preset,
       label,
@@ -667,7 +606,7 @@ export class Store {
     return true;
   }
 
-  /** Enabled plugins contribute their job role to the pips' preset pool. */
+  /** Enabled plugins contribute their role to the preset pool. */
   pluginPresets(): JobPreset[] {
     return this.plugins()
       .filter((p) => p.enabled && p.preset)
@@ -681,8 +620,8 @@ export class Store {
       .map((p) => p.guidance);
   }
 
-  /** The full objective a pip runs with: root + matching preset + file/project.
-   *  Plugin roles join the pool so a pip can take on an installed capability. */
+  /** The full objective a job runs with: root + matching preset + file/project.
+   *  Plugin roles join the pool so a job can take on an installed capability. */
   renderJobPrompt(job: string, ctx: { file?: string; hash?: string } = {}): string {
     return renderPrompt(this.promptRoot(), [...this.presets(), ...this.pluginPresets()], job, ctx);
   }
@@ -851,6 +790,238 @@ export class Store {
     notify();
   }
 
+  /** Record a full write so the changes pane can review and rewind it. */
+  addChange(
+    projectId: string,
+    todoId: string,
+    path: string,
+    before: string,
+    after: string,
+    beforeExists: boolean,
+  ): ChangeRecord {
+    const CAP = 1_000_000;
+    const truncated = before.length > CAP || after.length > CAP;
+    const safeBefore = before.length > CAP ? before.slice(0, CAP) : before;
+    const safeAfter = after.length > CAP ? after.slice(0, CAP) : after;
+    const row = this.db.prepare('SELECT COUNT(*) AS n FROM changes').get() as { n: number };
+    const change: ChangeRecord = {
+      id: `change-${row.n + 1}-${Date.now().toString(36)}`,
+      project_id: projectId,
+      todo_id: todoId,
+      path,
+      before: safeBefore,
+      after: safeAfter,
+      before_exists: beforeExists,
+      truncated,
+      ts: Date.now(),
+    };
+    this.db
+      .prepare(
+        'INSERT INTO changes (id, project_id, todo_id, path, before, after, before_exists, truncated, ts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      )
+      .run(
+        change.id,
+        change.project_id,
+        change.todo_id,
+        change.path,
+        change.before,
+        change.after,
+        change.before_exists ? 1 : 0,
+        change.truncated ? 1 : 0,
+        change.ts,
+      );
+    // Keep the rewind window bounded: 500 writes is a long working day.
+    this.db
+      .prepare(
+        'DELETE FROM changes WHERE project_id = ? AND id NOT IN (SELECT id FROM changes WHERE project_id = ? ORDER BY ts DESC, rowid DESC LIMIT 500)',
+      )
+      .run(projectId, projectId);
+    notify();
+    return change;
+  }
+
+  connectors(): ConnectorRecord[] {
+    const rows = this.db
+      .prepare('SELECT id, kind, name, url, enabled, events, config, created_at FROM connectors ORDER BY created_at, rowid')
+      .all() as unknown as Array<{
+      id: string;
+      kind: ConnectorKind;
+      name: string;
+      url: string;
+      enabled: number;
+      events: string;
+      config: string;
+      created_at: number;
+    }>;
+    return rows.map((row) => ({
+      id: row.id,
+      kind: row.kind,
+      name: row.name,
+      url: row.url,
+      enabled: row.enabled === 1,
+      events: JSON.parse(row.events || '[]') as ConnectorEvent[],
+      config: row.config && row.config !== '{}' ? (JSON.parse(row.config) as EmailConnectorConfig) : undefined,
+      created_at: row.created_at,
+    }));
+  }
+
+  connector(id: string): ConnectorRecord | undefined {
+    return this.connectors().find((connector) => connector.id === id);
+  }
+
+  saveConnector(input: {
+    id?: string;
+    kind: ConnectorKind;
+    name: string;
+    url: string;
+    enabled: boolean;
+    events: ConnectorEvent[];
+    config?: EmailConnectorConfig;
+  }): ConnectorRecord {
+    const id = input.id?.trim() || `conn-${Date.now().toString(36)}`;
+    const created = this.connector(id)?.created_at ?? Date.now();
+    this.db
+      .prepare(
+        'INSERT INTO connectors (id, kind, name, url, enabled, events, config, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, name=excluded.name, url=excluded.url, enabled=excluded.enabled, events=excluded.events, config=excluded.config',
+      )
+      .run(id, input.kind, input.name, input.url, input.enabled ? 1 : 0, JSON.stringify(input.events), JSON.stringify(input.config ?? {}), created);
+    notify();
+    return this.connector(id)!;
+  }
+
+  deleteConnector(id: string): boolean {
+    const info = this.db.prepare('DELETE FROM connectors WHERE id = ?').run(id);
+    notify();
+    return info.changes > 0;
+  }
+
+  ensureChat(projectId: string, id: string, title: string): ChatRecord {
+    const now = Date.now();
+    const existing = this.chat(id);
+    if (existing) {
+      this.db.prepare('UPDATE chats SET updated_at = ? WHERE id = ?').run(now, id);
+      return { ...existing, updated_at: now };
+    }
+    const chat: ChatRecord = {
+      id,
+      project_id: projectId,
+      title: title || 'Chat',
+      path: '',
+      created_at: now,
+      updated_at: now,
+    };
+    this.db
+      .prepare('INSERT INTO chats (id, project_id, title, path, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(chat.id, chat.project_id, chat.title, chat.path, chat.created_at, chat.updated_at);
+    notify();
+    return chat;
+  }
+
+  addChatMessage(chatId: string, role: ChatMessageRecord['role'], text: string, ts = Date.now()): void {
+    this.db
+      .prepare('INSERT INTO chat_messages (chat_id, role, text, ts) VALUES (?, ?, ?, ?)')
+      .run(chatId, role, text, ts);
+    this.db.prepare('UPDATE chats SET updated_at = ? WHERE id = ?').run(Date.now(), chatId);
+    notify();
+  }
+
+  chat(id: string): ChatRecord | undefined {
+    return this.db
+      .prepare('SELECT id, project_id, title, path, created_at, updated_at FROM chats WHERE id = ?')
+      .get(id) as ChatRecord | undefined;
+  }
+
+  chats(projectId: string): ChatRecord[] {
+    return this.db
+      .prepare('SELECT id, project_id, title, path, created_at, updated_at FROM chats WHERE project_id = ? ORDER BY updated_at DESC, rowid DESC')
+      .all(projectId) as unknown as ChatRecord[];
+  }
+
+  chatMessages(chatId: string): ChatMessageRecord[] {
+    return this.db
+      .prepare('SELECT chat_id, role, text, ts FROM chat_messages WHERE chat_id = ? ORDER BY id')
+      .all(chatId) as unknown as ChatMessageRecord[];
+  }
+
+  setChatPath(id: string, path: string): void {
+    this.db.prepare('UPDATE chats SET path = ? WHERE id = ?').run(path, id);
+  }
+
+  renameChat(id: string, title: string): void {
+    this.db.prepare('UPDATE chats SET title = ?, updated_at = ? WHERE id = ?').run(title, Date.now(), id);
+    notify();
+  }
+
+  /** Remove a conversation and its messages. The caller unlinks the markdown
+   *  mirror so the project copy goes with it. */
+  deleteChat(id: string): boolean {
+    const row = this.db.prepare('SELECT id FROM chats WHERE id = ?').get(id) as { id: string } | undefined;
+    if (!row) return false;
+    this.db.prepare('DELETE FROM chat_messages WHERE chat_id = ?').run(id);
+    this.db.prepare('DELETE FROM chats WHERE id = ?').run(id);
+    notify();
+    return true;
+  }
+
+  /** Full-text-ish search across every saved conversation on this machine. */
+  searchChats(query: string, limit = 40): Array<{
+    chat_id: string;
+    project_id: string;
+    title: string;
+    text: string;
+    ts: number;
+    role: string;
+  }> {
+    const q = query.trim();
+    if (q.length < 2) return [];
+    const like = `%${q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+    return this.db
+      .prepare(
+        `SELECT m.chat_id, c.project_id, c.title, m.text, m.ts, m.role
+           FROM chat_messages m JOIN chats c ON c.id = m.chat_id
+          WHERE m.text LIKE ? ESCAPE '\\'
+          ORDER BY m.ts DESC LIMIT ?`,
+      )
+      .all(like, Math.max(1, Math.min(100, limit))) as unknown as Array<{
+      chat_id: string;
+      project_id: string;
+      title: string;
+      text: string;
+      ts: number;
+      role: string;
+    }>;
+  }
+
+  /** A project's writes, newest first. */
+  changes(projectId: string, limit = 200): ChangeRecord[] {
+    const rows = this.db
+      .prepare(
+        'SELECT id, project_id, todo_id, path, before, after, before_exists, truncated, ts FROM changes WHERE project_id = ? ORDER BY ts DESC, rowid DESC LIMIT ?',
+      )
+      .all(projectId, Math.max(1, Math.min(1000, limit))) as unknown as Array<{
+      id: string;
+      project_id: string;
+      todo_id: string;
+      path: string;
+      before: string;
+      after: string;
+      before_exists: number;
+      truncated: number;
+      ts: number;
+    }>;
+    return rows.map((r) => ({
+      id: r.id,
+      project_id: r.project_id,
+      todo_id: r.todo_id,
+      path: r.path,
+      before: r.before,
+      after: r.after,
+      before_exists: r.before_exists === 1,
+      truncated: r.truncated === 1,
+      ts: r.ts,
+    }));
+  }
+
   /** Every file an agent wrote while working a task, oldest first. */
   diffs(todoId: string): DiffRecord[] {
     const rows = this.db
@@ -984,7 +1155,7 @@ export class Store {
     const ord = (this.db.prepare('SELECT COUNT(*) AS n FROM todos WHERE project_id = ?').get(project.id) as { n: number }).n;
     const id = `t${count + 1}`;
     const deps = dependsOn.filter(Boolean);
-    const target = resultPath?.trim() || projectDir(project.title);
+    const target = resultPath?.trim() || projectDir(project);
     this.db
       .prepare(
         'INSERT INTO todos (id, project_id, ord, title, detail, estimate, slot, state, tested_by, depends_on, result_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -1065,6 +1236,29 @@ export class Store {
     notify();
   }
 
+  /** Point a project at a real repository worktree (or a direct checkout). */
+  setProjectRoot(projectId: string, info: { root: string; repo: string; branch: string }) {
+    this.db
+      .prepare('UPDATE projects SET root = ?, repo = ?, branch = ? WHERE id = ?')
+      .run(info.root, info.repo, info.branch, projectId);
+    notify();
+  }
+
+  /** Store the project's own commands (test/build/lint/dev). */
+  setProjectCommands(projectId: string, commands: Project['commands'] | undefined) {
+    this.db
+      .prepare('UPDATE projects SET commands = ? WHERE id = ?')
+      .run(JSON.stringify(commands ?? {}), projectId);
+    notify();
+  }
+
+  /** Find the project already attached to a repository, if any. */
+  projectByRepo(repo: string): Project | undefined {
+    const want = repo.trim();
+    if (!want) return undefined;
+    return this.projects().find((p) => p.repo === want);
+  }
+
   /**
    * Find a project by id, then by short code, then by title (exact or
    * slugified). Returns undefined rather than guessing — a bad reference must
@@ -1097,7 +1291,7 @@ export class Store {
     const count = (this.db.prepare('SELECT COUNT(*) AS n FROM todos').get() as { n: number }).n;
     const ord = (this.db.prepare('SELECT COUNT(*) AS n FROM todos WHERE project_id = ?').get(project.id) as { n: number }).n;
     const id = `r${count + 1}`;
-    const target = resultPath?.trim() || projectDir(project.title);
+    const target = resultPath?.trim() || projectDir(project);
     this.db
       .prepare('INSERT INTO todos (id, project_id, ord, title, detail, estimate, slot, state, tested_by, result_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(id, project.id, ord, title, null, estimate ?? null, null, 'timely', null, target);

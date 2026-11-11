@@ -12,17 +12,19 @@ import Onboarding from "./components/Onboarding";
 import TabBar from "./components/TabBar";
 import { useEngine } from "./lib/useEngine";
 import { useControl } from "./lib/useControl";
-import { getBase, setBase } from "./lib/api";
+import { api, getBase, setBase } from "./lib/api";
+import { isTauri, workbench } from "./lib/workbench";
 import { NAV_COMMANDS } from "./lib/navigation";
 import { TAB_TYPES, type AppTab } from "./lib/tabCatalog";
 import type { Section, SurfaceRequest } from "./lib/types";
 import Overview from "./panes/Overview";
 import Talk from "./panes/Talk";
 import Requests from "./panes/Requests";
+import RepoSetup from "./components/RepoSetup";
 import Surface from "./panes/Surface";
-import Pips from "./panes/Pips";
-import Plugins from "./panes/Plugins";
+import Skills from "./panes/Skills";
 import MCPs from "./panes/MCPs";
+import Connectors from "./panes/Connectors";
 import Background from "./panes/Background";
 import Search from "./panes/Search";
 import Mesh from "./panes/tachyon/Mesh";
@@ -48,7 +50,7 @@ export default function App() {
   const [tabs, setTabs] = useState<AppTab[]>([]);
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
   const [newTabOpen, setNewTabOpen] = useState(false);
-  const [userName, setUserName] = useState(() => {
+  const [userName] = useState(() => {
     try {
       return localStorage.getItem("typecode.name") ?? "";
     } catch {
@@ -57,7 +59,7 @@ export default function App() {
   });
   const [onboardingOpen, setOnboardingOpen] = useState(() => {
     try {
-      return !localStorage.getItem("typecode.name") && localStorage.getItem("typecode.onboarded") !== "1";
+      return localStorage.getItem("typecode.welcome") !== "1";
     } catch {
       return true;
     }
@@ -80,6 +82,8 @@ export default function App() {
   const [modelOpen, setModelOpen] = useState(false);
   const modelPrompted = useRef(false);
   const [finishedBadge, setFinishedBadge] = useState(0);
+  const [repoError, setRepoError] = useState<string | null>(null);
+  const [repoSetup, setRepoSetup] = useState<{ path: string; name: string } | null>(null);
   const finishedCursor = useRef<number | null>(null);
 
   // First run: ask where the model should run — but only when nothing answers
@@ -280,6 +284,7 @@ export default function App() {
     section: Section,
     opts: {
       focusProject?: string | null;
+      projectId?: string;
       draft?: string;
       autoSend?: boolean;
       surface?: SurfaceRequest;
@@ -293,6 +298,8 @@ export default function App() {
       if (existing) {
         const patch: Partial<AppTab> = {};
         if (opts.focusProject !== undefined) patch.focusProject = opts.focusProject;
+        if (opts.projectId !== undefined) patch.projectId = opts.projectId;
+        if (opts.title !== undefined) patch.title = opts.title;
         if (opts.draft !== undefined) patch.draft = opts.draft;
         if (opts.autoSend !== undefined) patch.autoSend = opts.autoSend;
         if (opts.surface !== undefined) {
@@ -312,6 +319,7 @@ export default function App() {
       id,
       section,
       focusProject: opts.focusProject ?? null,
+      projectId: opts.projectId,
       draft: opts.draft,
       autoSend: opts.autoSend,
       surface: opts.surface,
@@ -349,13 +357,83 @@ export default function App() {
     openTab("requests", { focusProject: id });
   }
 
+  /** A project folder opens as a chat bound to it, reusing that project's tab. */
+  function openProjectChat(project: { id: string; title: string }, draft?: string) {
+    const existing = tabs.find((tab) => tab.section === "talk" && tab.projectId === project.id);
+    if (existing) {
+      setTabs((cur) =>
+        cur.map((tab) =>
+          tab.id === existing.id
+            ? {
+                ...tab,
+                projectId: project.id,
+                title: project.title,
+                ...(draft !== undefined ? { draft, autoSend: false } : {}),
+              }
+            : tab,
+        ),
+      );
+      setActiveTabId(existing.id);
+      setNewTabOpen(false);
+      return;
+    }
+    openTab("talk", {
+      projectId: project.id,
+      title: project.title,
+      draft,
+      newTab: true,
+    });
+  }
+
+  /** Pick a local repository and attach it to a project. The engine creates an
+   *  isolated worktree; the person's own checkout is untouched. */
+  async function openRepository() {
+    setRepoError(null);
+    try {
+      let picked: string | null = null;
+      if (isTauri()) {
+        const home = await workbench.root().catch(() => "");
+        picked = await workbench.pickFolder(home);
+      } else {
+        picked = window.prompt("Repository folder path");
+      }
+      if (!picked) return;
+      const result = await api.openRepo(picked);
+      engine.refresh();
+      if (result.reused) {
+        openProjectChat(result.project);
+      } else {
+        openProject(result.project.id);
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : typeof err === "string" ? err : "";
+      const missing = /not a git repository:\s*([^\n]+)/i.exec(message);
+      if (missing) {
+        const path = missing[1].replace(/\s+Pick a folder.*$/i, "").trim();
+        setRepoSetup({ path, name: path.split("/").filter(Boolean).pop() || "project" });
+        setRepoError(null);
+        return;
+      }
+      setRepoError(message || "could not open that folder");
+    }
+  }
+
+  function repoReady(project: { id: string; title: string }) {
+    setRepoSetup(null);
+    engine.refresh();
+    openProjectChat(project, `I just set up ${project.title}. `);
+  }
+
   /** The agent opened a surface; show it as a normal tab, not a menu item. */
   function openSurface(surface: SurfaceRequest) {
     openTab("surface", {
       surface,
       title:
-        surface.label ||
-        (surface.kind === "browser" ? "Preview" : surface.kind === "markdown" ? "Markdown" : "Terminal"),
+        surface.kind === "markdown" || surface.kind === "code"
+          ? surface.path?.split("/").pop() ||
+            surface.label ||
+            (surface.kind === "code" ? "Code" : "Markdown")
+          : surface.label || (surface.kind === "browser" ? "Preview" : "Terminal"),
     });
   }
 
@@ -665,7 +743,11 @@ export default function App() {
           <Overview
             engine={engine}
             go={go}
-            onOpenProject={openProject}
+            onOpenProject={(id) => {
+              const project = engine.snapshot?.projects.find((p) => p.id === id);
+              if (project) openProjectChat(project);
+              else openProject(id);
+            }}
             paused={paused}
           />
         );
@@ -689,6 +771,8 @@ export default function App() {
             onOpenProject={openProject}
             onOpenControl={() => setControlOpen(true)}
             onChooseModel={() => setModelOpen(true)}
+            projectId={tab.projectId}
+            onProjectChange={(project) => patchTab(tab.id, { projectId: project.id, title: project.title })}
             draft={tab.draft}
             autoSend={tab.autoSend}
             onDraftUsed={() => patchTab(tab.id, { draft: undefined, autoSend: false })}
@@ -696,12 +780,12 @@ export default function App() {
             systemPrompt={systemPrompt}
           />
         );
-      case "pips":
-        return <Pips engine={engine} />;
-      case "plugins":
-        return <Plugins engine={engine} />;
+      case "skills":
+        return <Skills />;
       case "mcps":
         return <MCPs engine={engine} />;
+      case "connectors":
+        return <Connectors />;
       case "background":
         return <Background engine={engine} />;
       case "rag":
@@ -724,7 +808,6 @@ export default function App() {
         onSelect={setActiveTabId}
         onClose={closeTab}
         onNewTab={openNewTab}
-        onHome={() => go("overview")}
         onCommand={() => {
           setNewTabOpen(false);
           setCommandOpen(true);
@@ -747,6 +830,8 @@ export default function App() {
             name={userName}
             onNewTab={() => setNewTabOpen(true)}
             onStart={(prompt) => openTab("talk", { draft: prompt, autoSend: true, newTab: true })}
+            onOpenFolder={() => void openRepository()}
+            repoError={repoError}
           />
         ) : (
           tabs.map((tab) => {
@@ -754,7 +839,7 @@ export default function App() {
             return (
               <section
                 key={tab.id}
-                className={`tab-panel${on ? " on" : ""}${tab.section === "talk" ? " talk" : ""}${tab.section === "pips" ? " pips" : ""}${tab.section === "surface" ? " surface" : ""}`}
+                className={`tab-panel${on ? " on" : ""}${tab.section === "talk" ? " talk" : ""}${tab.section === "surface" ? " surface" : ""}`}
                 aria-hidden={!on}
               >
                 {pane(tab)}
@@ -763,6 +848,15 @@ export default function App() {
           })
         )}
       </div>
+
+      {repoSetup ? (
+        <RepoSetup
+          path={repoSetup.path}
+          name={repoSetup.name}
+          onClose={() => setRepoSetup(null)}
+          onCreated={repoReady}
+        />
+      ) : null}
 
       {settings ? (
         <Settings
@@ -802,13 +896,11 @@ export default function App() {
 
       {onboardingOpen ? (
         <Onboarding
-          onDone={(name) => {
-            setUserName(name);
+          onDone={() => {
             try {
-              localStorage.setItem("typecode.name", name);
-              localStorage.setItem("typecode.onboarded", "1");
+              localStorage.setItem("typecode.welcome", "1");
             } catch {
-              /* storage unavailable — keep the session name */
+              /* storage unavailable — keep the session open */
             }
             setOnboardingOpen(false);
           }}

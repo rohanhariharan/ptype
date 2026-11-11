@@ -63,6 +63,15 @@
           "y": 170
         }
       }
+    },
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://ptype.app/downloads/latest.json"
+      ],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEU0RTY4M0I0MUJBMkE1MzYKUldRMnBhSWJ0SVBtNUwzd1Y4U2dvWXJSWXovSWJhSzJzcGpSWnVCY0hoSGFNdUVCelB1RnFQZVYK"
     }
   }
 }

@@ -5,7 +5,6 @@ import { relTime } from "../lib/useEngine";
 import type { Job } from "../lib/types";
 import DiffView from "../components/DiffView";
 
-const PILL: Record<string, string> = { done: "ok", error: "err", running: "warn", queued: "idle", stopped: "idle" };
 
 /** Background chats: prompts that run detached on the engine. Start several, watch
  *  them progress here, and keep using the rest of the app while they run. */
@@ -41,7 +40,7 @@ export default function Background({ engine }: { engine: EngineState }) {
       <div className="page-head">
         <h1 className="page-title">Background</h1>
         <span className="muted" style={{ fontSize: 12.5 }}>
-          {jobs.filter((j) => j.status === "running").length} running · {jobs.length} total
+          {jobs.filter((j) => j.status === "running").length} running / {jobs.length} total
         </span>
       </div>
 
@@ -69,7 +68,6 @@ export default function Background({ engine }: { engine: EngineState }) {
         jobs.map((j) => (
           <article className="panel" key={j.id} style={{ overflow: "hidden" }}>
             <div className="toolbar" style={{ padding: "11px 14px", gap: 10 }}>
-              <span className={`pill ${PILL[j.status] ?? "idle"}`}>{j.status}</span>
               <span style={{ flex: 1, fontWeight: 600, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                 {j.prompt}
               </span>
@@ -96,11 +94,11 @@ export default function Background({ engine }: { engine: EngineState }) {
                         <span className="txt">{m.text}</span>
                       </div>
                     );
-                  if (m.role === "card") return <span className="chip" key={m.id}>{m.text}</span>;
+                  if (m.role === "card") return <span className="faint" key={m.id}>{m.text}</span>;
                   if (m.role === "user")
                     return (
                       <div className="faint" key={m.id} style={{ fontSize: 12.5 }}>
-                        you · {m.text}
+                        you / {m.text}
                       </div>
                     );
                   return (

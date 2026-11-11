@@ -1,4 +1,4 @@
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { accessSync, constants, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
@@ -12,10 +12,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
  * answers into short, readable lines the worker can act on: diagnostics,
  * definitions, references and document symbols.
  *
- * Nothing here is bundled — the client is plain Node. Servers are discovered on
- * PATH; if none is installed the tools say so and the agent carries on. Point
- * PTYPE_LSP at a JSON map ({"ts":"typescript-language-server --stdio"}) to
- * override or add a language.
+ * Nothing here is bundled — the client is plain Node. Servers are discovered in
+ * the project's own node_modules/.bin first, then on PATH and the usual install
+ * locations; if none is installed the tools say so and the agent carries on.
+ * Point PTYPE_LSP at a JSON map ({"ts":"typescript-language-server --stdio"})
+ * to override or add a language.
  */
 
 export interface LspResult {
@@ -129,6 +130,39 @@ function which(command: string): string | null {
     if (isExecutable(full)) return full;
   }
   return null;
+}
+
+let tscChecked = new Map<string, boolean>();
+
+/** Only TypeScript 7's `tsc --lsp` is a language server. A project pinning an
+ *  older tsc would otherwise spawn, fail, and stall the check. */
+function tscIsServer(bin: string): boolean {
+  const cached = tscChecked.get(bin);
+  if (cached !== undefined) return cached;
+  let ok = false;
+  try {
+    const out = execFileSync(bin, ['--version'], { encoding: 'utf8', timeout: 5000 });
+    const major = Number(/(\d+)\.\d+/.exec(out)?.[1] ?? 0);
+    ok = major >= 7;
+  } catch {
+    ok = false;
+  }
+  tscChecked.set(bin, ok);
+  return ok;
+}
+
+/**
+ * Resolve a server for a specific project: the copy in that project's
+ * node_modules/.bin wins, then the machine-wide install. A local `tsc` is only
+ * used when it is TypeScript 7, the release that ships a language server.
+ */
+export function whichFor(command: string, dir?: string): string | null {
+  if (command.includes('/')) return isExecutable(command) ? command : null;
+  if (dir) {
+    const local = join(dir, 'node_modules', '.bin', command);
+    if (isExecutable(local) && (command !== 'tsc' || tscIsServer(local))) return local;
+  }
+  return which(command);
 }
 
 let tsserverCache: string | null | undefined;
@@ -390,7 +424,12 @@ function connect(dir: string, spec: ServerSpec): Promise<Connect> {
 async function opened(dir: string, path: string): Promise<{ client: LspClient; uri: string; languageId: string } | LspResult> {
   const specs = specsFor(path);
   if (specs.length === 0) return { ok: false, output: `no language server configured for ${extname(path) || 'that file type'}` };
-  const installed = specs.filter((s) => which(s.command));
+  const installed = specs
+    .map((spec) => {
+      const resolved = whichFor(spec.command, dir);
+      return resolved ? { ...spec, command: resolved } : null;
+    })
+    .filter((spec): spec is ServerSpec => spec !== null);
   if (installed.length === 0) {
     return { ok: false, output: `language server not installed for ${extname(path)} (tried ${specs.map((s) => s.command).join(', ')}; set PTYPE_LSP)` };
   }
@@ -569,6 +608,22 @@ export function symbols(dir: string, path: string): Promise<LspResult> {
   return locate(dir, path, 1, 1, 'textDocument/documentSymbol');
 }
 
+/** A short, human outcome for a diagnostics report: "clean", "2 errors". */
+export function outcome(output: string): { errors: number; warnings: number; label: string } {
+  const errors = (output.match(/\[error\]/g) ?? []).length;
+  const warnings = (output.match(/\[warning\]/g) ?? []).length;
+  const bits: string[] = [];
+  if (errors) bits.push(`${errors} error${errors === 1 ? '' : 's'}`);
+  if (warnings) bits.push(`${warnings} warning${warnings === 1 ? '' : 's'}`);
+  return { errors, warnings, label: bits.join(', ') || 'clean' };
+}
+
+/** How a check on one file reads in the work log: "2 errors in app.ts". */
+export function checkTarget(path: string, output: string): string {
+  const { errors, warnings, label } = outcome(output);
+  return errors || warnings ? `${label} in ${path}` : `${path} — clean`;
+}
+
 export interface DiagSummary {
   ran: boolean;
   files: number;
@@ -585,7 +640,7 @@ export async function workspaceDiagnostics(dir: string, files: string[]): Promis
   let warnings = 0;
   const reports: string[] = [];
   for (const file of files.slice(0, 12)) {
-    if (!specsFor(file).some((s) => which(s.command))) continue;
+    if (!specsFor(file).some((s) => whichFor(s.command, dir))) continue;
     const r = await diagnostics(dir, file);
     if (!r.ok) continue;
     ran = true;

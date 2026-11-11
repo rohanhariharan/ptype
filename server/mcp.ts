@@ -119,11 +119,11 @@ const TOOLS = [
   {
     name: 'open_surface',
     description:
-      'Open a tab in the Typecode app for the person to watch: a terminal mirroring this run, a browser showing a localhost/workspace page, or a markdown file they can edit with you. It does not run anything itself.',
+      'Open a tab in the Typecode app for the person to watch: a terminal mirroring this run, a browser showing a localhost/workspace page, a markdown file they can edit with you, or a source file to read. It does not run anything itself.',
     inputSchema: {
       type: 'object',
       properties: {
-        kind: { type: 'string', enum: ['terminal', 'browser', 'markdown'], description: 'terminal, browser, or markdown.' },
+        kind: { type: 'string', enum: ['terminal', 'browser', 'markdown', 'code'], description: 'terminal, browser, markdown, or code.' },
         url: { type: 'string', description: 'Absolute localhost or web URL for a browser surface.' },
         path: { type: 'string', description: 'Workspace-relative page for a browser surface; served by the engine.' },
         label: { type: 'string', description: 'Tab title.' },
@@ -435,7 +435,7 @@ async function callTool(store: Store, name: string | undefined, args: Record<str
           ? `no project matches “${ref}” — use one of: ${all.map((p) => `${p.id} (${p.title})`).join(', ')}`
           : 'no projects';
       }
-      const r = await lsp.diagnostics(projectDir(project.title), path);
+      const r = await lsp.diagnostics(projectDir(project), path);
       return r.output;
     }
     case 'web_search': {
@@ -455,8 +455,14 @@ async function callTool(store: Store, name: string | undefined, args: Record<str
       return `${p.kind} · ${p.model} · ${p.url}`;
     }
     case 'open_surface': {
-      const kind: 'terminal' | 'browser' | 'markdown' =
-        args.kind === 'browser' ? 'browser' : args.kind === 'markdown' ? 'markdown' : 'terminal';
+      const kind: 'terminal' | 'browser' | 'markdown' | 'code' =
+        args.kind === 'browser'
+          ? 'browser'
+          : args.kind === 'markdown'
+            ? 'markdown'
+            : args.kind === 'code'
+              ? 'code'
+              : 'terminal';
       const raw = String(args.path ?? '').trim();
       const rel = raw.replace(/^\/+/, '');
       const project = args.project_id
@@ -465,9 +471,9 @@ async function callTool(store: Store, name: string | undefined, args: Record<str
           ? store.projects()[0]
           : undefined;
       let absPath = '';
-      if (kind === 'markdown' && raw) {
+      if ((kind === 'markdown' || kind === 'code') && raw) {
         try {
-          absPath = resolvePath(raw, project ? projectDir(project.title) : undefined).path;
+          absPath = resolvePath(raw, project ? projectDir(project) : undefined).path;
         } catch {
           absPath = raw;
         }
@@ -479,7 +485,14 @@ async function callTool(store: Store, name: string | undefined, args: Record<str
               ? `/preview/${encodeURIComponent(project.id)}/${rel.split('/').map(encodeURIComponent).join('/')}`
               : '')
           : '';
-      const fallback = kind === 'browser' ? 'Preview' : kind === 'markdown' ? 'Markdown' : 'Terminal';
+      const fallback =
+        kind === 'browser'
+          ? 'Preview'
+          : kind === 'markdown'
+            ? 'Markdown'
+            : kind === 'code'
+              ? absPath.split('/').pop() || 'Code'
+              : 'Terminal';
       store.setSurface({
         id: `surface-${Date.now().toString(36)}`,
         kind,

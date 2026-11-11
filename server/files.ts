@@ -11,11 +11,12 @@ import {
   readdirSync,
   realpathSync,
   statSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, extname, isAbsolute, join, normalize, relative, sep } from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { runShell } from './shell';
 
 const HOME = homedir();
 const MAX_ENTRIES = 200;
@@ -87,6 +88,7 @@ export interface FileResult {
   path?: string;
   before?: string;
   after?: string;
+  beforeExists?: boolean;
 }
 
 export function listDir(input: string, base?: string): FileResult {
@@ -208,8 +210,10 @@ export function writeFile(input: string, content: unknown, base?: string): FileR
       return { ok: false, output: 'content is larger than 4 MB', path };
     }
     let before = '';
+    let beforeExists = false;
     try {
       before = readFileSync(path, 'utf8');
+      beforeExists = true;
     } catch {
       /* new file */
     }
@@ -221,14 +225,33 @@ export function writeFile(input: string, content: unknown, base?: string): FileR
       path,
       before,
       after: text,
+      beforeExists,
     };
   } catch (err) {
     return { ok: false, output: (err as Error).message };
   }
 }
 
-/** Run a shell command with the user's own PATH, from a directory under home. */
-export function runCommand(cmd: unknown, inputPath?: string, base?: string): FileResult {
+/** Put a file back to an earlier state — the Revert button on a diff.
+ *  `exists: false` means the write created the file, so reverting removes it. */
+export function restoreFile(input: string, text: string, exists: boolean, base?: string): FileResult {
+  try {
+    const { path, root } = resolvePath(input, base);
+    denyWrite(path, root);
+    if (!exists) {
+      if (existsSync(path)) unlinkSync(path);
+      return { ok: true, output: `removed ${path}`, path, before: '', after: '', beforeExists: false };
+    }
+    const before = existsSync(path) ? readFileSync(path, 'utf8') : '';
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, text, 'utf8');
+    return { ok: true, output: `restored ${path}`, path, before, after: text, beforeExists: true };
+  } catch (err) {
+    return { ok: false, output: (err as Error).message };
+  }
+}
+
+/** Run a shell command with the user's own PATH, from a directory under home. */export function runCommand(cmd: unknown, inputPath?: string, base?: string, timeoutMs = 120_000): FileResult {
   try {
     const command = String(cmd ?? '').trim();
     if (!command) return { ok: false, output: 'empty command' };
@@ -237,23 +260,10 @@ export function runCommand(cmd: unknown, inputPath?: string, base?: string): Fil
       const { path } = resolvePath(inputPath, base);
       cwd = statSync(path).isDirectory() ? path : dirname(path);
     }
-    const shell =
-      process.platform === 'win32'
-        ? { file: process.env.ComSpec || 'cmd.exe', args: ['/d', '/s', '/c', command] }
-        : { file: process.env.SHELL || '/bin/sh', args: ['-lc', command] };
-    const res = spawnSync(shell.file, shell.args, {
-      cwd,
-      timeout: 30_000,
-      encoding: 'utf8',
-      maxBuffer: 4 * 1024 * 1024,
-      env: { ...process.env, HOME, LANG: process.env.LANG || 'en_US.UTF-8' },
-    });
-    if (res.error) return { ok: false, output: res.error.message };
-    const out = `${res.stdout ?? ''}${res.stderr ?? ''}`.trim();
-    const clipped = out.length > 30_000 ? `${out.slice(0, 30_000)}\n… (output truncated)` : out;
+    const result = runShell(cwd, command, timeoutMs);
     return {
-      ok: (res.status ?? 1) === 0,
-      output: `${cwd}\n$ ${command}\n${clipped || `(exit ${res.status})`}`,
+      ok: result.ok,
+      output: `${cwd}\n$ ${command}\n${result.output}`,
       path: cwd,
     };
   } catch (err) {

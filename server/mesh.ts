@@ -127,8 +127,7 @@ function resolveBin(bin: string): string {
   return bin;
 }
 
-function oneTaskPrompt(agent: MeshAgent, projectTitle: string, taskId: string): string {
-  const dir = projectDir(projectTitle);
+function oneTaskPrompt(agent: MeshAgent, dir: string, taskId: string): string {
   return [
     `You are "${agent.id}", an agent on the ptype Tachyon mesh.`,
     `MCP server: http://localhost:8787/mcp (server name "ptype", tools namespaced like ptype_task_claim).`,
@@ -142,14 +141,15 @@ function oneTaskPrompt(agent: MeshAgent, projectTitle: string, taskId: string): 
 /** Spawn one headless turn for a single task; resolve when the process exits. */
 function spawnOnce(store: Store, agent: (typeof AGENTS)[number], projectId: string, projectTitle: string, taskId: string, worker: Worker): Promise<void> {
   return new Promise((resolve) => {
-    const dir = projectDir(projectTitle);
+    const project = store.project(projectId);
+    const dir = project ? projectDir(project) : projectDir(projectTitle);
     // The workspace may not exist yet (a fresh project) — spawn would ENOENT on a missing cwd.
     try {
       mkdirSync(dir, { recursive: true });
     } catch {
       /* ignore */
     }
-    const proc = spawn(resolveBin(agent.bin), agent.args(oneTaskPrompt(agent, projectTitle, taskId)), {
+    const proc = spawn(resolveBin(agent.bin), agent.args(oneTaskPrompt(agent, dir, taskId)), {
       cwd: dir,
       detached: true,
       stdio: 'ignore',

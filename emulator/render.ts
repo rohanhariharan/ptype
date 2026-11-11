@@ -71,6 +71,7 @@ const ICON_TINT: Record<ActionKind, string> = {
   write: 'rgba(195,184,255,0.55)',
   shell: 'rgba(255,226,160,0.7)',
   test: 'rgba(183,240,200,0.7)',
+  ui: 'rgba(183,240,200,0.7)',
   search: 'rgba(255,181,158,0.55)',
   net: 'rgba(195,184,255,0.45)',
   think: 'rgba(255,226,160,0.55)',

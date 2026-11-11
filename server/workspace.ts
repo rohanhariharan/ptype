@@ -22,8 +22,16 @@ export function projectSlug(title: string): string {
     .slice(0, 40) || 'project';
 }
 
-export function projectDir(projectTitle: string): string {
-  return join(rootDir(), projectSlug(projectTitle));
+/** The directory a project's work lands in. A project that was opened from a
+ *  real repository carries an absolute `root` (a worktree or the checkout
+ *  itself); otherwise it lives under ~/ptype/<slug>. Accepting either a title
+ *  or a project keeps every older caller working. */
+export function projectDir(project: string | { title: string; root?: string }): string {
+  if (typeof project !== 'string' && project.root && project.root.trim()) {
+    return normalize(project.root.trim());
+  }
+  const title = typeof project === 'string' ? project : project.title;
+  return join(rootDir(), projectSlug(title));
 }
 
 export function write(dir: string, name: string, content: string): string {
@@ -270,6 +278,70 @@ export function openFile(dir: string, rel: string): void {
 export function gitHash(dir: string): string {
   try {
     return execFileSync('git', ['-C', dir, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim();
+  } catch {
+    return '';
+  }
+}
+
+export interface GitCommitFile {
+  path: string;
+  additions: number;
+  deletions: number;
+}
+
+export interface GitCommit {
+  hash: string;
+  short: string;
+  subject: string;
+  author: string;
+  ts: number;
+  files: GitCommitFile[];
+  insertions: number;
+  deletions: number;
+}
+
+/** The repository's recent history, newest first. Empty when it is not a repo
+ *  or has no commits yet. */
+export function gitLog(dir: string, limit = 30): GitCommit[] {
+  try {
+    const n = Math.max(1, Math.min(100, Number(limit) || 30));
+    const raw = execFileSync(
+      'git',
+      ['-C', dir, 'log', `-n${n}`, '--date=unix', '--pretty=format:__COMMIT__%H%x1f%h%x1f%an%x1f%at%x1f%s', '--numstat'],
+      { encoding: 'utf8', maxBuffer: 4 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] },
+    ).trim();
+    if (!raw) return [];
+    return raw
+      .split('__COMMIT__')
+      .filter(Boolean)
+      .map((block) => {
+        const lines = block.split('\n');
+        const head = (lines.shift() ?? '').trim();
+        const [hash = '', short = '', author = '', ts = '', subject = ''] = head.split('\x1f');
+        const files: GitCommitFile[] = [];
+        let insertions = 0;
+        let deletions = 0;
+        for (const line of lines) {
+          const m = /^(\d+|-)\t(\d+|-)\t(.+)$/.exec(line);
+          if (!m) continue;
+          const additions = m[1] === '-' ? 0 : Number(m[1]);
+          const removed = m[2] === '-' ? 0 : Number(m[2]);
+          files.push({ path: m[3], additions, deletions: removed });
+          insertions += additions;
+          deletions += removed;
+        }
+        return { hash, short, subject, author, ts: Number(ts) * 1000, files, insertions, deletions };
+      })
+      .filter((commit) => commit.hash);
+  } catch {
+    return [];
+  }
+}
+
+/** Current branch of a repository, or an empty string. */
+export function gitBranch(dir: string): string {
+  try {
+    return execFileSync('git', ['-C', dir, 'branch', '--show-current'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   } catch {
     return '';
   }

@@ -7,7 +7,6 @@ export default function ProjectCard({ card }: { card: ProjectCardData }) {
   return (
     <div className="pcard">
       <div className="pcard-top">
-        <span className="pcard-kicker">project</span>
         {card.git ? <span className="pcard-hash mono">{card.git}</span> : null}
       </div>
       <div className="pcard-title">{card.title}</div>
@@ -17,7 +16,7 @@ export default function ProjectCard({ card }: { card: ProjectCardData }) {
           <i style={{ width: `${pct}%` }} />
         </div>
         <span className="pcard-stat mono">
-          {card.done}/{card.total} · {open ? `${open} open` : "all done"}
+          {card.done}/{card.total} / {open ? `${open} open` : "all done"}
         </span>
       </div>
     </div>

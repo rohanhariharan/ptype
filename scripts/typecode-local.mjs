@@ -77,10 +77,17 @@ function page(body, title = 'typecode.local', extraClass = '') {
     --r3: #b7f0c8;
     --r4: #a6e8ff;
     --r5: #c3b8ff;
-    --font-sans: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    --font-sans: "Anderson Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
     --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
   }
-  @font-face { font-family: "Manrope"; src: url("/fonts/manrope-variable.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+  @font-face { font-family: "Anderson Grotesk"; src: url("/fonts/anderson-grotesk-300.woff2") format("woff2"); font-weight: 200 300; font-style: normal; font-display: swap; }
+  @font-face { font-family: "Anderson Grotesk"; src: url("/fonts/anderson-grotesk-400.woff2") format("woff2"); font-weight: 400 500; font-style: normal; font-display: swap; }
+  @font-face { font-family: "Anderson Grotesk"; src: url("/fonts/anderson-grotesk-700.woff2") format("woff2"); font-weight: 600 800; font-style: normal; font-display: swap; }
+  @font-face { font-family: "Anderson Grotesk"; src: url("/fonts/anderson-grotesk-900.woff2") format("woff2"); font-weight: 900; font-style: normal; font-display: swap; }
+  @font-face { font-family: "Anderson Grotesk"; src: url("/fonts/anderson-grotesk-300-italic.woff2") format("woff2"); font-weight: 200 300; font-style: italic; font-display: swap; }
+  @font-face { font-family: "Anderson Grotesk"; src: url("/fonts/anderson-grotesk-400-italic.woff2") format("woff2"); font-weight: 400 500; font-style: italic; font-display: swap; }
+  @font-face { font-family: "Anderson Grotesk"; src: url("/fonts/anderson-grotesk-700-italic.woff2") format("woff2"); font-weight: 600 800; font-style: italic; font-display: swap; }
+  @font-face { font-family: "Anderson Grotesk"; src: url("/fonts/anderson-grotesk-900-italic.woff2") format("woff2"); font-weight: 900; font-style: italic; font-display: swap; }
   @font-face { font-family: "IBM Plex Mono"; src: url("/fonts/plex-mono-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
   @font-face { font-family: "IBM Plex Mono"; src: url("/fonts/plex-mono-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }
   @font-face { font-family: "IBM Plex Mono"; src: url("/fonts/plex-mono-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
@@ -442,11 +449,18 @@ function shellPage(title = 'typecode.local', created = Date.now()) {
     --glass: rgba(255,255,255,.045);
     --glass-2: rgba(255,255,255,.07);
     --r4: #a6e8ff;
-    --font-sans: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    --font-sans: "Anderson Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
     --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
     --font-accent: "Libre Baskerville", Georgia, serif;
   }
-  @font-face { font-family: "Manrope"; src: url("/fonts/manrope-variable.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+  @font-face { font-family: "Anderson Grotesk"; src: url("/fonts/anderson-grotesk-300.woff2") format("woff2"); font-weight: 200 300; font-style: normal; font-display: swap; }
+  @font-face { font-family: "Anderson Grotesk"; src: url("/fonts/anderson-grotesk-400.woff2") format("woff2"); font-weight: 400 500; font-style: normal; font-display: swap; }
+  @font-face { font-family: "Anderson Grotesk"; src: url("/fonts/anderson-grotesk-700.woff2") format("woff2"); font-weight: 600 800; font-style: normal; font-display: swap; }
+  @font-face { font-family: "Anderson Grotesk"; src: url("/fonts/anderson-grotesk-900.woff2") format("woff2"); font-weight: 900; font-style: normal; font-display: swap; }
+  @font-face { font-family: "Anderson Grotesk"; src: url("/fonts/anderson-grotesk-300-italic.woff2") format("woff2"); font-weight: 200 300; font-style: italic; font-display: swap; }
+  @font-face { font-family: "Anderson Grotesk"; src: url("/fonts/anderson-grotesk-400-italic.woff2") format("woff2"); font-weight: 400 500; font-style: italic; font-display: swap; }
+  @font-face { font-family: "Anderson Grotesk"; src: url("/fonts/anderson-grotesk-700-italic.woff2") format("woff2"); font-weight: 600 800; font-style: italic; font-display: swap; }
+  @font-face { font-family: "Anderson Grotesk"; src: url("/fonts/anderson-grotesk-900-italic.woff2") format("woff2"); font-weight: 900; font-style: italic; font-display: swap; }
   @font-face { font-family: "IBM Plex Mono"; src: url("/fonts/plex-mono-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
   @font-face { font-family: "IBM Plex Mono"; src: url("/fonts/plex-mono-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }
   @font-face { font-family: "IBM Plex Mono"; src: url("/fonts/plex-mono-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }

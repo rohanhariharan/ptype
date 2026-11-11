@@ -10,7 +10,7 @@ function fmt(t: TableTopic): string {
   return String(t.value);
 }
 
-/** Tachyon · Table — our version of NetworkTables. A live key/value topic tree
+/** Tachyon / Table — our version of NetworkTables. A live key/value topic tree
  *  over the ledger. It reads through the engine and updates on the event bus, so
  *  humans and the device watch the same state the agents drive. */
 export default function Table({ engine }: { engine: EngineState }) {
@@ -49,7 +49,7 @@ export default function Table({ engine }: { engine: EngineState }) {
       <div className="page-head">
         <h1 className="page-title">Table</h1>
         <span className="muted" style={{ fontSize: 12.5 }}>
-          live · {topics.length} topics · cursor {cursor}
+          live / {topics.length} topics / cursor {cursor}
         </span>
       </div>
 

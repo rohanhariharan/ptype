@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDownIcon, Folder01Icon, FolderOpenIcon, SaveIcon, Search01Icon } from "@hugeicons/core-free-icons";
 import { basicSetup } from "codemirror";
 import { EditorState, type Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
@@ -12,6 +13,7 @@ import { html } from "@codemirror/lang-html";
 import { python } from "@codemirror/lang-python";
 import { rust } from "@codemirror/lang-rust";
 import { isTauri, workbench, type WbEntry } from "../lib/workbench";
+import Icon from "../components/Icon";
 import "./workbench.css";
 
 type LogKind = "info" | "ok" | "error";
@@ -94,7 +96,7 @@ const wbTheme = EditorView.theme(
       fontSize: "11.5px",
     },
     ".cm-scroller": {
-      fontFamily: "var(--font-mono)",
+      fontFamily: "var(--font-code)",
       lineHeight: "21.5px",
       overflow: "auto",
     },
@@ -330,21 +332,7 @@ function FileTypeIcon({ path, size = 16 }: { path: string; size?: number }) {
 }
 
 function FolderIcon() {
-  return (
-    <svg
-      className="wb-folder-icon"
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M3.5 7.5h6l2 2h9v9.5h-17z" />
-    </svg>
-  );
+  return <Icon icon={Folder01Icon} size={16} className="wb-folder-icon" />;
 }
 
 function Keycaps({ keys }: { keys: string[] }) {
@@ -529,7 +517,7 @@ export default function Workbench({ active = true }: { active?: boolean }) {
       selectPath(file.path);
       setQuery("");
       setSearchResults([]);
-      pushLog("ok", `Opened ${relativePath(file.path, root)} · ${sizeLabel(file.size)}`);
+      pushLog("ok", `Opened ${relativePath(file.path, root)} / ${sizeLabel(file.size)}`);
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
       setError(message);
@@ -576,7 +564,7 @@ export default function Workbench({ active = true }: { active?: boolean }) {
         };
       });
       setError(null);
-      pushLog("ok", `Saved ${relativePath(path, root)} · ${sizeLabel(file.size)}`);
+      pushLog("ok", `Saved ${relativePath(path, root)} / ${sizeLabel(file.size)}`);
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
       setError(message);
@@ -835,10 +823,7 @@ export default function Workbench({ active = true }: { active?: boolean }) {
           </div>
           <div className="wb-actions">
             <button type="button" className="wb-btn" onClick={() => void pickFolder()}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-                <path d="M4 7h6l2 2h8v10H4z" />
-                <path d="M12 12v5M9.5 14.5 12 12l2.5 2.5" />
-              </svg>
+              <Icon icon={FolderOpenIcon} size={16} />
               <span>Open folder</span>
             </button>
             <button
@@ -848,10 +833,7 @@ export default function Workbench({ active = true }: { active?: boolean }) {
               disabled={!activeTab || saving}
               title={`Save (${MOD}S)`}
             >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-                <path d="M5 4h11l3 3v13H5z" />
-                <path d="M8 13h8M8 16h5" />
-              </svg>
+              <Icon icon={SaveIcon} size={16} />
               <span>{saving ? "Saving…" : "Save"}</span>
               <Keycaps keys={[MOD, "S"]} />
             </button>
@@ -861,10 +843,7 @@ export default function Workbench({ active = true }: { active?: boolean }) {
         <div className="wb-body">
           <aside className="wb-side">
             <div className="wb-search">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                <circle cx="11" cy="11" r="6.5" />
-                <path d="M16 16l4.5 4.5" />
-              </svg>
+              <Icon icon={Search01Icon} size={13} />
               <input
                 ref={searchRef}
                 value={query}
@@ -920,8 +899,8 @@ export default function Workbench({ active = true }: { active?: boolean }) {
             </div>
 
             <div className="wb-side-foot">
-              <span>Local · no account</span>
-              <span>typecode · workbench</span>
+              <span>Local / no account</span>
+              <span>typecode / workbench</span>
             </div>
           </aside>
 
@@ -1015,9 +994,7 @@ export default function Workbench({ active = true }: { active?: boolean }) {
                   aria-expanded={!panelCollapsed}
                   title={panelCollapsed ? "Expand panel" : "Collapse panel"}
                 >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M6 9l6 6 6-6" />
-                  </svg>
+                  <Icon icon={ChevronDownIcon} size={16} />
                 </button>
               </div>
               {!panelCollapsed ? (

@@ -72,7 +72,7 @@ export default function RunControl({
       <div className="run-panel-head">
         <strong>Run control</strong>
         <span className="spacer" style={{ flex: 1 }} />
-        <span className={`pill ${paused ? "warn" : active ? "ok" : "idle"}`}>
+        <span className="faint">
           {paused ? "paused" : active ? `${active} running` : "idle"}
         </span>
         <button className="btn-icon" onClick={onClose} aria-label="Close run control">
@@ -110,8 +110,8 @@ export default function RunControl({
               <div className="grow">
                 <div className="run-title">{run.title}</div>
                 <div className="run-meta">
-                  {run.status} · {elapsed(run.started_at)}
-                  {run.stop_requested ? " · stopping" : ""}
+                  {run.status} / {elapsed(run.started_at)}
+                  {run.stop_requested ? " / stopping" : ""}
                 </div>
               </div>
               <button
@@ -137,7 +137,7 @@ export default function RunControl({
               <div className="grow">
                 <div className="run-title">{job.prompt}</div>
                 <div className="run-meta">
-                  {job.status} · {elapsed(job.created_at)}
+                  {job.status} / {elapsed(job.created_at)}
                 </div>
               </div>
               <button
@@ -163,7 +163,7 @@ export default function RunControl({
               <div className="grow">
                 <div className="run-title">{agent.agent}</div>
                 <div className="run-meta">
-                  {agent.project_id} · {elapsed(agent.started_at)}
+                  {agent.project_id} / {elapsed(agent.started_at)}
                 </div>
               </div>
             </div>

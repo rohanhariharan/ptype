@@ -267,13 +267,13 @@ h1, h2, h3 { letter-spacing: -0.02em; }
 
 /* ------------------------------------------------------------- tab notch --- */
 .tabbar {
-  width: min(980px, calc(100% - 36px));
-  height: 56px;
-  margin: 18px auto 0;
-  padding: 9px 12px 9px 14px;
-  gap: 8px;
+  width: min(1120px, calc(100% - 36px));
+  height: 46px;
+  margin: 14px auto 0;
+  padding: 5px 10px 5px 12px;
+  gap: 6px;
   border: 0;
-  border-radius: 18px;
+  border-radius: 15px;
   background: #0d0d0c;
   color: #f4f2ea;
   box-shadow:
@@ -292,33 +292,17 @@ html:not([data-mode="light"]) .tabbar {
     0 16px 34px -22px rgba(0, 0, 0, 0.9);
 }
 
-.tabbar-brand {
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  margin-right: 2px;
-  padding: 0;
-  border: 0;
-  border-radius: 7px;
-  background: none;
-  color: #ff6a3d;
-  cursor: pointer;
-}
-.tabbar-mark { width: 26px; height: 26px; color: #f4f2ea; }
-.tabbar-mark rect { shape-rendering: geometricPrecision; }
-.tabbar-brand:hover { background: rgba(255, 255, 255, 0.08); }
-
-.tabbar.solo { width: min(620px, calc(100% - 36px)); }
+.tabbar.solo { width: min(860px, calc(100% - 36px)); }
 
 .tabbar .app-tab {
-  height: 34px;
-  border-radius: 7px;
+  height: 30px;
+  padding: 0 8px 0 10px;
+  border-radius: 6px;
   border-color: transparent;
   color: #a6a29a;
   font-size: 12.5px;
 }
+.tabbar .tabbar-tabs { gap: 4px; }
 .tabbar .app-tab:hover { color: #f4f2ea; background: rgba(255, 255, 255, 0.06); }
 .tabbar .app-tab.on,
 [data-mode="light"] .tabbar .app-tab.on {
@@ -334,10 +318,12 @@ html:not([data-mode="light"]) .tabbar {
 
 .tabbar .tab-plus,
 .tabbar .tabbar-action {
+  width: 30px;
+  height: 30px;
   color: #a6a29a;
   border-color: transparent;
   background: none;
-  border-radius: 7px;
+  border-radius: 6px;
 }
 .tabbar .tab-plus:hover,
 .tabbar .tab-plus.on,
@@ -364,10 +350,10 @@ html:not([data-mode="light"]) .tabbar {
   margin: 0;
   font-style: normal;
   font-weight: 300;
-  font-size: clamp(28px, 3vw, 40px);
-  line-height: 1.08;
+  font-size: clamp(26px, 2.6vw, 36px);
+  line-height: 1.12;
   letter-spacing: -0.025em;
-  max-width: 20ch;
+  max-width: 32ch;
 }
 .start-prompt {
   width: min(600px, 100%);
@@ -462,45 +448,6 @@ html:not([data-mode="light"]) .tabbar {
 .talk-side-head h2 { font-family: var(--font-accent); font-weight: 300; }
 
 .pip-slot { filter: none; }
-
-/* ----------------------------------------------------------------- pips --- */
-.pip-slot {
-  top: auto;
-  bottom: calc(100% - 7px);
-  right: 18px;
-  filter: none;
-}
-
-.pips-hero .pixel-portrait {
-  display: grid;
-  place-items: end center;
-  width: 250px;
-  height: 214px;
-  padding-bottom: 6px;
-}
-.pips-title { font-family: var(--font-accent); font-weight: 300; font-size: 34px; letter-spacing: -0.03em; }
-.pips-attrs { border-radius: 10px; }
-.pips-prompt { border-radius: 8px; background: transparent; border-color: var(--hair); }
-.pips-swatches { gap: 6px; }
-.pips-swatches button { width: 18px !important; height: 18px !important; }
-.pips-nav {
-  width: 44px;
-  height: 44px;
-  border-radius: 8px;
-  background: transparent;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-.pips-nav:hover { background: var(--glass-2); box-shadow: none; transform: translateY(-50%); }
-.pips-add {
-  width: 132px;
-  height: 132px;
-  border-radius: 8px;
-  background: transparent;
-  font-size: 42px;
-}
-.pips-add:hover { transform: none; background: var(--glass); }
-.pips-limit strong { font-weight: 500; }
 
 /* --------------------------------------------------------------- settings --- */
 .settings-nav button { border-radius: 6px; }
@@ -713,7 +660,6 @@ html:not([data-mode="light"]) .tabbar {
   box-shadow: inset 0 -2px 0 var(--ink);
 }
 
-.pips-swatches button { border-radius: 3px !important; }
 
 /* long tool output stays inside the reading column and scrolls */
 .turn .bubble, .md p, .md li, .ghost, .md-code pre { overflow-wrap: anywhere; }
@@ -736,7 +682,7 @@ html:not([data-mode="light"]) .tabbar {
 
 /* ----------------------------------------------------------- talk chrome --- */
 /* the whole talk toolbar lives on the right, next to the context dial */
-.talk-head { justify-content: flex-end; }
+.talk-head { justify-content: space-between; }
 .talk-head-left { flex: 0 1 auto; }
 .talk-head-right .talk-chat-menu,
 .talk-head-right .talk-chat-menu.panel {
@@ -863,36 +809,6 @@ html:not([data-mode="light"]) .tabbar {
 [data-mode="light"] .rag-toast.panel {
   background: var(--bg-2);
 }
-
-/* --------------------------------------------------------------- pips --- */
-/* the pips page is a single, fixed frame: it never scrolls the page */
-.tab-panel.pips { overflow: hidden; }
-/* presets are long: they scroll inside the frame, never the page */
-.tab-panel.pips .page-inner {
-  height: 100%;
-  min-height: 0;
-  overflow-y: auto;
-  scrollbar-width: thin;
-}
-.tab-panel.pips .page-inner.pips-frame {
-  display: flex;
-  flex-direction: column;
-  padding: 22px 0 18px;
-  overflow: hidden;
-}
-.tab-panel.pips .pips-head { flex: 0 0 auto; padding-bottom: 10px; }
-.tab-panel.pips .pips-frame .pips-carousel {
-  flex: 1 1 auto;
-  min-height: 0;
-  align-content: safe center;
-  gap: 12px;
-  padding: 8px 92px 6px;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  overscroll-behavior: contain;
-}
-.tab-panel.pips .pips-frame .pips-slide { gap: 12px; }
-.tab-panel.pips .pips-frame .pips-hero .pixel-portrait { height: 190px; }
 
 /* ----------------------------------------------------------- autonomy --- */
 .autonomy-chip {
