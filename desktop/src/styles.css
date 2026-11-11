@@ -871,7 +871,6 @@
   cursor: pointer;
 }
 .worklog-head:hover .worklog-title { opacity: .94; }
-.worklog-head:hover .worklog-toggle { color: var(--ink); }
 .worklog-head:focus-visible {
   outline: 1px solid var(--hair-2);
   outline-offset: 3px;
@@ -894,22 +893,25 @@
   letter-spacing: .015em;
   font-variant-numeric: tabular-nums;
 }
-.worklog-toggle {
-  align-self: center;
-  margin-left: auto;
-  color: var(--faint);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  line-height: 1;
-  transition: color .16s ease;
-}
 .worklog-body {
   position: relative;
   display: grid;
   gap: 1px;
   margin: 1px 0 0 2px;
   padding: 8px 0 8px 15px;
-  animation: worklog-in .18s ease both;
+  transform-origin: top center;
+  animation: worklog-pop .34s cubic-bezier(.22, 1.24, .36, 1) both;
+}
+/* The panel overshoots slightly, then settles — a bounce, not a slide. */
+@keyframes worklog-pop {
+  0% { opacity: 0; transform: translateY(-5px) scaleY(.965); }
+  62% { opacity: 1; transform: translateY(1px) scaleY(1.012); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes worklog-row-in {
+  0% { opacity: 0; transform: translateY(-3px); }
+  70% { opacity: 1; transform: translateY(1px); }
+  100% { opacity: 1; transform: none; }
 }
 .worklog-body::before {
   content: "";
@@ -934,6 +936,7 @@
 .worklog-row {
   position: relative;
   display: flex;
+  animation: worklog-row-in .3s cubic-bezier(.22, 1.22, .4, 1) both;
   align-items: baseline;
   flex-wrap: wrap;
   gap: 3px 8px;
@@ -3327,6 +3330,7 @@ select.input option,
 }
 @media (prefers-reduced-motion: reduce) {
   .onboarding-modal { animation: none; }
+  .worklog-body, .worklog-row { animation: none; }
 }
 .legal-backdrop { z-index: 140; }
 .legal-modal { width: min(560px, 100%); }

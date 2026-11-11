@@ -170,7 +170,8 @@ export function actionParts(action: WorkLogAction): {
     target = strip(raw, [/^started\s*/i]);
   }
 
-  if (/^could not\b/i.test(raw) || /\bfailed\b/i.test(raw)) {
+  // Language-server rows already say the outcome in the sentence.
+  if (!lspTool && (/^could not\b/i.test(raw) || /\bfailed\b/i.test(raw))) {
     tone = "fail";
     if (!status) status = "failed";
     target = strip(target, [/^could not\s+(read|list|write|open|start|run)\s*/i]);
@@ -209,6 +210,7 @@ export function ActionRows({ actions }: { actions: WorkLogAction[] }) {
           <div
             className={`worklog-row${action.running ? " running" : ""}${tone === "pass" ? " pass" : ""}${tone === "fail" ? " fail" : ""}`}
             key={index}
+            style={{ animationDelay: `${Math.min(index, 10) * 26}ms` }}
           >
             <span className="worklog-verb">{verb}</span>
             {target ? <span className="worklog-target">{target}</span> : null}
@@ -262,7 +264,6 @@ export default function WorkLog({ actions, active = false }: { actions: WorkLogA
       >
         <span className="worklog-title">{running ? "Working" : "Worked"}</span>
         {time ? <span className="worklog-time">{time}</span> : null}
-        <span className="worklog-toggle" aria-hidden="true">{open ? "−" : "+"}</span>
       </button>
       {open ? (
         <div className="worklog-body">
