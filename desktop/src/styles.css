@@ -2730,13 +2730,14 @@ select.input option,
 }
 .composer-meta .model-chip svg,
 .composer-meta .mode-chip svg { display: block; }
-.thinking-dot {
-  display: block;
-  width: 9px;
-  height: 9px;
-  border-radius: 999px;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, .12) inset;
+.thinking-arrow {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  transition: transform .2s cubic-bezier(.3, 1.3, .5, 1), color .2s ease;
 }
+.thinking-arrow svg { display: block; }
 .composer-meta .mode-chip { min-width: 24px; }
 .composer-tool {
   display: grid; place-items: center;

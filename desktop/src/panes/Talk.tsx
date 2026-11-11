@@ -2590,9 +2590,14 @@ export default function Talk({
                 aria-expanded={modeOpen}
               >
                 <span
-                  className="thinking-dot"
-                  style={{ background: THINK_COLORS[thinking] ?? THINK_COLORS[0] }}
-                />
+                  className="thinking-arrow"
+                  style={{
+                    color: THINK_COLORS[thinking] ?? THINK_COLORS[0],
+                    transform: `rotate(${180 - Math.max(0, Math.min(4, thinking)) * 45}deg)`,
+                  }}
+                >
+                  <Icon icon={ArrowUp01Icon} size={14} />
+                </span>
               </button>
 
               {modeOpen ? (
