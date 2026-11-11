@@ -4,8 +4,17 @@ import {
   ArrowUp01Icon,
   Copy01Icon,
   Folder01Icon,
+  BubbleChatIcon,
+  ChatGptIcon,
+  ClaudeIcon,
+  CodeIcon,
+  CpuIcon,
+  DeepseekIcon,
   GitForkIcon,
+  GoogleGeminiIcon,
+  MistralIcon,
   PencilEdit01Icon,
+  TelescopeIcon,
   Refresh01Icon,
   SidebarLeft01Icon,
   Tick02Icon,
@@ -129,6 +138,29 @@ const REPLY_MODES: Array<{ id: ReplyMode; label: string; hint: string }> = [
   { id: "plan", label: "Plan", hint: "Break work into requests; don't run." },
   { id: "explain", label: "Explain", hint: "Read and explain; don't change." },
   { id: "research", label: "Research", hint: "Deep research; writes one .md with sources." },
+];
+
+type IconType = Parameters<typeof Icon>[0]["icon"];
+
+/** Brand mark for the active model, falling back to a chip for local ones. */
+const MODEL_MARKS: Array<[RegExp, IconType]> = [
+  [/gpt|chatgpt|^o[1-9]/, ChatGptIcon],
+  [/claude|anthropic/, ClaudeIcon],
+  [/deepseek/, DeepseekIcon],
+  [/gemini/, GoogleGeminiIcon],
+  [/mistral|mixtral/, MistralIcon],
+];
+
+function modelMark(name: string): IconType {
+  const id = (name || "").toLowerCase();
+  return MODEL_MARKS.find(([pattern]) => pattern.test(id))?.[1] ?? CpuIcon;
+}
+
+/** The bar offers three shapes of reply; the rest stay in the engine. */
+const BAR_MODES: Array<{ id: ReplyMode; label: string; icon: IconType }> = [
+  { id: "talk", label: "Talk", icon: BubbleChatIcon },
+  { id: "code", label: "Build", icon: CodeIcon },
+  { id: "research", label: "Research", icon: TelescopeIcon },
 ];
 
 const RESEARCH_KINDS: Array<{ id: ResearchKind; label: string; hint: string }> = [
@@ -2506,25 +2538,29 @@ export default function Talk({
               className="meta-seg model-chip"
               onClick={onChooseModel}
               title={activeModel || "Choose a model"}
+              aria-label={`Model: ${activeModel || "none"}`}
             >
-              <span className="model-name">{activeModel || "no model"}</span>
+              <Icon icon={modelMark(activeModel)} size={15} />
             </button>
 
             <div className="mode-wrap" ref={replyMenu}>
               <button
                 className={`mode-chip meta-seg${replyOpen ? " open" : ""}`}
                 onClick={toggleReply}
-                title="Reply mode"
+                title={`Reply mode: ${BAR_MODES.find((m) => m.id === replyMode)?.label ?? "Talk"}`}
+                aria-label="Reply mode"
                 aria-haspopup="dialog"
                 aria-expanded={replyOpen}
               >
-                {REPLY_MODES.find((m) => m.id === replyMode)?.label ?? "Talk"}
-                <span className="mode-chip-level">▾</span>
+                <Icon
+                  icon={(BAR_MODES.find((m) => m.id === replyMode) ?? BAR_MODES[0]).icon}
+                  size={15}
+                />
               </button>
               {replyOpen ? (
                 <div className="mode-popover panel reply-pop" role="dialog" aria-label="Reply mode">
                   <div className="reply-pop-head">Reply mode</div>
-                  {REPLY_MODES.map((m) => (
+                  {BAR_MODES.map((m) => (
                     <button
                       key={m.id}
                       className={`reply-opt${replyMode === m.id ? " on" : ""}`}
@@ -2532,7 +2568,7 @@ export default function Talk({
                     >
                       <span className="reply-opt-main">
                         <b>{m.label}</b>
-                        <span>{m.hint}</span>
+                        <span>{REPLY_MODES.find((r) => r.id === m.id)?.hint ?? ""}</span>
                       </span>
                       {replyMode === m.id ? <span className="reply-check">✓</span> : null}
                     </button>
@@ -2549,7 +2585,6 @@ export default function Talk({
                 aria-haspopup="dialog"
                 aria-expanded={modeOpen}
               >
-                Thinking
                 <span className="mode-chip-level">{thinkingLabel}</span>
               </button>
 
