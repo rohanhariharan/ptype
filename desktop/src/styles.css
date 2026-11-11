@@ -2722,7 +2722,22 @@ select.input option,
 .composer-meta .mode-chip:hover,
 .composer-meta .mode-chip.open { color: var(--ink); background: var(--glass-2); }
 .composer-meta .autonomy-chip { padding: 0 4px; }
-.composer-meta .mode-chip-level { font-size: 11px; letter-spacing: -.01em; }
+/* A centred mark: the brand glyphs do not share a baseline. */
+.composer-meta .model-chip {
+  display: grid;
+  place-items: center;
+  align-self: center;
+}
+.composer-meta .model-chip svg,
+.composer-meta .mode-chip svg { display: block; }
+.thinking-dot {
+  display: block;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .12) inset;
+}
+.composer-meta .mode-chip { min-width: 24px; }
 .composer-tool {
   display: grid; place-items: center;
   width: 32px; height: 32px; padding: 0; flex: 0 0 auto;

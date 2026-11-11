@@ -157,6 +157,9 @@ function modelMark(name: string): IconType {
 }
 
 /** The bar offers three shapes of reply; the rest stay in the engine. */
+/** One colour per thinking level, matching the slider's ramp. */
+const THINK_COLORS = ["#b7f0c8", "#ffe2a0", "#ffb59e", "#ff6a3d", "#7a1f1a"];
+
 const BAR_MODES: Array<{ id: ReplyMode; label: string; icon: IconType }> = [
   { id: "talk", label: "Talk", icon: BubbleChatIcon },
   { id: "code", label: "Build", icon: CodeIcon },
@@ -2581,11 +2584,15 @@ export default function Talk({
               <button
                 className={`mode-chip meta-seg${modeOpen ? " open" : ""}`}
                 onClick={toggleMode}
-                title="Thinking and automode"
+                title={`Thinking: ${thinkingLabel}`}
+                aria-label={`Thinking: ${thinkingLabel}`}
                 aria-haspopup="dialog"
                 aria-expanded={modeOpen}
               >
-                <span className="mode-chip-level">{thinkingLabel}</span>
+                <span
+                  className="thinking-dot"
+                  style={{ background: THINK_COLORS[thinking] ?? THINK_COLORS[0] }}
+                />
               </button>
 
               {modeOpen ? (
