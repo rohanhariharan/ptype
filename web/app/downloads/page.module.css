@@ -37,14 +37,15 @@
   letter-spacing: -0.026em;
 }
 
-.platforms {
+.after {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 40px;
+  gap: 36px;
   margin: 40px 0 0;
 }
 
-.platforms dt {
+.afterTitle {
+  margin: 0;
   font-family: var(--font-accent);
   font-weight: 300;
   font-size: 22px;
@@ -52,20 +53,12 @@
   letter-spacing: -0.02em;
 }
 
-.platforms dd {
+.afterBody {
   margin: 8px 0 0;
   max-width: 32ch;
   color: var(--muted);
   font-size: 15.5px;
   line-height: 1.6;
-}
-
-.body {
-  margin: 44px 0 0;
-  max-width: 60ch;
-  color: var(--muted);
-  font-size: 16.5px;
-  line-height: 1.66;
 }
 
 .code {
@@ -117,7 +110,7 @@
   .section {
     padding: 64px 0;
   }
-  .platforms {
+  .after {
     grid-template-columns: 1fr;
     gap: 28px;
   }

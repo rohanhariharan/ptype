@@ -5,18 +5,12 @@ import Downloads from "./Downloads";
 import styles from "./page.module.css";
 
 export const metadata: Metadata = {
-  title: "ptype Downloads",
+  title: "Download Typecode 4 — ptype",
   description:
-    "Download Typecode for macOS, Windows and Linux. One line installer or a native build, with no account and nothing to install first.",
+    "Typecode 4 for macOS, Windows and Linux. Native builds with no account, no runtime and nothing else to install first.",
   alternates: { canonical: "/downloads" },
   robots: { index: true, follow: true },
 };
-
-const PLATFORMS: [string, string][] = [
-  ["macOS", "12 or newer, on Apple silicon or Intel."],
-  ["Windows", "10 or newer, on x64."],
-  ["Linux", "x64 or arm64, packaged for Debian based systems."],
-];
 
 export default function DownloadsPage() {
   return (
@@ -26,10 +20,10 @@ export default function DownloadsPage() {
       <main className={styles.page}>
         <header className={styles.hero}>
           <div className="wrap">
-            <h1 className={styles.title}>Downloads</h1>
+            <h1 className={styles.title}>Download Typecode 4</h1>
             <p className={styles.lede}>
-              Native builds for macOS, Windows and Linux. The app carries its own engine, so there
-              is no runtime, no server and no other package to install first.
+              Typecode 4 runs on macOS, Windows and Linux. The app carries its own engine, so
+              there is no runtime, no server and nothing else to install first.
             </p>
           </div>
         </header>
@@ -40,33 +34,26 @@ export default function DownloadsPage() {
 
         <section className={styles.section}>
           <div className="wrap">
-            <h2 className={styles.heading}>What you need</h2>
-
-            <dl className={styles.platforms}>
-              {PLATFORMS.map(([name, body]) => (
-                <div key={name}>
-                  <dt>{name}</dt>
-                  <dd>{body}</dd>
-                </div>
-              ))}
-            </dl>
-
-            <p className={styles.body}>
-              Typecode does not ship a model. On first launch it starts with Ollama on this
-              machine. If there is no local model, it offers a free hosted one you can switch away
-              from at any time.
-            </p>
-          </div>
-        </section>
-
-        <section className={styles.section}>
-          <div className="wrap">
             <h2 className={styles.heading}>After the install</h2>
-            <p className={styles.body}>
-              There is no account and no sign in. The app opens on a conversation, and a project
-              only exists once you ask for work. Everything it writes lands on your disk, in{" "}
-              <code className={styles.code}>~/ptype/</code>.
-            </p>
+
+            <div className={styles.after}>
+              <div>
+                <h3 className={styles.afterTitle}>No account</h3>
+                <p className={styles.afterBody}>Install it and work. There is no sign in.</p>
+              </div>
+              <div>
+                <h3 className={styles.afterTitle}>On your disk</h3>
+                <p className={styles.afterBody}>
+                  Projects, files and the record live in <code className={styles.code}>~/ptype/</code>.
+                </p>
+              </div>
+              <div>
+                <h3 className={styles.afterTitle}>Your model</h3>
+                <p className={styles.afterBody}>
+                  Starts with Ollama on this machine. A hosted model is opt-in.
+                </p>
+              </div>
+            </div>
 
             <p className={styles.links}>
               <a className={styles.primary} href="/docs">

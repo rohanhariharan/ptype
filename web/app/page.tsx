@@ -193,7 +193,7 @@ export default function Home() {
         </section>
         <section className={styles.features} id="features">
           <div className="wrap">
-            <h2 className={styles.statement}>New in Typecode</h2>
+            <h2 className={styles.statement}>New in Typecode 4</h2>
             <p className={styles.compareLede}>
               The work is not only faster. It is more verifiable, more reversible and easier to
               connect to the tools you already use.

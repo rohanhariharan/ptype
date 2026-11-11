@@ -1,5 +1,16 @@
 .install {
   margin-top: 44px;
+  padding: 24px 24px 22px;
+  border: 1px solid var(--hair);
+  border-radius: 18px;
+  background: var(--bg-2);
+}
+
+.installHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 20px;
 }
 
 .label {
@@ -11,20 +22,31 @@
   color: var(--faint);
 }
 
+.installNote {
+  margin: 0;
+  max-width: 42ch;
+  color: var(--faint);
+  font-size: 12.5px;
+  line-height: 1.5;
+  text-align: right;
+}
+
 .row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  margin-top: 12px;
+  margin-top: 14px;
 }
 
 .code {
   flex: 1;
-  min-width: 260px;
+  min-width: 0;
+  max-width: 100%;
   padding: 15px 18px;
-  background: var(--bg-2);
+  border: 1px solid var(--hair);
   border-radius: 10px;
+  background: var(--bg);
   color: var(--ink);
   font-family: var(--font-mono);
   font-size: 13px;
@@ -38,8 +60,8 @@
   height: 46px;
   padding: 0 20px;
   border: 1px solid var(--hair-2);
-  border-radius: 999px;
-  background: transparent;
+  border-radius: 10px;
+  background: var(--paper);
   color: var(--ink);
   font: inherit;
   font-size: 13px;
@@ -68,12 +90,12 @@
 /* release */
 
 .release {
-  margin-top: 68px;
+  margin-top: 64px;
 }
 
 .releaseHead {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 20px;
 }
@@ -87,7 +109,23 @@
   letter-spacing: -0.025em;
 }
 
+.version {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin: 10px 0 0;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.date {
+  color: var(--faint);
+}
+
 .manifest {
+  flex: none;
+  margin-top: 8px;
   font-family: var(--font-mono);
   font-size: 11px;
   letter-spacing: 0.1em;
@@ -107,87 +145,118 @@
   line-height: 1.6;
 }
 
-.version {
-  display: flex;
-  align-items: baseline;
+.platformGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
-  margin: 18px 0 0;
-  font-family: var(--font-mono);
-  font-size: 13px;
-  color: var(--ink);
+  margin-top: 22px;
 }
 
-.date {
-  color: var(--faint);
-}
-
-.assets {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 10px;
-  margin: 22px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.asset {
-  display: grid;
-  align-content: start;
-  gap: 3px;
-  padding: 18px 20px;
+.platform {
+  display: flex;
+  flex-direction: column;
+  padding: 22px;
   border: 1px solid var(--hair);
-  border-radius: 12px;
+  border-radius: 16px;
+  background: var(--paper);
+}
+
+.platformTop {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.platformIcon {
+  flex: none;
+  color: var(--mark);
 }
 
 .os {
+  margin: 0;
   font-family: var(--font-accent);
   font-weight: 400;
-  font-size: 19px;
-  line-height: 1.15;
-  letter-spacing: -0.01em;
+  font-size: 22px;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
   color: var(--ink);
 }
 
-.arch {
+.requirement {
+  margin: 10px 0 0;
+  min-height: 40px;
   color: var(--muted);
   font-size: 13.5px;
+  line-height: 1.55;
 }
 
-.files {
+.downloads {
   display: grid;
-  gap: 2px;
-  margin-top: 10px;
+  gap: 0;
+  margin-top: auto;
+  padding-top: 18px;
 }
 
-.file {
+.download {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 4px 0;
-  font-size: 13px;
-  color: var(--muted);
+  gap: 10px;
+  padding: 11px 0;
+  border-top: 1px solid var(--hair);
+  color: var(--ink);
   transition: color 0.16s ease;
 }
 
-.file:hover {
-  color: var(--ink);
+.download:hover {
+  color: var(--mark);
 }
 
-.size {
+.fileName {
+  font-size: 13.5px;
+  line-height: 1.35;
+}
+
+.fileMeta {
+  margin-left: auto;
+  color: var(--faint);
   font-family: var(--font-mono);
   font-size: 10.5px;
-  color: var(--faint);
+  white-space: nowrap;
+}
+
+.fileArrow {
+  flex: none;
+  color: var(--mark);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1;
 }
 
 @media (max-width: 980px) {
+  .installHead {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .installNote {
+    text-align: left;
+  }
   .row {
     flex-direction: column;
     align-items: stretch;
   }
+  .code {
+    width: 100%;
+  }
   .copy {
     align-self: flex-start;
     height: 40px;
+  }
+  .platformGrid {
+    grid-template-columns: 1fr;
+  }
+  .requirement {
+    min-height: 0;
   }
 }
 

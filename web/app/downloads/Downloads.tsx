@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import PixelHeartPip from "@/components/PixelHeartPip";
+import PlatformIcon from "@/components/PlatformIcon";
 import styles from "./downloads.module.css";
 
 const INSTALL = "curl -fsSL https://ptype.app/install | sh";
@@ -25,6 +26,13 @@ interface Manifest {
   releases: Release[];
 }
 
+const ORDER = ["macOS", "Windows", "Linux"];
+const NEEDS: Record<string, string> = {
+  macOS: "macOS 12 or newer. Apple silicon or Intel.",
+  Windows: "Windows 10 or newer. x64.",
+  Linux: "x64 or arm64. Debian, RPM or AppImage.",
+};
+
 const FORMAT: Record<string, string> = {
   dmg: "Disk image",
   msi: "MSI installer",
@@ -39,13 +47,14 @@ function formatOf(name: string) {
   return FORMAT[ext] ?? ext;
 }
 
-function group(assets: Asset[]) {
-  const groups: { key: string; os: string; arch: string; files: Asset[] }[] = [];
+function byOs(assets: Asset[]) {
+  const groups = ORDER.map((os) => ({ os, files: assets.filter((a) => a.os === os) })).filter(
+    (g) => g.files.length,
+  );
   for (const asset of assets) {
-    const key = `${asset.os}/${asset.arch}`;
-    const found = groups.find((g) => g.key === key);
-    if (found) found.files.push(asset);
-    else groups.push({ key, os: asset.os, arch: asset.arch, files: [asset] });
+    if (!ORDER.includes(asset.os) && !groups.some((g) => g.os === asset.os)) {
+      groups.push({ os: asset.os, files: assets.filter((a) => a.os === asset.os) });
+    }
   }
   return groups;
 }
@@ -83,12 +92,7 @@ function ThanksModal({ open, onClose }: { open: boolean; onClose: () => void }) 
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div
-        className={styles.thanks}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="thanks-title"
-      >
+      <div className={styles.thanks} role="dialog" aria-modal="true" aria-labelledby="thanks-title">
         <h2 className={styles.thanksTitle} id="thanks-title">
           Thanks!
         </h2>
@@ -159,10 +163,17 @@ export default function Downloads() {
     setTimeout(() => setCopied(false), 1400);
   }
 
+  const platforms = release ? byOs(release.assets) : [];
+
   return (
     <>
       <section className={styles.install}>
-        <p className={styles.label}>One line, macOS</p>
+        <div className={styles.installHead}>
+          <p className={styles.label}>Fast install on macOS</p>
+          <p className={styles.installNote}>
+            Installs the latest build into Applications and clears the macOS warning.
+          </p>
+        </div>
 
         <div className={styles.row}>
           <code className={styles.code}>{INSTALL}</code>
@@ -172,15 +183,22 @@ export default function Downloads() {
         </div>
 
         <p className={styles.note}>
-          Installs the latest build into Applications and clears the macOS warning. On Homebrew,{" "}
-          <code className={styles.inline}>brew install --cask ptype</code>. Windows and Linux are
-          below.
+          On Homebrew, <code className={styles.inline}>brew install --cask ptype</code>. Windows and
+          Linux use the builds below.
         </p>
       </section>
 
       <section className={styles.release}>
         <div className={styles.releaseHead}>
-          <h2 className={styles.releaseTitle}>Current build</h2>
+          <div>
+            <h2 className={styles.releaseTitle}>Latest build</h2>
+            {release ? (
+              <p className={styles.version}>
+                {release.tag}
+                <span className={styles.date}>{fmtDate(release.date)}</span>
+              </p>
+            ) : null}
+          </div>
           <a className={styles.manifest} href="/downloads/manifest.json">
             manifest
           </a>
@@ -188,42 +206,43 @@ export default function Downloads() {
 
         {failed ? (
           <p className={styles.state}>
-            The release manifest could not be read here. The installer above is the supported path
-            on macOS, and the manifest file is still linked.
+            The release manifest could not be read here. The macOS installer above is the supported
+            path, and the manifest file is still linked.
           </p>
         ) : !release ? (
           <p className={styles.state}>Reading the release manifest.</p>
         ) : (
-          <>
-            <p className={styles.version}>
-              {release.tag}
-              <span className={styles.date}>{fmtDate(release.date)}</span>
-            </p>
+          <div className={styles.platformGrid}>
+            {platforms.map(({ os, files }) => (
+              <article className={styles.platform} key={os}>
+                <div className={styles.platformTop}>
+                  <PlatformIcon os={os} size={30} className={styles.platformIcon} />
+                  <h3 className={styles.os}>{os}</h3>
+                </div>
 
-            <ul className={styles.assets}>
-              {group(release.assets).map((group) => (
-                <li key={group.key} className={styles.asset}>
-                  <span className={styles.os}>{group.os}</span>
-                  <span className={styles.arch}>{group.arch}</span>
-                  <span className={styles.files}>
-                    {group.files.map((file) => (
-                      <a
-                        key={file.name}
-                        className={styles.file}
-                        href={file.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        onClick={() => setThanks(true)}
-                      >
-                        <span>{formatOf(file.name)}</span>
-                        <span className={styles.size}>{fmtSize(file.size)}</span>
-                      </a>
-                    ))}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </>
+                <p className={styles.requirement}>{NEEDS[os] ?? "Pick the build that matches this machine."}</p>
+
+                <div className={styles.downloads}>
+                  {files.map((file) => (
+                    <a
+                      key={file.name}
+                      className={styles.download}
+                      href={file.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={() => setThanks(true)}
+                    >
+                      <span className={styles.fileName}>{formatOf(file.name)}</span>
+                      <span className={styles.fileMeta}>
+                        {file.arch} · {fmtSize(file.size)}
+                      </span>
+                      <span className={styles.fileArrow} aria-hidden="true">↓</span>
+                    </a>
+                  ))}
+                </div>
+              </article>
+            ))}
+          </div>
         )}
       </section>
 
