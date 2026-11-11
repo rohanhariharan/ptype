@@ -8,11 +8,13 @@ type Item =
   | { kind: "you"; at: number; text: string }
   | { kind: "action"; at: number; text: string }
   | { kind: "diff"; at: number; path: string; added: number; lines: string[] }
-  | { kind: "test"; at: number; ok: boolean; detail: string }
+  | { kind: "test"; at: number; ok: boolean; detail: string; cmd?: string }
   | { kind: "mark"; at: number; text: string; hash?: string }
+  | { kind: "note"; at: number; text: string }
+  | { kind: "work"; at: number; rows: Array<{ verb: string; target: string; status?: string }> }
   | { kind: "agent"; at: number; text: string };
 
-export type Variant = "file" | "build" | "keep";
+export type Variant = "file" | "build" | "keep" | "narration";
 
 const SCRIPTS: Record<Variant, Item[]> = {
   file: [
@@ -28,8 +30,14 @@ const SCRIPTS: Record<Variant, Item[]> = {
   ],
   build: [
     { kind: "you", at: 300, text: "Keep going. Don’t stop until the tests pass." },
-    { kind: "action", at: 1100, text: "read ledger/schema.sql" },
-    { kind: "action", at: 1800, text: "wrote ledger/store.py" },
+    {
+      kind: "work",
+      at: 1100,
+      rows: [
+        { verb: "Read", target: "ledger/schema.sql" },
+        { verb: "Wrote", target: "ledger/store.py" },
+      ],
+    },
     {
       kind: "diff",
       at: 2200,
@@ -47,9 +55,21 @@ const SCRIPTS: Record<Variant, Item[]> = {
       ok: false,
       detail: "FAILED tests/test_store.py::test_duplicate_row",
     },
-    { kind: "action", at: 4500, text: "fixed the duplicate guard in ledger/store.py" },
+    { kind: "work", at: 4500, rows: [{ verb: "Wrote", target: "ledger/store.py" }] },
     { kind: "test", at: 5400, ok: true, detail: "12 passed in 0.41s" },
     { kind: "agent", at: 6200, text: "Tests pass. The CLI imports all three CSVs without duplicating rows." },
+  ],
+  narration: [
+    { kind: "you", at: 300, text: "Make the demo page and fix whatever the checks find." },
+    { kind: "note", at: 1100, text: "Empty repo, so I’ll build it from scratch. Checking the toolchain first." },
+    { kind: "action", at: 1900, text: "ran node --version" },
+    { kind: "note", at: 2700, text: "Node 26 is available. I’ll keep it dependency-free so there’s no install step." },
+    { kind: "action", at: 3500, text: "wrote index.html" },
+    { kind: "action", at: 4300, text: "wrote styles.css" },
+    { kind: "note", at: 5100, text: "Markup and styles are in place. Now the scroll scene." },
+    { kind: "action", at: 5900, text: "wrote app.js" },
+    { kind: "test", at: 6800, ok: true, cmd: "check_ui", detail: "UI check passed at 390 and 1440" },
+    { kind: "note", at: 7600, text: "Built and verified. Opening it in a tab." },
   ],
   keep: [
     { kind: "you", at: 300, text: "Commit it." },
@@ -64,14 +84,17 @@ const LABELS: Record<Variant, string> = {
   file: "A demo of Typecode filing a project and planning five requests.",
   build: "A demo of an agent writing a file, failing a test, fixing it and passing.",
   keep: "A demo of a tester passing and the work being committed.",
+  narration: "A demo of the agent talking between tools and verifying the page.",
 };
 
 export default function ChatDemo({
   variant,
   state,
+  className,
 }: {
   variant: Variant;
   state: "waiting" | "playing" | "done";
+  className?: string;
 }) {
   const items = SCRIPTS[variant];
   const timers = useRef<number[]>([]);
@@ -114,13 +137,35 @@ export default function ChatDemo({
   }, [items, reduced, state]);
 
   return (
-    <div className="loop-window" role="img" aria-label={LABELS[variant]}>
+    <div className={`loop-window${className ? ` ${className}` : ""}`} role="img" aria-label={LABELS[variant]}>
       <div className="loop-body">
         {items.slice(0, step).map((item, i) => {
           if (item.kind === "you")
             return (
               <div className="loop-item loop-you" key={i}>
                 <div className="loop-bubble">{item.text}</div>
+              </div>
+            );
+
+          if (item.kind === "work")
+            return (
+              <div className="loop-work" key={i}>
+                <div className="loop-work-body">
+                  {item.rows.map((row) => (
+                    <div className="loop-work-row" key={`${row.verb}-${row.target}`}>
+                      <span className="loop-work-verb">{row.verb}</span>
+                      <span className="loop-work-target">{row.target}</span>
+                      {row.status ? <span className="loop-work-status">{row.status}</span> : null}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+
+          if (item.kind === "note")
+            return (
+              <div className="loop-item loop-note" key={i}>
+                {item.text}
               </div>
             );
 
@@ -154,7 +199,7 @@ export default function ChatDemo({
             return (
               <div className={`loop-item loop-test ${item.ok ? "good" : "bad"}`} key={i}>
                 <span className="loop-prompt" aria-hidden="true">$</span>
-                <span className="loop-cmd">pytest</span>
+                <span className="loop-cmd">{item.cmd ?? "pytest"}</span>
                 <span className="loop-out">{item.detail}</span>
               </div>
             );

@@ -71,12 +71,17 @@ const HTTP_ROUTES: [string, string][] = [
   ["GET/POST /api/runs", "List runs, or start one."],
   ["POST /api/runs/:id/stop", "Stop one run."],
   ["GET /api/threads/:todoId", "Every step and diff for a task."],
+  ["POST /api/projects/open", "Open a real repo in an isolated worktree."],
+  ["GET/POST /api/projects/:id/commands", "Detect the repo's own commands."],
+  ["GET/POST/DELETE /api/projects/:id/serve, POST …/serve/stop", "Background dev server."],
+  ["GET /api/servers", "Every managed dev server and its log."],
+  ["POST /api/repos/inspect", "Repo branch, HEAD and detected commands."],
+  ["GET/POST /api/skills, GET/PUT/DELETE /api/skills/:id", "Built-in and custom working skills."],
   ["GET /api/control", "What is running right now."],
   ["POST /api/control/pause|resume|stop-all", "The kill switch."],
   ["GET /api/events", "Server sent events, as work happens."],
   ["GET/POST /api/jobs", "Background jobs."],
   ["POST /api/jobs/:id/stop", "Stop one job."],
-  ["GET /api/pips, POST/PUT/DELETE /api/pips/:id", "The roster and each worker."],
   ["GET/POST /api/mcps, PATCH/DELETE /api/mcps/:name", "MCP servers attached to Typecode."],
   ["POST /api/mcps/reload", "Re-reads the MCP configuration."],
   ["GET/POST /api/lsp", "Language server inventory and ops."],
@@ -219,39 +224,53 @@ Auth       none. CORS: *
               <h2 id="workspace">Workspace rules</h2>
               <ul>
                 <li>
-                  A workspace lives at <code>~/ptype/&lt;project-slug&gt;/</code>.
+                  A new project lives at <code>~/ptype/&lt;project-slug&gt;/</code>. An opened
+                  repository gets an isolated worktree at{" "}
+                  <code>~/ptype/repos/&lt;repo&gt;-&lt;hash&gt;</code> on a{" "}
+                  <code>typecode/&lt;slug&gt;</code> branch; the original checkout is untouched.
+                </li>
+                <li>
+                  Commands are detected from the repo itself (npm/pnpm/yarn/bun, Cargo, Go, Python,
+                  Make, just, Gradle/Maven) and stored per project as install/test/build/lint/dev.
                 </li>
                 <li>
                   A request needs a <code>result_path</code>, and it is separate from the workspace.
                 </li>
                 <li>
-                  The agent is confined to the workspace. Absolute paths and <code>..</code> are
-                  rejected.
+                  File tools are confined to the workspace. The shell starts there, but it is a
+                  real shell and can reach the rest of the machine.
                 </li>
                 <li>
-                  <code>run</code> takes one allowlisted program and its arguments. No shell
-                  operators, and a twenty second timeout.
+                  <code>run</code> is a full shell in the workspace: pipes, <code>&amp;&amp;</code>,
+                  package managers, git, builds and tests work. The default timeout is 120 seconds.
+                  A few irreversible system commands (sudo, <code>rm -rf /</code>, disk erase,
+                  shutdown) are blocked.
                 </li>
                 <li>
-                  Allowed programs: node, python3, pwd, ls, cat, head, tail, wc, grep, echo, mkdir,
-                  touch, git, sort, uniq, find, printf, sed, awk, true.
-                </li>
-                <li>
-                  The Python gate is <code>python3 -m compileall -q .</code> and{" "}
-                  <code>pytest -q</code> when a tests folder exists. The JavaScript gate is{" "}
-                  <code>node --check</code>. Language server errors also reject.
+                  The gate runs the repository's own test command first. Without one, the Python
+                  gate is <code>python3 -m compileall -q .</code> and <code>pytest -q</code> when a
+                  tests folder exists; the JavaScript gate is <code>node --check</code>. Language
+                  server errors also reject.
                 </li>
                 <li>Only a passing request is committed and copied to the result path.</li>
                 <li>
-                  A worker gets twelve steps an attempt, three attempts, twenty history entries and
-                  a 180 second model timeout. Talk gets twelve steps. Research gets twenty four,
-                  with a ten step search budget.
+                  A worker gets forty steps an attempt, five attempts and forty history entries by
+                  default, tunable with <code>PTYPE_MAX_STEPS</code>,{" "}
+                  <code>PTYPE_MAX_ATTEMPTS</code> and <code>PTYPE_HISTORY</code>. At the step
+                  ceiling it saves a checkpoint; the next run resumes from it. Talk gets twelve
+                  steps. Research gets twenty four, with a ten step search budget.
+                </li>
+                <li>
+                  A dev server runs in the background through <code>serve</code>, not in{" "}
+                  <code>run</code>. Its output is streamed and the localhost URL opens as a browser
+                  tab. <code>serve_stop</code> stops it.
                 </li>
               </ul>
               <p>The worker names its tools in JSON:</p>
               <pre>
-                <code>{`write_files, write_file, read_file, list_dir, run, web_search,
-diagnostics, definition, references, symbols, hover, remember, test, finish`}</code>
+                <code>{`write_files, write_file, read_file, list_dir, run, serve, serve_stop, checkpoint,
+web_search, diagnostics, definition, references, symbols, hover, remember,
+test, finish, mcp__<server>__<tool>`}</code>
               </pre>
 
               <h2 id="research">Research mode</h2>

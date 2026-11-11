@@ -4,7 +4,14 @@
 }
 
 .hero {
-  padding: 150px 0 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: 120px 24px 80px;
+  text-align: center;
 }
 
 .title {
@@ -16,15 +23,20 @@
   letter-spacing: -0.03em;
 }
 
+.version {
+  font-style: italic;
+  font-weight: 400;
+}
+
 .lede {
-  margin: 28px 0 0;
-  max-width: 56ch;
+  margin: 28px auto 0;
+  max-width: 62ch;
   color: var(--muted);
   font-size: 18px;
   line-height: 1.62;
 }
 
-.panelWrap {
+.panelWrapBottom {
   padding-bottom: 96px;
 }
 
@@ -41,10 +53,33 @@
   letter-spacing: -0.028em;
 }
 
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  gap: clamp(48px, 6vw, 88px);
+  align-items: center;
+}
+
+.copy {
+  max-width: 54ch;
+}
+
+.sectionBody {
+  margin: 24px 0 0;
+  max-width: 54ch;
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1.62;
+}
+
+.sectionBody + .sectionBody {
+  margin-top: 16px;
+}
+
 .features {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 44px 64px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 44px 56px;
   margin: 56px 0 0;
   padding: 0;
   list-style: none;
@@ -65,6 +100,60 @@
   color: var(--muted);
   font-size: 16px;
   line-height: 1.6;
+}
+
+.points {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 40px;
+  margin: 48px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pointTitle {
+  margin: 0;
+  font-family: var(--font-accent);
+  font-weight: 300;
+  font-size: 22px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.pointBody {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 15.5px;
+  line-height: 1.6;
+}
+
+.localList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--hair);
+}
+
+.localItem {
+  padding: 20px 0;
+  border-bottom: 1px solid var(--hair);
+}
+
+.localTitle {
+  margin: 0;
+  font-family: var(--font-accent);
+  font-weight: 300;
+  font-size: 21px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.localBody {
+  margin: 8px 0 0;
+  max-width: 46ch;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.58;
 }
 
 .plans {
@@ -118,7 +207,7 @@
 }
 
 .get {
-  padding: 96px 0 128px;
+  padding: 96px 0 72px;
 }
 
 .getBody {
@@ -167,71 +256,26 @@
 
 @media (max-width: 980px) {
   .hero {
-    padding: 118px 0 44px;
+    padding: 110px 20px 64px;
   }
-  .panelWrap {
+  .panelWrapBottom {
     padding-bottom: 72px;
   }
   .section {
     padding: 72px 0;
   }
+  .split {
+    grid-template-columns: 1fr;
+    gap: 36px;
+  }
   .features,
-  .plans {
+  .plans,
+  .points {
     grid-template-columns: 1fr;
     gap: 36px;
     margin-top: 40px;
   }
   .get {
-    padding: 72px 0 96px;
-  }
-}
-
-/* sections with prose, points and a panel */
-
-.sectionBody {
-  margin: 24px 0 0;
-  max-width: 58ch;
-  color: var(--muted);
-  font-size: 17px;
-  line-height: 1.62;
-}
-
-.points {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 40px;
-  margin: 48px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.pointTitle {
-  margin: 0;
-  font-family: var(--font-accent);
-  font-weight: 300;
-  font-size: 22px;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-}
-
-.pointBody {
-  margin: 10px 0 0;
-  color: var(--muted);
-  font-size: 15.5px;
-  line-height: 1.6;
-}
-
-.meshPanel {
-  margin-top: 56px;
-}
-
-@media (max-width: 980px) {
-  .points {
-    grid-template-columns: 1fr;
-    gap: 28px;
-    margin-top: 36px;
-  }
-  .meshPanel {
-    margin-top: 40px;
+    padding: 72px 0 56px;
   }
 }

@@ -2,18 +2,18 @@ import type { Metadata } from "next";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import TypecodeMatrix from "@/components/TypecodeMatrix";
-import TachyonMatrix from "@/components/TachyonMatrix";
+import ThinkingScrolly from "@/components/ThinkingScrolly";
 import styles from "./typecode.module.css";
 
 export const metadata: Metadata = {
-  title: "ptype Typecode",
+  title: "ptype Typecode 4",
   description:
-    "Typecode is the all in one agentic harness and taskmaster from ptype AI. It files a request, writes the files, runs the checks and commits what passes, on your own machine.",
+    "Typecode 4 is the local-first agent harness from ptype. It files the work, plans the requests, runs real agents, says what it finds, verifies the result and commits what passes — on your own machine.",
   alternates: { canonical: "/typecode" },
   openGraph: {
-    title: "ptype Typecode",
+    title: "ptype Typecode 4",
     description:
-      "The all in one agentic harness and taskmaster from ptype AI. It turns a sentence into finished work, on your own machine.",
+      "The local-first agent harness. It plans the work, runs the agents, verifies the result and commits what passes, on your own machine.",
     url: "https://ptype.app/typecode",
     siteName: "ptype",
     type: "website",
@@ -23,25 +23,59 @@ export const metadata: Metadata = {
 
 const FEATURES: [string, string][] = [
   [
-    "Projects and requests",
-    "Say what you want. Typecode files it into a project and breaks it into steps.",
+    "A plan, not a prompt",
+    "Say what you want. Typecode files it into a project, breaks the work into requests and keeps the order.",
   ],
-  ["A verification gate", "Nothing counts as finished until a test actually passes."],
-  ["Real history", "Every step that passes is committed to version control."],
   [
-    "Checks that mean something",
-    "Catches real errors in five languages before calling the work done.",
+    "Open a repository",
+    "Point it at a real checkout. It works in an isolated worktree and carries the repo's own test and build commands.",
   ],
-  ["Workbench", "File tree, editor, terminal and search in the same window."],
-  ["Pips", "Five standing workers, each with a model and a job."],
-  ["Memory", "Decisions saved as markdown files you can open and read."],
-  ["Your own model", "Ollama on your machine, any OpenAI compatible endpoint, or Anthropic. Local is the default; a hosted model is opt-in."],
+  [
+    "A verification gate",
+    "Nothing counts as done until the tests, the language server and the visual checks pass.",
+  ],
+  [
+    "Real history",
+    "Every passing step is committed to real git history. Every message can be rewound to.",
+  ],
+  [
+    "Workbench",
+    "File tree, editor, terminal and search in the same window as the agent.",
+  ],
+  [
+    "Memory",
+    "Decisions saved as markdown files you can open, read and edit.",
+  ],
+  [
+    "Background runs",
+    "Start a chat that keeps working while you do something else. It runs detached and keeps its own transcript.",
+  ],
+  [
+    "Skills",
+    "Reusable working instructions, built in or written by you. Project rules travel with the code.",
+  ],
+  [
+    "Your own model",
+    "Ollama on this machine, any OpenAI-compatible endpoint, or Anthropic. Local is the default; hosted is opt-in.",
+  ],
 ];
 
 const PLANS: [string, string, string][] = [
   ["Free", "$0", "Available now. One person, one machine, your own model. Everything that runs locally is included."],
-  ["Spark", "$5 a month", "In the build, not on sale. Twenty Pips, priority runs, early builds, hosted models and the licence to use it at work."],
-  ["Pro", "$20 a month", "In the build, not on sale. A hundred Pips, sync and backup, hosted capacity and the licence to use it at work."],
+  ["Spark", "$5 a month", "In the build, not on sale. Priority runs, early builds, hosted models and the licence to use it at work."],
+  ["Pro", "$20 a month", "In the build, not on sale. Sync and backup, hosted capacity and the licence to use it at work."],
+];
+
+const LOCAL: [string, string][] = [
+  ["No account", "Install it and work. There is no login and no telemetry by default."],
+  [
+    "Your credentials",
+    "Slack, Discord, webhooks and a read-only mailbox. It sends a summary only when you ask.",
+  ],
+  [
+    "typecode.local",
+    "A guest on your Wi-Fi joins with a six-character code. Chat only, approved by you, spending your model.",
+  ],
 ];
 
 export default function TypecodePage() {
@@ -52,18 +86,86 @@ export default function TypecodePage() {
       <main className={styles.page}>
         <section className={styles.hero}>
           <div className="wrap">
-            <h1 className={styles.title}>Typecode</h1>
+            <h1 className={styles.title}>
+              Typecode <em className={styles.version}>4</em>
+            </h1>
             <p className={styles.lede}>
-              The all in one agentic harness and taskmaster from ptype AI. It turns a sentence into
-              finished work: reads the project, writes the files, checks what it produced and commits
-              what passes. The model and the files stay on your machine.
+              The local-first agent harness. Say what you want; it files the work, plans the steps,
+              runs the agents, says what it finds, checks the result and commits what passes. The
+              model and the files stay on your machine.
             </p>
           </div>
         </section>
 
-        <div className={`wrap ${styles.panelWrap}`}>
-          <TypecodeMatrix />
-        </div>
+        <ThinkingScrolly />
+
+        <section className={styles.section}>
+          <div className="wrap">
+            <div className={styles.copy}>
+              <h2 className={styles.heading}>The check is the finish line</h2>
+              <p className={styles.sectionBody}>
+                A run is not done because the model stopped. The tests, the language server and the
+                visual checks decide. If a check fails, the agent sees the failure, fixes it and
+                runs it again.
+              </p>
+              <p className={styles.sectionBody}>
+                Only then does the step commit. That commit is real git history you can inspect,
+                keep or rewind.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section className={styles.section}>
+          <div className="wrap">
+            <div className={styles.copy}>
+              <h2 className={styles.heading}>Plans finish</h2>
+              <p className={styles.sectionBody}>
+                A run ends when the work is done, not when a step counter runs out. A plan files
+                each step as a request, runs them in order, and keeps working until every one is
+                verified — or you stop it.
+              </p>
+              <p className={styles.sectionBody}>
+                The checks are the endpoint: tests, language-server diagnostics, and the page at 390
+                and 1440.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section className={styles.section}>
+          <div className="wrap">
+            <div className={styles.copy}>
+              <h2 className={styles.heading}>Surface</h2>
+              <p className={styles.sectionBody}>
+                Surface is a tab the agent opens for the work: code, markdown, a terminal or a
+                browser. It is the file, not a screenshot. Markdown is the editor — click and type,
+                and the agent's writes land live with a caret on the words it changed.
+              </p>
+              <p className={styles.sectionBody}>
+                Code saves back to the same file. Select a paragraph and ask for a rewrite in place.
+                When the run is done, the surface is already the place you read it.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section className={styles.section}>
+          <div className="wrap">
+            <div className={styles.copy}>
+              <h2 className={styles.heading}>Connectors</h2>
+              <p className={styles.sectionBody}>
+                Finished and failed runs can post to Slack, Discord or any HTTPS webhook. The agent
+                can send a summary when you ask it to.
+              </p>
+              <p className={styles.sectionBody}>
+                Email works both ways through your own server: send over SMTP, and read a Gmail
+                mailbox over IMAP without changing it. Credentials stay on this machine. No bot
+                account, no relay.
+              </p>
+            </div>
+          </div>
+        </section>
 
         <section className={styles.section}>
           <div className="wrap">
@@ -84,9 +186,8 @@ export default function TypecodePage() {
           <div className="wrap">
             <h2 className={styles.heading}>Tachyon</h2>
             <p className={styles.sectionBody}>
-              The mesh under every project. Each worker is a node, so a task can wait for the step
-              before it and then hand off by itself. You watch the whole thing move instead of
-              wiring the sequence up by hand.
+              Every agent is a node. A request can wait for the step before it and release the
+              moment it lands. You watch the mesh move instead of wiring the sequence up by hand.
             </p>
 
             <ul className={styles.points}>
@@ -111,43 +212,26 @@ export default function TypecodePage() {
                 </p>
               </li>
             </ul>
-
-            <div className={styles.meshPanel}>
-              <TachyonMatrix />
-            </div>
           </div>
         </section>
 
         <section className={styles.section}>
-          <div className="wrap">
-            <h2 className={styles.heading}>typecode.local</h2>
-            <p className={styles.sectionBody}>
-              A guest opens typecode.local on the office Wi-Fi, enters a six character code, and
-              talks to the agent running on your machine. No account, no cloud, and nothing leaves
-              the network.
-            </p>
+          <div className={`wrap ${styles.split}`}>
+            <div className={styles.copy}>
+              <h2 className={styles.heading}>On your machine</h2>
+              <p className={styles.sectionBody}>
+                The engine, the model, the files and the record stay local. Ollama on this machine,
+                any OpenAI-compatible endpoint, or Anthropic — one choice per worker.
+              </p>
+            </div>
 
-            <ul className={styles.points}>
-              <li>
-                <h3 className={styles.pointTitle}>Chat only</h3>
-                <p className={styles.pointBody}>
-                  No filesystem tools, no project files, nothing but the conversation and the work
-                  in front of it.
-                </p>
-              </li>
-              <li>
-                <h3 className={styles.pointTitle}>You hold the door</h3>
-                <p className={styles.pointBody}>
-                  The first join needs your approval. After that you can revoke anyone and rotate
-                  the code whenever you like.
-                </p>
-              </li>
-              <li>
-                <h3 className={styles.pointTitle}>Your model does the work</h3>
-                <p className={styles.pointBody}>
-                  Guests spend tokens on your machine, not in our account. We host nothing.
-                </p>
-              </li>
+            <ul className={styles.localList}>
+              {LOCAL.map(([title, body]) => (
+                <li key={title} className={styles.localItem}>
+                  <h3 className={styles.localTitle}>{title}</h3>
+                  <p className={styles.localBody}>{body}</p>
+                </li>
+              ))}
             </ul>
           </div>
         </section>
@@ -184,7 +268,7 @@ export default function TypecodePage() {
 
             <p className={styles.links}>
               <a className={styles.primary} href="/downloads">
-                Download Typecode
+                Download Typecode 4
               </a>
               <a className={styles.ghost} href="/docs">
                 Read the docs
@@ -192,6 +276,10 @@ export default function TypecodePage() {
             </p>
           </div>
         </section>
+
+        <div className={`wrap ${styles.panelWrapBottom}`}>
+          <TypecodeMatrix />
+        </div>
       </main>
 
       <Footer />

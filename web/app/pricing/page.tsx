@@ -30,14 +30,14 @@ const PLANS: {
     price: "$5",
     cadence: "a month, or $50 a year",
     state: "In the build, not on sale",
-    body: "For one person who uses Typecode every day: twenty Pips, priority runs, early builds, hosted models when a local one will not do, and the licence to use it at work.",
+    body: "For one person who uses Typecode every day: priority runs, early builds, hosted models when a local one will not do, and the licence to use it at work.",
   },
   {
     name: "Pro",
     price: "$20",
     cadence: "a month, or $200 a year",
     state: "In the build, not on sale",
-    body: "For professional use across several machines: a hundred Pips, cross-device sync and backup, more hosted capacity for the long jobs, and the licence to use it at work.",
+    body: "For professional use across several machines: cross-device sync and backup, more hosted capacity for the long jobs, and the licence to use it at work.",
   },
 ];
 
@@ -55,8 +55,8 @@ const INCLUDED: [string, string][] = [
     "Work is not finished until the checks pass. Only a passing step is committed.",
   ],
   [
-    "Workforce",
-    "Five Pips, four role presets and twelve specialist plugins, plus background jobs and one control to stop them.",
+    "Background work",
+    "Background jobs, specialist plugins, and one control to stop everything running.",
   ],
   [
     "Memory and research",
@@ -72,7 +72,7 @@ const INCLUDED: [string, string][] = [
   ],
   [
     "Your model",
-    "Ollama on your machine, any OpenAI compatible endpoint, or Anthropic. Switch per Pip.",
+    "Ollama on your machine, any OpenAI compatible endpoint, or Anthropic. Switch whenever you need.",
   ],
 ];
 

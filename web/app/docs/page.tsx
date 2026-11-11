@@ -15,7 +15,8 @@ const INDEX: [string, string][] = [
   ["first-run", "First run"],
   ["projects", "Projects and requests"],
   ["verification", "Verification"],
-  ["agents", "Agents and Pips"],
+  ["agents", "Agents and background work"],
+  ["skills", "Skills"],
   ["models", "Models"],
   ["memory", "Memory and search"],
   ["tachyon", "Tachyon"],
@@ -97,28 +98,42 @@ export default function DocsPage() {
               <p>
                 A written file is not a finished one. Before a step counts as done, Typecode runs the
                 checks the project supports: compileall and pytest for Python, node --check for
-                JavaScript, language server errors for everything else, and the tester gate.
+                JavaScript, language server errors for everything else, and the final verification gate.
               </p>
               <p>
                 Work that fails those checks is not committed and is not copied into the project.
                 Only a step that passes becomes a commit.
               </p>
 
-              <h2 id="agents">Agents and Pips</h2>
+              <h2 id="agents">Agents and background work</h2>
               <p>
-                A Pip is a named worker with a model and a job. Five are included. Each one can be
-                given a role: builder, tester, scout or planner. Twelve more specialist roles can
-                be installed for security, docs, data, SQL or localisation work.
+                Work can keep running outside the current conversation. Background jobs continue
+                while you use other parts of the app, and the local agent mesh can hand tasks
+                between tools on this machine.
               </p>
               <ul>
-                <li>Background jobs keep running while you use other parts of the app.</li>
                 <li>One control pauses or stops everything that is running.</li>
                 <li>You can start opencode, Claude Code or Codex on a project from inside Typecode.</li>
+                <li>Specialist plugins add working guidance and capabilities to the agent.</li>
+              </ul>
+
+              <h2 id="skills">Skills</h2>
+              <p>
+                Skills are reusable working instructions. Typecode ships with a frontend skill
+                (layout, type, motion, accessibility and visual QA) and a backend skill (API
+                contracts, validation, data, auth, migrations, tests and observability). The worker
+                loads the matching skill for a task; either surface can load another with
+                <code>load_skill</code>.
+              </p>
+              <ul>
+                <li>Add one in the Skills tab.</li>
+                <li>Drop a markdown file with frontmatter into <code>~/.config/ptype/skills/</code>.</li>
+                <li>Use <code>POST /api/skills</code> with a name, description, triggers and body.</li>
               </ul>
 
               <h2 id="models">Models</h2>
               <p>
-                Any of these work, and you can switch between them per Pip:
+                Any of these work, and you can switch between them per conversation:
               </p>
               <ul>
                 <li>Ollama, running on your machine.</li>
