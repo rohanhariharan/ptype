@@ -4,6 +4,7 @@ import type { EngineState } from "../lib/useEngine";
 import { relTime } from "../lib/useEngine";
 import type { Job } from "../lib/types";
 import DiffView from "../components/DiffView";
+import Markdown from "../components/Markdown";
 
 
 /** Background chats: prompts that run detached on the engine. Start several, watch
@@ -102,8 +103,8 @@ export default function Background({ engine }: { engine: EngineState }) {
                       </div>
                     );
                   return (
-                    <div className="bubble" key={m.id} style={{ whiteSpace: "pre-wrap" }}>
-                      {m.text}
+                    <div className="bubble" key={m.id}>
+                      <Markdown text={m.text} />
                     </div>
                   );
                 })}

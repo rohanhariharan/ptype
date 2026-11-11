@@ -3,6 +3,7 @@ import { api } from "../lib/api";
 import type { EngineState } from "../lib/useEngine";
 import type { Project, Todo } from "../lib/types";
 import ResultPath from "../components/ResultPath";
+import Markdown from "../components/Markdown";
 
 interface Item extends Todo {
   project: Project;
@@ -219,8 +220,8 @@ export default function Requests({
             </button>
           </div>
           <div style={{ fontSize: 14.5, fontWeight: 600 }}>{result.title}</div>
-          <div className="muted" style={{ fontSize: 13, lineHeight: 1.55, whiteSpace: "pre-wrap", maxHeight: 220, overflow: "auto" }}>
-            {result.text}
+          <div className="muted" style={{ fontSize: 13, lineHeight: 1.55, maxHeight: 220, overflow: "auto" }}>
+            <Markdown text={result.text} />
           </div>
           {result.path ? (
             <div className="toolbar" style={{ marginTop: 4 }}>
