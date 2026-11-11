@@ -92175,6 +92175,7 @@ ${modeRules}${loadedSkills}${repoRules}`;
   const seen = /* @__PURE__ */ new Set();
   const grantedTools = /* @__PURE__ */ new Set();
   let stuck = 0;
+  let lastCall = null;
   const actionLabels = [];
   let mustAnswer = false;
   let researchReport = null;
@@ -92440,14 +92441,16 @@ ${modeRules}${loadedSkills}${repoRules}`;
         history.push({ role: "assistant", content: reply });
         history.push({
           role: "user",
-          content: "You already ran that exact call. Do not repeat it. Take a different next step, or if the user's task is complete and verified, reply with the final debrief."
+          content: `You already called ${call.tool} with exactly those arguments. It returned:
+${(lastCall?.result ?? "").slice(0, 600) || "(nothing)"}
+Do not send that call again. Take a different step \u2014 different arguments, a different tool, or ask the person \u2014 and say in one line what you are changing.`
         });
         yield { status: "changing approach" };
         continue;
       }
-      for (const piece of chunk("I got stuck repeating the same step, so I stopped rather than loop. The task is still open.")) {
-        yield { token: piece };
-      }
+      const stuckResult = (lastCall?.result ?? "").replace(/\s+/g, " ").trim().slice(0, 240);
+      const stuckLine = lastCall ? `I kept calling ${call.tool} with the same arguments and getting the same result, so I stopped instead of looping. The call returned: ${stuckResult || "(nothing)"}` : "I kept making the same call, so I stopped instead of looping.";
+      for (const piece of chunk(stuckLine)) yield { token: piece };
       return;
     }
     seen.add(sig);
@@ -92511,6 +92514,7 @@ ${modeRules}${loadedSkills}${repoRules}`;
         return;
       }
       const message = err instanceof Error ? err.message : String(err);
+      lastCall = { tool: call.tool, result: message };
       actionLabels.push(`failed ${call.tool}`);
       yield { action: { name: call.tool, label: `${call.tool} failed: ${message.slice(0, 140)}` } };
       history.push({
@@ -92538,6 +92542,7 @@ ${modeRules}${loadedSkills}${repoRules}`;
     if (call.tool === "run" && /\b(test|build|lint|check|typecheck|tsc|pytest|cargo\s+test|go\s+test)\b/i.test(String(call.cmd ?? "")) && !/failed|could not/i.test(out.label)) {
       verified = true;
     }
+    lastCall = { tool: call.tool, result: out.result || out.label };
     actionLabels.push(out.label);
     if (call.tool === "plan" && !/failed|could not/i.test(out.label)) {
       const planCall = call;

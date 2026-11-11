@@ -1528,6 +1528,8 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
    *  a plain Allow only keeps the rest of the turn quiet. */
   const grantedTools = new Set<string>();
   let stuck = 0;
+  /** The last tool call and what it returned, so a repeat can be explained. */
+  let lastCall: { tool?: string; result: string } | null = null;
   const actionLabels: string[] = [];
   let mustAnswer = false;
   let researchReport: string | null = null;
@@ -1861,15 +1863,18 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
         history.push({ role: 'assistant', content: reply });
         history.push({
           role: 'user',
-          content:
-            'You already ran that exact call. Do not repeat it. Take a different next step, or if the user\'s task is complete and verified, reply with the final debrief.',
+          content: `You already called ${call.tool} with exactly those arguments. It returned:\n${(lastCall?.result ?? '').slice(0, 600) || '(nothing)'}\nDo not send that call again. Take a different step — different arguments, a different tool, or ask the person — and say in one line what you are changing.`,
         });
         yield { status: 'changing approach' };
         continue;
       }
-      for (const piece of chunk('I got stuck repeating the same step, so I stopped rather than loop. The task is still open.')) {
-        yield { token: piece };
-      }
+      // Stop honestly, and say what it was stuck on: a bare "I got stuck" is
+      // impossible for the person to act on.
+      const stuckResult = (lastCall?.result ?? '').replace(/\s+/g, ' ').trim().slice(0, 240);
+      const stuckLine = lastCall
+        ? `I kept calling ${call.tool} with the same arguments and getting the same result, so I stopped instead of looping. The call returned: ${stuckResult || '(nothing)'}`
+        : 'I kept making the same call, so I stopped instead of looping.';
+      for (const piece of chunk(stuckLine)) yield { token: piece };
       return;
     }
     seen.add(sig);
@@ -1945,6 +1950,7 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
         return;
       }
       const message = err instanceof Error ? err.message : String(err);
+      lastCall = { tool: call.tool, result: message };
       actionLabels.push(`failed ${call.tool}`);
       yield { action: { name: call.tool, label: `${call.tool} failed: ${message.slice(0, 140)}` } };
       history.push({
@@ -1981,6 +1987,7 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
     ) {
       verified = true;
     }
+    lastCall = { tool: call.tool, result: out.result || out.label };
     actionLabels.push(out.label);
     if (call.tool === 'plan' && !/failed|could not/i.test(out.label)) {
       const planCall = call as Call;
