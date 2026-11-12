@@ -5,7 +5,9 @@ import {
   CloudIcon,
   DeepseekIcon,
   GoogleGeminiIcon,
+  MetaIcon,
   MistralIcon,
+  QwenIcon,
   UserIcon,
 } from "@hugeicons/core-free-icons";
 import { api } from "../lib/api";
@@ -48,8 +50,8 @@ const BRAND_MARKS: Record<string, { icon?: Parameters<typeof Icon>[0]["icon"]; t
   "google-cloud": { icon: GoogleGeminiIcon },
   mistral: { icon: MistralIcon },
   "mistral-cloud": { icon: MistralIcon },
-  meta: { text: "Ll" },
-  qwen: { text: "Q" },
+  meta: { icon: MetaIcon },
+  qwen: { icon: QwenIcon },
   microsoft: { text: "φ" },
   openrouter: { text: "OR" },
 };
