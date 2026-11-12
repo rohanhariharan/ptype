@@ -89275,10 +89275,15 @@ web_search is the only general network tool. Use it only for current public info
 - Skills are reusable instructions. The relevant ones for this task are already loaded below. Call load_skill when another skill clearly applies; do not load every skill.
 - If a check fails, fix the implementation. Never delete or weaken tests and never fake a pass.`;
 function workerPrompt(goal, history) {
+  const cap = Number(process.env.PTYPE_RESULT_CAP ?? 6e3);
+  const recent = history.slice(-HISTORY_LIMIT).map(
+    (line) => line.length > cap ? `${line.slice(0, cap)}
+\u2026 ${line.length - cap} more characters` : line
+  );
   return `${goal}
 
 History so far:
-${history.slice(-HISTORY_LIMIT).join("\n") || "(nothing yet)"}
+${recent.join("\n") || "(nothing yet)"}
 
 Between action sets you may write the narration described in your instructions, then one JSON object.`;
 }
@@ -91099,6 +91104,31 @@ function needsPermission(tool2) {
   const name4 = tool2 ?? "";
   return NEEDS_PERMISSION.has(name4) || name4.startsWith("mcp__");
 }
+var RESULT_CAP = Number(process.env.PTYPE_RESULT_CAP ?? 6e3);
+function clipResult(text2, cap = RESULT_CAP) {
+  const value = String(text2 ?? "");
+  if (value.length <= cap) return value;
+  return `${value.slice(0, cap)}
+\u2026 ${value.length - cap} more characters (ask again for a smaller part if you need it)`;
+}
+var HISTORY_CAP = Number(process.env.PTYPE_HISTORY_CAP ?? 4e4);
+function boundedHistory(list5, cap = HISTORY_CAP) {
+  let total = 0;
+  const out = [];
+  for (let i = list5.length - 1; i >= 0; i--) {
+    const size = String(list5[i].content ?? "").length;
+    if (out.length && total + size > cap) break;
+    total += size;
+    out.unshift(list5[i]);
+  }
+  if (out.length < list5.length) {
+    out.unshift({
+      role: "user",
+      content: `(Earlier messages trimmed to fit the context \u2014 ${list5.length - out.length} not shown.)`
+    });
+  }
+  return out;
+}
 function firstLine2(output) {
   return (output || "").split("\n").map((line) => line.trim()).find(Boolean) ?? "";
 }
@@ -92288,7 +92318,7 @@ ${modeRules}${loadedSkills}${repoRules}`;
       for await (const c of streamChunks({
         prompt: input.prompt ?? "",
         system: callSystem,
-        messages: history,
+        messages: boundedHistory(history),
         uncapped: true,
         signal: input.signal,
         thinking: input.thinking,
@@ -92679,7 +92709,7 @@ Do not send that call again. Take a different step \u2014 different arguments, a
     const researchNote = research ? researchReport ? " The report is written; stop calling tools." : step + 1 >= researchWriteAt ? " Research search budget is spent. Call research_write now with every source." : ` Research step ${step + 1}/${researchWriteAt}; write the report when you have enough evidence.` : "";
     history.push({
       role: "user",
-      content: mustAnswer ? `(${call.tool} -> ${out.result})${researchNote} Now answer the person about what this means. Do not call another tool. Use plain prose or markdown if it helps. No JSON.` : `(${call.tool} -> ${out.result})${researchNote} Take the next step if there is one. When the work is done, reply to the person about what changed and what is next. No JSON if you are done.`
+      content: mustAnswer ? `(${call.tool} -> ${clipResult(out.result)})${researchNote} Now answer the person about what this means. Do not call another tool. Use plain prose or markdown if it helps. No JSON.` : `(${call.tool} -> ${clipResult(out.result)})${researchNote} Take the next step if there is one. When the work is done, reply to the person about what changed and what is next. No JSON if you are done.`
     });
   }
 }

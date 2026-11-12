@@ -139,6 +139,42 @@ function needsPermission(tool?: string): boolean {
   return NEEDS_PERMISSION.has(name) || name.startsWith('mcp__');
 }
 
+/** Tool output is the firehose: a file read or a test log is re-sent with every
+ *  later step, so only a useful head of it goes into the conversation. The
+ *  surface still shows the whole thing. */
+const RESULT_CAP = Number(process.env.PTYPE_RESULT_CAP ?? 6000);
+
+function clipResult(text: string, cap = RESULT_CAP): string {
+  const value = String(text ?? '');
+  if (value.length <= cap) return value;
+  return `${value.slice(0, cap)}\n… ${value.length - cap} more characters (ask again for a smaller part if you need it)`;
+}
+
+/** Keep the request under a budget by dropping the oldest exchanges. The
+ *  conversation keeps everything on disk; only what is sent is trimmed. */
+const HISTORY_CAP = Number(process.env.PTYPE_HISTORY_CAP ?? 40_000);
+
+function boundedHistory(
+  list: Array<{ role: 'user' | 'assistant'; content: string }>,
+  cap = HISTORY_CAP,
+): Array<{ role: 'user' | 'assistant'; content: string }> {
+  let total = 0;
+  const out: Array<{ role: 'user' | 'assistant'; content: string }> = [];
+  for (let i = list.length - 1; i >= 0; i--) {
+    const size = String(list[i].content ?? '').length;
+    if (out.length && total + size > cap) break;
+    total += size;
+    out.unshift(list[i]);
+  }
+  if (out.length < list.length) {
+    out.unshift({
+      role: 'user',
+      content: `(Earlier messages trimmed to fit the context — ${list.length - out.length} not shown.)`,
+    });
+  }
+  return out;
+}
+
 /** The first non-empty line of a tool result. */
 function firstLine(output: string): string {
   return (output || '').split('\n').map((line) => line.trim()).find(Boolean) ?? '';
@@ -1581,7 +1617,7 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
       for await (const c of streamChunks({
         prompt: input.prompt ?? '',
         system: callSystem,
-        messages: history,
+        messages: boundedHistory(history),
         uncapped: true,
         signal: input.signal,
         thinking: input.thinking,
@@ -2071,8 +2107,8 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
     history.push({
       role: 'user',
       content: mustAnswer
-        ? `(${call.tool} -> ${out.result})${researchNote} Now answer the person about what this means. Do not call another tool. Use plain prose or markdown if it helps. No JSON.`
-        : `(${call.tool} -> ${out.result})${researchNote} Take the next step if there is one. When the work is done, reply to the person about what changed and what is next. No JSON if you are done.`,
+        ? `(${call.tool} -> ${clipResult(out.result)})${researchNote} Now answer the person about what this means. Do not call another tool. Use plain prose or markdown if it helps. No JSON.`
+        : `(${call.tool} -> ${clipResult(out.result)})${researchNote} Take the next step if there is one. When the work is done, reply to the person about what changed and what is next. No JSON if you are done.`,
     });
   }
   // The loop only leaves through completion, a stop, or a real failure. There

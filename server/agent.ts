@@ -158,7 +158,13 @@ web_search is the only general network tool. Use it only for current public info
 - If a check fails, fix the implementation. Never delete or weaken tests and never fake a pass.`;
 
 function workerPrompt(goal: string, history: string[]): string {
-  return `${goal}\n\nHistory so far:\n${history.slice(-HISTORY_LIMIT).join('\n') || '(nothing yet)'}\n\nBetween action sets you may write the narration described in your instructions, then one JSON object.`;
+  // The whole history is not sent: the last few steps, and only their heads.
+  // A long file read used to be re-sent with every following step.
+  const cap = Number(process.env.PTYPE_RESULT_CAP ?? 6000);
+  const recent = history.slice(-HISTORY_LIMIT).map((line) =>
+    line.length > cap ? `${line.slice(0, cap)}\n… ${line.length - cap} more characters` : line,
+  );
+  return `${goal}\n\nHistory so far:\n${recent.join('\n') || '(nothing yet)'}\n\nBetween action sets you may write the narration described in your instructions, then one JSON object.`;
 }
 
 /** The external MCP tools this worker may call, rendered compactly. */
