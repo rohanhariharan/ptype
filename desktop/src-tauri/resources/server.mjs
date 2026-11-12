@@ -52433,6 +52433,20 @@ var WORK_TOOLS = [
 ];
 var CHAT_TOOLS = [
   tool("load_skill", "Load a skill by id.", { name: str("Skill id.") }, ["name"]),
+  tool(
+    "spawn_agent",
+    "Start a child agent that works in the background while you keep going. Returns at once.",
+    { task: str("A self-contained job the child can finish alone."), name: str("Optional short name."), ...PROJECT },
+    ["task"]
+  ),
+  tool(
+    "wait_agents",
+    "Wait for spawned agents and return their summaries.",
+    {
+      agent_ids: { type: "array", items: { type: "string" }, description: "Ids to wait for. Omit for all running agents." },
+      timeout_ms: num("How long to wait, default 10 minutes.")
+    }
+  ),
   tool("web_search", "Search the web for current information.", { query: str("Search query."), limit: num("Result count.") }, ["query"]),
   tool("connector_send", "Post a message to a configured Slack, Discord, webhook or Email connector.", { connector: str("Connector name or id."), text: str("Message body.") }, ["connector", "text"]),
   tool(
@@ -91240,12 +91254,13 @@ var READ_ONLY_TOOLS = /* @__PURE__ */ new Set([
   "email_search",
   "email_read"
 ]);
-var PLAN_BLOCKED_TOOLS = /* @__PURE__ */ new Set(["run_task", "write_file", "run", "check_ui", "connector_send", "memory_write", "memory_delete", "open_surface", "open_repo", "serve", "serve_stop"]);
+var PLAN_BLOCKED_TOOLS = /* @__PURE__ */ new Set(["run_task", "spawn_agent", "write_file", "run", "check_ui", "connector_send", "memory_write", "memory_delete", "open_surface", "open_repo", "serve", "serve_stop"]);
 var RESEARCH_BLOCKED_TOOLS = /* @__PURE__ */ new Set([
   "create_project",
   "create_request",
   "plan",
   "run_task",
+  "spawn_agent",
   "write_file",
   "run",
   "check_ui",

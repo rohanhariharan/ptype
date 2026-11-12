@@ -80,6 +80,20 @@ const WORK_TOOLS: NativeTool[] = [
 
 const CHAT_TOOLS: NativeTool[] = [
   tool('load_skill', 'Load a skill by id.', { name: str('Skill id.') }, ['name']),
+  tool(
+    'spawn_agent',
+    'Start a child agent that works in the background while you keep going. Returns at once.',
+    { task: str('A self-contained job the child can finish alone.'), name: str('Optional short name.'), ...PROJECT },
+    ['task'],
+  ),
+  tool(
+    'wait_agents',
+    'Wait for spawned agents and return their summaries.',
+    {
+      agent_ids: { type: 'array', items: { type: 'string' }, description: 'Ids to wait for. Omit for all running agents.' },
+      timeout_ms: num('How long to wait, default 10 minutes.'),
+    },
+  ),
   tool('web_search', 'Search the web for current information.', { query: str('Search query.'), limit: num('Result count.') }, ['query']),
   tool('connector_send', 'Post a message to a configured Slack, Discord, webhook or Email connector.', { connector: str('Connector name or id.'), text: str('Message body.') }, ['connector', 'text']),
   tool(

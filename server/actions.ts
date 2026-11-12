@@ -305,12 +305,13 @@ const READ_ONLY_TOOLS = new Set([
   'email_search',
   'email_read',
 ]);
-const PLAN_BLOCKED_TOOLS = new Set(['run_task', 'write_file', 'run', 'check_ui', 'connector_send', 'memory_write', 'memory_delete', 'open_surface', 'open_repo', 'serve', 'serve_stop']);
+const PLAN_BLOCKED_TOOLS = new Set(['run_task', 'spawn_agent', 'write_file', 'run', 'check_ui', 'connector_send', 'memory_write', 'memory_delete', 'open_surface', 'open_repo', 'serve', 'serve_stop']);
 const RESEARCH_BLOCKED_TOOLS = new Set([
   'create_project',
   'create_request',
   'plan',
   'run_task',
+  'spawn_agent',
   'write_file',
   'run',
   'check_ui',
