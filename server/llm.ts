@@ -157,18 +157,60 @@ async function ollamaThink(input: ChatRequest, model: string): Promise<boolean |
 /** Ollama options. Leaving num_predict out is the only "no cap" every backend
  *  accepts — some cloud models reject -1 as a negative max_tokens. */
 /** Ollama's own default window is tiny (2–4k), so a request is truncated long
- *  before the model's real limit. Ask for a real one on every call. */
+ *  before the model's real limit. The window we ask for is the model's own
+ *  published length, capped for local models so the KV cache cannot eat the
+ *  machine. Cloud models run on Ollama's hardware, so they get the full length.
+ *  PTYPE_NUM_CTX overrides everything. */
+const ctxCache = new Map<string, number>();
+
+function clampCtx(value: number): number {
+  return Math.max(2_048, Math.min(1_048_576, Math.round(value)));
+}
+
+export async function ensureContextWindow(model = provider.model): Promise<number> {
+  const explicit = Number(process.env.PTYPE_NUM_CTX ?? 0);
+  if (explicit > 0) return clampCtx(explicit);
+  if (provider.kind !== 'ollama') return clampCtx(hostedContext(model) || 128_000);
+  const cached = ctxCache.get(model);
+  if (cached) return cached;
+
+  let advertised = 0;
+  try {
+    const res = await fetch(`${provider.url}/api/show`, {
+      method: 'POST',
+      headers: headers(),
+      body: JSON.stringify({ model }),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as { model_info?: Record<string, unknown> };
+      for (const [key, value] of Object.entries(data.model_info ?? {})) {
+        if (key.endsWith('context_length') && typeof value === 'number' && value > 0) advertised = value;
+      }
+    }
+  } catch {
+    /* the server may be starting; fall back below */
+  }
+
+  const cloud = /:(cloud|\d+b-cloud)\b|-cloud\b/i.test(model) || /cloud/i.test(model);
+  const length = clampCtx(advertised || 32_768);
+  const value = cloud ? length : Math.min(length, 32_768);
+  ctxCache.set(model, value);
+  return value;
+}
+
+/** Synchronous fallback for callers that cannot await (tests, health probes). */
 export function contextWindow(): number {
-  return Math.max(2_048, Math.min(1_048_576, Number(process.env.PTYPE_NUM_CTX ?? 32_768)));
+  return clampCtx(Number(process.env.PTYPE_NUM_CTX ?? 32_768));
 }
 
 function ollamaOptions(
   input: ChatRequest,
   fallback: number,
+  numCtx = contextWindow(),
 ): { num_predict?: number; temperature: number; num_ctx: number } {
   const opts: { num_predict?: number; temperature: number; num_ctx: number } = {
     temperature: 0.7,
-    num_ctx: contextWindow(),
+    num_ctx: numCtx,
   };
   if (!input.uncapped) opts.num_predict = input.numPredict ?? fallback;
   return opts;
@@ -283,6 +325,7 @@ function headers(): Record<string, string> {
 /** One-shot completion. */
 export async function chat(input: ChatRequest): Promise<string> {
   const model = input.model ?? provider.model;
+  const numCtx = await ensureContextWindow(model);
 
   if (provider.kind === 'anthropic') {
     const res = await fetch(`${provider.url}/v1/messages`, {
@@ -334,7 +377,7 @@ export async function chat(input: ChatRequest): Promise<string> {
       model,
       stream: false,
       messages: messages(input),
-      options: ollamaOptions(input, 500),
+      options: ollamaOptions(input, 500, numCtx),
       ...(think !== undefined ? { think } : {}),
     }),
   });
@@ -358,6 +401,7 @@ export async function chatTool(
 ): Promise<{ text: string; call?: { name: string; args: unknown }; usage?: { prompt: number; completion: number } }> {
   const model = input.model ?? provider.model;
   const kind = provider.kind;
+  const numCtx = await ensureContextWindow(model);
   if (kind === 'anthropic' || !input.tools?.length || noTools.has(toolKey(kind, model))) {
     return { text: await chat(input) };
   }
@@ -376,7 +420,7 @@ export async function chatTool(
       : {
           model,
           messages: messages(input),
-          options: ollamaOptions(input, 8192),
+          options: ollamaOptions(input, 8192, numCtx),
           ...(think !== undefined ? { think } : {}),
           tools: input.tools,
           stream: false,
@@ -410,6 +454,7 @@ export async function chatTool(
 export async function* chatStream(input: ChatRequest): AsyncGenerator<string> {
   const model = input.model ?? provider.model;
   const kind = provider.kind;
+  const numCtx = await ensureContextWindow(model);
 
   const endpoint =
     kind === 'anthropic' ? `${provider.url}/v1/messages` : kind === 'openai' ? `${provider.url}/v1/chat/completions` : `${provider.url}/api/chat`;
@@ -445,7 +490,7 @@ export async function* chatStream(input: ChatRequest): AsyncGenerator<string> {
             model,
             stream: true,
             messages: messages(input),
-            options: ollamaOptions(input, 512),
+            options: ollamaOptions(input, 512, numCtx),
             ...(think !== undefined ? { think } : {}),
             ...toolBody,
           };
@@ -516,6 +561,7 @@ export interface StreamChunk {
 export async function* streamChunks(input: ChatRequest): AsyncGenerator<StreamChunk> {
   const model = input.model ?? provider.model;
   const kind = provider.kind;
+  const numCtx = await ensureContextWindow(model);
   const endpoint =
     kind === 'anthropic' ? `${provider.url}/v1/messages` : kind === 'openai' ? `${provider.url}/v1/chat/completions` : `${provider.url}/api/chat`;
   const think = kind === 'ollama' ? await ollamaThink(input, model) : undefined;
@@ -551,7 +597,7 @@ export async function* streamChunks(input: ChatRequest): AsyncGenerator<StreamCh
             model,
             stream: true,
             messages: messages(input),
-            options: ollamaOptions(input, 512),
+            options: ollamaOptions(input, 512, numCtx),
             ...(think !== undefined ? { think } : {}),
             ...toolBody,
           };
@@ -722,24 +768,8 @@ function hostedContext(model: string): number {
 
 export async function contextLength(): Promise<number> {
   if (provider.kind !== 'ollama') return hostedContext(provider.model);
-  try {
-    const res = await fetch(`${provider.url}/api/show`, {
-      method: 'POST',
-      headers: headers(),
-      body: JSON.stringify({ model: provider.model }),
-    });
-    if (!res.ok) return 0;
-    const data = (await res.json()) as { model_info?: Record<string, unknown> };
-    for (const [k, v] of Object.entries(data.model_info ?? {})) {
-      if (k.endsWith('context_length') && typeof v === 'number' && v > 0) {
-        // What matters is the window we ask for, not the model's ceiling.
-        return Math.min(v, contextWindow());
-      }
-    }
-    return contextWindow();
-  } catch {
-    return 0;
-  }
+  // The same number the request asks for, so the dial matches reality.
+  return ensureContextWindow(provider.model);
 }
 
 /** Curated picks per provider, for the console's model list. */

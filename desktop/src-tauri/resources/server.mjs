@@ -49103,13 +49103,44 @@ async function ollamaThink(input, model) {
   if (thinkingLevel(input.thinking) === 0) return false;
   return await ollamaSupportsThinking(model) ? true : void 0;
 }
-function contextWindow() {
-  return Math.max(2048, Math.min(1048576, Number(process.env.PTYPE_NUM_CTX ?? 32768)));
+var ctxCache = /* @__PURE__ */ new Map();
+function clampCtx(value) {
+  return Math.max(2048, Math.min(1048576, Math.round(value)));
 }
-function ollamaOptions(input, fallback) {
+async function ensureContextWindow(model = provider.model) {
+  const explicit = Number(process.env.PTYPE_NUM_CTX ?? 0);
+  if (explicit > 0) return clampCtx(explicit);
+  if (provider.kind !== "ollama") return clampCtx(hostedContext(model) || 128e3);
+  const cached = ctxCache.get(model);
+  if (cached) return cached;
+  let advertised = 0;
+  try {
+    const res = await fetch(`${provider.url}/api/show`, {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ model })
+    });
+    if (res.ok) {
+      const data = await res.json();
+      for (const [key, value2] of Object.entries(data.model_info ?? {})) {
+        if (key.endsWith("context_length") && typeof value2 === "number" && value2 > 0) advertised = value2;
+      }
+    }
+  } catch {
+  }
+  const cloud = /:(cloud|\d+b-cloud)\b|-cloud\b/i.test(model) || /cloud/i.test(model);
+  const length = clampCtx(advertised || 32768);
+  const value = cloud ? length : Math.min(length, 32768);
+  ctxCache.set(model, value);
+  return value;
+}
+function contextWindow() {
+  return clampCtx(Number(process.env.PTYPE_NUM_CTX ?? 32768));
+}
+function ollamaOptions(input, fallback, numCtx = contextWindow()) {
   const opts = {
     temperature: 0.7,
-    num_ctx: contextWindow()
+    num_ctx: numCtx
   };
   if (!input.uncapped) opts.num_predict = input.numPredict ?? fallback;
   return opts;
@@ -49212,6 +49243,7 @@ function headers() {
 }
 async function chat(input) {
   const model = input.model ?? provider.model;
+  const numCtx = await ensureContextWindow(model);
   if (provider.kind === "anthropic") {
     const res2 = await fetch(`${provider.url}/v1/messages`, {
       method: "POST",
@@ -49254,7 +49286,7 @@ async function chat(input) {
       model,
       stream: false,
       messages: messages(input),
-      options: ollamaOptions(input, 500),
+      options: ollamaOptions(input, 500, numCtx),
       ...think !== void 0 ? { think } : {}
     })
   });
@@ -49273,6 +49305,7 @@ function parseToolArgs(value) {
 async function chatTool(input) {
   const model = input.model ?? provider.model;
   const kind = provider.kind;
+  const numCtx = await ensureContextWindow(model);
   if (kind === "anthropic" || !input.tools?.length || noTools.has(toolKey(kind, model))) {
     return { text: await chat(input) };
   }
@@ -49288,7 +49321,7 @@ async function chatTool(input) {
   } : {
     model,
     messages: messages(input),
-    options: ollamaOptions(input, 8192),
+    options: ollamaOptions(input, 8192, numCtx),
     ...think !== void 0 ? { think } : {},
     tools: input.tools,
     stream: false
@@ -49315,6 +49348,7 @@ async function chatTool(input) {
 async function* chatStream(input) {
   const model = input.model ?? provider.model;
   const kind = provider.kind;
+  const numCtx = await ensureContextWindow(model);
   const endpoint = kind === "anthropic" ? `${provider.url}/v1/messages` : kind === "openai" ? `${provider.url}/v1/chat/completions` : `${provider.url}/api/chat`;
   const think = kind === "ollama" ? await ollamaThink(input, model) : void 0;
   const useTools = !!input.tools?.length && kind !== "anthropic" && !noTools.has(toolKey(kind, model));
@@ -49336,7 +49370,7 @@ async function* chatStream(input) {
     model,
     stream: true,
     messages: messages(input),
-    options: ollamaOptions(input, 512),
+    options: ollamaOptions(input, 512, numCtx),
     ...think !== void 0 ? { think } : {},
     ...toolBody
   };
@@ -49391,6 +49425,7 @@ async function* chatStream(input) {
 async function* streamChunks(input) {
   const model = input.model ?? provider.model;
   const kind = provider.kind;
+  const numCtx = await ensureContextWindow(model);
   const endpoint = kind === "anthropic" ? `${provider.url}/v1/messages` : kind === "openai" ? `${provider.url}/v1/chat/completions` : `${provider.url}/api/chat`;
   const think = kind === "ollama" ? await ollamaThink(input, model) : void 0;
   const useTools = !!input.tools?.length && kind !== "anthropic" && !noTools.has(toolKey(kind, model));
@@ -49413,7 +49448,7 @@ async function* streamChunks(input) {
     model,
     stream: true,
     messages: messages(input),
-    options: ollamaOptions(input, 512),
+    options: ollamaOptions(input, 512, numCtx),
     ...think !== void 0 ? { think } : {},
     ...toolBody
   };
@@ -49557,23 +49592,7 @@ function hostedContext(model) {
 }
 async function contextLength() {
   if (provider.kind !== "ollama") return hostedContext(provider.model);
-  try {
-    const res = await fetch(`${provider.url}/api/show`, {
-      method: "POST",
-      headers: headers(),
-      body: JSON.stringify({ model: provider.model })
-    });
-    if (!res.ok) return 0;
-    const data = await res.json();
-    for (const [k, v] of Object.entries(data.model_info ?? {})) {
-      if (k.endsWith("context_length") && typeof v === "number" && v > 0) {
-        return Math.min(v, contextWindow());
-      }
-    }
-    return contextWindow();
-  } catch {
-    return 0;
-  }
+  return ensureContextWindow(provider.model);
 }
 var OPENAI_RECOMMENDED = ["gpt-4o-mini", "gpt-4o", "gpt-4.1", "gpt-4.1-mini", "o4-mini"];
 var ANTHROPIC_RECOMMENDED = ["claude-sonnet-4-5", "claude-opus-4-1", "claude-haiku-4-5"];
