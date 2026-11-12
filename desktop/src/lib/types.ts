@@ -444,7 +444,25 @@ export interface PermissionAsk {
   project?: string;
 }
 
+export interface CatalogBrand {
+  id: string;
+  name: string;
+  kind: "ollama" | "openai" | "anthropic";
+  url: string;
+}
+
+export interface CatalogModel {
+  id: string;
+  name: string;
+  brand: string;
+  mode: "local" | "cloud";
+  tier: "fast" | "balanced" | "deep";
+  sizeGb?: number;
+  note: string;
+}
+
 export interface ModelsResp {
+  catalog?: { brands: CatalogBrand[]; models: CatalogModel[]; ramGb: number };
   models: string[];
   recommended: string[];
   provider: ProviderConfig;

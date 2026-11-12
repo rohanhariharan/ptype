@@ -4,6 +4,7 @@ import { extname, join, normalize as normalizePath } from 'node:path';
 import type { Store } from './store';
 import type { SeedInput } from './store';
 import { chat, chatStream, llmHealth, getProvider, setProvider, listModels, recommendedModels, contextLength, generateTitle, isConfigured, type ChatRequest } from './llm';
+import { BRANDS, MODELS, systemRamGb } from './catalog';
 import { toolStream } from './actions';
 import { answerQuestion } from './questions';
 import { answerPermission, clear as clearPermissions, rules as permissionRules, type Decision } from './permissions';
@@ -761,6 +762,7 @@ export function createHandler(store: Store) {
           provider: getProvider(),
           configured: isConfigured(),
           contextLength: await contextLength(),
+          catalog: { brands: BRANDS, models: MODELS, ramGb: systemRamGb() },
         });
       }
 
