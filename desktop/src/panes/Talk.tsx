@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEve
 import {
   Add01Icon,
   ArrowUp01Icon,
+  ArrowUp02Icon,
   Copy01Icon,
   Folder01Icon,
   BubbleChatIcon,
@@ -2596,7 +2597,7 @@ export default function Talk({
                     transform: `rotate(${180 - Math.max(0, Math.min(4, thinking)) * 45}deg)`,
                   }}
                 >
-                  <Icon icon={ArrowUp01Icon} size={14} />
+                  <Icon icon={ArrowUp02Icon} size={14} />
                 </span>
               </button>
 
