@@ -156,8 +156,20 @@ async function ollamaThink(input: ChatRequest, model: string): Promise<boolean |
 
 /** Ollama options. Leaving num_predict out is the only "no cap" every backend
  *  accepts — some cloud models reject -1 as a negative max_tokens. */
-function ollamaOptions(input: ChatRequest, fallback: number): { num_predict?: number; temperature: number } {
-  const opts: { num_predict?: number; temperature: number } = { temperature: 0.7 };
+/** Ollama's own default window is tiny (2–4k), so a request is truncated long
+ *  before the model's real limit. Ask for a real one on every call. */
+export function contextWindow(): number {
+  return Math.max(2_048, Math.min(1_048_576, Number(process.env.PTYPE_NUM_CTX ?? 32_768)));
+}
+
+function ollamaOptions(
+  input: ChatRequest,
+  fallback: number,
+): { num_predict?: number; temperature: number; num_ctx: number } {
+  const opts: { num_predict?: number; temperature: number; num_ctx: number } = {
+    temperature: 0.7,
+    num_ctx: contextWindow(),
+  };
   if (!input.uncapped) opts.num_predict = input.numPredict ?? fallback;
   return opts;
 }
@@ -719,9 +731,12 @@ export async function contextLength(): Promise<number> {
     if (!res.ok) return 0;
     const data = (await res.json()) as { model_info?: Record<string, unknown> };
     for (const [k, v] of Object.entries(data.model_info ?? {})) {
-      if (k.endsWith('context_length') && typeof v === 'number' && v > 0) return v;
+      if (k.endsWith('context_length') && typeof v === 'number' && v > 0) {
+        // What matters is the window we ask for, not the model's ceiling.
+        return Math.min(v, contextWindow());
+      }
     }
-    return 0;
+    return contextWindow();
   } catch {
     return 0;
   }

@@ -49103,8 +49103,14 @@ async function ollamaThink(input, model) {
   if (thinkingLevel(input.thinking) === 0) return false;
   return await ollamaSupportsThinking(model) ? true : void 0;
 }
+function contextWindow() {
+  return Math.max(2048, Math.min(1048576, Number(process.env.PTYPE_NUM_CTX ?? 32768)));
+}
 function ollamaOptions(input, fallback) {
-  const opts = { temperature: 0.7 };
+  const opts = {
+    temperature: 0.7,
+    num_ctx: contextWindow()
+  };
   if (!input.uncapped) opts.num_predict = input.numPredict ?? fallback;
   return opts;
 }
@@ -49560,9 +49566,11 @@ async function contextLength() {
     if (!res.ok) return 0;
     const data = await res.json();
     for (const [k, v] of Object.entries(data.model_info ?? {})) {
-      if (k.endsWith("context_length") && typeof v === "number" && v > 0) return v;
+      if (k.endsWith("context_length") && typeof v === "number" && v > 0) {
+        return Math.min(v, contextWindow());
+      }
     }
-    return 0;
+    return contextWindow();
   } catch {
     return 0;
   }
