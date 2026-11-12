@@ -438,6 +438,7 @@ export default function Talk({
   const [gitBusy, setGitBusy] = useState(false);
   const [gitErr, setGitErr] = useState<string | null>(null);
   const [selectedDayKey, setSelectedDayKey] = useState("");
+  const [nerd, setNerd] = useState(() => localStorage.getItem("typecode.nerd") === "1");
   const [sideTab, setSideTab] = useState<"commits" | "agents">("commits");
   const [agents, setAgents] = useState<SubagentView[]>([]);
   const [questions, setQuestions] = useState<{ id: string; questions: AskQuestion[] } | null>(null);
@@ -555,6 +556,12 @@ export default function Talk({
   useEffect(() => {
     busyRef.current = busy;
   }, [busy]);
+
+  useEffect(() => {
+    const sync = () => setNerd(localStorage.getItem("typecode.nerd") === "1");
+    window.addEventListener("typecode:nerd", sync);
+    return () => window.removeEventListener("typecode:nerd", sync);
+  }, []);
 
   useEffect(() => {
     if (!sideOpen || sideTab !== "agents") return;
@@ -2030,7 +2037,7 @@ export default function Talk({
         </button>
 
         <div className="talk-head-right">
-        <div className="ctx-wrap" ref={contextMenu}>
+        {nerd ? <div className="ctx-wrap" ref={contextMenu}>
           <button
             className={`ctx-dial${contextOpen ? " open" : ""}`}
             onClick={toggleContext}
@@ -2112,7 +2119,7 @@ export default function Talk({
               </div>
             </div>
           ) : null}
-        </div>
+        </div> : null}
         <button
           className={`talk-side-toggle${sideOpen ? " on" : ""}`}
           onClick={() => setSideOpen((v) => !v)}
@@ -2388,7 +2395,7 @@ export default function Talk({
                   {showCopy || canRewind || canEdit || canRetry || canFork || (!!t.usage && !streaming) ? (
                     <div className="bubble-actions">
                       {showCopy ? <CopyBtn text={t.text} /> : null}
-                      {t.usage && !streaming ? <UsageLine usage={t.usage} /> : null}
+                      {t.usage && !streaming && nerd ? <UsageLine usage={t.usage} /> : null}
                       {canEdit ? (
                         <MessageAction icon={PencilEdit01Icon} label="Edit" onClick={() => startEdit(i)} />
                       ) : null}

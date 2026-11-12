@@ -72,7 +72,7 @@ export default function App() {
   const [base, setBaseUrl] = useState(getBase());
   const [settings, setSettings] = useState(false);
   const [showPip, setShowPip] = useState(() => localStorage.getItem("typecode.pip") !== "off");
-  const [settingsSection, setSettingsSection] = useState<"general" | "model" | "appearance" | "integrations" | "legal">("general");
+  const [settingsSection, setSettingsSection] = useState<"general" | "model" | "appearance" | "legal">("general");
   const [commandOpen, setCommandOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [theme, setTheme] = useState(() => localStorage.getItem(THEME_KEY) || "pixel");
@@ -470,7 +470,7 @@ export default function App() {
     localStorage.setItem("typecode.pip", showPip ? "on" : "off");
   }, [showPip]);
 
-  function openSettings(section: "general" | "model" | "appearance" | "integrations" | "legal" = "general") {
+  function openSettings(section: "general" | "model" | "appearance" | "legal" = "general") {
     setSettingsSection(section);
     setSettings(true);
   }
@@ -550,13 +550,6 @@ export default function App() {
       group: "Do",
       keywords: "settings provider api key endpoint",
       run: () => openSettings("model"),
-    },
-    {
-      id: "settings-integrations",
-      label: "Obsidian & Notion integrations",
-      group: "Do",
-      keywords: "settings obsidian notion export integrations vault",
-      run: () => openSettings("integrations"),
     },
     ...NAV_COMMANDS.map((nav) => ({
       id: `go-${nav.id}`,

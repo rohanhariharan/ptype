@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import type { EngineState } from "../lib/useEngine";
-import type { Billing, Integrations } from "../lib/types";
 import { useModels } from "../lib/useEngine";
 import { isTauri } from "../lib/workbench";
 import { LegalDocument } from "./Legal";
@@ -15,14 +14,12 @@ const LAYOUTS: { id: string; name: string; note: string }[] = [
   { id: "broadsheet", name: "Broadsheet", note: "editorial grid and rules" },
 ];
 
-type Section = "general" | "account" | "model" | "appearance" | "integrations" | "legal";
+type Section = "general" | "model" | "appearance" | "legal";
 
 const TITLES: Record<Section, string> = {
   general: "General",
   model: "Model",
   appearance: "Appearance",
-  integrations: "Integrations",
-  account: "Account",
   legal: "Legal",
 };
 
@@ -65,10 +62,6 @@ export default function Settings({
   };
 
   const [section, setSection] = useState<Section>(initialSection);
-  const [billing, setBilling] = useState<Billing | null>(null);
-  const [licenseKey, setLicenseKey] = useState("");
-  const [licenseBusy, setLicenseBusy] = useState(false);
-  const [licenseNote, setLicenseNote] = useState<string | null>(null);
   const [url, setUrl] = useState(base);
   const [kind, setKind] = useState(provider.kind);
   const [purl, setPurl] = useState(provider.url);
@@ -78,6 +71,7 @@ export default function Settings({
   const [note, setNote] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [permRules, setPermRules] = useState<{ tool: string; project: string }[]>([]);
+  const [nerd, setNerdState] = useState(() => localStorage.getItem("typecode.nerd") === "1");
   const [updateState, setUpdateState] = useState<"idle" | "checking" | "latest" | "ready" | "error">("idle");
   const [updateNote, setUpdateNote] = useState<string | null>(null);
   const [updateVersion, setUpdateVersion] = useState<string | null>(null);
@@ -88,16 +82,6 @@ export default function Settings({
   const [customMode, setCustomMode] = useState<"dark" | "light">(() => themeById(theme)?.mode ?? "dark");
   const [customColors, setCustomColors] = useState<string[]>(() => [...(themeById(theme)?.colors ?? BUILTIN_THEMES[0].colors)]);
   const [customNote, setCustomNote] = useState<string | null>(null);
-  const [integrationBusy, setIntegrationBusy] = useState(false);
-  const [integrationNote, setIntegrationNote] = useState<string | null>(null);
-  const [obsidianVault, setObsidianVault] = useState("");
-  const [obsidianFolder, setObsidianFolder] = useState("Typecode");
-  const [obsidianEnabled, setObsidianEnabled] = useState(false);
-  const [notionPageId, setNotionPageId] = useState("");
-  const [notionEnabled, setNotionEnabled] = useState(false);
-  const [notionHasToken, setNotionHasToken] = useState(false);
-  const [notionToken, setNotionToken] = useState("");
-  const [notionClearToken, setNotionClearToken] = useState(false);
 
   useEffect(() => setUrl(base), [base]);
 
@@ -158,6 +142,12 @@ export default function Settings({
     }
   }
 
+  function setNerd(on: boolean) {
+    setNerdState(on);
+    localStorage.setItem("typecode.nerd", on ? "1" : "0");
+    window.dispatchEvent(new Event("typecode:nerd"));
+  }
+
   async function clearPermissions() {
     try {
       await api.clearPermissions();
@@ -166,71 +156,6 @@ export default function Settings({
       /* the list stays as it was */
     }
   }
-
-  useEffect(() => {
-    void api
-      .billing()
-      .then(setBilling)
-      .catch(() => {});
-  }, []);
-
-  async function activate() {
-    setLicenseBusy(true);
-    setLicenseNote(null);
-    try {
-      const r = await api.setLicense(licenseKey.trim());
-      setBilling((b) => (b ? { ...b, license: r.license, capabilities: r.capabilities, limits: r.limits } : b));
-      setLicenseKey("");
-      setLicenseNote(
-        r.license.verified
-          ? `Licence active. ${r.license.daysLeft ?? 0} days left.`
-          : "Key accepted, but it has expired.",
-      );
-    } catch (e) {
-      setLicenseNote(e instanceof Error ? e.message : String(e));
-    } finally {
-      setLicenseBusy(false);
-    }
-  }
-
-  async function removeKey() {
-    setLicenseBusy(true);
-    setLicenseNote(null);
-    try {
-      const r = await api.clearLicense();
-      setBilling((b) => (b ? { ...b, license: r.license, capabilities: [], limits: r.limits } : b));
-      setLicenseNote("Key removed. Typecode is back on Base.");
-    } catch (e) {
-      setLicenseNote(e instanceof Error ? e.message : String(e));
-    } finally {
-      setLicenseBusy(false);
-    }
-  }
-
-  useEffect(() => {
-    api
-      .integrations()
-      .then((cfg: Integrations) => {
-        setObsidianVault(cfg.obsidian.vaultPath);
-        setObsidianFolder(cfg.obsidian.folder);
-        setObsidianEnabled(cfg.obsidian.enabled);
-        setNotionPageId(cfg.notion.parentPageId);
-        setNotionEnabled(cfg.notion.enabled);
-        setNotionHasToken(cfg.notion.hasToken);
-      })
-      .catch((err) => setIntegrationNote(err instanceof Error ? err.message : String(err)));
-  }, []);
-  useEffect(() => {
-    setKind(provider.kind);
-    setPurl(provider.url);
-    setModel(provider.model);
-  }, [provider.kind, provider.url, provider.model]);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
 
   async function applyProvider() {
     setBusy(true);
@@ -251,29 +176,6 @@ export default function Settings({
     }
   }
 
-  async function saveIntegrations() {
-    setIntegrationBusy(true);
-    setIntegrationNote(null);
-    try {
-      const next = await api.saveIntegrations({
-        obsidian: { vaultPath: obsidianVault, folder: obsidianFolder || "Typecode", enabled: obsidianEnabled },
-        notion: {
-          parentPageId: notionPageId,
-          enabled: notionEnabled,
-          token: notionToken.trim() || undefined,
-          clearToken: notionClearToken,
-        },
-      });
-      setNotionHasToken(next.notion.hasToken);
-      setNotionToken("");
-      setNotionClearToken(false);
-      setIntegrationNote("Integrations saved.");
-    } catch (e) {
-      setIntegrationNote(e instanceof Error ? e.message : String(e));
-    } finally {
-      setIntegrationBusy(false);
-    }
-  }
 
   async function resetEverything() {
     try {
@@ -289,29 +191,6 @@ export default function Settings({
   const modelOnline = (models?.models.length ?? 0) > 0;
   const darkThemes = [...BUILTIN_THEMES.filter((t) => t.mode === "dark"), ...customThemes.filter((t) => t.mode === "dark")];
   const lightThemes = [...BUILTIN_THEMES.filter((t) => t.mode === "light"), ...customThemes.filter((t) => t.mode === "light")];
-
-  function themes(list: Theme[]) {
-    return (
-      <div className="settings-themes">
-        {list.map((t) => (
-          <div key={t.id} className="theme-cell">
-            <button
-              className={`theme-swatch ${theme === t.id ? "on" : ""}`}
-              onClick={() => onTheme(t.id)}
-              aria-label={`${t.name}, ${t.mode} theme`}
-            >
-              <span className="theme-pixels">
-                {t.colors.slice(0, 5).map((c, i) => (
-                  <i key={i} style={{ background: c }} />
-                ))}
-              </span>
-            </button>
-            <span className="theme-name">{t.name}</span>
-          </div>
-        ))}
-      </div>
-    );
-  }
 
   function saveCustomTheme() {
     const name = customName.trim();
@@ -353,7 +232,7 @@ export default function Settings({
 
         <div className="settings-body">
           <nav className="settings-nav" aria-label="Settings sections">
-            {(["general", "model", "appearance", "integrations", "account", "legal"] as Section[]).map((id) => (
+            {(["general", "model", "appearance", "legal"] as Section[]).map((id) => (
               <button
                 key={id}
                 className={section === id ? "on" : ""}
@@ -457,6 +336,24 @@ export default function Settings({
                 </section>
 
                 <section className="settings-section">
+                  <h3>Nerd mode</h3>
+                  <div className="settings-row">
+                    <div>
+                      <h4>Show the numbers</h4>
+                      <p>Tokens, speed, cost and the context percentage under each answer.</p>
+                    </div>
+                    <div className="settings-seg" role="group" aria-label="Nerd mode">
+                      <button className={nerd ? "on" : ""} onClick={() => setNerd(true)}>
+                        On
+                      </button>
+                      <button className={!nerd ? "on" : ""} onClick={() => setNerd(false)}>
+                        Off
+                      </button>
+                    </div>
+                  </div>
+                </section>
+
+                <section className="settings-section">
                   <h3>Updates</h3>
                   <div className="settings-row">
                     <div>
@@ -492,88 +389,6 @@ export default function Settings({
                   ) : (
                     <button className="btn btn-sm" onClick={() => setConfirmReset(true)}>Clear all projects</button>
                   )}
-                </section>
-              </>
-            ) : null}
-
-            {section === "account" ? (
-              <>
-                <section className="settings-section">
-                  <h3>Plan</h3>
-                  <p className="settings-desc">
-                    A licence is a signed key. It verifies on this machine, works offline, and never phones home.
-                  </p>
-                  <div className="settings-status">
-                    <span>
-                      {billing?.license.verified ? billing.license.plan : billing?.license.present ? "expired" : "free"}
-                    </span>
-                    <span className="settings-note">
-                      {billing?.license.verified
-                        ? `${billing.license.daysLeft ?? 0} days left`
-                        : billing?.license.present
-                          ? "the key on file has expired"
-                          : "free forever / local work is unlimited"}
-                    </span>
-                  </div>
-                  {billing?.license.verified && (billing.license.sub || billing.license.org || billing.license.seats) ? (
-                    <p className="settings-note">
-                      {[billing.license.sub, billing.license.org, billing.license.seats ? `${billing.license.seats} seats` : null]
-                        .filter(Boolean)
-                        .join(" / ")}
-                    </p>
-                  ) : null}
-                </section>
-
-                <section className="settings-section">
-                  <h3>Licence key</h3>
-                  <p className="settings-desc">Paste the key from your receipt. Keys are issued by hand until checkout is live, and there is no account to create.</p>
-                  <div className="settings-inline">
-                    <input
-                      className="input mono"
-                      placeholder="PT1-…"
-                      value={licenseKey}
-                      spellCheck={false}
-                      onChange={(e) => setLicenseKey(e.target.value)}
-                      onKeyDown={(e) => e.key === "Enter" && licenseKey.trim() && void activate()}
-                    />
-                    <button className="btn btn-sm" disabled={licenseBusy || !licenseKey.trim()} onClick={() => void activate()}>
-                      Activate
-                    </button>
-                  </div>
-                  <div className="settings-inline" style={{ marginTop: 8 }}>
-                    {billing?.license.present ? (
-                      <button className="btn btn-sm" disabled={licenseBusy} onClick={() => void removeKey()}>
-                        Remove key
-                      </button>
-                    ) : null}
-                    <a className="settings-note" href="https://ptype.app/pricing" target="_blank" rel="noreferrer">
-                      Compare plans
-                    </a>
-                  </div>
-                  {licenseNote ? <p className="settings-note">{licenseNote}</p> : null}
-                </section>
-
-                <section className="settings-section">
-                  <h3>What each plan includes</h3>
-                  <p className="settings-desc">Local work is unlimited; everything marked soon is still in development.</p>
-                  <div className="settings-plans">
-                    <div className="settings-plan">
-                      <b>Free</b>
-                      <span>one machine / your own model / local work</span>
-                    </div>
-                    <div className="settings-plan">
-                      <b>Spark</b>
-                      <span>priority runs / hosted models (soon)</span>
-                    </div>
-                    <div className="settings-plan">
-                      <b>Pro</b>
-                      <span>sync and backup (soon) / Duplex (soon)</span>
-                    </div>
-                    <div className="settings-plan">
-                      <b>Team</b>
-                      <span>sharing, seats, shared memory and a cost ledger (soon)</span>
-                    </div>
-                  </div>
                 </section>
               </>
             ) : null}
@@ -639,10 +454,27 @@ export default function Settings({
                 <section className="settings-section">
                   <h3>Theme</h3>
                   <p className="settings-desc">The Typecode palette. Dark and light each carry the same structure.</p>
-                  <h4 className="settings-subhead">dark</h4>
-                  {themes(darkThemes)}
-                  <h4 className="settings-subhead">light</h4>
-                  {themes(lightThemes)}
+                  <select
+                    className="input select"
+                    value={theme}
+                    onChange={(e) => onTheme(e.target.value)}
+                    aria-label="Theme"
+                  >
+                    <optgroup label="Dark">
+                      {darkThemes.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                    <optgroup label="Light">
+                      {lightThemes.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  </select>
                 </section>
 
                 <section className="settings-section">
@@ -727,118 +559,6 @@ export default function Settings({
                     </div>
                   ) : null}
                 </section>
-              </>
-            ) : null}
-
-            {section === "integrations" ? (
-              <>
-                <section className="settings-section">
-                  <p className="settings-desc" style={{ marginTop: 0 }}>
-                    Export finished research reports from the diff view into your notes. Nothing is
-                    sent until you choose Obsidian or Notion on a report.
-                  </p>
-                  <div className="settings-row">
-                    <h4>Obsidian</h4>
-                    <div className="settings-seg" role="group" aria-label="Obsidian export">
-                      <button className={obsidianEnabled ? "on" : ""} onClick={() => setObsidianEnabled(true)}>
-                        On
-                      </button>
-                      <button className={!obsidianEnabled ? "on" : ""} onClick={() => setObsidianEnabled(false)}>
-                        Off
-                      </button>
-                    </div>
-                  </div>
-                  <div className="settings-grid" style={{ marginTop: 14 }}>
-                    <label className="settings-field span-2">
-                      <span>Vault path</span>
-                      <input
-                        className="input mono"
-                        value={obsidianVault}
-                        onChange={(e) => setObsidianVault(e.target.value)}
-                        placeholder="~/Documents/MyVault"
-                      />
-                    </label>
-                    <label className="settings-field">
-                      <span>Folder inside vault</span>
-                      <input
-                        className="input mono"
-                        value={obsidianFolder}
-                        onChange={(e) => setObsidianFolder(e.target.value)}
-                        placeholder="Typecode"
-                      />
-                    </label>
-                  </div>
-                  <p className="settings-desc" style={{ marginTop: 10 }}>
-                    Reports are copied as .md files into the folder. The original report stays in
-                    ~/ptype/research.
-                  </p>
-                </section>
-
-                <section className="settings-section">
-                  <div className="settings-row">
-                    <h4>Notion</h4>
-                    <div className="settings-seg" role="group" aria-label="Notion export">
-                      <button className={notionEnabled ? "on" : ""} onClick={() => setNotionEnabled(true)}>
-                        On
-                      </button>
-                      <button className={!notionEnabled ? "on" : ""} onClick={() => setNotionEnabled(false)}>
-                        Off
-                      </button>
-                    </div>
-                  </div>
-                  <p className="settings-desc">
-                    Create an internal integration, share the parent page with it, then paste the
-                    token here. Typecode creates a child page with the report content.
-                  </p>
-                  <div className="settings-grid">
-                    <label className="settings-field span-2">
-                      <span>Parent page ID or URL</span>
-                      <input
-                        className="input mono"
-                        value={notionPageId}
-                        onChange={(e) => setNotionPageId(e.target.value)}
-                        placeholder="https://www.notion.so/… or 32-character page id"
-                      />
-                    </label>
-                    <label className="settings-field span-2">
-                      <span>Integration token</span>
-                      <input
-                        className="input"
-                        type="password"
-                        value={notionToken}
-                        onChange={(e) => {
-                          setNotionToken(e.target.value);
-                          if (e.target.value) setNotionClearToken(false);
-                        }}
-                        placeholder={notionHasToken ? "saved — leave blank to keep" : "secret_…"}
-                      />
-                    </label>
-                    {notionHasToken ? (
-                      <button
-                        className="btn btn-sm"
-                        onClick={() => {
-                          setNotionClearToken(true);
-                          setNotionToken("");
-                          setNotionHasToken(false);
-                          setIntegrationNote("Token will be removed when you save.");
-                        }}
-                      >
-                        Remove token
-                      </button>
-                    ) : null}
-                  </div>
-                  <p className="settings-desc" style={{ marginTop: 10 }}>
-                    The token is stored in the local ptype ledger and never shown again. The parent
-                    page must be shared with the integration.
-                  </p>
-                </section>
-
-                <div className="settings-actions">
-                  <button className="btn btn-primary btn-sm" disabled={integrationBusy} onClick={() => void saveIntegrations()}>
-                    {integrationBusy ? "saving…" : "Save integrations"}
-                  </button>
-                  {integrationNote ? <span className="settings-note">{integrationNote}</span> : null}
-                </div>
               </>
             ) : null}
 

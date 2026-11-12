@@ -1594,13 +1594,11 @@ select.input option,
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 7px;
-  height: 54px;
-  padding: 8px 12px;
+  gap: 6px;
+  height: 44px;
+  padding: 0 10px;
   border-bottom: 1px solid var(--hair);
-  background: linear-gradient(180deg, var(--chrome-1), var(--chrome-2));
-  backdrop-filter: blur(20px) saturate(150%);
-  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  background: var(--bg);
 }
 
 .tabbar-tabs {
@@ -1674,9 +1672,46 @@ select.input option,
 .tab-plus:hover, .tab-plus.on { color: var(--ink); border-color: var(--hair-2); background: var(--glass-2); }
 
 .tabbar-actions {
-  display: flex; align-items: center; gap: 3px;
+  position: relative;
+  display: flex; align-items: center;
   margin-left: auto; padding-left: 4px;
 }
+.tabbar-more {
+  display: grid; place-items: center;
+  width: 30px; height: 30px; padding: 0;
+  border: 0; border-radius: 8px;
+  background: none; color: var(--faint);
+  cursor: pointer;
+  transition: color .14s ease, background .14s ease;
+}
+.tabbar-more:hover, .tabbar-more.on { color: var(--ink); background: var(--glass); }
+.tabbar-more .dots { display: flex; gap: 2.5px; }
+.tabbar-more .dots i {
+  width: 3px; height: 3px; border-radius: 999px;
+  background: currentColor; display: block;
+}
+.tabbar-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 80;
+  min-width: 152px;
+  padding: 5px;
+  border: 1px solid var(--hair-2);
+  border-radius: 10px;
+  background: var(--bg-2);
+  box-shadow: 0 18px 36px -24px rgba(0, 0, 0, .6);
+  animation: rise .16s cubic-bezier(.34, 1.2, .64, 1);
+}
+.tabbar-menu button {
+  display: flex; align-items: center; gap: 9px;
+  width: 100%; height: 30px; padding: 0 8px;
+  border: 0; border-radius: 7px;
+  background: none; color: var(--muted);
+  font-family: var(--font-sans); font-size: 12px;
+  text-align: left; cursor: pointer;
+}
+.tabbar-menu button:hover { background: var(--glass); color: var(--ink); }
 .tabbar-action {
   position: relative;
   display: grid; place-items: center;
@@ -2988,7 +3023,6 @@ select.input option,
   display: flex;
   flex: 1;
   min-height: 0;
-  border-top: 1px solid var(--hair);
 }
 .settings-nav {
   display: flex;
@@ -2996,7 +3030,6 @@ select.input option,
   gap: 2px;
   flex: 0 0 206px;
   padding: 16px 13px;
-  border-right: 1px solid var(--hair);
 }
 .settings-nav button {
   width: 100%;
@@ -3097,9 +3130,7 @@ select.input option,
 .settings-grid .span-2 { grid-column: 1 / -1; }
 .settings-actions { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
 .settings-section + .settings-section {
-  margin-top: 24px;
-  padding-top: 24px;
-  border-top: 1px solid var(--hair);
+  margin-top: 28px;
 }
 .settings-details { margin-top: 12px; }
 .settings-details summary {
@@ -4538,7 +4569,6 @@ select.input option,
   display: flex;
   flex: 1;
   min-height: 340px;
-  border-top: 1px solid var(--hair);
 }
 .mm-rail {
   display: flex;
@@ -4641,9 +4671,7 @@ select.input option,
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--hair);
+  margin-top: 14px;
 }
 .mm-foot .input { flex: 1; min-width: 0; }
 .mm-hint { flex: 1; color: var(--faint); font-size: 11.5px; }
