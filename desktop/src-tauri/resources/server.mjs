@@ -49298,9 +49298,12 @@ async function chatTool(input) {
   const data = await res.json();
   const message = kind === "openai" ? data.choices?.[0]?.message : data.message;
   const first2 = message?.tool_calls?.[0]?.function;
+  const prompt = Number(data.usage?.prompt_tokens ?? data.usage?.prompt_eval_count ?? 0);
+  const completion = Number(data.usage?.completion_tokens ?? data.usage?.eval_count ?? 0);
   return {
     text: (message?.content ?? "").trim(),
-    ...first2?.name ? { call: { name: first2.name, args: parseToolArgs(first2.arguments) } } : {}
+    ...first2?.name ? { call: { name: first2.name, args: parseToolArgs(first2.arguments) } } : {},
+    ...prompt || completion ? { usage: { prompt, completion } } : {}
   };
 }
 async function* chatStream(input) {
@@ -89519,6 +89522,7 @@ Installed plugin guidance:
 ${guidance.map((g) => `- ${g}`).join("\n")}` : workerSystem}${repoRules}${mcpBlock(mcp)}${skillsBlock}${loadedSkills}`;
   let pass = false;
   let detail = "";
+  let stepLimited = false;
   let summary2 = "";
   let testCmd = "";
   let written = [];
@@ -89561,8 +89565,20 @@ ${snapshot || "(empty workspace)"}`;
     let verified = false;
     testCmd = "";
     summary2 = "";
+    const MAX_STEPS = Math.max(5, Math.min(200, Number(process.env.PTYPE_MAX_STEPS ?? 60)));
+    const RUN_TOKEN_BUDGET = Math.max(1e4, Number(process.env.PTYPE_RUN_TOKEN_BUDGET ?? 15e5));
+    let runTokens = 0;
+    let overBudget = false;
     for (let step = 0; !finished3; step++) {
       lastStep = step;
+      if (step >= MAX_STEPS) {
+        stepLimited = true;
+        break;
+      }
+      if (runTokens > RUN_TOKEN_BUDGET) {
+        overBudget = true;
+        break;
+      }
       if (aborted()) {
         stopped = true;
         break;
@@ -89586,6 +89602,7 @@ ${snapshot || "(empty workspace)"}`;
         });
         reply = result2.text.trim();
         nativeCall = result2.call ?? null;
+        if (result2.usage) runTokens += result2.usage.prompt + result2.usage.completion;
       } catch (e) {
         callError = e instanceof Error ? e : new Error(String(e));
       }
@@ -89970,6 +89987,11 @@ ${skill.body.slice(0, 12e3)}`);
       if (produced === 0 && carriedWritten.length === 0 && explored >= 3 && !sideEffectTool) {
         history.push("STOP exploring. You have enough context. Write the real files now with write_files, then verify them.");
       }
+    }
+    if (overBudget || stepLimited) {
+      failure = overBudget ? `stopped after ${Math.round(runTokens / 1e3)}k tokens \u2014 the per-run budget is ${Math.round(RUN_TOKEN_BUDGET / 1e3)}k` : `stopped after ${MAX_STEPS} steps in one attempt`;
+      store3.addAction(todoId, "think", failure);
+      break;
     }
     if (stopped) break;
     if (aborted()) {
@@ -92237,7 +92259,17 @@ ${modeRules}${loadedSkills}${repoRules}`;
   let generateMs = 0;
   const turnStart = Date.now();
   const researchWriteAt = 10;
+  const MAX_STEPS = Math.max(4, Math.min(150, Number(process.env.PTYPE_MAX_STEPS ?? 40)));
+  const TURN_TOKEN_BUDGET = Math.max(1e4, Number(process.env.PTYPE_TURN_TOKEN_BUDGET ?? 75e4));
   for (let step = 0; ; step++) {
+    if (step >= MAX_STEPS) {
+      for (const piece of chunk(
+        `I stopped at ${MAX_STEPS} steps in this turn rather than keep spending. The work is still open \u2014 say continue and I'll pick it up from here.`
+      )) {
+        yield { token: piece };
+      }
+      return;
+    }
     if (aborted()) {
       yield { stopped: true };
       return;
@@ -92276,6 +92308,14 @@ ${modeRules}${loadedSkills}${repoRules}`;
       return;
     }
     generateMs += Date.now() - generateStart;
+    if (usage.prompt + usage.completion > TURN_TOKEN_BUDGET) {
+      for (const piece of chunk(
+        `I stopped: this turn has used about ${Math.round((usage.prompt + usage.completion) / 1e3)}k tokens, past the ${Math.round(TURN_TOKEN_BUDGET / 1e3)}k budget. The work is still open.`
+      )) {
+        yield { token: piece };
+      }
+      return;
+    }
     if (usage.prompt || usage.completion) {
       const provider2 = getProvider();
       yield {

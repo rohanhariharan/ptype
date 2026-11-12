@@ -516,6 +516,35 @@ export default function Talk({
   useEffect(() => {
     permissionRef.current = permission;
   }, [permission]);
+
+  // A queued message should survive a reload or a crash, so it is kept next to
+  // the project it belongs to. Anything older than an hour is dropped.
+  const queueKey = `typecode.queue.${projectId || "global"}`;
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(queueKey);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as Array<{ text?: string; images?: string[]; ts?: number }>;
+      const fresh = saved.filter((m) => m.text?.trim() && (!m.ts || Date.now() - m.ts < 60 * 60 * 1000));
+      if (!fresh.length) {
+        localStorage.removeItem(queueKey);
+        return;
+      }
+      queuedRef.current = fresh.map((m) => ({ text: String(m.text), images: Array.isArray(m.images) ? m.images : [] }));
+      setQueued(queuedRef.current);
+    } catch {
+      /* a broken entry is not worth a crash */
+    }
+  }, [queueKey]);
+
+  useEffect(() => {
+    try {
+      if (!queued.length) localStorage.removeItem(queueKey);
+      else localStorage.setItem(queueKey, JSON.stringify(queued.map((q) => ({ ...q, ts: Date.now() }))));
+    } catch {
+      /* storage full: the queue still works for this session */
+    }
+  }, [queued, queueKey]);
   useEffect(() => {
     busyRef.current = busy;
   }, [busy]);

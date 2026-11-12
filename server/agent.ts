@@ -451,6 +451,7 @@ Deliver real, working files into the workspace that satisfy the brief, and verif
 
   let pass = false;
   let detail = '';
+  let stepLimited = false;
   let summary = '';
   let testCmd = '';
   let written: string[] = [];
@@ -497,8 +498,22 @@ Deliver real, working files into the workspace that satisfy the brief, and verif
     testCmd = '';
     summary = '';
 
+  // A run that never converges has to stop somewhere. Steps bound one attempt;
+  // the token budget bounds the whole run even when every step is cheap.
+  const MAX_STEPS = Math.max(5, Math.min(200, Number(process.env.PTYPE_MAX_STEPS ?? 60)));
+  const RUN_TOKEN_BUDGET = Math.max(10_000, Number(process.env.PTYPE_RUN_TOKEN_BUDGET ?? 1_500_000));
+  let runTokens = 0;
+  let overBudget = false;
   for (let step = 0; !finished; step++) {
     lastStep = step;
+    if (step >= MAX_STEPS) {
+      stepLimited = true;
+      break;
+    }
+    if (runTokens > RUN_TOKEN_BUDGET) {
+      overBudget = true;
+      break;
+    }
     if (aborted()) {
       stopped = true;
       break;
@@ -522,6 +537,7 @@ Deliver real, working files into the workspace that satisfy the brief, and verif
       });
       reply = result.text.trim();
       nativeCall = result.call ?? null;
+      if (result.usage) runTokens += result.usage.prompt + result.usage.completion;
     } catch (e) {
       callError = e instanceof Error ? e : new Error(String(e));
     }
@@ -931,6 +947,16 @@ Deliver real, working files into the workspace that satisfy the brief, and verif
       history.push('STOP exploring. You have enough context. Write the real files now with write_files, then verify them.');
     }
   }
+
+    // The attempt ran out of steps or money. Say which, and stop here rather
+    // than letting the gate report a vague "produced nothing".
+    if (overBudget || stepLimited) {
+      failure = overBudget
+        ? `stopped after ${Math.round(runTokens / 1000)}k tokens — the per-run budget is ${Math.round(RUN_TOKEN_BUDGET / 1000)}k`
+        : `stopped after ${MAX_STEPS} steps in one attempt`;
+      store.addAction(todoId, 'think', failure);
+      break;
+    }
 
     if (stopped) break;
     if (aborted()) {

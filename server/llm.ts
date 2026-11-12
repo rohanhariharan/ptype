@@ -341,7 +341,9 @@ function parseToolArgs(value: unknown): unknown {
 }
 
 /** One-shot completion that can return a provider-native tool call. */
-export async function chatTool(input: ChatRequest): Promise<{ text: string; call?: { name: string; args: unknown } }> {
+export async function chatTool(
+  input: ChatRequest,
+): Promise<{ text: string; call?: { name: string; args: unknown }; usage?: { prompt: number; completion: number } }> {
   const model = input.model ?? provider.model;
   const kind = provider.kind;
   if (kind === 'anthropic' || !input.tools?.length || noTools.has(toolKey(kind, model))) {
@@ -379,12 +381,16 @@ export async function chatTool(input: ChatRequest): Promise<{ text: string; call
   const data = (await res.json()) as {
     choices?: Array<{ message?: { content?: string; tool_calls?: Array<{ function?: { name?: string; arguments?: unknown } }> } }>;
     message?: { content?: string; tool_calls?: Array<{ function?: { name?: string; arguments?: unknown } }> };
+    usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_eval_count?: number; eval_count?: number };
   };
   const message = kind === 'openai' ? data.choices?.[0]?.message : data.message;
   const first = message?.tool_calls?.[0]?.function;
+  const prompt = Number(data.usage?.prompt_tokens ?? data.usage?.prompt_eval_count ?? 0);
+  const completion = Number(data.usage?.completion_tokens ?? data.usage?.eval_count ?? 0);
   return {
     text: (message?.content ?? '').trim(),
     ...(first?.name ? { call: { name: first.name, args: parseToolArgs(first.arguments) } } : {}),
+    ...(prompt || completion ? { usage: { prompt, completion } } : {}),
   };
 }
 

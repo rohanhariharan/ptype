@@ -1540,7 +1540,17 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
   const turnStart = Date.now();
 
   const researchWriteAt = 10;
+  const MAX_STEPS = Math.max(4, Math.min(150, Number(process.env.PTYPE_MAX_STEPS ?? 40)));
+  const TURN_TOKEN_BUDGET = Math.max(10_000, Number(process.env.PTYPE_TURN_TOKEN_BUDGET ?? 750_000));
   for (let step = 0; ; step++) {
+    if (step >= MAX_STEPS) {
+      for (const piece of chunk(
+        `I stopped at ${MAX_STEPS} steps in this turn rather than keep spending. The work is still open — say continue and I'll pick it up from here.`,
+      )) {
+        yield { token: piece };
+      }
+      return;
+    }
     if (aborted()) {
       yield { stopped: true };
       return;
@@ -1579,6 +1589,14 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
       return;
     }
     generateMs += Date.now() - generateStart;
+    if (usage.prompt + usage.completion > TURN_TOKEN_BUDGET) {
+      for (const piece of chunk(
+        `I stopped: this turn has used about ${Math.round((usage.prompt + usage.completion) / 1000)}k tokens, past the ${Math.round(TURN_TOKEN_BUDGET / 1000)}k budget. The work is still open.`,
+      )) {
+        yield { token: piece };
+      }
+      return;
+    }
     if (usage.prompt || usage.completion) {
       const provider = getProvider();
       yield {
