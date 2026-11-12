@@ -89989,7 +89989,7 @@ ${skill.body.slice(0, 12e3)}`);
       }
     }
     if (overBudget || stepLimited) {
-      failure = overBudget ? `stopped after ${Math.round(runTokens / 1e3)}k tokens \u2014 the per-run budget is ${Math.round(RUN_TOKEN_BUDGET / 1e3)}k` : `stopped after ${MAX_STEPS} steps in one attempt`;
+      failure = overBudget ? `stopped after ${Math.round(runTokens / 1e3)}k tokens \u2014 the per-run budget is ${Math.round(RUN_TOKEN_BUDGET / 1e3)}k` : `hit the ${MAX_STEPS}-step backstop in one attempt`;
       store3.addAction(todoId, "think", failure);
       break;
     }
@@ -92264,7 +92264,7 @@ ${modeRules}${loadedSkills}${repoRules}`;
   for (let step = 0; ; step++) {
     if (step >= MAX_STEPS) {
       for (const piece of chunk(
-        `I stopped at ${MAX_STEPS} steps in this turn rather than keep spending. The work is still open \u2014 say continue and I'll pick it up from here.`
+        `I hit the hard stop at ${MAX_STEPS} actions in one turn \u2014 that is a backstop for a model that will not finish, not a normal ending. The work is still open; say continue and I'll carry on from here.`
       )) {
         yield { token: piece };
       }
@@ -92310,7 +92310,7 @@ ${modeRules}${loadedSkills}${repoRules}`;
     generateMs += Date.now() - generateStart;
     if (usage.prompt + usage.completion > TURN_TOKEN_BUDGET) {
       for (const piece of chunk(
-        `I stopped: this turn has used about ${Math.round((usage.prompt + usage.completion) / 1e3)}k tokens, past the ${Math.round(TURN_TOKEN_BUDGET / 1e3)}k budget. The work is still open.`
+        `I hit the token backstop for one turn (about ${Math.round((usage.prompt + usage.completion) / 1e3)}k used, ${Math.round(TURN_TOKEN_BUDGET / 1e3)}k allowed). The work is still open; say continue to carry on.`
       )) {
         yield { token: piece };
       }

@@ -1545,7 +1545,7 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
   for (let step = 0; ; step++) {
     if (step >= MAX_STEPS) {
       for (const piece of chunk(
-        `I stopped at ${MAX_STEPS} steps in this turn rather than keep spending. The work is still open — say continue and I'll pick it up from here.`,
+        `I hit the hard stop at ${MAX_STEPS} actions in one turn — that is a backstop for a model that will not finish, not a normal ending. The work is still open; say continue and I'll carry on from here.`,
       )) {
         yield { token: piece };
       }
@@ -1591,7 +1591,7 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
     generateMs += Date.now() - generateStart;
     if (usage.prompt + usage.completion > TURN_TOKEN_BUDGET) {
       for (const piece of chunk(
-        `I stopped: this turn has used about ${Math.round((usage.prompt + usage.completion) / 1000)}k tokens, past the ${Math.round(TURN_TOKEN_BUDGET / 1000)}k budget. The work is still open.`,
+        `I hit the token backstop for one turn (about ${Math.round((usage.prompt + usage.completion) / 1000)}k used, ${Math.round(TURN_TOKEN_BUDGET / 1000)}k allowed). The work is still open; say continue to carry on.`,
       )) {
         yield { token: piece };
       }

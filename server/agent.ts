@@ -953,7 +953,7 @@ Deliver real, working files into the workspace that satisfy the brief, and verif
     if (overBudget || stepLimited) {
       failure = overBudget
         ? `stopped after ${Math.round(runTokens / 1000)}k tokens — the per-run budget is ${Math.round(RUN_TOKEN_BUDGET / 1000)}k`
-        : `stopped after ${MAX_STEPS} steps in one attempt`;
+        : `hit the ${MAX_STEPS}-step backstop in one attempt`;
       store.addAction(todoId, 'think', failure);
       break;
     }
