@@ -1,9 +1,8 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { ArrowUp01Icon, Folder01Icon } from "@hugeicons/core-free-icons";
 import Icon from "./Icon";
-import PixelPip from "./PixelPip";
 
-/** The quiet start surface: the pixel Pip, the person's name, one prompt, and
+/** The quiet start surface: the person's name, one prompt, and
  *  the new-tab shortcut. Onboarding and legal links live elsewhere now. */
 
 const GREETINGS = [
@@ -77,10 +76,6 @@ export default function Start({
   return (
     <div className="start-page">
       <div className="start-stack">
-        <div className="start-pip">
-          <PixelPip state="idle" size={95} />
-        </div>
-
         <h1 className="start-greeting">{greeting}</h1>
 
         <StartPrompt onStart={onStart} />

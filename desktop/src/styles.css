@@ -2106,6 +2106,13 @@ select.input option,
 [data-mode="light"] .ctx-popover.panel {
   background: linear-gradient(180deg, rgba(252, 250, 244, .99), rgba(238, 235, 226, .99));
 }
+.ctx-tokens {
+  margin: 3px 0 8px;
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: .01em;
+}
 .ctx-pop-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .ctx-pop-head span { color: var(--muted); font-size: 12.5px; }
 .ctx-pop-head strong { color: var(--ink); font-family: var(--font-mono); font-size: 11px; font-weight: 500; }

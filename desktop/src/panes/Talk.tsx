@@ -1639,6 +1639,7 @@ export default function Talk({
     : null;
   const contextUsed = measured ? measured.prompt + measured.completion : systemTokens + stateTokens + chatTokens;
   const contextActualPct = contextLimit ? Math.min(100, (contextUsed / contextLimit) * 100) : 0;
+  const contextPct = Math.round(contextActualPct);
   const contextRemaining = Math.max(0, contextLimit - contextUsed);
   const promptPart = measured ? measured.prompt : systemTokens + stateTokens;
   const replyPart = measured ? measured.completion : chatTokens;
@@ -2039,20 +2040,27 @@ export default function Talk({
           <button
             className={`ctx-dial${contextOpen ? " open" : ""}`}
             onClick={toggleContext}
-            title={contextLimit ? `${fmtCtx(contextUsed)} of ${fmtCtx(contextLimit)} context used` : "Context usage"}
+            title={
+              contextLimit
+                ? `${contextUsed.toLocaleString()} of ${contextLimit.toLocaleString()} tokens`
+                : "Context usage"
+            }
             aria-haspopup="dialog"
             aria-expanded={contextOpen}
             aria-label="Context usage"
           >
             <span className="ctx-ring" style={{ background: ctxRing }} />
-            <span className="ctx-value">{fmtCtx(contextUsed)}</span>
+            <span className="ctx-value">{contextPct}%</span>
           </button>
 
           {contextOpen ? (
             <div className="ctx-popover panel" role="dialog" aria-label="Context usage">
               <div className="ctx-pop-head">
                 <span>Context</span>
-                <strong>{contextActualPct.toFixed(contextActualPct < 10 ? 1 : 0)}%</strong>
+                <strong>{contextPct}%</strong>
+              </div>
+              <div className="ctx-tokens">
+                {contextUsed.toLocaleString()} / {contextLimit.toLocaleString()} tokens
               </div>
               <div className="ctx-bar">
                 <i className="seg-1" style={{ width: `${sysArc}%` }} />
