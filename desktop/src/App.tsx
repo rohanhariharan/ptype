@@ -6,7 +6,6 @@ import { allThemes, themeById } from "./lib/themes";
 import ConnectModel from "./components/ConnectModel";
 import CommandPalette, { type Command } from "./components/CommandPalette";
 import QuickRequest from "./components/QuickRequest";
-import RunControl from "./components/RunControl";
 import RagIndexToast from "./components/RagIndexToast";
 import Start from "./components/Start";
 import Onboarding from "./components/Onboarding";
@@ -76,7 +75,6 @@ export default function App() {
   const [settingsSection, setSettingsSection] = useState<"general" | "model" | "appearance" | "integrations" | "legal">("general");
   const [commandOpen, setCommandOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
-  const [controlOpen, setControlOpen] = useState(false);
   const [theme, setTheme] = useState(() => localStorage.getItem(THEME_KEY) || "pixel");
   const [layout, setLayout] = useState(() => localStorage.getItem(LAYOUT_KEY) || "ledger");
   const [systemPrompt, setSystemPrompt] = useState(() => localStorage.getItem(SYSTEM_KEY) || "");
@@ -569,14 +567,6 @@ export default function App() {
       run: () => openTab(nav.id),
     })),
     {
-      id: "control",
-      label: "Control center",
-      group: "Control",
-      keywords: "runs stop pause kill switch active jobs",
-      hint: paused ? "paused" : undefined,
-      run: () => setControlOpen(true),
-    },
-    {
       id: "pause",
       label: paused ? "Resume all work" : "Pause all work",
       group: "Control",
@@ -770,7 +760,6 @@ export default function App() {
             engine={engine}
             onOpenSection={go}
             onOpenProject={openProject}
-            onOpenControl={() => setControlOpen(true)}
             onChooseModel={() => setModelOpen(true)}
             projectId={tab.projectId}
             onProjectChange={(project) => patchTab(tab.id, { projectId: project.id, title: project.title })}
@@ -813,16 +802,10 @@ export default function App() {
           setNewTabOpen(false);
           setCommandOpen(true);
         }}
-        onControl={() => {
-          setNewTabOpen(false);
-          setControlOpen(true);
-        }}
         onSettings={() => {
           setNewTabOpen(false);
           setSettings(true);
         }}
-        online={engine.online}
-        paused={paused}
       />
 
       <div className="tab-content">
@@ -908,21 +891,6 @@ export default function App() {
         />
       ) : null}
 
-      {tabs.length > 0 || controlOpen ? (
-        <RunControl
-          control={controlState.control}
-          jobs={controlState.jobs}
-          mesh={controlState.mesh}
-          open={controlOpen}
-          onOpen={() => setControlOpen(true)}
-          onClose={() => setControlOpen(false)}
-          onPause={controlState.pause}
-          onResume={controlState.resume}
-          onStopRun={controlState.stopRun}
-          onStopJob={controlState.stopJob}
-          onRefresh={controlState.refresh}
-        />
-      ) : null}
 
       {commandOpen ? (
         <CommandPalette

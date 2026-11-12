@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Add01Icon, Cancel01Icon, Pulse01Icon, Search01Icon, Settings01Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, Cancel01Icon, Search01Icon, Settings01Icon } from "@hugeicons/core-free-icons";
 import type { Section } from "../lib/types";
 import { tabType, type AppTab } from "../lib/tabCatalog";
 import NewTabMenu from "./NewTabMenu";
@@ -17,10 +17,7 @@ export default function TabBar({
   onClose,
   onNewTab,
   onCommand,
-  onControl,
   onSettings,
-  online,
-  paused,
 }: {
   tabs: AppTab[];
   activeId: string | null;
@@ -31,10 +28,7 @@ export default function TabBar({
   onClose: (id: string) => void;
   onNewTab: (section: Section) => void;
   onCommand: () => void;
-  onControl: () => void;
   onSettings: () => void;
-  online: boolean;
-  paused: boolean;
 }) {
   const strip = useRef<HTMLDivElement>(null);
 
@@ -109,14 +103,6 @@ export default function TabBar({
       <div className="tabbar-actions">
         <button className="tabbar-action" onClick={onCommand} title="Jump to… (⌘K)" aria-label="Jump to or run a command">
           <Icon icon={Search01Icon} size={16} />
-        </button>
-        <button
-          className="tabbar-action"
-          onClick={onControl}
-          title={`Run control${!online ? " — engine offline" : paused ? " — paused" : ""}`}
-          aria-label="Run control"
-        >
-          <Icon icon={Pulse01Icon} size={16} />
         </button>
         <button className="tabbar-action" onClick={onSettings} title="Settings" aria-label="Settings">
           <Icon icon={Settings01Icon} size={16} />

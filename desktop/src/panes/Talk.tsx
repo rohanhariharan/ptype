@@ -345,7 +345,6 @@ export default function Talk({
   engine,
   onOpenSection,
   onOpenProject,
-  onOpenControl,
   onChooseModel,
   projectId,
   onProjectChange,
@@ -358,7 +357,6 @@ export default function Talk({
   engine: EngineState;
   onOpenSection?: (section: Section) => void;
   onOpenProject?: (projectId: string) => void;
-  onOpenControl?: () => void;
   onChooseModel?: () => void;
   /** The project this Talk tab is bound to. */
   projectId?: string;
@@ -1135,10 +1133,6 @@ export default function Talk({
           case "review":
             cue("opened Requests — review the latest run");
             onOpenSection?.("requests");
-            return;
-          case "control":
-            cue("opened run control");
-            onOpenControl?.();
             return;
           case "pause": {
             await api.pauseAll();
