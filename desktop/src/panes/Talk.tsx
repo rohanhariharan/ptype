@@ -328,7 +328,9 @@ function heatLevel(count: number): number {
 function fmtCtx(n: number): string {
   if (!n) return "0";
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n % 1_000_000 ? 1 : 0)}m`;
-  if (n >= 1_000) return `${Math.round(n / 1_000)}k`;
+  // Keep one decimal under 10k: 8.8k is a very different number from 9k.
+  if (n >= 10_000) return `${Math.round(n / 1_000)}k`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
   return String(n);
 }
 
@@ -1568,17 +1570,21 @@ export default function Talk({
   const systemTokens = Math.ceil((fullSystem.length + 1200) / 4);
   const stateTokens = Math.ceil(state.length / 4);
   const chatTokens = Math.ceil((threadChars + turnChars) / 4);
-  const contextUsed = systemTokens + stateTokens + chatTokens;
+  // The provider reports the real prompt size, so use it once a turn has run.
+  const measured = [...turns].reverse().find((t) => t.usage)?.usage ?? null;
+  const contextUsed = measured ? measured.prompt + measured.completion : systemTokens + stateTokens + chatTokens;
   const contextActualPct = contextLimit ? Math.min(100, (contextUsed / contextLimit) * 100) : 0;
   const contextRemaining = Math.max(0, contextLimit - contextUsed);
+  const promptPart = measured ? measured.prompt : systemTokens + stateTokens;
+  const replyPart = measured ? measured.completion : chatTokens;
   // A floor on the used arc keeps the three parts legible when the context is
   // nearly empty (the dial is small, and most chats sit under one percent of
   // a 512k window). The popover prints the true percentage.
   const usedArc = Math.max(12, contextActualPct);
   const usedShare = contextUsed || 1;
-  const sysArc = usedArc * (systemTokens / usedShare);
-  const stateArc = usedArc * (stateTokens / usedShare);
-  const chatArc = usedArc * (chatTokens / usedShare);
+  const sysArc = usedArc * (promptPart / usedShare);
+  const stateArc = measured ? 0 : usedArc * (stateTokens / usedShare);
+  const chatArc = usedArc * (replyPart / usedShare);
   const ctxRing = `conic-gradient(
     var(--ink) 0 ${sysArc}%,
     var(--ctx-2) ${sysArc}% ${sysArc + stateArc}%,
@@ -1968,7 +1974,7 @@ export default function Talk({
           <button
             className={`ctx-dial${contextOpen ? " open" : ""}`}
             onClick={toggleContext}
-            title={contextLimit ? `~${fmtCtx(contextUsed)} of ${fmtCtx(contextLimit)} context used` : "Context usage"}
+            title={contextLimit ? `${fmtCtx(contextUsed)} of ${fmtCtx(contextLimit)} context used` : "Context usage"}
             aria-haspopup="dialog"
             aria-expanded={contextOpen}
             aria-label="Context usage"
@@ -1991,26 +1997,32 @@ export default function Talk({
               <div className="ctx-legend">
                 <div>
                   <i className="seg-1" />
-                  <span>system</span>
-                  <b>{fmtCtx(systemTokens)}</b>
+                  <span>{measured ? "prompt" : "system"}</span>
+                  <b>{fmtCtx(measured ? measured.prompt : systemTokens + stateTokens)}</b>
                 </div>
-                <div>
-                  <i className="seg-2" />
-                  <span>projects</span>
-                  <b>{fmtCtx(stateTokens)}</b>
-                </div>
-                <div>
-                  <i className="seg-3" />
-                  <span>chat</span>
-                  <b>{fmtCtx(chatTokens)}</b>
-                </div>
+                {measured ? null : (
+                  <div>
+                    <i className="seg-2" />
+                    <span>chat</span>
+                    <b>{fmtCtx(chatTokens)}</b>
+                  </div>
+                )}
+                {measured ? (
+                  <div>
+                    <i className="seg-3" />
+                    <span>reply</span>
+                    <b>{fmtCtx(measured.completion)}</b>
+                  </div>
+                ) : null}
                 <div>
                   <i className="seg-track" />
                   <span>left</span>
                   <b>{fmtCtx(contextRemaining)}</b>
                 </div>
               </div>
-              <p className="ctx-note">Estimated from this chat and the live project state.</p>
+              <p className="ctx-note">
+                {measured ? "Measured from the last turn's prompt and reply." : "Estimated from this chat and the live project state."}
+              </p>
               <div className="ctx-actions">
                 <button
                   className="btn btn-sm"
