@@ -27750,7 +27750,7 @@ var require_transport = __commonJS({
     var { createRequire: createRequire2 } = __require("module");
     var { existsSync: existsSync15 } = __require("node:fs");
     var getCallers = require_caller();
-    var { join: join21, isAbsolute: isAbsolute3, sep: sep4 } = __require("node:path");
+    var { join: join21, isAbsolute: isAbsolute4, sep: sep4 } = __require("node:path");
     var { fileURLToPath: fileURLToPath2 } = __require("node:url");
     var sleep = require_atomic_sleep();
     var onExit = require_on_exit_leak_free();
@@ -27822,7 +27822,7 @@ var require_transport = __commonJS({
           return false;
         }
       }
-      return isAbsolute3(path3) && !existsSync15(path3);
+      return isAbsolute4(path3) && !existsSync15(path3);
     }
     function stripQuotes(value) {
       const first2 = value[0];
@@ -27940,7 +27940,7 @@ var require_transport = __commonJS({
       return buildStream(fixTarget(target), options, worker, sync, name4);
       function fixTarget(origin) {
         origin = bundlerOverrides[origin] || origin;
-        if (isAbsolute3(origin) || origin.indexOf("file://") === 0) {
+        if (isAbsolute4(origin) || origin.indexOf("file://") === 0) {
           return origin;
         }
         if (origin === "pino/file") {
@@ -50322,12 +50322,14 @@ function gitCommit(dir2, message) {
 
 // server/tools.ts
 import { mkdirSync as mkdirSync3, readFileSync as readFileSync3, readdirSync as readdirSync3, statSync as statSync3, writeFileSync as writeFileSync3 } from "node:fs";
-import { dirname as dirname3, join as join3, normalize as normalize3, relative as relative2 } from "node:path";
+import { dirname as dirname3, isAbsolute as isAbsolute2, join as join3, normalize as normalize3, relative as relative2 } from "node:path";
 function resolveIn(dir2, rel2) {
-  const p = normalize3(join3(dir2, rel2 || "."));
+  const target = isAbsolute2(rel2) ? normalize3(rel2) : normalize3(join3(dir2, rel2 || "."));
   const root = normalize3(dir2);
-  if (p !== root && !p.startsWith(root + "/")) throw new Error(`path escapes workspace: ${rel2}`);
-  return p;
+  if (target !== root && !target.startsWith(root + "/")) {
+    throw new Error(`path is outside the project: ${rel2} (project root is ${root}; use a relative path)`);
+  }
+  return target;
 }
 function rel(dir2, abs) {
   return relative2(dir2, abs) || ".";
@@ -51190,7 +51192,7 @@ async function webSearch(query2, limit) {
 import { spawn as spawn2 } from "node:child_process";
 import { readFileSync as readFileSync5, mkdirSync as mkdirSync6, writeFileSync as writeFileSync5 } from "node:fs";
 import { homedir as homedir4 } from "node:os";
-import { dirname as dirname4, isAbsolute as isAbsolute2, join as join6 } from "node:path";
+import { dirname as dirname4, isAbsolute as isAbsolute3, join as join6 } from "node:path";
 var PROTOCOL = "2024-11-05";
 var REQUEST_TIMEOUT_MS = 3e4;
 function expand2(value) {
@@ -51365,7 +51367,7 @@ var Connection = class {
 };
 function configPath() {
   const override = process.env.PTYPE_MCP_CONFIG;
-  if (override) return isAbsolute2(override) ? override : join6(process.cwd(), override);
+  if (override) return isAbsolute3(override) ? override : join6(process.cwd(), override);
   return join6(homedir4(), ".config", "ptype", "mcp.json");
 }
 function readConfig() {
@@ -91620,7 +91622,8 @@ ${availableSkillsBlock()}` };
       const r = await readFile(call.path ?? "", base2, call.offset, call.limit);
       return {
         label: `${r.ok ? "read" : "could not read"} ${call.path ?? ""}`,
-        result: r.output
+        result: r.ok || !base2 ? r.output : `${r.output}
+(project root is ${base2}; use a path relative to it)`
       };
     }
     // Language-server checks are actions with an outcome, not silent gates:
@@ -91680,6 +91683,13 @@ ${r.output}` : r.output
     case "write_file": {
       const base2 = projectBase(store3, call.project_id, defaultProjectId);
       const project = pickProject(store3, call.project_id, defaultProjectId);
+      const rawPath = String(call.path ?? "").trim();
+      if (base2 && rawPath.startsWith("/") && !(rawPath === base2 || rawPath.startsWith(base2 + sep2))) {
+        return {
+          label: "that path is outside the project",
+          result: `no-op: ${rawPath} is not inside this project (${base2}). Write with a relative path \u2014 "platformer.html" lands at ${base2}/platformer.html \u2014 and the same file stays the one the project edits.`
+        };
+      }
       const r = writeFile(call.path ?? "", call.content, base2);
       if (r.ok && r.path && project) {
         store3.addChange(project.id, "", r.path, r.before ?? "", r.after ?? "", r.beforeExists ?? true);

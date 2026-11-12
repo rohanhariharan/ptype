@@ -1,5 +1,5 @@
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, normalize, relative } from 'node:path';
+import { dirname, isAbsolute, join, normalize, relative } from 'node:path';
 import { runShell } from './shell';
 
 /**
@@ -14,10 +14,14 @@ export interface ToolResult {
 }
 
 function resolveIn(dir: string, rel: string): string {
-  const p = normalize(join(dir, rel || '.'));
+  // An absolute path stays absolute. Joining it used to nest it inside the
+  // project (…/project/Users/me/Documents/x), which quietly made a second copy.
+  const target = isAbsolute(rel) ? normalize(rel) : normalize(join(dir, rel || '.'));
   const root = normalize(dir);
-  if (p !== root && !p.startsWith(root + '/')) throw new Error(`path escapes workspace: ${rel}`);
-  return p;
+  if (target !== root && !target.startsWith(root + '/')) {
+    throw new Error(`path is outside the project: ${rel} (project root is ${root}; use a relative path)`);
+  }
+  return target;
 }
 
 function rel(dir: string, abs: string): string {

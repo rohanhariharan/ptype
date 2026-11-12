@@ -697,7 +697,7 @@ ${server.logs.slice(-1200)}`,
       const r = await files.readFile(call.path ?? '', base, call.offset, call.limit);
       return {
         label: `${r.ok ? 'read' : 'could not read'} ${call.path ?? ''}`,
-        result: r.output,
+        result: r.ok || !base ? r.output : `${r.output}\n(project root is ${base}; use a path relative to it)` ,
       };
     }
     // Language-server checks are actions with an outcome, not silent gates:
@@ -758,6 +758,15 @@ ${server.logs.slice(-1200)}`,
     case 'write_file': {
       const base = projectBase(store, call.project_id, defaultProjectId);
       const project = pickProject(store, call.project_id, defaultProjectId);
+      const rawPath = String(call.path ?? '').trim();
+      // Inside a project, a path outside it is a mistake, not a destination:
+      // it used to produce a second copy of the file somewhere on disk.
+      if (base && rawPath.startsWith('/') && !(rawPath === base || rawPath.startsWith(base + sep))) {
+        return {
+          label: 'that path is outside the project',
+          result: `no-op: ${rawPath} is not inside this project (${base}). Write with a relative path — "platformer.html" lands at ${base}/platformer.html — and the same file stays the one the project edits.`,
+        };
+      }
       const r = files.writeFile(call.path ?? '', call.content, base);
       if (r.ok && r.path && project) {
         store.addChange(project.id, '', r.path, r.before ?? '', r.after ?? '', r.beforeExists ?? true);
