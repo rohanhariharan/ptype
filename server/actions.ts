@@ -13,6 +13,7 @@ import * as rag from './rag';
 import * as files from './files';
 import * as lsp from './lsp';
 import { webSearch } from './websearch';
+import { find as findFiles, grep as grepFiles } from './search';
 import { academicSearch, doiMetadata, isAcademicSource } from './academic';
 import { projectDir, projectSlug, rootDir } from './workspace';
 import { openRepo } from './repo';
@@ -112,6 +113,14 @@ type Call = {
   /** Subagents. */
   task?: string;
   agent_ids?: string[];
+  /** Edit, grep and glob. */
+  old_string?: string;
+  new_string?: string;
+  replace_all?: boolean;
+  pattern?: string;
+  glob?: string;
+  max?: number;
+  ignore_case?: boolean;
   /** Skill actions. */
   name?: string;
   /** Email reading. */
@@ -131,6 +140,7 @@ const NEEDS_PERMISSION = new Set([
   'run',
   'write_file',
   'write_files',
+  'edit',
   'open_repo',
   'serve',
   'connector_send',
@@ -305,7 +315,7 @@ const READ_ONLY_TOOLS = new Set([
   'email_search',
   'email_read',
 ]);
-const PLAN_BLOCKED_TOOLS = new Set(['run_task', 'spawn_agent', 'write_file', 'run', 'check_ui', 'connector_send', 'memory_write', 'memory_delete', 'open_surface', 'open_repo', 'serve', 'serve_stop']);
+const PLAN_BLOCKED_TOOLS = new Set(['run_task', 'spawn_agent', 'write_file', 'edit', 'run', 'check_ui', 'connector_send', 'memory_write', 'memory_delete', 'open_surface', 'open_repo', 'serve', 'serve_stop']);
 const RESEARCH_BLOCKED_TOOLS = new Set([
   'create_project',
   'create_request',
@@ -313,6 +323,7 @@ const RESEARCH_BLOCKED_TOOLS = new Set([
   'run_task',
   'spawn_agent',
   'write_file',
+  'edit',
   'run',
   'check_ui',
   'connector_send',
@@ -791,6 +802,51 @@ ${server.logs.slice(-1200)}`,
         }`,
       };
     }
+    case 'edit': {
+      const base = projectBase(store, call.project_id, defaultProjectId);
+      const project = pickProject(store, call.project_id, defaultProjectId);
+      const rawPath = String(call.path ?? '').trim();
+      if (base && rawPath.startsWith('/') && !(rawPath === base || rawPath.startsWith(base + sep))) {
+        return {
+          label: 'that path is outside the project',
+          result: `no-op: ${rawPath} is not inside this project (${base}). Use a relative path.`,
+        };
+      }
+      const r = files.editFile(rawPath, String(call.old_string ?? ''), String(call.new_string ?? ''), !!call.replace_all, base);
+      if (r.ok && r.path && project) {
+        store.addChange(project.id, '', r.path, r.before ?? '', r.after ?? '', r.beforeExists ?? true);
+      }
+      if (r.ok && r.before !== r.after && r.path) {
+        emit?.({ diff: { path: r.path, before: r.before ?? '', after: r.after ?? '', beforeExists: r.beforeExists ?? true } });
+      }
+      return { label: r.ok ? r.output : `could not edit ${rawPath}`, result: r.output };
+    }
+    case 'grep': {
+      const dir = projectBase(store, call.project_id, defaultProjectId) ?? rootDir();
+      const pattern = String(call.pattern ?? call.query ?? '').trim();
+      if (!pattern) return { label: 'needs a pattern', result: 'no-op: grep needs a pattern' };
+      const out = grepFiles(dir, pattern, {
+        glob: call.glob ? String(call.glob) : undefined,
+        max: Number(call.max) || 80,
+        ignoreCase: !!call.ignore_case,
+      });
+      const listing = out.hits.map((hit) => `${hit.path}:${hit.line}: ${hit.text}`).join('\n');
+      return {
+        label: out.hits.length ? `${out.hits.length} match${out.hits.length === 1 ? '' : 'es'} for “${pattern.slice(0, 40)}”` : `nothing matched “${pattern.slice(0, 40)}”`,
+        result: out.hits.length
+          ? `${listing}${out.truncated ? '\n… more matches; narrow the pattern or pass glob' : ''}`
+          : `no matches in ${out.files} file${out.files === 1 ? '' : 's'}`,
+      };
+    }
+    case 'glob': {
+      const dir = projectBase(store, call.project_id, defaultProjectId) ?? rootDir();
+      const pattern = String(call.pattern ?? call.query ?? '').trim() || '**/*';
+      const out = findFiles(dir, pattern, Number(call.max) || 200);
+      return {
+        label: out.files.length ? `${out.files.length} file${out.files.length === 1 ? '' : 's'} matching ${pattern}` : `no files match ${pattern}`,
+        result: out.files.length ? `${out.files.join('\n')}${out.truncated ? '\n… more files than shown' : ''}` : 'nothing',
+      };
+    }
     case 'open_surface': {
       const kind =
         call.kind === 'browser'
@@ -1231,7 +1287,9 @@ Tool contract — required fields marked *. Use only these names; never invent a
 - list_dir: {"tool":"list_dir","path":"<*>"} · read_file: {"tool":"read_file","path":"<*>"} — read_file extracts PDF text.
 - diagnostics: {"tool":"diagnostics","path":"<* relative>","project_id":"<optional>"} · symbols: {"tool":"symbols","path":"<*>","project_id":"<optional>"}
 - definition: {"tool":"definition","path":"<*>","line":"<1-based>","col":"<1-based>","project_id":"<optional>"} · references: {"tool":"references","path":"<*>","line":"<*>","col":"<*>","project_id":"<optional>"} · hover: {"tool":"hover","path":"<*>","line":"<*>","col":"<*>","project_id":"<optional>"}
-- write_file: {"tool":"write_file","path":"<*>","content":"<*>","project_id":"<optional: makes the path relative to that project>"}
+- write_file: {"tool":"write_file","path":"<*>","content":"<*>","project_id":"<optional: makes the path relative to that project>"} — the whole file. For one function or line, use edit.
+- edit: {"tool":"edit","path":"<*>","old_string":"<* exact text to replace, whitespace included>","new_string":"<* replacement>","replace_all":"<optional true when it appears more than once>","project_id":"<optional>"} — a surgical change; the error tells you if the text is missing or ambiguous.
+- read_file returns the file with its line range. grep: {"tool":"grep","pattern":"<* literal or regex>","path":"<optional>","glob":"<optional, e.g. *.ts>","max":"<optional>","ignore_case":"<optional>"} · glob: {"tool":"glob","pattern":"<* e.g. **/*.html>","max":"<optional>"} — exact search and file finding; use them before guessing a filename.
 - open_surface: {"tool":"open_surface","kind":"markdown|code|terminal|browser","path":"<* for markdown or code>","url":"<optional for browser>","label":"<optional>","project_id":"<optional>"} — opens a tab; markdown stays editable while you work.
 - run: {"tool":"run","cmd":"<*>","project_id":"<optional>","path":"<optional working directory>","timeout_ms":"<optional, default 120000, max 600000>"} — without project_id it starts in the home directory, not the project.
 - check_ui: {"tool":"check_ui","url":"<optional>","path":"<optional file or folder>","project_id":"<optional>","viewports":"<optional, default 390,1440>"} — headless Chrome: console errors, overflow, broken images, CSS class drift. Use after any page-level change; it opens the report as a tab.

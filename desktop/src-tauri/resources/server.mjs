@@ -1140,26 +1140,26 @@ function getFilenameFromContentDispositionHeader(contentDisposition) {
     return value;
   }
   function rfc2231getparam(contentDispositionStr) {
-    const matches = [];
+    const matches2 = [];
     let match3;
     const iter = toParamRegExp("filename\\*((?!0\\d)\\d+)(\\*?)", "ig");
     while ((match3 = iter.exec(contentDispositionStr)) !== null) {
       let [, n, quot, part] = match3;
       n = parseInt(n, 10);
-      if (n in matches) {
+      if (n in matches2) {
         if (n === 0) {
           break;
         }
         continue;
       }
-      matches[n] = [quot, part];
+      matches2[n] = [quot, part];
     }
     const parts = [];
-    for (let n = 0; n < matches.length; ++n) {
-      if (!(n in matches)) {
+    for (let n = 0; n < matches2.length; ++n) {
+      if (!(n in matches2)) {
         break;
       }
-      let [quot, part] = matches[n];
+      let [quot, part] = matches2[n];
       part = rfc2616unquote(part);
       if (quot) {
         part = unescape(part);
@@ -1200,7 +1200,7 @@ function getFilenameFromContentDispositionHeader(contentDisposition) {
     if (!value.startsWith("=?") || /[\x00-\x19\x80-\xff]/.test(value)) {
       return value;
     }
-    return value.replaceAll(/=\?([\w-]*)\?([QqBb])\?((?:[^?]|\?(?!=))*)\?=/g, function(matches, charset, encoding, text2) {
+    return value.replaceAll(/=\?([\w-]*)\?([QqBb])\?((?:[^?]|\?(?!=))*)\?=/g, function(matches2, charset, encoding, text2) {
       if (encoding === "q" || encoding === "Q") {
         text2 = text2.replaceAll("_", " ");
         text2 = text2.replaceAll(/=([0-9a-fA-F]{2})/g, function(match3, hex) {
@@ -3302,7 +3302,7 @@ var init_pdf = __esm({
           var defineProperty = Object.defineProperty;
           var stringSlice = uncurryThis("".slice);
           var replace = uncurryThis("".replace);
-          var join21 = uncurryThis([].join);
+          var join22 = uncurryThis([].join);
           var CONFIGURABLE_LENGTH = DESCRIPTORS && !fails(function() {
             return defineProperty(function() {
             }, "length", { value: 8 }).length !== 8;
@@ -3329,7 +3329,7 @@ var init_pdf = __esm({
             }
             var state = enforceInternalState(value);
             if (!hasOwn2(state, "source")) {
-              state.source = join21(TEMPLATE, typeof name4 == "string" ? name4 : "");
+              state.source = join22(TEMPLATE, typeof name4 == "string" ? name4 : "");
             }
             return value;
           };
@@ -6189,25 +6189,25 @@ var init_pdf = __esm({
           return null;
         }
         this.#regex ||= new RegExp("^D:(\\d{4})(\\d{2})?(\\d{2})?(\\d{2})?(\\d{2})?(\\d{2})?([Z|+|-])?(\\d{2})?'?(\\d{2})?'?");
-        const matches = this.#regex.exec(input);
-        if (!matches) {
+        const matches2 = this.#regex.exec(input);
+        if (!matches2) {
           return null;
         }
-        const year = parseInt(matches[1], 10);
-        let month = parseInt(matches[2], 10);
+        const year = parseInt(matches2[1], 10);
+        let month = parseInt(matches2[2], 10);
         month = month >= 1 && month <= 12 ? month - 1 : 0;
-        let day = parseInt(matches[3], 10);
+        let day = parseInt(matches2[3], 10);
         day = day >= 1 && day <= 31 ? day : 1;
-        let hour = parseInt(matches[4], 10);
+        let hour = parseInt(matches2[4], 10);
         hour = hour >= 0 && hour <= 23 ? hour : 0;
-        let minute = parseInt(matches[5], 10);
+        let minute = parseInt(matches2[5], 10);
         minute = minute >= 0 && minute <= 59 ? minute : 0;
-        let second = parseInt(matches[6], 10);
+        let second = parseInt(matches2[6], 10);
         second = second >= 0 && second <= 59 ? second : 0;
-        const universalTimeRelation = matches[7] || "Z";
-        let offsetHour = parseInt(matches[8], 10);
+        const universalTimeRelation = matches2[7] || "Z";
+        let offsetHour = parseInt(matches2[8], 10);
         offsetHour = offsetHour >= 0 && offsetHour <= 23 ? offsetHour : 0;
-        let offsetMinute = parseInt(matches[9], 10) || 0;
+        let offsetMinute = parseInt(matches2[9], 10) || 0;
         offsetMinute = offsetMinute >= 0 && offsetMinute <= 59 ? offsetMinute : 0;
         if (universalTimeRelation === "-") {
           hour += offsetHour;
@@ -14308,10 +14308,10 @@ var init_pdf = __esm({
         const chunk2 = network_getArrayBuffer(xhr);
         if (xhrStatus === PARTIAL_CONTENT_RESPONSE) {
           const rangeHeader = xhr.getResponseHeader("Content-Range");
-          const matches = /bytes (\d+)-(\d+)\/(\d+)/.exec(rangeHeader);
-          if (matches) {
+          const matches2 = /bytes (\d+)-(\d+)\/(\d+)/.exec(rangeHeader);
+          if (matches2) {
             pendingRequest.onDone({
-              begin: parseInt(matches[1], 10),
+              begin: parseInt(matches2[1], 10),
               chunk: chunk2
             });
           } else {
@@ -27185,7 +27185,7 @@ var require_thread_stream = __commonJS({
     var { version: version4 } = require_package();
     var { EventEmitter: EventEmitter10 } = __require("events");
     var { Worker: Worker2 } = __require("worker_threads");
-    var { join: join21 } = __require("path");
+    var { join: join22 } = __require("path");
     var { pathToFileURL: pathToFileURL2 } = __require("url");
     var { wait: wait2 } = require_wait();
     var {
@@ -27237,7 +27237,7 @@ var require_thread_stream = __commonJS({
     function createWorker(stream, opts) {
       const { filename, workerData } = opts;
       const bundlerOverrides = "__bundlerPathsOverrides" in globalThis ? globalThis.__bundlerPathsOverrides : {};
-      const toExecute = bundlerOverrides["thread-stream-worker"] || join21(__dirname, "lib", "worker.js");
+      const toExecute = bundlerOverrides["thread-stream-worker"] || join22(__dirname, "lib", "worker.js");
       const worker = new Worker2(toExecute, {
         ...opts.workerOpts,
         name: opts.workerOpts?.name || "thread-stream",
@@ -27750,7 +27750,7 @@ var require_transport = __commonJS({
     var { createRequire: createRequire2 } = __require("module");
     var { existsSync: existsSync15 } = __require("node:fs");
     var getCallers = require_caller();
-    var { join: join21, isAbsolute: isAbsolute4, sep: sep4 } = __require("node:path");
+    var { join: join22, isAbsolute: isAbsolute4, sep: sep4 } = __require("node:path");
     var { fileURLToPath: fileURLToPath2 } = __require("node:url");
     var sleep = require_atomic_sleep();
     var onExit = require_on_exit_leak_free();
@@ -27903,7 +27903,7 @@ var require_transport = __commonJS({
         throw new Error("only one of target or targets can be specified");
       }
       if (targets) {
-        target = bundlerOverrides["pino-worker"] || join21(__dirname, "worker.js");
+        target = bundlerOverrides["pino-worker"] || join22(__dirname, "worker.js");
         options.targets = targets.filter((dest) => dest.target).map((dest) => {
           return {
             ...dest,
@@ -27921,7 +27921,7 @@ var require_transport = __commonJS({
           });
         });
       } else if (pipeline3) {
-        target = bundlerOverrides["pino-worker"] || join21(__dirname, "worker.js");
+        target = bundlerOverrides["pino-worker"] || join22(__dirname, "worker.js");
         options.pipelines = [pipeline3.map((dest) => {
           return {
             ...dest,
@@ -27944,7 +27944,7 @@ var require_transport = __commonJS({
           return origin;
         }
         if (origin === "pino/file") {
-          return join21(__dirname, "..", "file.js");
+          return join22(__dirname, "..", "file.js");
         }
         let fixTarget2;
         for (const filePath of callers) {
@@ -28924,7 +28924,7 @@ var require_safe_stable_stringify = __commonJS({
               return circularValue;
             }
             let res = "";
-            let join21 = ",";
+            let join22 = ",";
             const originalIndentation = indentation;
             if (Array.isArray(value)) {
               if (value.length === 0) {
@@ -28938,7 +28938,7 @@ var require_safe_stable_stringify = __commonJS({
                 indentation += spacer;
                 res += `
 ${indentation}`;
-                join21 = `,
+                join22 = `,
 ${indentation}`;
               }
               const maximumValuesToStringify = Math.min(value.length, maximumBreadth);
@@ -28946,13 +28946,13 @@ ${indentation}`;
               for (; i < maximumValuesToStringify - 1; i++) {
                 const tmp2 = stringifyFnReplacer(String(i), value, stack, replacer, spacer, indentation);
                 res += tmp2 !== void 0 ? tmp2 : "null";
-                res += join21;
+                res += join22;
               }
               const tmp = stringifyFnReplacer(String(i), value, stack, replacer, spacer, indentation);
               res += tmp !== void 0 ? tmp : "null";
               if (value.length - 1 > maximumBreadth) {
                 const removedKeys = value.length - maximumBreadth - 1;
-                res += `${join21}"... ${getItemCount(removedKeys)} not stringified"`;
+                res += `${join22}"... ${getItemCount(removedKeys)} not stringified"`;
               }
               if (spacer !== "") {
                 res += `
@@ -28973,7 +28973,7 @@ ${originalIndentation}`;
             let separator = "";
             if (spacer !== "") {
               indentation += spacer;
-              join21 = `,
+              join22 = `,
 ${indentation}`;
               whitespace = " ";
             }
@@ -28987,13 +28987,13 @@ ${indentation}`;
               const tmp = stringifyFnReplacer(key2, value, stack, replacer, spacer, indentation);
               if (tmp !== void 0) {
                 res += `${separator}${strEscape(key2)}:${whitespace}${tmp}`;
-                separator = join21;
+                separator = join22;
               }
             }
             if (keyLength > maximumBreadth) {
               const removedKeys = keyLength - maximumBreadth;
               res += `${separator}"...":${whitespace}"${getItemCount(removedKeys)} not stringified"`;
-              separator = join21;
+              separator = join22;
             }
             if (spacer !== "" && separator.length > 1) {
               res = `
@@ -29034,7 +29034,7 @@ ${originalIndentation}`;
             }
             const originalIndentation = indentation;
             let res = "";
-            let join21 = ",";
+            let join22 = ",";
             if (Array.isArray(value)) {
               if (value.length === 0) {
                 return "[]";
@@ -29047,7 +29047,7 @@ ${originalIndentation}`;
                 indentation += spacer;
                 res += `
 ${indentation}`;
-                join21 = `,
+                join22 = `,
 ${indentation}`;
               }
               const maximumValuesToStringify = Math.min(value.length, maximumBreadth);
@@ -29055,13 +29055,13 @@ ${indentation}`;
               for (; i < maximumValuesToStringify - 1; i++) {
                 const tmp2 = stringifyArrayReplacer(String(i), value[i], stack, replacer, spacer, indentation);
                 res += tmp2 !== void 0 ? tmp2 : "null";
-                res += join21;
+                res += join22;
               }
               const tmp = stringifyArrayReplacer(String(i), value[i], stack, replacer, spacer, indentation);
               res += tmp !== void 0 ? tmp : "null";
               if (value.length - 1 > maximumBreadth) {
                 const removedKeys = value.length - maximumBreadth - 1;
-                res += `${join21}"... ${getItemCount(removedKeys)} not stringified"`;
+                res += `${join22}"... ${getItemCount(removedKeys)} not stringified"`;
               }
               if (spacer !== "") {
                 res += `
@@ -29074,7 +29074,7 @@ ${originalIndentation}`;
             let whitespace = "";
             if (spacer !== "") {
               indentation += spacer;
-              join21 = `,
+              join22 = `,
 ${indentation}`;
               whitespace = " ";
             }
@@ -29083,7 +29083,7 @@ ${indentation}`;
               const tmp = stringifyArrayReplacer(key2, value[key2], stack, replacer, spacer, indentation);
               if (tmp !== void 0) {
                 res += `${separator}${strEscape(key2)}:${whitespace}${tmp}`;
-                separator = join21;
+                separator = join22;
               }
             }
             if (spacer !== "" && separator.length > 1) {
@@ -29141,20 +29141,20 @@ ${originalIndentation}`;
               indentation += spacer;
               let res2 = `
 ${indentation}`;
-              const join22 = `,
+              const join23 = `,
 ${indentation}`;
               const maximumValuesToStringify = Math.min(value.length, maximumBreadth);
               let i = 0;
               for (; i < maximumValuesToStringify - 1; i++) {
                 const tmp2 = stringifyIndent(String(i), value[i], stack, spacer, indentation);
                 res2 += tmp2 !== void 0 ? tmp2 : "null";
-                res2 += join22;
+                res2 += join23;
               }
               const tmp = stringifyIndent(String(i), value[i], stack, spacer, indentation);
               res2 += tmp !== void 0 ? tmp : "null";
               if (value.length - 1 > maximumBreadth) {
                 const removedKeys = value.length - maximumBreadth - 1;
-                res2 += `${join22}"... ${getItemCount(removedKeys)} not stringified"`;
+                res2 += `${join23}"... ${getItemCount(removedKeys)} not stringified"`;
               }
               res2 += `
 ${originalIndentation}`;
@@ -29170,16 +29170,16 @@ ${originalIndentation}`;
               return '"[Object]"';
             }
             indentation += spacer;
-            const join21 = `,
+            const join22 = `,
 ${indentation}`;
             let res = "";
             let separator = "";
             let maximumPropertiesToStringify = Math.min(keyLength, maximumBreadth);
             if (isTypedArrayWithEntries(value)) {
-              res += stringifyTypedArray(value, join21, maximumBreadth);
+              res += stringifyTypedArray(value, join22, maximumBreadth);
               keys = keys.slice(value.length);
               maximumPropertiesToStringify -= value.length;
-              separator = join21;
+              separator = join22;
             }
             if (deterministic) {
               keys = sort(keys, comparator);
@@ -29190,13 +29190,13 @@ ${indentation}`;
               const tmp = stringifyIndent(key2, value[key2], stack, spacer, indentation);
               if (tmp !== void 0) {
                 res += `${separator}${strEscape(key2)}: ${tmp}`;
-                separator = join21;
+                separator = join22;
               }
             }
             if (keyLength > maximumBreadth) {
               const removedKeys = keyLength - maximumBreadth;
               res += `${separator}"...": "${getItemCount(removedKeys)} not stringified"`;
-              separator = join21;
+              separator = join22;
             }
             if (separator !== "") {
               res = `
@@ -49014,8 +49014,8 @@ var require_punycode = __commonJS({
 import { createServer as createServer2 } from "node:http";
 
 // server/http.ts
-import { readFileSync as readFileSync15, statSync as statSync13 } from "node:fs";
-import { extname as extname7, join as join20, normalize as normalizePath2 } from "node:path";
+import { readFileSync as readFileSync16, statSync as statSync13 } from "node:fs";
+import { extname as extname7, join as join21, normalize as normalizePath2 } from "node:path";
 
 // server/llm.ts
 var DEFAULT = {
@@ -49722,7 +49722,7 @@ import { randomUUID as randomUUID4 } from "node:crypto";
 
 // server/actions.ts
 import { homedir as homedir7 } from "node:os";
-import { dirname as dirname7, join as join15, relative as relative6, resolve as resolve5, sep as sep2 } from "node:path";
+import { dirname as dirname7, join as join16, relative as relative6, resolve as resolve5, sep as sep2 } from "node:path";
 
 // server/agent.ts
 import { existsSync as existsSync9, mkdirSync as mkdirSync11, readdirSync as readdirSync8 } from "node:fs";
@@ -49990,6 +49990,58 @@ function writeFile(input, content, base2) {
       path: path3,
       before,
       after: text2,
+      beforeExists
+    };
+  } catch (err) {
+    return { ok: false, output: err.message };
+  }
+}
+function editFile(input, oldText, newText, replaceAll = false, base2) {
+  try {
+    const { path: path3, root } = resolvePath(input, base2);
+    denyWrite(path3, root);
+    const target = String(oldText ?? "");
+    if (!target) return { ok: false, output: "old_string is required", path: path3 };
+    let before = "";
+    let beforeExists = false;
+    try {
+      before = readFileSync(path3, "utf8");
+      beforeExists = true;
+    } catch {
+      return { ok: false, output: `no such file: ${path3}`, path: path3 };
+    }
+    const occurrences = before.split(target).length - 1;
+    if (occurrences === 0) {
+      return {
+        ok: false,
+        output: `that text is not in ${path3}. Read the file and copy the exact characters, whitespace included.`,
+        path: path3
+      };
+    }
+    if (occurrences > 1 && !replaceAll) {
+      const lines = [];
+      let at = before.indexOf(target);
+      while (at >= 0 && lines.length < 8) {
+        lines.push(before.slice(0, at).split("\n").length);
+        at = before.indexOf(target, at + 1);
+      }
+      return {
+        ok: false,
+        output: `that text appears ${occurrences} times in ${path3} (lines ${lines.join(", ")}). Include more of the surrounding text to make it unique, or pass replace_all.`,
+        path: path3
+      };
+    }
+    const after = replaceAll ? before.split(target).join(String(newText ?? "")) : before.replace(target, String(newText ?? ""));
+    if (Buffer.byteLength(after, "utf8") > MAX_WRITE) {
+      return { ok: false, output: "the result is larger than 4 MB", path: path3 };
+    }
+    writeFileSync(path3, after, "utf8");
+    return {
+      ok: true,
+      output: `edited ${path3} (${occurrences} replacement${occurrences === 1 ? "" : "s"})`,
+      path: path3,
+      before,
+      after,
       beforeExists
     };
   } catch (err) {
@@ -52433,7 +52485,37 @@ var FILE_TOOLS = [
     },
     ["files"]
   ),
-  tool("read_file", "Read one file from the workspace.", { path: str("File path."), ...PROJECT }, ["path"]),
+  tool("read_file", "Read one file from the workspace.", { path: str("File path."), offset: num("First line."), limit: num("How many lines."), ...PROJECT }, ["path"]),
+  tool(
+    "edit",
+    "Replace one exact piece of text in a file. Use this instead of rewriting a whole file.",
+    {
+      path: str("File path."),
+      old_string: str("The exact text to replace, whitespace included."),
+      new_string: str("What to put in its place."),
+      replace_all: { type: "boolean", description: "Replace every occurrence." },
+      ...PROJECT
+    },
+    ["path", "old_string", "new_string"]
+  ),
+  tool(
+    "grep",
+    "Search file contents for a literal string or regular expression.",
+    {
+      pattern: str("Literal text or a regular expression."),
+      glob: str("Only search files matching this glob, e.g. *.ts."),
+      max: num("Maximum matches, default 80."),
+      ignore_case: { type: "boolean", description: "Case-insensitive." },
+      ...PROJECT
+    },
+    ["pattern"]
+  ),
+  tool(
+    "glob",
+    "Find files by path pattern, newest first.",
+    { pattern: str("Pattern such as **/*.html or src/*.ts."), max: num("Maximum files, default 200."), ...PROJECT },
+    ["pattern"]
+  ),
   tool("list_dir", "List a directory in the workspace.", { path: str("Directory path."), ...PROJECT }),
   tool("run", "Run a real shell command in the workspace.", { cmd: str("Command to run."), path: str("Working directory."), timeout_ms: num("Timeout in milliseconds."), ...PROJECT }, ["cmd"]),
   tool(
@@ -74906,7 +74988,7 @@ async function list3(connection, reference, mailbox, options) {
         connection.log.warn({ msg: "Failed to request subscription info", err, cid: connection.id });
       }
     }
-    let candidates = Object.entries(specialUseMatches).flatMap(([type, matches]) => matches.map((match3) => ({ type, ...match3 })));
+    let candidates = Object.entries(specialUseMatches).flatMap(([type, matches2]) => matches2.map((match3) => ({ type, ...match3 })));
     candidates.sort((a, b) => {
       let aSource = SOURCE_SORT_ORDER.indexOf(a.source);
       let bSource = SOURCE_SORT_ORDER.indexOf(b.source);
@@ -80898,11 +80980,11 @@ function mapInner(r, f) {
 function mapOuter(r, f) {
   return r.matched ? f(r) : r;
 }
-function ab(pa, pb, join21) {
-  return (data, i) => mapOuter(pa(data, i), (ma) => mapInner(pb(data, ma.position), (vb, j) => join21(ma.value, vb, data, i, j)));
+function ab(pa, pb, join22) {
+  return (data, i) => mapOuter(pa(data, i), (ma) => mapInner(pb(data, ma.position), (vb, j) => join22(ma.value, vb, data, i, j)));
 }
-function abc(pa, pb, pc, join21) {
-  return (data, i) => mapOuter(pa(data, i), (ma) => mapOuter(pb(data, ma.position), (mb) => mapInner(pc(data, mb.position), (vc, j) => join21(ma.value, mb.value, vc, data, i, j))));
+function abc(pa, pb, pc, join22) {
+  return (data, i) => mapOuter(pa(data, i), (ma) => mapOuter(pb(data, ma.position), (mb) => mapInner(pc(data, mb.position), (vc, j) => join22(ma.value, mb.value, vc, data, i, j))));
 }
 function ahead(p) {
   return (data, i) => mapOuter(p(data, i), (m1) => ({
@@ -81527,10 +81609,10 @@ function weave(items) {
   const branches = [];
   while (items.length) {
     const topKind = findTopKey(items, (_sel) => true, getSelectorKind);
-    const { matches, nonMatches, empty } = breakByKind(items, topKind);
+    const { matches: matches2, nonMatches, empty } = breakByKind(items, topKind);
     items = nonMatches;
-    if (matches.length) {
-      branches.push(branchOfKind(topKind, matches));
+    if (matches2.length) {
+      branches.push(branchOfKind(topKind, matches2));
     }
     if (empty.length) {
       branches.push(...terminate(empty));
@@ -81545,8 +81627,8 @@ function terminate(items) {
     if (terminal.type === "terminal") {
       results.push(terminal);
     } else {
-      const { matches, rest } = partition(terminal.cont, (node) => node.type === "terminal");
-      matches.forEach((node) => results.push(node));
+      const { matches: matches2, rest } = partition(terminal.cont, (node) => node.type === "terminal");
+      matches2.forEach((node) => results.push(node));
       if (rest.length) {
         terminal.cont = rest;
         results.push(terminal);
@@ -81556,19 +81638,19 @@ function terminate(items) {
   return results;
 }
 function breakByKind(items, selectedKind) {
-  const matches = [];
+  const matches2 = [];
   const nonMatches = [];
   const empty = [];
   for (const item of items) {
     const simpleSelectors = item.ast.list;
     if (simpleSelectors.length) {
       const isMatch = simpleSelectors.some((node) => getSelectorKind(node) === selectedKind);
-      (isMatch ? matches : nonMatches).push(item);
+      (isMatch ? matches2 : nonMatches).push(item);
     } else {
       empty.push(item);
     }
   }
-  return { matches, nonMatches, empty };
+  return { matches: matches2, nonMatches, empty };
 }
 function getSelectorKind(sel) {
   switch (sel.type) {
@@ -81721,9 +81803,9 @@ function spliceAndGroup(items, predicate, keyCallback) {
     const bestKey = findTopKey(items, predicate, keyCallback);
     const bestKeyPredicate = (sel) => predicate(sel) && keyCallback(sel) === bestKey;
     const hasBestKeyPredicate = (item) => item.ast.list.some(bestKeyPredicate);
-    const { matches, rest } = partition(items, hasBestKeyPredicate);
+    const { matches: matches2, rest } = partition(items, hasBestKeyPredicate);
     let oneSimpleSelector = null;
-    for (const item of matches) {
+    for (const item of matches2) {
       const splicedNode = spliceSimpleSelector(item, bestKeyPredicate);
       if (!oneSimpleSelector) {
         oneSimpleSelector = splicedNode;
@@ -81732,18 +81814,18 @@ function spliceAndGroup(items, predicate, keyCallback) {
     if (oneSimpleSelector == null) {
       throw new Error("No simple selector is found.");
     }
-    groups[bestKey] = { oneSimpleSelector, items: matches };
+    groups[bestKey] = { oneSimpleSelector, items: matches2 };
     items = rest;
   }
   return groups;
 }
 function spliceSimpleSelector(item, predicate) {
   const simpleSelectors = item.ast.list;
-  const matches = new Array(simpleSelectors.length);
+  const matches2 = new Array(simpleSelectors.length);
   let firstIndex = -1;
   for (let i = simpleSelectors.length; i-- > 0; ) {
     if (predicate(simpleSelectors[i])) {
-      matches[i] = true;
+      matches2[i] = true;
       firstIndex = i;
     }
   }
@@ -81751,7 +81833,7 @@ function spliceSimpleSelector(item, predicate) {
     throw new Error(`Couldn't find the required simple selector.`);
   }
   const result2 = simpleSelectors[firstIndex];
-  item.ast.list = simpleSelectors.filter((_, i) => !matches[i]);
+  item.ast.list = simpleSelectors.filter((_, i) => !matches2[i]);
   return result2;
 }
 function findTopKey(items, predicate, keyCallback) {
@@ -81780,16 +81862,16 @@ function findTopKey(items, predicate, keyCallback) {
   return topKind;
 }
 function partition(src, predicate) {
-  const matches = [];
+  const matches2 = [];
   const rest = [];
   for (const x of src) {
     if (predicate(x)) {
-      matches.push(x);
+      matches2.push(x);
     } else {
       rest.push(x);
     }
   }
-  return { matches, rest };
+  return { matches: matches2, rest };
 }
 var Picker = class {
   f;
@@ -88033,11 +88115,11 @@ var MailParser = class extends Transform16 {
       if (!this.canScanSegment(segment)) {
         continue;
       }
-      let matches = linkify.match(segment);
-      for (let i = 0; matches && i < matches.length; i++) {
-        matches[i].index += segmentMatch.index;
-        matches[i].lastIndex += segmentMatch.index;
-        links.push(matches[i]);
+      let matches2 = linkify.match(segment);
+      for (let i = 0; matches2 && i < matches2.length; i++) {
+        matches2[i].index += segmentMatch.index;
+        matches2[i].lastIndex += segmentMatch.index;
+        links.push(matches2[i]);
       }
       this.linkifyWork += segment.length * (segment.length + 1024);
       if (this.linkifyWork >= MAX_LINKIFY_WORK) {
@@ -90864,6 +90946,83 @@ function graph(store3) {
   return { nodes, edges, status: status2(store3) };
 }
 
+// server/search.ts
+import { readFileSync as readFileSync12 } from "node:fs";
+import { join as join15 } from "node:path";
+var MAX_FILE_BYTES = 4e5;
+function globToRegExp(pattern) {
+  let out = "";
+  for (let i = 0; i < pattern.length; i++) {
+    const ch = pattern[i];
+    if (ch === "*") {
+      if (pattern[i + 1] === "*") {
+        out += ".*";
+        i += 1;
+        if (pattern[i + 1] === "/") i += 1;
+      } else out += "[^/]*";
+    } else if (ch === "?") out += "[^/]";
+    else out += ch.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+  }
+  return new RegExp(`^${out}$`);
+}
+function matches(pattern, path3) {
+  const re = globToRegExp(pattern);
+  if (re.test(path3)) return true;
+  if (!pattern.includes("/")) {
+    const name4 = path3.split("/").pop() ?? path3;
+    return globToRegExp(pattern).test(name4);
+  }
+  return false;
+}
+function grep(dir2, pattern, opts = {}) {
+  const source = (pattern ?? "").trim();
+  if (!source) return { hits: [], files: 0, truncated: false };
+  let re;
+  try {
+    re = new RegExp(source, opts.ignoreCase ? "i" : "");
+  } catch {
+    re = new RegExp(source.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), opts.ignoreCase ? "i" : "");
+  }
+  const max = Math.max(1, Math.min(400, opts.max ?? 80));
+  const files = tree(dir2, 4e3).filter((file2) => !opts.glob || matches(opts.glob, file2.path));
+  const hits = [];
+  let scanned = 0;
+  let truncated = false;
+  for (const file2 of files) {
+    if (hits.length >= max) {
+      truncated = true;
+      break;
+    }
+    if (file2.bytes > MAX_FILE_BYTES) continue;
+    let text2;
+    try {
+      text2 = readFileSync12(join15(dir2, file2.path), "utf8");
+    } catch {
+      continue;
+    }
+    if (text2.includes("\0")) continue;
+    scanned += 1;
+    const lines = text2.split("\n");
+    for (let i = 0; i < lines.length; i++) {
+      if (!re.test(lines[i])) continue;
+      hits.push({ path: file2.path, line: i + 1, text: lines[i].trim().slice(0, 220) });
+      if (hits.length >= max) {
+        truncated = true;
+        break;
+      }
+    }
+  }
+  return { hits, files: scanned, truncated };
+}
+function find(dir2, pattern, max = 200) {
+  const source = (pattern ?? "").trim() || "**/*";
+  const all2 = tree(dir2, 8e3);
+  const matched = all2.filter((file2) => matches(source, file2.path));
+  matched.sort((a, b) => b.mtime - a.mtime);
+  const limit = Math.max(1, Math.min(1e3, max));
+  return { files: matched.slice(0, limit).map((file2) => file2.path), truncated: matched.length > limit };
+}
+
 // server/academic.ts
 var UA2 = "Typecode/2.0 (+https://ptype.app)";
 var TIMEOUT_MS2 = 15e3;
@@ -91140,6 +91299,7 @@ var NEEDS_PERMISSION = /* @__PURE__ */ new Set([
   "run",
   "write_file",
   "write_files",
+  "edit",
   "open_repo",
   "serve",
   "connector_send",
@@ -91283,7 +91443,7 @@ var READ_ONLY_TOOLS = /* @__PURE__ */ new Set([
   "email_search",
   "email_read"
 ]);
-var PLAN_BLOCKED_TOOLS = /* @__PURE__ */ new Set(["run_task", "spawn_agent", "write_file", "run", "check_ui", "connector_send", "memory_write", "memory_delete", "open_surface", "open_repo", "serve", "serve_stop"]);
+var PLAN_BLOCKED_TOOLS = /* @__PURE__ */ new Set(["run_task", "spawn_agent", "write_file", "edit", "run", "check_ui", "connector_send", "memory_write", "memory_delete", "open_surface", "open_repo", "serve", "serve_stop"]);
 var RESEARCH_BLOCKED_TOOLS = /* @__PURE__ */ new Set([
   "create_project",
   "create_request",
@@ -91291,6 +91451,7 @@ var RESEARCH_BLOCKED_TOOLS = /* @__PURE__ */ new Set([
   "run_task",
   "spawn_agent",
   "write_file",
+  "edit",
   "run",
   "check_ui",
   "connector_send",
@@ -91710,6 +91871,49 @@ ${r.output}` : r.output
         result: `${r.output}${r.ok && isDoc ? '\nThis is a document: open it with open_surface kind "markdown" and this path so the person can read and edit it.' : ""}`
       };
     }
+    case "edit": {
+      const base2 = projectBase(store3, call.project_id, defaultProjectId);
+      const project = pickProject(store3, call.project_id, defaultProjectId);
+      const rawPath = String(call.path ?? "").trim();
+      if (base2 && rawPath.startsWith("/") && !(rawPath === base2 || rawPath.startsWith(base2 + sep2))) {
+        return {
+          label: "that path is outside the project",
+          result: `no-op: ${rawPath} is not inside this project (${base2}). Use a relative path.`
+        };
+      }
+      const r = editFile(rawPath, String(call.old_string ?? ""), String(call.new_string ?? ""), !!call.replace_all, base2);
+      if (r.ok && r.path && project) {
+        store3.addChange(project.id, "", r.path, r.before ?? "", r.after ?? "", r.beforeExists ?? true);
+      }
+      if (r.ok && r.before !== r.after && r.path) {
+        emit?.({ diff: { path: r.path, before: r.before ?? "", after: r.after ?? "", beforeExists: r.beforeExists ?? true } });
+      }
+      return { label: r.ok ? r.output : `could not edit ${rawPath}`, result: r.output };
+    }
+    case "grep": {
+      const dir2 = projectBase(store3, call.project_id, defaultProjectId) ?? rootDir();
+      const pattern = String(call.pattern ?? call.query ?? "").trim();
+      if (!pattern) return { label: "needs a pattern", result: "no-op: grep needs a pattern" };
+      const out = grep(dir2, pattern, {
+        glob: call.glob ? String(call.glob) : void 0,
+        max: Number(call.max) || 80,
+        ignoreCase: !!call.ignore_case
+      });
+      const listing = out.hits.map((hit) => `${hit.path}:${hit.line}: ${hit.text}`).join("\n");
+      return {
+        label: out.hits.length ? `${out.hits.length} match${out.hits.length === 1 ? "" : "es"} for \u201C${pattern.slice(0, 40)}\u201D` : `nothing matched \u201C${pattern.slice(0, 40)}\u201D`,
+        result: out.hits.length ? `${listing}${out.truncated ? "\n\u2026 more matches; narrow the pattern or pass glob" : ""}` : `no matches in ${out.files} file${out.files === 1 ? "" : "s"}`
+      };
+    }
+    case "glob": {
+      const dir2 = projectBase(store3, call.project_id, defaultProjectId) ?? rootDir();
+      const pattern = String(call.pattern ?? call.query ?? "").trim() || "**/*";
+      const out = find(dir2, pattern, Number(call.max) || 200);
+      return {
+        label: out.files.length ? `${out.files.length} file${out.files.length === 1 ? "" : "s"} matching ${pattern}` : `no files match ${pattern}`,
+        result: out.files.length ? `${out.files.join("\n")}${out.truncated ? "\n\u2026 more files than shown" : ""}` : "nothing"
+      };
+    }
     case "open_surface": {
       const kind = call.kind === "browser" ? "browser" : call.kind === "terminal" ? "terminal" : call.kind === "code" ? "code" : "markdown";
       const raw = (call.path ?? "").trim();
@@ -91757,7 +91961,7 @@ ${r.output}` : r.output
         url: call.url,
         path: call.path,
         root: base2,
-        outDir: join15(checksRoot(), project?.id ?? "adhoc", String(Date.now())),
+        outDir: join16(checksRoot(), project?.id ?? "adhoc", String(Date.now())),
         viewports
       });
       if (project && r.report) {
@@ -91965,12 +92169,12 @@ ${clean}`;
       if (requested && /\.[a-z0-9]+$/i.test(requested) && !/\.md$/i.test(requested)) {
         return { label: "research report path must end in .md", result: "no-op: use a .md file or a folder path" };
       }
-      const folder = requested && !/\.md$/i.test(requested) ? requested : requested ? dirname7(requested) : join15(rootDir(), "research");
+      const folder = requested && !/\.md$/i.test(requested) ? requested : requested ? dirname7(requested) : join16(rootDir(), "research");
       const now2 = /* @__PURE__ */ new Date();
       const pad = (n) => String(n).padStart(2, "0");
       const stamp = `${now2.getFullYear()}-${pad(now2.getMonth() + 1)}-${pad(now2.getDate())}-${pad(now2.getHours())}${pad(now2.getMinutes())}`;
       const name4 = `${projectSlug(title)}-${stamp}.md`;
-      const path3 = requested && /\.md$/i.test(requested) ? requested : join15(folder, name4);
+      const path3 = requested && /\.md$/i.test(requested) ? requested : join16(folder, name4);
       const r = writeFile(path3, report);
       if (!r.ok) return { label: "could not write research report", result: r.output };
       if (r.path) emit?.({ diff: { path: r.path, before: r.before ?? "", after: r.after ?? report } });
@@ -92088,7 +92292,9 @@ Tool contract \u2014 required fields marked *. Use only these names; never inven
 - list_dir: {"tool":"list_dir","path":"<*>"} \xB7 read_file: {"tool":"read_file","path":"<*>"} \u2014 read_file extracts PDF text.
 - diagnostics: {"tool":"diagnostics","path":"<* relative>","project_id":"<optional>"} \xB7 symbols: {"tool":"symbols","path":"<*>","project_id":"<optional>"}
 - definition: {"tool":"definition","path":"<*>","line":"<1-based>","col":"<1-based>","project_id":"<optional>"} \xB7 references: {"tool":"references","path":"<*>","line":"<*>","col":"<*>","project_id":"<optional>"} \xB7 hover: {"tool":"hover","path":"<*>","line":"<*>","col":"<*>","project_id":"<optional>"}
-- write_file: {"tool":"write_file","path":"<*>","content":"<*>","project_id":"<optional: makes the path relative to that project>"}
+- write_file: {"tool":"write_file","path":"<*>","content":"<*>","project_id":"<optional: makes the path relative to that project>"} \u2014 the whole file. For one function or line, use edit.
+- edit: {"tool":"edit","path":"<*>","old_string":"<* exact text to replace, whitespace included>","new_string":"<* replacement>","replace_all":"<optional true when it appears more than once>","project_id":"<optional>"} \u2014 a surgical change; the error tells you if the text is missing or ambiguous.
+- read_file returns the file with its line range. grep: {"tool":"grep","pattern":"<* literal or regex>","path":"<optional>","glob":"<optional, e.g. *.ts>","max":"<optional>","ignore_case":"<optional>"} \xB7 glob: {"tool":"glob","pattern":"<* e.g. **/*.html>","max":"<optional>"} \u2014 exact search and file finding; use them before guessing a filename.
 - open_surface: {"tool":"open_surface","kind":"markdown|code|terminal|browser","path":"<* for markdown or code>","url":"<optional for browser>","label":"<optional>","project_id":"<optional>"} \u2014 opens a tab; markdown stays editable while you work.
 - run: {"tool":"run","cmd":"<*>","project_id":"<optional>","path":"<optional working directory>","timeout_ms":"<optional, default 120000, max 600000>"} \u2014 without project_id it starts in the home directory, not the project.
 - check_ui: {"tool":"check_ui","url":"<optional>","path":"<optional file or folder>","project_id":"<optional>","viewports":"<optional, default 390,1440>"} \u2014 headless Chrome: console errors, overflow, broken images, CSS class drift. Use after any page-level change; it opens the report as a tab.
@@ -93758,7 +93964,7 @@ function cursorOf(store3) {
 }
 
 // server/rewind.ts
-import { existsSync as existsSync11, mkdirSync as mkdirSync13, readFileSync as readFileSync12, rmSync as rmSync6, writeFileSync as writeFileSync9 } from "node:fs";
+import { existsSync as existsSync11, mkdirSync as mkdirSync13, readFileSync as readFileSync13, rmSync as rmSync6, writeFileSync as writeFileSync9 } from "node:fs";
 import { dirname as dirname8, resolve as resolve6, sep as sep3 } from "node:path";
 function inside2(root, path3) {
   const abs = resolve6(root, path3);
@@ -93778,7 +93984,7 @@ function applyRewind(root, changes) {
     }
     const abs = resolve6(root, change.path);
     const exists = existsSync11(abs);
-    const current = exists ? readFileSync12(abs, "utf8") : "";
+    const current = exists ? readFileSync13(abs, "utf8") : "";
     if (change.before_exists) {
       if (exists && current === change.before) {
         result2.skipped.push(`${change.path} (already at this state)`);
@@ -93814,7 +94020,7 @@ function applyRewind(root, changes) {
 // server/repoSetup.ts
 import { execFile as execFile2 } from "node:child_process";
 import { existsSync as existsSync12, readdirSync as readdirSync10, statSync as statSync11, writeFileSync as writeFileSync10 } from "node:fs";
-import { basename as basename6, join as join16, resolve as resolve7 } from "node:path";
+import { basename as basename6, join as join17, resolve as resolve7 } from "node:path";
 function run2(file2, args, cwd, timeoutMs = 12e4) {
   return new Promise((resolvePromise) => {
     execFile2(
@@ -93894,7 +94100,7 @@ async function* setupRepository(store3, input) {
   try {
     const entries2 = readdirSync10(dir2).filter((entry) => entry !== ".git");
     if (!entries2.length) {
-      writeFileSync10(join16(dir2, "README.md"), `# ${name4}
+      writeFileSync10(join17(dir2, "README.md"), `# ${name4}
 `, "utf8");
       yield { step: "readme", status: "done", label: "Added README.md", progress: 38 };
     } else {
@@ -93983,8 +94189,8 @@ async function* setupRepository(store3, input) {
 
 // server/chats.ts
 import { execFileSync as execFileSync4 } from "node:child_process";
-import { appendFileSync, existsSync as existsSync13, mkdirSync as mkdirSync14, readFileSync as readFileSync13, renameSync, unlinkSync as unlinkSync2, writeFileSync as writeFileSync11 } from "node:fs";
-import { join as join17, resolve as resolve8 } from "node:path";
+import { appendFileSync, existsSync as existsSync13, mkdirSync as mkdirSync14, readFileSync as readFileSync14, renameSync, unlinkSync as unlinkSync2, writeFileSync as writeFileSync11 } from "node:fs";
+import { join as join18, resolve as resolve8 } from "node:path";
 function slug4(value) {
   return value.trim().toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64) || "chat";
 }
@@ -93994,7 +94200,7 @@ function titleFrom(text2) {
   return first2.replace(/^#+\s*/, "").replace(/[*_`>]/g, "").slice(0, 72).trim() || "Chat";
 }
 function ensureChatsDir(root) {
-  const dir2 = join17(root, "chats");
+  const dir2 = join18(root, "chats");
   mkdirSync14(dir2, { recursive: true });
   try {
     const rel2 = execFileSync4("git", ["-C", root, "rev-parse", "--git-path", "info/exclude"], {
@@ -94004,7 +94210,7 @@ function ensureChatsDir(root) {
     }).trim();
     if (rel2) {
       const file2 = resolve8(root, rel2);
-      const current = existsSync13(file2) ? readFileSync13(file2, "utf8") : "";
+      const current = existsSync13(file2) ? readFileSync14(file2, "utf8") : "";
       if (!current.split(/\r?\n/).some((line) => line.trim() === "chats/" || line.trim() === "chats")) {
         appendFileSync(file2, "\nchats/\n", "utf8");
       }
@@ -94050,7 +94256,7 @@ async function saveChatTurn(store3, project, turn) {
   const root = projectDir(project);
   const dir2 = ensureChatsDir(root);
   const safeId = chat2.id.replace(/[^a-z0-9_-]+/gi, "-");
-  const path3 = join17(dir2, `${slug4(chat2.title)}-${safeId}.md`);
+  const path3 = join18(dir2, `${slug4(chat2.title)}-${safeId}.md`);
   writeFileSync11(path3, render3(project, chat2, store3.chatMessages(chat2.id)), "utf8");
   store3.setChatPath(chat2.id, path3);
   return { chat: { ...chat2, path: path3 }, path: path3 };
@@ -94061,7 +94267,7 @@ function renameChatLog(store3, project, chat2, title) {
   const updated = store3.chat(chat2.id);
   const dir2 = ensureChatsDir(projectDir(project));
   const safeId = chat2.id.replace(/[^a-z0-9_-]+/gi, "-");
-  const next = join17(dir2, `${slug4(clean)}-${safeId}.md`);
+  const next = join18(dir2, `${slug4(clean)}-${safeId}.md`);
   let path3 = updated.path;
   try {
     if (updated.path && existsSync13(updated.path) && updated.path !== next) renameSync(updated.path, next);
@@ -94093,16 +94299,16 @@ function deleteChatLog(store3, chat2) {
 import { execFile as execFile3 } from "node:child_process";
 import { writeFileSync as writeFileSync12, unlinkSync as unlinkSync3 } from "node:fs";
 import { homedir as homedir9, tmpdir as tmpdir2 } from "node:os";
-import { join as join18 } from "node:path";
+import { join as join19 } from "node:path";
 import { promisify } from "node:util";
 var run3 = promisify(execFile3);
 var BIN = process.env.WHISPER_BIN ?? "whisper-cli";
-var MODEL = process.env.WHISPER_MODEL ?? join18(homedir9(), "ptype/models/ggml-base.en.bin");
+var MODEL = process.env.WHISPER_MODEL ?? join19(homedir9(), "ptype/models/ggml-base.en.bin");
 async function transcribe(wav) {
-  const path3 = join18(tmpdir2(), `ptype-${Date.now()}-${Math.random().toString(36).slice(2)}.wav`);
+  const path3 = join19(tmpdir2(), `ptype-${Date.now()}-${Math.random().toString(36).slice(2)}.wav`);
   writeFileSync12(path3, wav);
   try {
-    writeFileSync12(join18(tmpdir2(), "ptype-last.wav"), wav);
+    writeFileSync12(join19(tmpdir2(), "ptype-last.wav"), wav);
   } catch {
   }
   try {
@@ -94769,8 +94975,8 @@ async function run4(store3, id2, prompt, opts) {
 }
 
 // server/integrations.ts
-import { existsSync as existsSync14, readFileSync as readFileSync14, statSync as statSync12 } from "node:fs";
-import { basename as basename7, extname as extname6, join as join19 } from "node:path";
+import { existsSync as existsSync14, readFileSync as readFileSync15, statSync as statSync12 } from "node:fs";
+import { basename as basename7, extname as extname6, join as join20 } from "node:path";
 var OBSIDIAN_KEY = "integrations.obsidian";
 var NOTION_KEY = "integrations.notion";
 function readJson2(store3, key, fallback) {
@@ -94835,7 +95041,7 @@ function readReport(input) {
   if (extname6(resolved.path).toLowerCase() !== ".md") {
     throw new Error("only .md reports can be exported");
   }
-  const content = readFileSync14(resolved.path, "utf8");
+  const content = readFileSync15(resolved.path, "utf8");
   if (Buffer.byteLength(content, "utf8") > 4e6) throw new Error("report is larger than 4 MB");
   const heading = content.match(/^#\s+(.+)$/m)?.[1]?.trim();
   const title = (heading || basename7(resolved.path, extname6(resolved.path))).slice(0, 2e3);
@@ -94849,7 +95055,7 @@ function exportObsidian(store3, path3, content) {
   if (!existsSync14(vault.path) || !statSync12(vault.path).isDirectory()) {
     throw new Error(`Obsidian vault not found: ${cfg.vaultPath}`);
   }
-  const target = join19(vault.path, cfg.folder, basename7(path3));
+  const target = join20(vault.path, cfg.folder, basename7(path3));
   const r = writeFile(target, content);
   if (!r.ok) throw new Error(r.output);
   return {
@@ -95078,16 +95284,16 @@ function createHandler(store3) {
     const seg = url.pathname.split("/").filter(Boolean);
     if (seg[0] === "checks" && seg[1]) {
       if (!/^[\w.-]+$/.test(seg[1])) return send(404, { error: "not found" });
-      const root = normalizePath2(join20(checksRoot(), seg[1]));
+      const root = normalizePath2(join21(checksRoot(), seg[1]));
       const rel2 = seg.slice(2).map((s) => decodeURIComponent(s)).join("/") || "report.html";
-      const abs = normalizePath2(join20(root, rel2));
+      const abs = normalizePath2(join21(root, rel2));
       if (abs !== root && !abs.startsWith(root + "/")) {
         return send(403, { error: "path escapes the checks directory" });
       }
       try {
         if (!statSync13(abs).isFile()) return send(404, { error: "not found" });
         res.writeHead(200, { ...CORS, "content-type": mimeOf(abs), "cache-control": "no-store" });
-        res.end(readFileSync15(abs));
+        res.end(readFileSync16(abs));
       } catch {
         return send(404, { error: "not found" });
       }
@@ -95097,14 +95303,14 @@ function createHandler(store3) {
       if (!project) return send(404, { error: "project not found" });
       const root = normalizePath2(projectDir(project));
       const rel2 = seg.slice(2).map((s) => decodeURIComponent(s)).join("/") || "index.html";
-      const abs = normalizePath2(join20(root, rel2));
+      const abs = normalizePath2(join21(root, rel2));
       if (abs !== root && !abs.startsWith(root + "/")) {
         return send(403, { error: "path escapes the workspace" });
       }
       try {
         if (!statSync13(abs).isFile()) return send(404, { error: "not found" });
         res.writeHead(200, { ...CORS, "content-type": mimeOf(abs), "cache-control": "no-store" });
-        res.end(readFileSync15(abs));
+        res.end(readFileSync16(abs));
       } catch {
         return send(404, { error: "not found" });
       }

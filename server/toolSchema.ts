@@ -49,7 +49,37 @@ const FILE_TOOLS: NativeTool[] = [
     },
     ['files'],
   ),
-  tool('read_file', 'Read one file from the workspace.', { path: str('File path.'), ...PROJECT }, ['path']),
+  tool('read_file', 'Read one file from the workspace.', { path: str('File path.'), offset: num('First line.'), limit: num('How many lines.'), ...PROJECT }, ['path']),
+  tool(
+    'edit',
+    'Replace one exact piece of text in a file. Use this instead of rewriting a whole file.',
+    {
+      path: str('File path.'),
+      old_string: str('The exact text to replace, whitespace included.'),
+      new_string: str('What to put in its place.'),
+      replace_all: { type: 'boolean', description: 'Replace every occurrence.' },
+      ...PROJECT,
+    },
+    ['path', 'old_string', 'new_string'],
+  ),
+  tool(
+    'grep',
+    'Search file contents for a literal string or regular expression.',
+    {
+      pattern: str('Literal text or a regular expression.'),
+      glob: str('Only search files matching this glob, e.g. *.ts.'),
+      max: num('Maximum matches, default 80.'),
+      ignore_case: { type: 'boolean', description: 'Case-insensitive.' },
+      ...PROJECT,
+    },
+    ['pattern'],
+  ),
+  tool(
+    'glob',
+    'Find files by path pattern, newest first.',
+    { pattern: str('Pattern such as **/*.html or src/*.ts.'), max: num('Maximum files, default 200.'), ...PROJECT },
+    ['pattern'],
+  ),
   tool('list_dir', 'List a directory in the workspace.', { path: str('Directory path.'), ...PROJECT }),
   tool('run', 'Run a real shell command in the workspace.', { cmd: str('Command to run.'), path: str('Working directory.'), timeout_ms: num('Timeout in milliseconds.'), ...PROJECT }, ['cmd']),
   tool(

@@ -232,6 +232,68 @@ export function writeFile(input: string, content: unknown, base?: string): FileR
   }
 }
 
+/** Replace one exact piece of text in a file. The model gets a precise error
+ *  when the text is not there, or is there more than once, instead of a
+ *  whole-file rewrite that quietly loses the rest of the file. */
+export function editFile(
+  input: string,
+  oldText: string,
+  newText: string,
+  replaceAll = false,
+  base?: string,
+): FileResult {
+  try {
+    const { path, root } = resolvePath(input, base);
+    denyWrite(path, root);
+    const target = String(oldText ?? '');
+    if (!target) return { ok: false, output: 'old_string is required', path };
+    let before = '';
+    let beforeExists = false;
+    try {
+      before = readFileSync(path, 'utf8');
+      beforeExists = true;
+    } catch {
+      return { ok: false, output: `no such file: ${path}`, path };
+    }
+    const occurrences = before.split(target).length - 1;
+    if (occurrences === 0) {
+      return {
+        ok: false,
+        output: `that text is not in ${path}. Read the file and copy the exact characters, whitespace included.`,
+        path,
+      };
+    }
+    if (occurrences > 1 && !replaceAll) {
+      const lines: number[] = [];
+      let at = before.indexOf(target);
+      while (at >= 0 && lines.length < 8) {
+        lines.push(before.slice(0, at).split('\n').length);
+        at = before.indexOf(target, at + 1);
+      }
+      return {
+        ok: false,
+        output: `that text appears ${occurrences} times in ${path} (lines ${lines.join(', ')}). Include more of the surrounding text to make it unique, or pass replace_all.`,
+        path,
+      };
+    }
+    const after = replaceAll ? before.split(target).join(String(newText ?? '')) : before.replace(target, String(newText ?? ''));
+    if (Buffer.byteLength(after, 'utf8') > MAX_WRITE) {
+      return { ok: false, output: 'the result is larger than 4 MB', path };
+    }
+    writeFileSync(path, after, 'utf8');
+    return {
+      ok: true,
+      output: `edited ${path} (${occurrences} replacement${occurrences === 1 ? '' : 's'})`,
+      path,
+      before,
+      after,
+      beforeExists,
+    };
+  } catch (err) {
+    return { ok: false, output: (err as Error).message };
+  }
+}
+
 /** Put a file back to an earlier state — the Revert button on a diff.
  *  `exists: false` means the write created the file, so reverting removes it. */
 export function restoreFile(input: string, text: string, exists: boolean, base?: string): FileResult {
