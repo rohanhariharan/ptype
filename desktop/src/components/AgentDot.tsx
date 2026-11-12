@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 /** A small, still 3D point shape — the same idea as the thinking cloud, but
  *  frozen. Each agent keeps one shape and one colour for its whole life. */
@@ -112,18 +112,41 @@ export default function AgentDot({
   shape,
   colour,
   size = 22,
+  active = false,
 }: {
   shape: number;
   colour: string;
   size?: number;
+  /** Working agents turn; a stopped one is grey and still. */
+  active?: boolean;
 }) {
+  const [phase, setPhase] = useState(0);
+
+  useEffect(() => {
+    if (!active) {
+      setPhase(0);
+      return;
+    }
+    let frame = 0;
+    let start = 0;
+    const loop = (now: number) => {
+      if (!start) start = now;
+      setPhase((now - start) / 1000);
+      frame = requestAnimationFrame(loop);
+    };
+    frame = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(frame);
+  }, [active]);
+
   const points = useMemo(() => {
     const build = SHAPES[Math.abs(shape) % SHAPES.length] ?? sphere;
     const raw = build();
-    const cosY = Math.cos(YAW);
-    const sinY = Math.sin(YAW);
-    const cosP = Math.cos(PITCH);
-    const sinP = Math.sin(PITCH);
+    const yaw = YAW + phase * 0.55;
+    const pitch = PITCH + Math.sin(phase * 0.7) * 0.12;
+    const cosY = Math.cos(yaw);
+    const sinY = Math.sin(yaw);
+    const cosP = Math.cos(pitch);
+    const sinP = Math.sin(pitch);
     return raw.map(([x, y, z]) => {
       const rx = x * cosY + z * sinY;
       const rz = -x * sinY + z * cosY;
@@ -131,7 +154,7 @@ export default function AgentDot({
       const depth = rz * cosP + y * sinP;
       return { x: rx, y: ry, depth };
     });
-  }, [shape]);
+  }, [shape, phase]);
 
   return (
     <svg className="agent-dot" width={size} height={size} viewBox="-2.2 -2.2 4.4 4.4" aria-hidden="true">
@@ -142,7 +165,7 @@ export default function AgentDot({
           cy={p.y}
           r={0.13 + (p.depth + 1.4) * 0.045}
           fill={colour}
-          opacity={0.5 + (p.depth + 1.4) * 0.26}
+          opacity={active ? 0.5 + (p.depth + 1.4) * 0.26 : 0.32 + (p.depth + 1.4) * 0.18}
         />
       ))}
     </svg>

@@ -38,6 +38,8 @@ export interface AppTab {
   autoSend?: boolean;
   /** The surface the agent opened in this tab. */
   surface?: SurfaceRequest;
+  /** A turn is running in this tab. */
+  working?: boolean;
   /** A per-tab label override (the surface's own name). */
   title?: string;
 }

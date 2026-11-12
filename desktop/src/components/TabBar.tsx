@@ -61,7 +61,13 @@ export default function TabBar({
         {tabs.map((tab) => {
           const meta = tabType(tab.section);
           const label = tab.title ?? meta.label;
-          const icon = tab.projectId ? (
+          const icon = tab.working ? (
+            <span className="tab-working" aria-label="working">
+              <i />
+              <i />
+              <i />
+            </span>
+          ) : tab.projectId ? (
             <ProjectIcon seed={tab.projectId} size={16} />
           ) : tab.section === "surface" && tab.surface?.path ? (
             <FileTypeIcon path={tab.surface.path} />

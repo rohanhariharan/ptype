@@ -548,6 +548,15 @@ ${server.logs.slice(-1200)}`,
     case 'spawn_agent': {
       const task = String(call.task ?? call.goal ?? '').trim();
       if (!task) return { label: 'needs a task', result: 'no-op: spawn_agent needs a task the child can finish alone' };
+      // Models sometimes paste a tool call into the task. A child needs a
+      // sentence describing the job, not a JSON object.
+      if (/^[[{]/.test(task)) {
+        return {
+          label: 'spawn_agent needs a sentence, not a tool call',
+          result:
+            'no-op: the task field must describe the job in plain words (for example "list the files in this project and summarise what it does"), not a JSON tool call. Try again with a sentence.',
+        };
+      }
       const project = pickProject(store, call.project_id, defaultProjectId);
       try {
         const child = spawnAgent(store, { task, projectId: project?.id, name: call.name });

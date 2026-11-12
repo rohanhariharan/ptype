@@ -755,7 +755,9 @@ export default function App() {
             onOpenProject={openProject}
             onChooseModel={() => setModelOpen(true)}
             projectId={tab.projectId}
-            onProjectChange={(project) => patchTab(tab.id, { projectId: project.id, title: project.title })}
+            onProjectChange={(project) => patchTab(tab.id, { projectId: project.id })}
+            onTitle={(title) => patchTab(tab.id, { title })}
+            onWorking={(working) => patchTab(tab.id, { working })}
             draft={tab.draft}
             autoSend={tab.autoSend}
             onDraftUsed={() => patchTab(tab.id, { draft: undefined, autoSend: false })}

@@ -348,6 +348,8 @@ export default function Talk({
   onChooseModel,
   projectId,
   onProjectChange,
+  onTitle,
+  onWorking,
   draft,
   autoSend,
   onDraftUsed,
@@ -362,6 +364,9 @@ export default function Talk({
   projectId?: string;
   /** Rebind this tab after the person picks another folder. */
   onProjectChange?: (project: { id: string; title: string }) => void;
+  /** The tab title follows the conversation, not the project. */
+  onTitle?: (title: string) => void;
+  onWorking?: (working: boolean) => void;
   draft?: string;
   autoSend?: boolean;
   onDraftUsed?: () => void;
@@ -439,6 +444,8 @@ export default function Talk({
   const [gitErr, setGitErr] = useState<string | null>(null);
   const [selectedDayKey, setSelectedDayKey] = useState("");
   const [nerd, setNerd] = useState(() => localStorage.getItem("typecode.nerd") === "1");
+  const [chatTitle, setChatTitle] = useState("New chat");
+  const reportedTitle = useRef("");
   const [sideTab, setSideTab] = useState<"commits" | "agents">("commits");
   const [agents, setAgents] = useState<SubagentView[]>([]);
   const [questions, setQuestions] = useState<{ id: string; questions: AskQuestion[] } | null>(null);
@@ -555,7 +562,18 @@ export default function Talk({
   }, [queued, queueKey]);
   useEffect(() => {
     busyRef.current = busy;
+    onWorking?.(busy);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [busy]);
+
+  useEffect(() => {
+    if (chatTitle && chatTitle !== reportedTitle.current) {
+      reportedTitle.current = chatTitle;
+      onTitle?.(chatTitle);
+    }
+    // onTitle is re-created every render; the guard keeps calls to real changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chatTitle]);
 
   useEffect(() => {
     const sync = () => setNerd(localStorage.getItem("typecode.nerd") === "1");
@@ -1299,10 +1317,17 @@ export default function Talk({
     if (clear) {
       setTurns([]);
       conversation.current = newConversation();
+    setChatTitle("New chat");
       return;
     }
     if (!q) return;
 
+    // The first line of the chat names the tab until the engine titles it.
+    if (!turns.length) {
+      const provisional = raw.replace(/\s+/g, " ").trim().slice(0, 44);
+      conversation.current = { ...conversation.current, title: provisional };
+      setChatTitle(provisional);
+    }
     const source = history ?? turns;
     const hist = source
       .filter((t) => t.role === "you" || t.role === "pip")
@@ -1535,7 +1560,10 @@ export default function Talk({
               userTs: turnStartedAt.current || undefined,
             })
             .then((saved) => {
-              if (saved?.chat) conversation.current = { id: saved.chat.id, title: saved.chat.title };
+              if (saved?.chat) {
+                conversation.current = { id: saved.chat.id, title: saved.chat.title };
+                setChatTitle(saved.chat.title);
+              }
             })
             .catch(() => {
               /* a log write must never break the chat */
@@ -1698,6 +1726,7 @@ export default function Talk({
     setInput("");
     setPalette(null);
     conversation.current = newConversation();
+    setChatTitle("New chat");
     setModeOpen(false);
     setContextOpen(false);
     setView("pip");
@@ -1919,6 +1948,7 @@ export default function Talk({
     if (busy) return;
     const kept = turns.slice(0, index + 1);
     conversation.current = newConversation();
+    setChatTitle("New chat");
     queuedRef.current = [];
     setQueued([]);
     setEditing(null);
@@ -1939,6 +1969,7 @@ export default function Talk({
       setView("pip");
       setGitProjectId(chat.project_id);
       conversation.current = { id: chat.id, title: chat.title };
+      setChatTitle(chat.title);
       setTurns([
         ...detail.messages.map((m) => ({
           role: m.role === "user" ? ("you" as const) : ("pip" as const),
@@ -1960,6 +1991,7 @@ export default function Talk({
     setErr(null);
     setView("pip");
     conversation.current = newConversation();
+    setChatTitle("New chat");
     setTurns([{ role: "cue", text: "started a new chat — the next turn will be saved in this project's chats folder" }]);
   }
 
@@ -2014,6 +2046,7 @@ export default function Talk({
       onProjectChange?.(result.project);
       setGitProjectId(result.project.id);
       conversation.current = newConversation();
+    setChatTitle("New chat");
       setTurns([{ role: "cue", text: `changed folder to ${result.project.title}` }]);
     } catch (err) {
       const message = err instanceof Error ? err.message : typeof err === "string" ? err : "";
@@ -2164,7 +2197,12 @@ export default function Talk({
                 {agents.length ? (
                   agents.map((agent) => (
                     <div className={`agent-row ${agent.status}`} key={agent.id}>
-                      <AgentDot shape={agent.shape} colour={agent.colour} size={22} />
+                      <AgentDot
+                        shape={agent.shape}
+                        colour={agent.status === "running" ? agent.colour : "var(--faint)"}
+                        size={22}
+                        active={agent.status === "running"}
+                      />
                       <div className="agent-main">
                         <span className="agent-name">{agent.name}</span>
                         <span className="agent-task">{agent.status === "running" ? agent.action || agent.task : agent.summary || agent.task}</span>
