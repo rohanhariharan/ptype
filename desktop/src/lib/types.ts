@@ -207,6 +207,10 @@ export interface TurnUsage {
   ms?: number;
   /** Wall clock from the message being sent to the answer landing. */
   total?: number;
+  /** The last model call's own size: what is actually in the context window. */
+  context?: { prompt: number; completion: number };
+  /** Model calls this turn. Above one, the totals are a sum, not one prompt. */
+  calls?: number;
 }
 
 export interface ChatSummary {

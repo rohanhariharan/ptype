@@ -84,7 +84,12 @@ interface Turn {
 
 /** What the answer cost, how fast it came out, and how long it took. */
 function UsageLine({ usage }: { usage: TurnUsage }) {
-  const parts = [`${usage.prompt.toLocaleString()} in`, `${usage.completion.toLocaleString()} out`];
+  const parts = [
+    // Two or more calls means these are totals for the turn, not one prompt.
+    ...(usage.calls && usage.calls > 1 ? [`${usage.calls} calls`] : []),
+    `${usage.prompt.toLocaleString()} in`,
+    `${usage.completion.toLocaleString()} out`,
+  ];
   if (typeof usage.cost === "number") {
     parts.push(usage.cost <= 0 ? "free" : `$${usage.cost < 0.01 ? usage.cost.toFixed(4) : usage.cost.toFixed(2)}`);
   }
@@ -1600,7 +1605,15 @@ export default function Talk({
   const stateTokens = Math.ceil(state.length / 4);
   const chatTokens = Math.ceil((threadChars + turnChars) / 4);
   // The provider reports the real prompt size, so use it once a turn has run.
-  const measured = [...turns].reverse().find((t) => t.usage)?.usage ?? null;
+  const lastUsage = [...turns].reverse().find((t) => t.usage)?.usage ?? null;
+  // The dial is about the context window, so it reads the last call's size,
+  // not the sum of every call in the turn (which is what it cost).
+  const measured = lastUsage
+    ? {
+        prompt: lastUsage.context?.prompt ?? lastUsage.prompt,
+        completion: lastUsage.context?.completion ?? lastUsage.completion,
+      }
+    : null;
   const contextUsed = measured ? measured.prompt + measured.completion : systemTokens + stateTokens + chatTokens;
   const contextActualPct = contextLimit ? Math.min(100, (contextUsed / contextLimit) * 100) : 0;
   const contextRemaining = Math.max(0, contextLimit - contextUsed);

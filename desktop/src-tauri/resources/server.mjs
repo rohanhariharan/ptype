@@ -92260,6 +92260,8 @@ ${modeRules}${loadedSkills}${repoRules}`;
   let mustAnswer = false;
   let researchReport = null;
   let usage = { prompt: 0, completion: 0 };
+  let context = { prompt: 0, completion: 0 };
+  let calls = 0;
   let generateMs = 0;
   const turnStart = Date.now();
   const researchWriteAt = 10;
@@ -92297,6 +92299,8 @@ ${modeRules}${loadedSkills}${repoRules}`;
         if (c.toolCall) nativeCall = c.toolCall;
         if (c.token) reply += c.token;
         if (c.usage) {
+          calls += 1;
+          context = { prompt: c.usage.prompt, completion: c.usage.completion };
           usage = {
             prompt: usage.prompt + c.usage.prompt,
             completion: usage.completion + c.usage.completion
@@ -92325,6 +92329,8 @@ ${modeRules}${loadedSkills}${repoRules}`;
       yield {
         usage: {
           ...usage,
+          context: { ...context },
+          calls,
           model: provider2.model,
           cost: costOf(provider2.model, usage, provider2.kind === "ollama"),
           ms: generateMs,

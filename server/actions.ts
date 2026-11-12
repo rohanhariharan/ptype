@@ -1377,7 +1377,16 @@ export interface ToolEvent {
   /** Pip needs a yes before this tool touches the machine. */
   permission?: permissions.PermissionAsk & { id: string };
   /** Real token counts for the turn so far, and what they cost. */
-  usage?: Usage & { model?: string; cost?: number; ms?: number; total?: number };
+  usage?: Usage & {
+    model?: string;
+    cost?: number;
+    ms?: number;
+    total?: number;
+    /** The last model call's own prompt and reply, i.e. the live context. */
+    context?: Usage;
+    /** Model calls in this turn; more than one means the numbers are a total. */
+    calls?: number;
+  };
   /** The person pressed Stop (or the run was stopped). */
   stopped?: boolean;
   error?: string;
@@ -1538,8 +1547,12 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
   const actionLabels: string[] = [];
   let mustAnswer = false;
   let researchReport: string | null = null;
-  /** Running totals across every model call in this turn. */
+  /** Running totals across every model call in this turn — what it cost. */
   let usage: Usage = { prompt: 0, completion: 0 };
+  /** The last call's own size — what is actually sitting in the context window. */
+  let context: Usage = { prompt: 0, completion: 0 };
+  /** How many model calls this turn has made. */
+  let calls = 0;
   /** Time the model actually spent generating, not counting tool work. */
   let generateMs = 0;
   const turnStart = Date.now();
@@ -1579,6 +1592,8 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
         if (c.toolCall) nativeCall = c.toolCall;
         if (c.token) reply += c.token;
         if (c.usage) {
+          calls += 1;
+          context = { prompt: c.usage.prompt, completion: c.usage.completion };
           usage = {
             prompt: usage.prompt + c.usage.prompt,
             completion: usage.completion + c.usage.completion,
@@ -1607,6 +1622,8 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
       yield {
         usage: {
           ...usage,
+          context: { ...context },
+          calls,
           model: provider.model,
           cost: costOf(provider.model, usage, provider.kind === 'ollama'),
           ms: generateMs,
