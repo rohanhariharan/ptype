@@ -235,6 +235,19 @@ export interface ChatDetail {
 }
 
 /** A transcript hit from the cross-chat search. */
+export interface SubagentView {
+  id: string;
+  name: string;
+  task: string;
+  status: "running" | "done" | "error";
+  colour: string;
+  shape: number;
+  startedAt: number;
+  endedAt?: number;
+  action?: string;
+  summary?: string;
+}
+
 export interface ChatSearchHit {
   chat_id: string;
   project_id: string;

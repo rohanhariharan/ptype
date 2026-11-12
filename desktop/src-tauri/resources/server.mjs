@@ -1885,11 +1885,11 @@ var init_pdf = __esm({
         /***/
         ((module, __unused_webpack_exports, __webpack_require__2) => {
           var lengthOfArrayLike = __webpack_require__2(6198);
-          module.exports = function(Constructor, list5, $length) {
+          module.exports = function(Constructor, list6, $length) {
             var index = 0;
-            var length = arguments.length > 2 ? $length : lengthOfArrayLike(list5);
+            var length = arguments.length > 2 ? $length : lengthOfArrayLike(list6);
             var result2 = new Constructor(length);
-            while (length > index) result2[index] = list5[index++];
+            while (length > index) result2[index] = list6[index++];
             return result2;
           };
         })
@@ -4565,9 +4565,9 @@ var init_pdf = __esm({
               anObject(this);
               aCallable(predicate);
               var record2 = getIteratorDirect(this);
-              var counter = 0;
+              var counter2 = 0;
               return !iterate(record2, function(value, stop2) {
-                if (!predicate(value, counter++)) return stop2();
+                if (!predicate(value, counter2++)) return stop2();
               }, { IS_RECORD: true, INTERRUPTED: true }).stopped;
             }
           });
@@ -4681,9 +4681,9 @@ var init_pdf = __esm({
               anObject(this);
               aCallable(predicate);
               var record2 = getIteratorDirect(this);
-              var counter = 0;
+              var counter2 = 0;
               return iterate(record2, function(value, stop2) {
-                if (predicate(value, counter++)) return stop2();
+                if (predicate(value, counter2++)) return stop2();
               }, { IS_RECORD: true, INTERRUPTED: true }).stopped;
             }
           });
@@ -27098,7 +27098,7 @@ var require_wait = __commonJS({
   "node_modules/thread-stream/lib/wait.js"(exports, module) {
     "use strict";
     var WAIT_MS = 1e4;
-    function wait(state, index, expected, timeout, done) {
+    function wait2(state, index, expected, timeout, done) {
       const max = timeout === Infinity ? Infinity : Date.now() + timeout;
       const check = (previous) => {
         const current = Atomics.load(state, index);
@@ -27159,7 +27159,7 @@ var require_wait = __commonJS({
       };
       check();
     }
-    module.exports = { wait, waitDiff };
+    module.exports = { wait: wait2, waitDiff };
   }
 });
 
@@ -27187,7 +27187,7 @@ var require_thread_stream = __commonJS({
     var { Worker: Worker2 } = __require("worker_threads");
     var { join: join21 } = __require("path");
     var { pathToFileURL: pathToFileURL2 } = __require("url");
-    var { wait } = require_wait();
+    var { wait: wait2 } = require_wait();
     var {
       WRITE_INDEX,
       READ_INDEX,
@@ -27524,7 +27524,7 @@ var require_thread_stream = __commonJS({
     }
     function waitForRead(stream, cb) {
       const writeIndex = Atomics.load(stream[kImpl].state, WRITE_INDEX);
-      wait(stream[kImpl].state, READ_INDEX, writeIndex, Infinity, (err, res) => {
+      wait2(stream[kImpl].state, READ_INDEX, writeIndex, Infinity, (err, res) => {
         if (err) {
           destroy(stream, err);
           cb(err);
@@ -45123,7 +45123,7 @@ var require_libmime = __commonJS({
        * @return {Array} A list of encoded keys and headers
        */
       buildHeaderParam(key, data, maxLength, fromCharset) {
-        let list5 = [];
+        let list6 = [];
         if (typeof data !== "string" && !node_buffer_1.Buffer.isBuffer(data)) {
           data = data === null || data === void 0 ? "" : data.toString();
         }
@@ -45144,13 +45144,13 @@ var require_libmime = __commonJS({
             ];
           }
           encodedStr = encodedStr.replace(new RegExp(".{" + maxLength + "}", "g"), (str2) => {
-            list5.push({
+            list6.push({
               line: str2
             });
             return "";
           });
           if (encodedStr) {
-            list5.push({
+            list6.push({
               line: encodedStr
             });
           }
@@ -45169,7 +45169,7 @@ var require_libmime = __commonJS({
               chr = chr === " " ? chr : this.safeEncodeURIComponent(chr);
               if (chr !== encodedStr[i]) {
                 if ((this.safeEncodeURIComponent(line) + chr).length >= maxLength) {
-                  list5.push({
+                  list6.push({
                     line,
                     encoded: isEncoded
                   });
@@ -45184,7 +45184,7 @@ var require_libmime = __commonJS({
               }
             }
             if ((line + chr).length >= maxLength) {
-              list5.push({
+              list6.push({
                 line,
                 encoded: isEncoded
               });
@@ -45200,13 +45200,13 @@ var require_libmime = __commonJS({
             }
           }
           if (line) {
-            list5.push({
+            list6.push({
               line,
               encoded: isEncoded
             });
           }
         }
-        return list5.map((item, i2) => ({
+        return list6.map((item, i2) => ({
           // encoded lines: {name}*{part}*
           // unencoded lines: {name}*{part}
           // if any line needs to be encoded then the first line (part==0) is always encoded
@@ -48820,17 +48820,17 @@ var require_punycode = __commonJS({
     }
     function ucs2decode2(string) {
       const output = [];
-      let counter = 0;
+      let counter2 = 0;
       const length = string.length;
-      while (counter < length) {
-        const value = string.charCodeAt(counter++);
-        if (value >= 55296 && value <= 56319 && counter < length) {
-          const extra = string.charCodeAt(counter++);
+      while (counter2 < length) {
+        const value = string.charCodeAt(counter2++);
+        if (value >= 55296 && value <= 56319 && counter2 < length) {
+          const extra = string.charCodeAt(counter2++);
           if ((extra & 64512) == 56320) {
             output.push(((value & 1023) << 10) + (extra & 1023) + 65536);
           } else {
             output.push(value);
-            counter--;
+            counter2--;
           }
         } else {
           output.push(value);
@@ -49152,15 +49152,15 @@ function splitImage(input) {
   return { mediaType: "image/png", data: input.trim() };
 }
 function anthropicMessages(input) {
-  const list5 = userMessages(input).map((m) => ({ role: m.role, content: m.content }));
+  const list6 = userMessages(input).map((m) => ({ role: m.role, content: m.content }));
   const images = (input.images ?? []).filter(Boolean).slice(0, 4);
-  if (!images.length) return list5;
-  for (let i = list5.length - 1; i >= 0; i--) {
-    if (list5[i].role !== "user") continue;
-    list5[i] = {
+  if (!images.length) return list6;
+  for (let i = list6.length - 1; i >= 0; i--) {
+    if (list6[i].role !== "user") continue;
+    list6[i] = {
       role: "user",
       content: [
-        { type: "text", text: String(list5[i].content ?? "") || "What is in this image?" },
+        { type: "text", text: String(list6[i].content ?? "") || "What is in this image?" },
         ...images.map((img) => {
           const { mediaType, data } = splitImage(img);
           return { type: "image", source: { type: "base64", media_type: mediaType, data } };
@@ -49169,20 +49169,20 @@ function anthropicMessages(input) {
     };
     break;
   }
-  return list5;
+  return list6;
 }
 function messages(input) {
-  const list5 = userMessages(input).map((m) => ({ ...m }));
+  const list6 = userMessages(input).map((m) => ({ ...m }));
   const images = (input.images ?? []).filter(Boolean).slice(0, 4);
   if (images.length) {
-    for (let i = list5.length - 1; i >= 0; i--) {
-      if (list5[i].role !== "user") continue;
-      const text2 = String(list5[i].content ?? "");
+    for (let i = list6.length - 1; i >= 0; i--) {
+      if (list6[i].role !== "user") continue;
+      const text2 = String(list6[i].content ?? "");
       if (provider.kind === "ollama") {
-        list5[i] = { ...list5[i], images: images.map((img) => splitImage(img).data) };
+        list6[i] = { ...list6[i], images: images.map((img) => splitImage(img).data) };
       } else {
-        list5[i] = {
-          ...list5[i],
+        list6[i] = {
+          ...list6[i],
           content: [
             { type: "text", text: text2 || "What is in this image?" },
             ...images.map((img) => ({ type: "image_url", image_url: { url: img.startsWith("data:") ? img : `data:image/png;base64,${img}` } }))
@@ -49192,7 +49192,7 @@ function messages(input) {
       break;
     }
   }
-  return [{ role: "system", content: systemOf(input) }, ...list5];
+  return [{ role: "system", content: systemOf(input) }, ...list6];
 }
 function headers() {
   const h = { "content-type": "application/json" };
@@ -49689,6 +49689,9 @@ var MODELS = [
 function systemRamGb() {
   return Math.round(totalmem() / 1024 ** 3 * 10) / 10;
 }
+
+// server/subagents.ts
+import { randomUUID as randomUUID4 } from "node:crypto";
 
 // server/actions.ts
 import { homedir as homedir7 } from "node:os";
@@ -50764,11 +50767,11 @@ var LspClient = class _LspClient {
     if (this.diags.has(uri)) return Promise.resolve(this.diags.get(uri) ?? []);
     return new Promise((resolve9) => {
       let settled = false;
-      const done = (list5) => {
+      const done = (list6) => {
         if (settled) return;
         settled = true;
         this.waiters.delete(uri);
-        resolve9(list5);
+        resolve9(list6);
       };
       this.waiters.set(uri, done);
       setTimeout(() => done(this.diags.get(uri) ?? []), timeout);
@@ -50823,9 +50826,9 @@ ${body}`);
     }
     if (msg.method === "textDocument/publishDiagnostics") {
       const uri = String(msg.params?.uri ?? "");
-      const list5 = msg.params?.diagnostics ?? [];
-      this.diags.set(uri, list5);
-      this.waiters.get(uri)?.(list5);
+      const list6 = msg.params?.diagnostics ?? [];
+      this.diags.set(uri, list6);
+      this.waiters.get(uri)?.(list6);
       return;
     }
     if (msg.method && msg.id !== void 0) this.respondToServer(msg);
@@ -50895,8 +50898,8 @@ async function opened(dir2, path3) {
   return { ok: false, output: lastError || "no language server could start" };
 }
 var SEVERITY = ["error", "warning", "info", "hint"];
-function formatDiagnostics(list5) {
-  const diags = list5;
+function formatDiagnostics(list6) {
+  const diags = list6;
   if (!diags.length) return "no diagnostics (clean)";
   return diags.map((d) => {
     const sev = SEVERITY[(d.severity ?? 1) - 1] ?? "error";
@@ -50960,8 +50963,8 @@ async function diagnostics(dir2, path3) {
     }
   }
   try {
-    const list5 = await conn.client.waitDiagnostics(conn.uri, 2500);
-    return { ok: true, output: formatDiagnostics(list5) };
+    const list6 = await conn.client.waitDiagnostics(conn.uri, 2500);
+    return { ok: true, output: formatDiagnostics(list6) };
   } catch (err) {
     return { ok: false, output: err.message };
   }
@@ -51029,8 +51032,8 @@ ${r.output}`);
 }
 function availableServers() {
   const grouped = /* @__PURE__ */ new Map();
-  for (const [ext, list5] of Object.entries(loadServers())) {
-    for (const spec of list5) {
+  for (const [ext, list6] of Object.entries(loadServers())) {
+    for (const spec of list6) {
       const entry = grouped.get(spec.command) ?? { extensions: [], command: spec.command, installed: Boolean(which(spec.command)) };
       if (!entry.extensions.includes(ext)) entry.extensions.push(ext);
       grouped.set(spec.command, entry);
@@ -51327,8 +51330,8 @@ var Connection = class {
     const type = (res.headers.get("content-type") ?? "").toLowerCase();
     const text2 = await res.text();
     const parsed = type.includes("text/event-stream") ? parseSse(text2) : JSON.parse(text2);
-    const list5 = Array.isArray(parsed) ? parsed : [parsed];
-    const hit = list5.find((m) => m?.id === msg.id);
+    const list6 = Array.isArray(parsed) ? parsed : [parsed];
+    const hit = list6.find((m) => m?.id === msg.id);
     if (!hit) throw new Error(`no response for ${msg.method}`);
     return hit;
   }
@@ -51352,8 +51355,8 @@ function readConfig() {
     console.warn(`mcp: ${configPath()} is not valid JSON`);
     return [];
   }
-  const list5 = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.servers) ? parsed.servers : [];
-  return list5.filter((s) => s && typeof s.name === "string");
+  const list6 = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.servers) ? parsed.servers : [];
+  return list6.filter((s) => s && typeof s.name === "string");
 }
 function writeConfig(servers2) {
   const file2 = configPath();
@@ -51995,17 +51998,17 @@ var Cdp = class _Cdp {
     });
   }
   on(method, fn) {
-    const list5 = this.events.get(method) ?? [];
-    list5.push(fn);
-    this.events.set(method, list5);
+    const list6 = this.events.get(method) ?? [];
+    list6.push(fn);
+    this.events.set(method, list6);
   }
   waitFor(method, timeoutMs = 15e3) {
     return new Promise((resolvePromise, reject) => {
       const timer = setTimeout(() => reject(new Error(`timed out waiting for ${method}`)), timeoutMs);
       const fn = (params) => {
         clearTimeout(timer);
-        const list5 = this.events.get(method) ?? [];
-        this.events.set(method, list5.filter((f) => f !== fn));
+        const list6 = this.events.get(method) ?? [];
+        this.events.set(method, list6.filter((f) => f !== fn));
         resolvePromise(params);
       };
       this.on(method, fn);
@@ -52540,17 +52543,17 @@ function mapDomain(domain, callback) {
 }
 function ucs2decode(string) {
   const output = [];
-  let counter = 0;
+  let counter2 = 0;
   const length = string.length;
-  while (counter < length) {
-    const value = string.charCodeAt(counter++);
-    if (value >= 55296 && value <= 56319 && counter < length) {
-      const extra = string.charCodeAt(counter++);
+  while (counter2 < length) {
+    const value = string.charCodeAt(counter2++);
+    if (value >= 55296 && value <= 56319 && counter2 < length) {
+      const extra = string.charCodeAt(counter2++);
       if ((extra & 64512) == 56320) {
         output.push(((value & 1023) << 10) + (extra & 1023) + 65536);
       } else {
         output.push(value);
-        counter--;
+        counter2--;
       }
     } else {
       output.push(value);
@@ -56577,7 +56580,7 @@ function buildHeaderValue(structured) {
   return value + (paramsArray.length ? "; " + paramsArray.join("; ") : "");
 }
 function buildHeaderParam(key, data, maxLength) {
-  const list5 = [];
+  const list6 = [];
   let encodedStr = typeof data === "string" ? data : (data || "").toString();
   let chr;
   let line;
@@ -56594,13 +56597,13 @@ function buildHeaderParam(key, data, maxLength) {
       ];
     }
     encodedStr = encodedStr.replace(new RegExp(".{" + maxLength + "}", "g"), (str2) => {
-      list5.push({
+      list6.push({
         line: str2
       });
       return "";
     });
     if (encodedStr) {
-      list5.push({
+      list6.push({
         line: encodedStr
       });
     }
@@ -56630,7 +56633,7 @@ function buildHeaderParam(key, data, maxLength) {
         chr = chr === " " ? chr : safeEncodeURIComponent(chr);
         if (chr !== encodedStr[i]) {
           if ((safeEncodeURIComponent(line) + chr).length >= maxLength) {
-            list5.push({
+            list6.push({
               line,
               encoded
             });
@@ -56645,7 +56648,7 @@ function buildHeaderParam(key, data, maxLength) {
         }
       }
       if ((line + chr).length >= maxLength) {
-        list5.push({
+        list6.push({
           line,
           encoded
         });
@@ -56661,13 +56664,13 @@ function buildHeaderParam(key, data, maxLength) {
       }
     }
     if (line) {
-      list5.push({
+      list6.push({
         line,
         encoded
       });
     }
   }
-  return list5.map((item, i2) => ({
+  return list6.map((item, i2) => ({
     // encoded lines: {name}*{part}*
     // unencoded lines: {name}*{part}
     // if any line needs to be encoded then the first line (part==0) is always encoded
@@ -57541,10 +57544,10 @@ var Tokenizer = class {
       this.checkChar(str2.charAt(i), i);
     }
     this._closeText(len);
-    const list5 = this.list;
-    const slots = list5.slots;
+    const list6 = this.list;
+    const slots = list6.slots;
     let kept = 0;
-    for (let i = 0, count2 = list5.length; i < count2; i++) {
+    for (let i = 0, count2 = list6.length; i < count2; i++) {
       const kind = slots[i * 3];
       let start = slots[i * 3 + 1];
       let end = slots[i * 3 + 2];
@@ -57553,7 +57556,7 @@ var Tokenizer = class {
         if (!value) {
           continue;
         }
-        list5.cleaned.set(kept, value);
+        list6.cleaned.set(kept, value);
       } else if (!(kind & TOKEN_OPERATOR)) {
         while (start < end && _isSpaceCode(str2.charCodeAt(start))) {
           start++;
@@ -57570,8 +57573,8 @@ var Tokenizer = class {
       slots[kept * 3 + 2] = end;
       kept++;
     }
-    list5.length = kept;
-    return list5;
+    list6.length = kept;
+    return list6;
   }
   /**
    * Ends the text run being collected, if there is one
@@ -57760,10 +57763,10 @@ var Tokenizer = class {
     this.innerEscaped = false;
   }
 };
-function _mergeNameFragments(list5) {
+function _mergeNameFragments(list6) {
   const merged = [];
-  for (let i = list5.length - 1; i >= 0; i--) {
-    const current = list5[i];
+  for (let i = list6.length - 1; i >= 0; i--) {
+    const current = list6[i];
     const next = merged.length ? merged[merged.length - 1] : null;
     if (next && current.address === "" && current.name && !current.group && next.address && next.name) {
       next.name = current.name + ", " + next.name;
@@ -57813,8 +57816,8 @@ function addressparser(str2, options) {
   const parsedAddresses = _parseAddressList(str2);
   if (options?.flatten) {
     const flatAddresses = [];
-    const walkAddressList = (list5) => {
-      list5.forEach((entry) => {
+    const walkAddressList = (list6) => {
+      list6.forEach((entry) => {
         if (entry.group) {
           return walkAddressList(entry.group);
         }
@@ -58553,17 +58556,17 @@ var MimeNode = class _MimeNode {
    * @return SMTP envelope in the form of {from: 'from@example.com', to: ['to@example.com']}
    */
   setEnvelope(envelope) {
-    let list5;
+    let list6;
     this._envelope = {
       from: false,
       to: []
     };
     if (envelope.from) {
-      list5 = [];
-      this._convertAddresses(this._parseEnvelopeAddresses(envelope.from), list5);
-      list5 = list5.filter((address) => address && address.address);
-      if (list5.length && list5[0]) {
-        this._envelope.from = list5[0].address;
+      list6 = [];
+      this._convertAddresses(this._parseEnvelopeAddresses(envelope.from), list6);
+      list6 = list6.filter((address) => address && address.address);
+      if (list6.length && list6[0]) {
+        this._envelope.from = list6[0].address;
       }
     }
     const seenRecipients = /* @__PURE__ */ new Set();
@@ -58614,11 +58617,11 @@ var MimeNode = class _MimeNode {
     const seenRecipients = /* @__PURE__ */ new Set();
     const recipients = [];
     this._headers.forEach((header) => {
-      const list5 = [];
+      const list6 = [];
       if (header.key === "From" || !envelope.from && ["Reply-To", "Sender"].includes(header.key)) {
-        this._convertAddresses(this._parseAddresses(header.value), list5);
-        if (list5.length && list5[0]) {
-          envelope.from = list5[0].address;
+        this._convertAddresses(this._parseAddresses(header.value), list6);
+        if (list6.length && list6[0]) {
+          envelope.from = list6[0].address;
         }
       } else if (["To", "Cc", "Bcc"].includes(header.key)) {
         this._convertAddresses(this._parseAddresses(header.value), recipients, seenRecipients);
@@ -58772,10 +58775,10 @@ var MimeNode = class _MimeNode {
     const flattened = [];
     const seen = /* @__PURE__ */ new WeakSet();
     const stack = [];
-    const enter = (list5) => {
-      if (!seen.has(list5)) {
-        seen.add(list5);
-        stack.push({ list: list5, pos: 0 });
+    const enter = (list6) => {
+      if (!seen.has(list6)) {
+        seen.add(list6);
+        stack.push({ list: list6, pos: 0 });
       }
     };
     enter(Array.isArray(addresses) ? addresses : [addresses]);
@@ -61176,8 +61179,8 @@ var CLOSE_TIMEOUT = 5 * 1e3;
 var KEEPALIVE_DELAY = 30 * 1e3;
 var TEARDOWN_NOOP = () => {
 };
-function shuffle(list5) {
-  const result2 = list5.slice();
+function shuffle(list6) {
+  const result2 = list6.slice();
   for (let i = result2.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [result2[i], result2[j]] = [result2[j], result2[i]];
@@ -70959,7 +70962,7 @@ var Libmime = class {
    * @return {Array} A list of encoded keys and headers
    */
   buildHeaderParam(key, data, maxLength, fromCharset) {
-    let list5 = [];
+    let list6 = [];
     if (typeof data !== "string" && !Buffer4.isBuffer(data)) {
       data = data === null || data === void 0 ? "" : data.toString();
     }
@@ -70980,13 +70983,13 @@ var Libmime = class {
         ];
       }
       encodedStr = encodedStr.replace(new RegExp(".{" + maxLength + "}", "g"), (str2) => {
-        list5.push({
+        list6.push({
           line: str2
         });
         return "";
       });
       if (encodedStr) {
-        list5.push({
+        list6.push({
           line: encodedStr
         });
       }
@@ -71005,7 +71008,7 @@ var Libmime = class {
           chr = chr === " " ? chr : this.safeEncodeURIComponent(chr);
           if (chr !== encodedStr[i]) {
             if ((this.safeEncodeURIComponent(line) + chr).length >= maxLength) {
-              list5.push({
+              list6.push({
                 line,
                 encoded: isEncoded
               });
@@ -71020,7 +71023,7 @@ var Libmime = class {
           }
         }
         if ((line + chr).length >= maxLength) {
-          list5.push({
+          list6.push({
             line,
             encoded: isEncoded
           });
@@ -71036,13 +71039,13 @@ var Libmime = class {
         }
       }
       if (line) {
-        list5.push({
+        list6.push({
           line,
           encoded: isEncoded
         });
       }
     }
-    return list5.map((item, i2) => ({
+    return list6.map((item, i2) => ({
       // encoded lines: {name}*{part}*
       // unencoded lines: {name}*{part}
       // if any line needs to be encoded then the first line (part==0) is always encoded
@@ -71748,10 +71751,10 @@ function comparePaths(connection, a, b) {
   }
   return normalizePath(connection, a) === normalizePath(connection, b);
 }
-function updateCapabilities(list5) {
+function updateCapabilities(list6) {
   let map3 = /* @__PURE__ */ new Map();
-  if (list5 && Array.isArray(list5)) {
-    list5.forEach((val) => {
+  if (list6 && Array.isArray(list6)) {
+    list6.forEach((val) => {
       if (!val || typeof val.value !== "string") {
         return;
       }
@@ -72134,8 +72137,8 @@ function parseEnvelope(entry) {
     }
     return obj.value;
   };
-  let processAddresses = function(list5) {
-    return [].concat(list5 || []).map((addr) => {
+  let processAddresses = function(list6) {
+    return [].concat(list6 || []).map((addr) => {
       if (!addr) {
         return false;
       }
@@ -72422,12 +72425,12 @@ function isDecimalString(value, maxDigits) {
 function isUnsafeKey(key) {
   return UNSAFE_OBJECT_KEYS.has(key);
 }
-function getStringList(list5) {
-  if (!Array.isArray(list5)) {
+function getStringList(list6) {
+  if (!Array.isArray(list6)) {
     return [];
   }
   let strings = [];
-  for (let entry of list5) {
+  for (let entry of list6) {
     let value = getStringValue(entry);
     if (value) {
       strings.push(value);
@@ -72514,12 +72517,12 @@ function getDecoder(charset, maxBytes) {
   }
   return import_iconv_lite2.default.decodeStream(charset);
 }
-function packMessageRange(list5) {
+function packMessageRange(list6) {
   let items;
-  if (!Array.isArray(list5)) {
-    items = [].concat(list5 || []);
+  if (!Array.isArray(list6)) {
+    items = [].concat(list6 || []);
   } else {
-    items = list5;
+    items = list6;
   }
   if (!items.length) {
     return "";
@@ -73676,9 +73679,9 @@ var STATUS_FIELDS = {
   SIZE: { key: "size", parser: (value) => parseUintValue(value) },
   DELETED: { key: "deleted", parser: uint32 }
 };
-var parseStatusList = (list5, onField) => {
+var parseStatusList = (list6, onField) => {
   let name4;
-  list5.forEach((entry, i) => {
+  list6.forEach((entry, i) => {
     if (i % 2 === 0) {
       name4 = entry && typeof entry.value === "string" ? entry.value : false;
       return;
@@ -75866,13 +75869,13 @@ var searchCompiler = (connection, query2) => {
               }
               break;
             }
-            let genOrTree = (list5) => {
+            let genOrTree = (list6) => {
               let groups = [];
-              for (let i = 0; i + 1 < list5.length; i += 2) {
-                groups.push([list5[i], list5[i + 1]]);
+              for (let i = 0; i + 1 < list6.length; i += 2) {
+                groups.push([list6[i], list6[i + 1]]);
               }
-              if (list5.length % 2) {
-                let group = [list5[list5.length - 1]];
+              if (list6.length % 2) {
+                let group = [list6[list6.length - 1]];
                 while (group.length === 1 && Array.isArray(group[0])) {
                   group = group[0];
                 }
@@ -76324,9 +76327,9 @@ async function append(connection, destination, content, flags2, idate) {
     }
     if (map3.seq && !map3.uid) {
       try {
-        let list5 = await connection.search({ seq: map3.seq }, { uid: true });
-        if (Array.isArray(list5) && list5.length) {
-          map3.uid = list5[0];
+        let list6 = await connection.search({ seq: map3.seq }, { uid: true });
+        if (Array.isArray(list6) && list6.length) {
+          map3.uid = list6[0];
         }
       } catch (err) {
         logConnectionError(connection, "Failed to look up the UID of the appended message", err);
@@ -76382,12 +76385,12 @@ async function status(connection, path3, query2) {
         STATUS: async (untagged) => {
           let selected = getSelectedMailbox(connection);
           let currentMailbox = selected && selected.path === path3 ? selected : false;
-          let list5 = untagged.attributes && Array.isArray(untagged.attributes[1]) ? untagged.attributes[1] : false;
-          if (!list5) {
+          let list6 = untagged.attributes && Array.isArray(untagged.attributes[1]) ? untagged.attributes[1] : false;
+          if (!list6) {
             return;
           }
           let updates = [];
-          parseStatusList(list5, (key, value) => {
+          parseStatusList(list6, (key, value) => {
             map3[key] = value;
             if (currentMailbox && MAILBOX_UPDATERS[key]) {
               updates.push([key, value]);
@@ -85171,16 +85174,16 @@ var WhitespaceProcessor = class {
    */
   countNewlinesNoWords(text2) {
     this.newlineOrNonWhitespaceRe.lastIndex = 0;
-    let counter = 0;
+    let counter2 = 0;
     let match3;
     while ((match3 = this.newlineOrNonWhitespaceRe.exec(text2)) !== null) {
       if (match3[0] === "\n") {
-        counter++;
+        counter2++;
       } else {
         return 0;
       }
     }
-    return counter;
+    return counter2;
   }
 };
 var BlockTextBuilder = class {
@@ -85431,13 +85434,13 @@ var BlockTextBuilder = class {
     if (!(this._stackItem instanceof ListStackItem)) {
       throw new Error("Can't add a list item to something that is not a list! Check the formatter.");
     }
-    const list5 = this._stackItem;
-    const prefixLength = Math.max(prefix.length, list5.maxPrefixLength);
-    const maxLineLength = Math.max(20, list5.inlineTextBuilder.maxLineLength - prefixLength);
-    this._stackItem = new ListItemStackItem(this.options, list5, {
+    const list6 = this._stackItem;
+    const prefixLength = Math.max(prefix.length, list6.maxPrefixLength);
+    const maxLineLength = Math.max(20, list6.inlineTextBuilder.maxLineLength - prefixLength);
+    this._stackItem = new ListItemStackItem(this.options, list6, {
       prefix,
       maxLineLength,
-      leadingLineBreaks: list5.interRowLineBreaks
+      leadingLineBreaks: list6.interRowLineBreaks
     });
   }
   /**
@@ -85445,16 +85448,16 @@ var BlockTextBuilder = class {
    */
   closeListItem() {
     const listItem = this._popStackItem();
-    const list5 = listItem.next;
-    const prefixLength = Math.max(listItem.prefix.length, list5.maxPrefixLength);
+    const list6 = listItem.next;
+    const prefixLength = Math.max(listItem.prefix.length, list6.maxPrefixLength);
     const spacing = "\n" + " ".repeat(prefixLength);
-    const prefix = list5.prefixAlign === "right" ? listItem.prefix.padStart(prefixLength) : listItem.prefix.padEnd(prefixLength);
+    const prefix = list6.prefixAlign === "right" ? listItem.prefix.padStart(prefixLength) : listItem.prefix.padEnd(prefixLength);
     const text2 = prefix + getText(listItem).replace(/\n/g, spacing);
     addText(
-      list5,
+      list6,
       text2,
       listItem.leadingLineBreaks,
-      Math.max(listItem.stashedLineBreaks, list5.interRowLineBreaks)
+      Math.max(listItem.stashedLineBreaks, list6.interRowLineBreaks)
     );
   }
   /**
@@ -85467,10 +85470,10 @@ var BlockTextBuilder = class {
    * This list should have at least this number of line breaks to separate it from any following block.
    */
   closeList({ trailingLineBreaks = 2 } = {}) {
-    const list5 = this._popStackItem();
-    const text2 = getText(list5);
+    const list6 = this._popStackItem();
+    const text2 = getText(list6);
     if (text2) {
-      addText(this._stackItem, text2, list5.leadingLineBreaks, trailingLineBreaks);
+      addText(this._stackItem, text2, list6.leadingLineBreaks, trailingLineBreaks);
     }
   }
   /**
@@ -86745,15 +86748,15 @@ LinkifyIt.prototype.matchAtStart = function matchAtStart(text2) {
   this.__compiled__[match3.schema].normalize(match3, this);
   return match3;
 };
-LinkifyIt.prototype.tlds = function tlds(list5, keepOld) {
-  list5 = Array.isArray(list5) ? list5 : [list5];
+LinkifyIt.prototype.tlds = function tlds(list6, keepOld) {
+  list6 = Array.isArray(list6) ? list6 : [list6];
   if (!keepOld) {
-    this.__tlds__ = list5.slice();
+    this.__tlds__ = list6.slice();
     this.__tlds_replaced__ = true;
     compile2(this);
     return this;
   }
-  this.__tlds__ = this.__tlds__.concat(list5).sort().filter(function(el, idx, arr) {
+  this.__tlds__ = this.__tlds__.concat(list6).sort().filter(function(el, idx, arr) {
     return el !== arr[idx - 1];
   }).reverse();
   compile2(this);
@@ -86986,11 +86989,11 @@ function getFieldValue(value) {
   return end - start > MAX_FIELD_LENGTH ? null : value.slice(start, end);
 }
 function parseOtpToken(values) {
-  const list5 = typeof values === "string" ? [values] : values;
-  if (!Array.isArray(list5) || list5.length !== 1 || typeof list5[0] !== "string") {
+  const list6 = typeof values === "string" ? [values] : values;
+  if (!Array.isArray(list6) || list6.length !== 1 || typeof list6[0] !== "string") {
     return void 0;
   }
-  const value = getFieldValue(list5[0]);
+  const value = getFieldValue(list6[0]);
   const parsed = value === null ? null : parseStringItem(value);
   const origin = parsed?.params.get("origin");
   if (!parsed?.value || typeof origin !== "string" || !isOtpOrigin(origin)) {
@@ -87363,9 +87366,9 @@ var MailParser = class extends Transform16 {
         if (!headers2.has(key)) {
           headers2.set(key, [].concat(value || []));
         } else if (Array.isArray(value)) {
-          let list5 = headers2.get(key);
+          let list6 = headers2.get(key);
           for (let entry of value) {
-            list5.push(entry);
+            list6.push(entry);
           }
         } else {
           headers2.get(key).push(value);
@@ -88213,9 +88216,9 @@ async function withMailbox(cfg, mailbox, run5) {
     await client.logout().catch(() => void 0);
   }
 }
-function formatAddresses(list5) {
-  if (!list5?.length) return "";
-  return list5.map((item) => item.name ? `${item.name} <${item.address ?? ""}>` : item.address ?? "").filter(Boolean).join(", ");
+function formatAddresses(list6) {
+  if (!list6?.length) return "";
+  return list6.map((item) => item.name ? `${item.name} <${item.address ?? ""}>` : item.address ?? "").filter(Boolean).join(", ");
 }
 function iso(value) {
   if (value instanceof Date) return value.toISOString();
@@ -89774,8 +89777,8 @@ ${r.detail.slice(0, 2e3)}`);
             history.push("connector_send needs text.");
             break;
           }
-          const list6 = store3.connectors().filter((connector2) => connector2.enabled);
-          const connector = list6.find((item) => item.id === target) ?? list6.find((item) => item.name.toLowerCase() === target.toLowerCase()) ?? (list6.length === 1 ? list6[0] : void 0);
+          const list7 = store3.connectors().filter((connector2) => connector2.enabled);
+          const connector = list7.find((item) => item.id === target) ?? list7.find((item) => item.name.toLowerCase() === target.toLowerCase()) ?? (list7.length === 1 ? list7[0] : void 0);
           if (!connector) {
             store3.addAction(todoId, "net", "no connector matched", { tool: "Connector", args: target, result: "error" });
             history.push("No connector matched. Add one in Connectors.");
@@ -90165,14 +90168,14 @@ ${skill.body.slice(0, 12e3)}`);
     else if (diff.before && !diff.after) removed.push(path3);
     else changed.push(path3);
   }
-  const list5 = (paths) => {
+  const list6 = (paths) => {
     const head = paths.slice(0, 6).join(", ");
     return paths.length > 6 ? `${head} +${paths.length - 6} more` : head;
   };
   const changes = [
-    added.length ? `Added: ${list5(added)}.` : "",
-    changed.length ? `Changed: ${list5(changed)}.` : "",
-    removed.length ? `Removed: ${list5(removed)}.` : ""
+    added.length ? `Added: ${list6(added)}.` : "",
+    changed.length ? `Changed: ${list6(changed)}.` : "",
+    removed.length ? `Removed: ${list6(removed)}.` : ""
   ].filter(Boolean);
   const verification = testCmd ? `${testCmd} \u2014 ${pass ? "passed" : "failed"}` : pass ? detail : `failed: ${detail}`;
   const narrative = [
@@ -90834,9 +90837,9 @@ function normalizeLimit3(value) {
 function abstractOf(index) {
   if (!index || typeof index !== "object") return "";
   const positions = [];
-  for (const [word, list5] of Object.entries(index)) {
-    if (!Array.isArray(list5)) continue;
-    for (const position of list5) {
+  for (const [word, list6] of Object.entries(index)) {
+    if (!Array.isArray(list6)) continue;
+    for (const position of list6) {
       if (Number.isFinite(Number(position))) positions.push([Number(position), word]);
     }
   }
@@ -91112,19 +91115,19 @@ function clipResult(text2, cap = RESULT_CAP) {
 \u2026 ${value.length - cap} more characters (ask again for a smaller part if you need it)`;
 }
 var HISTORY_CAP = Number(process.env.PTYPE_HISTORY_CAP ?? 4e4);
-function boundedHistory(list5, cap = HISTORY_CAP) {
+function boundedHistory(list6, cap = HISTORY_CAP) {
   let total = 0;
   const out = [];
-  for (let i = list5.length - 1; i >= 0; i--) {
-    const size = String(list5[i].content ?? "").length;
+  for (let i = list6.length - 1; i >= 0; i--) {
+    const size = String(list6[i].content ?? "").length;
     if (out.length && total + size > cap) break;
     total += size;
-    out.unshift(list5[i]);
+    out.unshift(list6[i]);
   }
-  if (out.length < list5.length) {
+  if (out.length < list6.length) {
     out.unshift({
       role: "user",
-      content: `(Earlier messages trimmed to fit the context \u2014 ${list5.length - out.length} not shown.)`
+      content: `(Earlier messages trimmed to fit the context \u2014 ${list6.length - out.length} not shown.)`
     });
   }
   return out;
@@ -91265,9 +91268,9 @@ function pickProject(store3, ref, preferredId) {
   return all2[all2.length - 1];
 }
 function pickEmailConnector(store3, ref) {
-  const list5 = store3.connectors().filter((connector) => connector.enabled && connector.kind === "email");
+  const list6 = store3.connectors().filter((connector) => connector.enabled && connector.kind === "email");
   const target = String(ref ?? "").trim();
-  return list5.find((connector) => connector.id === target) ?? list5.find((connector) => connector.name.toLowerCase() === target.toLowerCase()) ?? (list5.length === 1 ? list5[0] : void 0);
+  return list6.find((connector) => connector.id === target) ?? list6.find((connector) => connector.name.toLowerCase() === target.toLowerCase()) ?? (list6.length === 1 ? list6[0] : void 0);
 }
 function mentionedProject(text2, store3) {
   const t = (text2 || "").toLowerCase();
@@ -91434,6 +91437,31 @@ ${server.logs.slice(-1200)}`
       return {
         label: created ? `planned ${created} step${created === 1 ? "" : "s"}${g} in \u201C${p.title}\u201D` : `already planned${g} in \u201C${p.title}\u201D`,
         result: `${created} new requests`
+      };
+    }
+    case "spawn_agent": {
+      const task = String(call.task ?? call.goal ?? "").trim();
+      if (!task) return { label: "needs a task", result: "no-op: spawn_agent needs a task the child can finish alone" };
+      const project = pickProject(store3, call.project_id, defaultProjectId);
+      try {
+        const child = spawn6(store3, { task, projectId: project?.id, name: call.name });
+        return {
+          label: `started ${child.name}`,
+          result: `agent ${child.id} (${child.name}) is working on: ${child.task}
+Use wait_agents when you need its result.`
+        };
+      } catch (err) {
+        return { label: "could not start an agent", result: err.message };
+      }
+    }
+    case "wait_agents": {
+      const ids = Array.isArray(call.agent_ids) ? call.agent_ids.map((id2) => String(id2)) : void 0;
+      const timeout = Number(call.timeout_ms) || 6e5;
+      const results = await wait(ids, timeout);
+      if (!results.length) return { label: "no agents to wait for", result: "no subagents are running" };
+      return {
+        label: `joined ${results.length} agent${results.length === 1 ? "" : "s"}`,
+        result: results.map((r) => `${r.name} (${r.status}): ${r.summary}`).join("\n\n").slice(0, 8e3)
       };
     }
     case "run_task": {
@@ -91694,8 +91722,8 @@ ${r.output}` : r.output
       const target = String(call.connector ?? "").trim();
       const text2 = String(call.text ?? "").trim();
       if (!text2) return { label: "needs a message", result: "no-op: connector_send requires text" };
-      const list5 = store3.connectors().filter((connector2) => connector2.enabled);
-      const connector = list5.find((item) => item.id === target) ?? list5.find((item) => item.name.toLowerCase() === target.toLowerCase()) ?? (list5.length === 1 ? list5[0] : void 0);
+      const list6 = store3.connectors().filter((connector2) => connector2.enabled);
+      const connector = list6.find((item) => item.id === target) ?? list6.find((item) => item.name.toLowerCase() === target.toLowerCase()) ?? (list6.length === 1 ? list6[0] : void 0);
       if (!connector) {
         return {
           label: target ? `no connector matches \u201C${target}\u201D` : "no connector set up",
@@ -92008,6 +92036,8 @@ Tool contract. Required fields are marked. Use only these names and fields; neve
 - load_skill: {"tool":"load_skill","name":"<required: skill id>"}
   Loads one reusable skill's full instructions. Use it when a skill clearly applies; don't load every skill.
 - ask_user: {"tool":"ask_user","questions":[{"id":"scope","question":"<a decision only the person can make>","options":["<2-4 short choices>"]}]}
+- spawn_agent: {"tool":"spawn_agent","task":"<a self-contained job the child can finish alone>","name":"<optional short name>"} \u2014 starts a child that works in the background and returns at once.
+- wait_agents: {"tool":"wait_agents","agent_ids":["<optional ids; omit for all>"],"timeout_ms":<optional>} \u2014 blocks until those children finish and returns their summaries.
   Use this only when a blocking decision or a missing fact stops the work and the answer changes what you do next. Do not use it for confirmation ("shall I?"), status checks, rhetorical questions, or anything you can answer from the workspace. In ordinary conversation, just talk. A simple follow-up can be asked in prose.
 - show_project: {"tool":"show_project","project_id":"<required>"}
 - show_projects: {"tool":"show_projects"}
@@ -92073,7 +92103,7 @@ File rules:
 For any page or interface work, load the frontend skill first \u2014 it carries the layout, motion and accessibility rules, and check_ui at 390 and 1440 is part of finishing.
 
 Action rules:
-- One action per reply. If the person asked for several things, do them one at a time across replies, waiting for each result.
+- One action per reply. If the person asked for several things, do them one at a time across replies, waiting for each result. The exception is genuinely independent work: spawn_agent starts a child that runs alongside you, and wait_agents collects its result. Use a child for scouting, reading, research or drafting; keep run_task for work whose verified result you need before answering, because it blocks until the gate runs.
 - Think before you act; do not narrate. A note is for a result that changes the picture \u2014 a failure, a surprise, a root cause \u2014 never for announcing the next step. After a tool result, answer in prose only when no further action is needed.
 - Match the work to the ask. A small request gets a small change: no plan, no extra files, no tests, docs or refactors nobody asked for, and no "while I'm here" edits. If someone asks for one line, do one line, say what changed, and stop.
 - Call ask_user only for a real blocking decision or a missing fact you cannot safely infer. Do not use it for confirmation, status checks, or questions you can answer from the workspace. In ordinary conversation, ask in prose.
@@ -92118,9 +92148,9 @@ External MCP tools are available too. Call one only when the user's request need
 ${lines.join("\n")}`;
 }
 function connectorBlock(store3) {
-  const list5 = (store3?.connectors() ?? []).filter((connector) => connector.enabled);
-  if (!list5.length) return "";
-  const lines = list5.map(
+  const list6 = (store3?.connectors() ?? []).filter((connector) => connector.enabled);
+  if (!list6.length) return "";
+  const lines = list6.map(
     (connector) => connector.kind === "email" ? `- ${connector.name} (email) \u2014 can send mail and, when an IMAP host is set, read the mailbox read-only.` : `- ${connector.name} (${connector.kind}) \u2014 can send messages.`
   );
   return `
@@ -92514,11 +92544,11 @@ ${modeRules}${loadedSkills}${repoRules}`;
       const openPlanned = openPlannedTodos.length;
       if (openPlanned > 0 && !mustAnswer && !blocked2) {
         if (text2) yield { note: text2.slice(0, 800) };
-        const list5 = openPlannedTodos.slice(0, 4).map((todo2) => `\u201C${todo2.title}\u201D`).join(", ");
+        const list6 = openPlannedTodos.slice(0, 4).map((todo2) => `\u201C${todo2.title}\u201D`).join(", ");
         history.push({ role: "assistant", content: reply });
         history.push({
           role: "user",
-          content: `The plan is not finished. Still open: ${list5}. Call run_task with the exact title of the next one${plannedProjectId ? ` and project_id ${plannedProjectId}` : ""}, then keep going until every planned request is done. Do not stop on a promise or a partial result.`
+          content: `The plan is not finished. Still open: ${list6}. Call run_task with the exact title of the next one${plannedProjectId ? ` and project_id ${plannedProjectId}` : ""}, then keep going until every planned request is done. Do not stop on a promise or a partial result.`
         });
         yield { status: "continuing the plan" };
         continue;
@@ -92708,8 +92738,80 @@ Do not send that call again. Take a different step \u2014 different arguments, a
   }
 }
 
+// server/subagents.ts
+var COLOURS = ["#a6e8ff", "#b7f0c8", "#ffe2a0", "#ffb59e", "#c3b8ff", "#ff9ec4", "#9ef0d8", "#f0c8a0"];
+var SHAPES = 8;
+var agents = /* @__PURE__ */ new Map();
+var counter = 0;
+function list5() {
+  return [...agents.values()].map((entry) => entry.view).sort((a, b) => (a.status === "running" ? 0 : 1) - (b.status === "running" ? 0 : 1) || b.startedAt - a.startedAt);
+}
+function clearFinished() {
+  for (const [id2, entry] of agents) if (entry.view.status !== "running") agents.delete(id2);
+}
+function spawn6(store3, opts) {
+  const task = opts.task.trim();
+  if (!task) throw new Error("spawn_agent needs a task");
+  const running2 = [...agents.values()].filter((entry) => entry.view.status === "running").length;
+  if (running2 >= 4) throw new Error("four agents are already working \u2014 wait for one before starting another");
+  if (agents.size >= 12) clearFinished();
+  for (const entry of [...agents.values()]) {
+    if (agents.size <= 8) break;
+    if (entry.view.status !== "running") agents.delete(entry.view.id);
+  }
+  counter += 1;
+  const id2 = randomUUID4();
+  const view2 = {
+    id: id2,
+    name: (opts.name ?? "").trim() || `agent ${counter}`,
+    task: task.slice(0, 400),
+    status: "running",
+    colour: COLOURS[(counter - 1) % COLOURS.length],
+    shape: (counter - 1) % SHAPES,
+    startedAt: Date.now()
+  };
+  let summary2 = "";
+  const done = (async () => {
+    try {
+      for await (const event of toolStream(store3, {
+        prompt: task,
+        automode: true,
+        interactive: false,
+        thinking: 2,
+        projectId: opts.projectId
+      })) {
+        if (event.action?.label) view2.action = event.action.label;
+        if (event.token) summary2 += event.token;
+        if (event.error) throw new Error(event.error);
+      }
+      view2.status = "done";
+      view2.summary = summary2.trim().slice(0, 2e3) || "finished with nothing to report";
+    } catch (err) {
+      view2.status = "error";
+      view2.summary = err instanceof Error ? err.message : String(err);
+    } finally {
+      view2.endedAt = Date.now();
+      view2.action = view2.status === "running" ? view2.action : void 0;
+    }
+  })();
+  agents.set(id2, { view: view2, done });
+  return view2;
+}
+async function wait(ids, timeoutMs = 6e5) {
+  const targets = ids?.length ? ids.map((id2) => agents.get(id2)).filter(Boolean) : [...agents.values()];
+  if (!targets.length) return [];
+  const timeout = new Promise((resolve9) => setTimeout(resolve9, Math.max(1e3, timeoutMs)));
+  await Promise.race([Promise.all(targets.map((entry) => entry.done)), timeout]);
+  return targets.map((entry) => ({
+    id: entry.view.id,
+    name: entry.view.name,
+    status: entry.view.status,
+    summary: entry.view.summary ?? (entry.view.status === "running" ? "still working" : "")
+  }));
+}
+
 // server/mcp.ts
-import { randomUUID as randomUUID4 } from "node:crypto";
+import { randomUUID as randomUUID5 } from "node:crypto";
 
 // server/ledger.ts
 import { EventEmitter as EventEmitter8 } from "node:events";
@@ -93387,7 +93489,7 @@ async function handleMcp(store3, body, sessionId) {
   switch (body.method) {
     case "initialize": {
       const name4 = String(body.params?.clientInfo?.name ?? "").trim() || "agent";
-      const sid = sessionId || randomUUID4();
+      const sid = sessionId || randomUUID5();
       sessions.set(sid, name4);
       lastAgent = name4;
       store3.touchAgent(name4, "mcp");
@@ -93425,7 +93527,7 @@ async function handleMcp(store3, body, sessionId) {
 }
 
 // server/mesh.ts
-import { spawn as spawn6 } from "node:child_process";
+import { spawn as spawn7 } from "node:child_process";
 import { existsSync as existsSync10, mkdirSync as mkdirSync12 } from "node:fs";
 import { homedir as homedir8 } from "node:os";
 var AGENTS = [
@@ -93524,7 +93626,7 @@ function spawnOnce(store3, agent, projectId, projectTitle, taskId, worker) {
       mkdirSync12(dir2, { recursive: true });
     } catch {
     }
-    const proc = spawn6(resolveBin(agent.bin), agent.args(oneTaskPrompt(agent, dir2, taskId)), {
+    const proc = spawn7(resolveBin(agent.bin), agent.args(oneTaskPrompt(agent, dir2, taskId)), {
       cwd: dir2,
       detached: true,
       stdio: "ignore",
@@ -93619,10 +93721,10 @@ function buildTable(store3) {
   const events = store3.listEvents();
   num2("/tachyon/ledger/events", events.length);
   num2("/tachyon/ledger/cursor", events.length ? events[events.length - 1].id : 0);
-  const agents = store3.agents();
+  const agents2 = store3.agents();
   const now2 = Date.now();
-  num2("/tachyon/agents/count", agents.length);
-  for (const a of agents) {
+  num2("/tachyon/agents/count", agents2.length);
+  for (const a of agents2) {
     str2(`/tachyon/agents/${a.name}/kind`, a.kind);
     num2(`/tachyon/agents/${a.name}/calls`, a.calls);
     bool(`/tachyon/agents/${a.name}/working`, now2 - a.last_seen < 15e3);
@@ -93635,7 +93737,7 @@ function buildTable(store3) {
   num2("/tachyon/tasks/done", tasks.filter((t) => t.interlink === "done").length);
   num2("/tachyon/tasks/flagged", tasks.filter((t) => t.interlink === "flagged").length);
   for (const h of store3.handoffs()) num2(`/tachyon/handoffs/${h.from_provider}__${h.to_provider}`, h.count);
-  for (const a of agents) num2(`/tachyon/messages/${a.name}/unread`, store3.unreadMessages(a.name));
+  for (const a of agents2) num2(`/tachyon/messages/${a.name}/unread`, store3.unreadMessages(a.name));
   const jobs = store3.jobs();
   num2("/tachyon/jobs/running", jobs.filter((j) => j.status === "running" || j.status === "queued").length);
   num2("/tachyon/jobs/total", jobs.length);
@@ -94151,7 +94253,7 @@ function catalogEntry(id2) {
 
 // server/auth.ts
 import { execFile as execFile4 } from "node:child_process";
-import { randomUUID as randomUUID5 } from "node:crypto";
+import { randomUUID as randomUUID6 } from "node:crypto";
 var GITHUB = {
   deviceCode: "https://github.com/login/device/code",
   token: "https://github.com/login/oauth/access_token",
@@ -94349,7 +94451,7 @@ function suggestHandle(name4, email) {
 function beginGoogle(store3) {
   const id2 = googleClientId(store3);
   if (!id2) return { error: "no Google client id configured" };
-  const state = randomUUID5();
+  const state = randomUUID6();
   const now2 = Date.now();
   for (const [k, v] of googleStates) if (now2 - v > 6e5) googleStates.delete(k);
   googleStates.set(state, now2);
@@ -95283,8 +95385,8 @@ ${context}`;
       const topics = buildTable(store3);
       if (seg.length === 2) {
         const prefix = url.searchParams.get("prefix");
-        const list5 = prefix ? topics.filter((t) => t.topic.startsWith(prefix)) : topics;
-        return send(200, { cursor: cursorOf(store3), topics: list5 });
+        const list6 = prefix ? topics.filter((t) => t.topic.startsWith(prefix)) : topics;
+        return send(200, { cursor: cursorOf(store3), topics: list6 });
       }
       const topic = "/" + seg.slice(2).join("/");
       const hit = topics.find((t) => t.topic === topic);
@@ -95531,6 +95633,9 @@ ${context}`;
             contextLength: await contextLength()
           });
         }
+      }
+      if (seg[0] === "api" && seg[1] === "subagents" && req.method === "GET") {
+        return send(200, { agents: list5() });
       }
       if (seg[0] === "api" && seg[1] === "models" && req.method === "GET") {
         return send(200, {
@@ -96199,8 +96304,8 @@ ${context}`;
       }
       if (req.method === "POST" && seg[3] === "requests") {
         const body = await readJson3(req);
-        const list5 = body.requests ?? [{ project_id: body.project_id, title: body.title, result_path: body.result_path }];
-        const named = list5.filter((r) => r.title && r.title.trim());
+        const list6 = body.requests ?? [{ project_id: body.project_id, title: body.title, result_path: body.result_path }];
+        const named = list6.filter((r) => r.title && r.title.trim());
         const missing = named.find((r) => !r.result_path || !r.result_path.trim());
         if (missing) return send(400, { error: "result_path required for every request (a file or folder path)" });
         const created = named.map((r) => store3.createRequest(r.project_id ?? "", r.title.trim(), r.estimate, r.result_path.trim()));

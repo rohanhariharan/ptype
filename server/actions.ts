@@ -6,6 +6,7 @@ import * as runs from './runs';
 import { callMcpTool, mcpTools } from './mcpClient';
 import { openQuestion, type AskQuestion } from './questions';
 import * as permissions from './permissions';
+import { spawn as spawnAgent, wait as waitAgents } from './subagents';
 import { costOf, type Usage } from './pricing';
 import * as memory from './memory';
 import * as rag from './rag';
@@ -108,6 +109,9 @@ type Call = {
   }>;
   /** Questions for ask_user. */
   questions?: Array<{ id?: string; question?: string; options?: string[] }>;
+  /** Subagents. */
+  task?: string;
+  agent_ids?: string[];
   /** Skill actions. */
   name?: string;
   /** Email reading. */
@@ -538,6 +542,33 @@ ${server.logs.slice(-1200)}`,
           ? `planned ${created} step${created === 1 ? '' : 's'}${g} in “${p.title}”`
           : `already planned${g} in “${p.title}”`,
         result: `${created} new requests`,
+      };
+    }
+    case 'spawn_agent': {
+      const task = String(call.task ?? call.goal ?? '').trim();
+      if (!task) return { label: 'needs a task', result: 'no-op: spawn_agent needs a task the child can finish alone' };
+      const project = pickProject(store, call.project_id, defaultProjectId);
+      try {
+        const child = spawnAgent(store, { task, projectId: project?.id, name: call.name });
+        return {
+          label: `started ${child.name}`,
+          result: `agent ${child.id} (${child.name}) is working on: ${child.task}\nUse wait_agents when you need its result.`,
+        };
+      } catch (err) {
+        return { label: 'could not start an agent', result: (err as Error).message };
+      }
+    }
+    case 'wait_agents': {
+      const ids = Array.isArray(call.agent_ids) ? call.agent_ids.map((id) => String(id)) : undefined;
+      const timeout = Number(call.timeout_ms) || 600_000;
+      const results = await waitAgents(ids, timeout);
+      if (!results.length) return { label: 'no agents to wait for', result: 'no subagents are running' };
+      return {
+        label: `joined ${results.length} agent${results.length === 1 ? '' : 's'}`,
+        result: results
+          .map((r) => `${r.name} (${r.status}): ${r.summary}`)
+          .join('\n\n')
+          .slice(0, 8000),
       };
     }
     case 'run_task': {
@@ -1187,6 +1218,8 @@ Tool contract. Required fields are marked. Use only these names and fields; neve
 - load_skill: {"tool":"load_skill","name":"<required: skill id>"}
   Loads one reusable skill's full instructions. Use it when a skill clearly applies; don't load every skill.
 - ask_user: {"tool":"ask_user","questions":[{"id":"scope","question":"<a decision only the person can make>","options":["<2-4 short choices>"]}]}
+- spawn_agent: {"tool":"spawn_agent","task":"<a self-contained job the child can finish alone>","name":"<optional short name>"} — starts a child that works in the background and returns at once.
+- wait_agents: {"tool":"wait_agents","agent_ids":["<optional ids; omit for all>"],"timeout_ms":<optional>} — blocks until those children finish and returns their summaries.
   Use this only when a blocking decision or a missing fact stops the work and the answer changes what you do next. Do not use it for confirmation ("shall I?"), status checks, rhetorical questions, or anything you can answer from the workspace. In ordinary conversation, just talk. A simple follow-up can be asked in prose.
 - show_project: {"tool":"show_project","project_id":"<required>"}
 - show_projects: {"tool":"show_projects"}
@@ -1252,7 +1285,7 @@ File rules:
 For any page or interface work, load the frontend skill first — it carries the layout, motion and accessibility rules, and check_ui at 390 and 1440 is part of finishing.
 
 Action rules:
-- One action per reply. If the person asked for several things, do them one at a time across replies, waiting for each result.
+- One action per reply. If the person asked for several things, do them one at a time across replies, waiting for each result. The exception is genuinely independent work: spawn_agent starts a child that runs alongside you, and wait_agents collects its result. Use a child for scouting, reading, research or drafting; keep run_task for work whose verified result you need before answering, because it blocks until the gate runs.
 - Think before you act; do not narrate. A note is for a result that changes the picture — a failure, a surprise, a root cause — never for announcing the next step. After a tool result, answer in prose only when no further action is needed.
 - Match the work to the ask. A small request gets a small change: no plan, no extra files, no tests, docs or refactors nobody asked for, and no "while I'm here" edits. If someone asks for one line, do one line, say what changed, and stop.
 - Call ask_user only for a real blocking decision or a missing fact you cannot safely infer. Do not use it for confirmation, status checks, or questions you can answer from the workspace. In ordinary conversation, ask in prose.

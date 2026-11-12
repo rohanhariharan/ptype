@@ -34,6 +34,7 @@ import type {
   NewRequest,
   PathInfo,
   PermissionAsk,
+  SubagentView,
   TurnUsage,
   Plugin,
   PluginsResp,
@@ -237,6 +238,8 @@ export const api = {
 
   answerPermission: (id: string, decision: "allow" | "always" | "deny") =>
     j<{ ok: boolean }>("/api/llm/permission", { method: "POST", body: JSON.stringify({ id, decision }) }),
+
+  subagents: () => j<{ agents: SubagentView[] }>("/api/subagents"),
 
   permissions: () => j<{ rules: { tool: string; project: string }[] }>("/api/permissions"),
 

@@ -40,6 +40,7 @@ import { compilePolicy, policyComplete, stripAutonomy, type AutonomyPolicy, type
 import Markdown from "../components/Markdown";
 import WorkLog from "../components/WorkLog";
 import AskIsland from "../components/AskIsland";
+import AgentDot from "../components/AgentDot";
 import PermissionCard from "../components/PermissionCard";
 import RunDetail from "../components/RunDetail";
 import MemoryPapers from "../components/MemoryPapers";
@@ -52,6 +53,7 @@ import type {
   GitCommit,
   MemoryEntry,
   PermissionAsk,
+  SubagentView,
   TurnUsage,
   ProjectCard as ProjectCardData,
   RagResult,
@@ -438,6 +440,8 @@ export default function Talk({
   const [gitBusy, setGitBusy] = useState(false);
   const [gitErr, setGitErr] = useState<string | null>(null);
   const [selectedDayKey, setSelectedDayKey] = useState("");
+  const [sideTab, setSideTab] = useState<"commits" | "agents">("commits");
+  const [agents, setAgents] = useState<SubagentView[]>([]);
   const [questions, setQuestions] = useState<{ id: string; questions: AskQuestion[] } | null>(null);
   const [qIndex, setQIndex] = useState(0);
   const [qAnswers, setQAnswers] = useState<Record<string, string>>({});
@@ -553,6 +557,25 @@ export default function Talk({
   useEffect(() => {
     busyRef.current = busy;
   }, [busy]);
+
+  useEffect(() => {
+    if (!sideOpen || sideTab !== "agents") return;
+    let alive = true;
+    const load = () => {
+      void api
+        .subagents()
+        .then((r) => {
+          if (alive) setAgents(r.agents);
+        })
+        .catch(() => {});
+    };
+    load();
+    const timer = window.setInterval(load, 1500);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, [sideOpen, sideTab]);
 
   // The file list behind @mentions. Only a bound project has one.
   useEffect(() => {
@@ -2117,7 +2140,36 @@ export default function Talk({
             </div>
           </div>
 
-          <div className="talk-side-scroll">
+          <div className="talk-side-switch" role="group" aria-label="Sidebar view">
+            <button className={sideTab === "commits" ? "on" : ""} onClick={() => setSideTab("commits")}>
+              Commits
+            </button>
+            <button className={sideTab === "agents" ? "on" : ""} onClick={() => setSideTab("agents")}>
+              Subagents
+            </button>
+          </div>
+
+          <div className={`talk-side-scroll${sideTab === "agents" ? " agents-only" : ""}`}>
+            {sideTab === "agents" ? (
+              <section className="talk-side-section talk-side-agents">
+                {agents.length ? (
+                  agents.map((agent) => (
+                    <div className={`agent-row ${agent.status}`} key={agent.id}>
+                      <AgentDot shape={agent.shape} colour={agent.colour} size={22} />
+                      <div className="agent-main">
+                        <span className="agent-name">{agent.name}</span>
+                        <span className="agent-task">{agent.status === "running" ? agent.action || agent.task : agent.summary || agent.task}</span>
+                      </div>
+                      <span className="agent-state">{agent.status === "running" ? "working" : agent.status}</span>
+                    </div>
+                  ))
+                ) : (
+                  <p className="talk-side-empty">
+                    No subagents yet. Ask Pip to start one and it works here while you keep talking.
+                  </p>
+                )}
+              </section>
+            ) : null}
             {sideErr ? <div className="talk-side-error">{sideErr}</div> : null}
 
             <section className="talk-side-section talk-side-project">

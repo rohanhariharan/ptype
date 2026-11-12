@@ -5,6 +5,7 @@ import type { Store } from './store';
 import type { SeedInput } from './store';
 import { chat, chatStream, llmHealth, getProvider, setProvider, listModels, recommendedModels, contextLength, generateTitle, isConfigured, type ChatRequest } from './llm';
 import { BRANDS, MODELS, systemRamGb } from './catalog';
+import { list as listSubagents } from './subagents';
 import { toolStream } from './actions';
 import { answerQuestion } from './questions';
 import { answerPermission, clear as clearPermissions, rules as permissionRules, type Decision } from './permissions';
@@ -755,6 +756,10 @@ export function createHandler(store: Store) {
           });
         }
       }
+      if (seg[0] === 'api' && seg[1] === 'subagents' && req.method === 'GET') {
+        return send(200, { agents: listSubagents() });
+      }
+
       if (seg[0] === 'api' && seg[1] === 'models' && req.method === 'GET') {
         return send(200, {
           models: await listModels(),
