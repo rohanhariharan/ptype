@@ -282,7 +282,7 @@ export async function chat(input: ChatRequest): Promise<string> {
         ...(input.thinking != null
           ? { thinking: { type: 'enabled', budget_tokens: thinkingBudget(input.thinking) }, max_tokens: anthropicTokens(input) }
           : { max_tokens: anthropicTokens(input), temperature: 0.7 }),
-        system: systemOf(input),
+        system: [{ type: 'text', text: systemOf(input), cache_control: { type: 'ephemeral' } }],
         messages: anthropicMessages(input),
       }),
     });
@@ -416,7 +416,7 @@ export async function* chatStream(input: ChatRequest): AsyncGenerator<string> {
           ...(input.thinking != null
             ? { thinking: { type: 'enabled', budget_tokens: thinkingBudget(input.thinking) }, max_tokens: anthropicTokens(input) }
             : { max_tokens: anthropicTokens(input), temperature: 0.7 }),
-          system: systemOf(input),
+          system: [{ type: 'text', text: systemOf(input), cache_control: { type: 'ephemeral' } }],
           messages: anthropicMessages(input),
           stream: true,
         }
@@ -521,7 +521,7 @@ export async function* streamChunks(input: ChatRequest): AsyncGenerator<StreamCh
           ...(input.thinking != null
             ? { thinking: { type: 'enabled', budget_tokens: thinkingBudget(input.thinking) }, max_tokens: anthropicTokens(input) }
             : { max_tokens: anthropicTokens(input), temperature: 0.7 }),
-          system: systemOf(input),
+          system: [{ type: 'text', text: systemOf(input), cache_control: { type: 'ephemeral' } }],
           messages: anthropicMessages(input),
           stream: true,
         }

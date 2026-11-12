@@ -49214,7 +49214,7 @@ async function chat(input) {
       body: JSON.stringify({
         model,
         ...input.thinking != null ? { thinking: { type: "enabled", budget_tokens: thinkingBudget(input.thinking) }, max_tokens: anthropicTokens(input) } : { max_tokens: anthropicTokens(input), temperature: 0.7 },
-        system: systemOf(input),
+        system: [{ type: "text", text: systemOf(input), cache_control: { type: "ephemeral" } }],
         messages: anthropicMessages(input)
       })
     });
@@ -49316,7 +49316,7 @@ async function* chatStream(input) {
   const body = kind === "anthropic" ? {
     model,
     ...input.thinking != null ? { thinking: { type: "enabled", budget_tokens: thinkingBudget(input.thinking) }, max_tokens: anthropicTokens(input) } : { max_tokens: anthropicTokens(input), temperature: 0.7 },
-    system: systemOf(input),
+    system: [{ type: "text", text: systemOf(input), cache_control: { type: "ephemeral" } }],
     messages: anthropicMessages(input),
     stream: true
   } : kind === "openai" ? {
@@ -49392,7 +49392,7 @@ async function* streamChunks(input) {
   const body = kind === "anthropic" ? {
     model,
     ...input.thinking != null ? { thinking: { type: "enabled", budget_tokens: thinkingBudget(input.thinking) }, max_tokens: anthropicTokens(input) } : { max_tokens: anthropicTokens(input), temperature: 0.7 },
-    system: systemOf(input),
+    system: [{ type: "text", text: systemOf(input), cache_control: { type: "ephemeral" } }],
     messages: anthropicMessages(input),
     stream: true
   } : kind === "openai" ? {
@@ -92070,13 +92070,7 @@ File rules:
 - After a write result, your next reply is one short sentence with the path.
 - When the write is a document the person should read or edit, open it with open_surface kind "markdown" and its path. Do not just give them a path.
 
-Design rules for pages:
-- Every real section must be visible. Never leave opacity:0/reveal content without a visible state and a reduced-motion/no-JS fallback.
-- Keep decorative art behind copy at 390px; no text over bright blobs.
-- A fixed header must stay legible over light and dark sections. If you style a scrolled state, wire the scroll listener.
-- No giant initials, lorem ipsum or empty boxes as project art. Use real assets, CSS compositions or type.
-- Scrollytelling means sticky/pinned scene progression, not just fade-up on scroll.
-- Use the current date for years. Keep markup and CSS class names in sync; every className needs a rule and every CSS hook needs a DOM element. Keep section padding. Use glass on nav/cards/notes, not long body paragraphs. Call check_ui at 390 and 1440 after any page change and fix console errors, overflow, broken images and classes with no CSS rule before finishing.
+For any page or interface work, load the frontend skill first \u2014 it carries the layout, motion and accessibility rules, and check_ui at 390 and 1440 is part of finishing.
 
 Action rules:
 - One action per reply. If the person asked for several things, do them one at a time across replies, waiting for each result.
