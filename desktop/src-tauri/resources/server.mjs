@@ -51702,6 +51702,7 @@ Speak to the person only when:
 - the work is done.
 When you speak, one or two plain sentences, specific \u2014 name the file, command, path or number. Never say what you are about to do. If your sentence would start with "Let me\u2026", "I'll\u2026", "Now\u2026" or "Next\u2026", do the thing instead of saying it.
 Never narrate a routine step. Reading a file, running a check that passes, writing the file you already said you would write: no prose at all.
+Do the task, not more of it. If the request is small \u2014 one function, one fix, one file \u2014 make that change and stop. Do not add tests, docs, helpers or refactors that were not asked for, and do not rewrite code you merely passed through. Extra work is a cost, not thoroughness.
 Finish with a debrief in plain prose: what you built or changed, the key finding or decision, how you verified it, and what is left. Name real paths and commands. No headings, no numbered steps, no template labels, no cheerleading.
 
 The right shape:
@@ -92050,6 +92051,7 @@ Design rules for pages:
 Action rules:
 - One action per reply. If the person asked for several things, do them one at a time across replies, waiting for each result.
 - Think before you act; do not narrate. A note is for a result that changes the picture \u2014 a failure, a surprise, a root cause \u2014 never for announcing the next step. After a tool result, answer in prose only when no further action is needed.
+- Match the work to the ask. A small request gets a small change: no plan, no extra files, no tests, docs or refactors nobody asked for, and no "while I'm here" edits. If someone asks for one line, do one line, say what changed, and stop.
 - Call ask_user only for a real blocking decision or a missing fact you cannot safely infer. Do not use it for confirmation, status checks, or questions you can answer from the workspace. In ordinary conversation, ask in prose.
 - If you can proceed with a reasonable default, proceed and say what you assumed instead of asking. Do not turn a conversational question into a card.
 - A question is not a request to act: answer it first. Do not answer a question with another question unless the answer genuinely depends on a decision only the person can make.
@@ -92244,6 +92246,8 @@ ${modeRules}${loadedSkills}${repoRules}`;
   let malformedNudged = false;
   let madeChange = false;
   let verified = false;
+  let writtenFiles = 0;
+  let writtenLines = 0;
   const aborted = () => input.signal?.aborted === true;
   let ranTask = false;
   let plannedProjectId;
@@ -92489,13 +92493,15 @@ ${modeRules}${loadedSkills}${repoRules}`;
         yield { status: "continuing the plan" };
         continue;
       }
-      const unfinished = willContinue || !(madeChange && verified);
+      const askedToCheck = /\b(test|tests|testing|build|verify|verify|check|lint)\b/i.test(ask);
+      const smallEdit = writtenFiles <= 1 && writtenLines > 0 && writtenLines <= 60 && !askedToCheck;
+      const unfinished = willContinue || !smallEdit && !(madeChange && verified);
       if ((requiresChange || willContinue) && !mustAnswer && !blocked2 && !alreadyDone && unfinished) {
         if (text2) yield { note: text2.slice(0, 800) };
         history.push({ role: "assistant", content: reply });
         history.push({
           role: "user",
-          content: madeChange ? "You changed files but have not verified them. Do not debrief yet. Run the project's test or build now, fix any failure, and only then finish." : requiresChange ? "The requested change is not made yet. Do not summarize or describe a plan. Write the files or run the command now, then verify the result. Keep going until the brief is done or you are blocked." : "You said you were starting. Do not stop on a promise. Call the next tool now and keep going until the work is done or you are blocked."
+          content: madeChange ? "You changed files but have not verified them. Do not debrief yet. Run the project's test or build now, fix any failure, and only then finish. Unless this was a small edit and the person did not ask for a check \u2014 then say what changed and stop." : requiresChange ? "The requested change is not made yet. Do not summarize or describe a plan. Write the files or run the command now, then verify the result. Keep going until the brief is done or you are blocked." : "You said you were starting. Do not stop on a promise. Call the next tool now and keep going until the work is done or you are blocked."
         });
         yield { status: madeChange ? "verifying the change" : "continuing the work" };
         continue;
@@ -92622,6 +92628,10 @@ Do not send that call again. Take a different step \u2014 different arguments, a
       return;
     }
     if (["run", "write_file", "write_files", "run_task"].includes(call.tool ?? "")) ranTask = true;
+    if (call.tool === "write_file" || call.tool === "write_files") {
+      writtenFiles += 1;
+      writtenLines += String(call.content ?? "").split("\n").length;
+    }
     if (ANSWER_AFTER.has(call.tool ?? "") && !research && !actionable) mustAnswer = true;
     if (out.report?.path) researchReport = out.report.path;
     if (["write_file", "write_files", "run_task", "research_write"].includes(call.tool ?? "") && !/failed|could not/i.test(out.label)) {

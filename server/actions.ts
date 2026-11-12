@@ -1224,6 +1224,7 @@ Design rules for pages:
 Action rules:
 - One action per reply. If the person asked for several things, do them one at a time across replies, waiting for each result.
 - Think before you act; do not narrate. A note is for a result that changes the picture — a failure, a surprise, a root cause — never for announcing the next step. After a tool result, answer in prose only when no further action is needed.
+- Match the work to the ask. A small request gets a small change: no plan, no extra files, no tests, docs or refactors nobody asked for, and no "while I'm here" edits. If someone asks for one line, do one line, say what changed, and stop.
 - Call ask_user only for a real blocking decision or a missing fact you cannot safely infer. Do not use it for confirmation, status checks, or questions you can answer from the workspace. In ordinary conversation, ask in prose.
 - If you can proceed with a reasonable default, proceed and say what you assumed instead of asking. Do not turn a conversational question into a card.
 - A question is not a request to act: answer it first. Do not answer a question with another question unless the answer genuinely depends on a decision only the person can make.
@@ -1519,6 +1520,10 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
   let malformedNudged = false;
   let madeChange = false;
   let verified = false;
+  /** How much this turn actually wrote, so a small edit does not get a
+   *  full-suite verification ritual. */
+  let writtenFiles = 0;
+  let writtenLines = 0;
   const aborted = () => input.signal?.aborted === true;
   let ranTask = false;
   let plannedProjectId: string | undefined;
@@ -1820,7 +1825,9 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
         yield { status: 'continuing the plan' };
         continue;
       }
-      const unfinished = willContinue || !(madeChange && verified);
+      const askedToCheck = /\b(test|tests|testing|build|verify|verify|check|lint)\b/i.test(ask);
+      const smallEdit = writtenFiles <= 1 && writtenLines > 0 && writtenLines <= 60 && !askedToCheck;
+      const unfinished = willContinue || (!smallEdit && !(madeChange && verified));
       if (
         (requiresChange || willContinue) &&
         !mustAnswer &&
@@ -1833,7 +1840,7 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
         history.push({
           role: 'user',
           content: madeChange
-            ? 'You changed files but have not verified them. Do not debrief yet. Run the project\'s test or build now, fix any failure, and only then finish.'
+            ? 'You changed files but have not verified them. Do not debrief yet. Run the project\'s test or build now, fix any failure, and only then finish. Unless this was a small edit and the person did not ask for a check — then say what changed and stop.'
             : requiresChange
               ? 'The requested change is not made yet. Do not summarize or describe a plan. Write the files or run the command now, then verify the result. Keep going until the brief is done or you are blocked.'
               : 'You said you were starting. Do not stop on a promise. Call the next tool now and keep going until the work is done or you are blocked.',
@@ -1984,6 +1991,10 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
     // A direct run or a file write satisfies "do the work" just as much as
     // starting a background task; otherwise the run bias fires a second time.
     if (['run', 'write_file', 'write_files', 'run_task'].includes(call.tool ?? '')) ranTask = true;
+    if (call.tool === 'write_file' || call.tool === 'write_files') {
+      writtenFiles += 1;
+      writtenLines += String(call.content ?? '').split('\n').length;
+    }
     if (ANSWER_AFTER.has(call.tool ?? '') && !research && !actionable) mustAnswer = true;
     if (out.report?.path) researchReport = out.report.path;
     if (
