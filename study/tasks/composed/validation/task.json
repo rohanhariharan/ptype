@@ -1,0 +1,9 @@
+{
+  "id": "validation",
+  "tier": "composed",
+  "prompt": "user.js stubs out validation, and test.js expects real rules: a non-empty name, a plausible email, and a password of at least 8 characters. Implement them so test.js passes without editing the test. Verify with `node --test test.js`.",
+  "check": {
+    "cmd": "node --test test.js",
+    "timeoutMs": 60000
+  }
+}

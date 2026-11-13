@@ -1,0 +1,9 @@
+{
+  "id": "js-sum",
+  "tier": "build",
+  "prompt": "The project's test (test.js) fails. Make it pass by fixing the implementation, not the test. Verify with `node --test test.js`.",
+  "check": {
+    "cmd": "node --test test.js",
+    "timeoutMs": 60000
+  }
+}

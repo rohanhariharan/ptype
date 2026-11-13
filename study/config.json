@@ -1,0 +1,35 @@
+{
+  "engines": {
+    "frontier": {
+      "kind": "openai",
+      "url": "https://api.openai.com/v1",
+      "model": "gpt-5.1",
+      "apiKeyEnv": "OPENAI_API_KEY"
+    },
+    "small": {
+      "kind": "ollama",
+      "url": "http://localhost:11434",
+      "model": "llama3.1:latest",
+      "numCtx": 32768
+    },
+    "cloud": {
+      "kind": "ollama",
+      "url": "http://localhost:11434",
+      "model": "gpt-oss:120b-cloud",
+      "numCtx": 131072
+    }
+  },
+  "cells": [
+    "full",
+    "mixed/schema",
+    "mixed/prose",
+    "rist"
+  ],
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "maxSteps": 400,
+  "runTimeoutMs": 1200000
+}

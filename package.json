@@ -14,7 +14,9 @@
     "test": "npm run build && npm run build:api && npm run build:tui && playwright test",
     "build:engine": "node scripts/build-engine.mjs",
     "typecode-local": "node scripts/typecode-local.mjs",
-    "build:app": "node scripts/build-app.mjs"
+    "build:app": "node scripts/build-app.mjs",
+    "study": "node study/run.mjs",
+    "study:report": "node study/analyze.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",

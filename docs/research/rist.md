@@ -1,6 +1,6 @@
 # RIST: does a smaller tool surface make a coding agent better?
 
-_Research plan · draft 12 November 2026 · owner: Rohan · status: not started_
+_Research plan · draft 12 November 2026 · owner: Rohan · status: harness built, pilot run_
 
 ## Claim
 
@@ -40,11 +40,13 @@ that you lose nothing by shrinking the surface.
 
 | factor | levels |
 | --- | --- |
-| tool surface | `full` (25 tools, today) · `mixed` (8 primitives + 4 macros) · `rist` (8 primitives) |
+| tool surface | `full` (25 granular tools) · `mixed` (8 primitives + 4 macros) · `rist` (8 primitives) |
 | recipe placement | `schema` (macros are callable tools) · `prose` (macros live in the instruction) |
 | model class | `frontier` (pinned hosted model) · `small` (pinned 8B local model) |
 
-`recipe placement` only applies to `mixed`; the other surfaces are fixed.
+`recipe placement` only applies to `mixed`; the other surfaces are fixed, which
+gives four analysed cells: `full`, `mixed/schema` (12 tools), `mixed/prose` (8
+tools plus four macro sentences) and `rist` (8 tools).
 
 **Dependent**
 
@@ -69,6 +71,20 @@ gating on, with a scripted auto-allow so prompts don't stall runs.
 
 ## Design
 
+**Harness.** The measurement is standalone (`study/`): a plain directory, the
+tool list, and a model in a loop. There are no projects, no database and no
+application runtime, so a result is a property of the tool surface rather than
+of the product that happens to host it. Success is the task's own check exiting
+zero; nothing is judged from the transcript.
+
+The eight primitives are one tool per family — `read` (a file or a directory),
+`write`, `edit`, `run`, `find` (content or path), `fetch` (search or a page),
+`delegate` (a child agent), `ask` (a blocking question). The `full` cell is a
+conventional 25-tool granular harness of the same capability, not the app's
+registry: it keeps the pre-registered count and shape without importing
+anything the app owns. Tool counts and schema sizes are measured from the live
+registry, not typed into a table.
+
 **Tasks.** 40 instances, three tiers:
 
 | tier | n | source | success defined by |
@@ -83,10 +99,15 @@ Tier is a blocking factor, balanced across conditions.
 analysis is the task: per-task success is the mean of its three runs, which
 avoids pseudo-replication.
 
-**Cells.** 3 surfaces × 2 model classes × 40 tasks × 3 runs = 720 sessions.
+**Cells.** 4 analysed cells × 2 model classes × 40 tasks × 3 runs = 960 sessions: 720 in the three-surface primary comparison, plus a 240-session `mixed/prose` arm for RQ4.
 
 **Randomisation.** Task order shuffled per cell with a fixed seed; no cell runs
 all of one tier together.
+
+**Pilot.** Eight tasks, one seed, one model: a smoke test of the harness, not a
+result. It exists to catch harness bugs before the pre-registered runs, and it
+already found two (a `$` in an edit mangled by `String.replace`, and a re-read
+after an edit mistaken for a loop).
 
 **Sample size.** With 40 paired tasks, a 5-point non-inferiority margin is
 detectable at 80% power when the discordant fraction is below ~0.2 (McNemar).
@@ -152,14 +173,17 @@ bootstrap resamples  10000, clustered by task
 - Harness and task definitions in-repo, pinned by commit.
 - Prompts, tool schemas, seeds and model IDs written to `runs/<cell>/manifest.json`.
 - Full transcripts stored per session (JSONL), plus the diff each run produced.
-- One command reproduces a cell: `npm run study -- --cell mixed/small`.
+- One command reproduces a cell: `npm run study -- --cells mixed/schema --engines small`.
+- A run directory holds `run.json` (events, usage, check output) and the final
+  workspace; `study/results/runs.jsonl` is the append-only record the report
+  reads.
 - Container image with the pinned toolchain; local runs on the same machine for
   the small-model tier.
 
 ## Deliverables
 
 1. `docs/research/rist.md` — this plan, kept current.
-2. `study/` — harness, task suite, analysis scripts.
+2. `study/` — standalone harness, task suite, analysis scripts (`study/README.md`).
 3. `study/results/` — per-cell summaries and the Pareto plot.
 4. A short write-up: 6–8 pages, arXiv, then an agents workshop.
 5. A public page: success rate and cost per solved task for each surface, with the
