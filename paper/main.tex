@@ -29,16 +29,18 @@ Tool-using agents carry their entire tool catalogue in every request, and that
 catalogue is a fixed cost in tokens: it is re-sent on every call and never trimmed
 the way conversation is. This paper asks how few tools an agent can be given before
 it starts to fail, what that costs in tasks completed, and what it saves in
-tokens. We describe one cut, a reduced tool set of five primitive tools (read,
+tokens. We describe one cut, a reduced tool set of five basic tools (read,
 write, edit, run, ask), optional extensions for search, network access and
 delegation, and four macros that are not tools at all. In a pilot of \Tasks{}
 coding tasks and \Sessions{} sessions with \ModelName, the five-tool set solved
 every task the 25-tool set solved (\BaseSolved{} in both) and used \TokenDrop\%
-fewer tokens per solved task (\BaseTok{} against \FullTok; exact paired
-$p=\TokenP$). Most of that saving is the fixed prefix: prompt tokens per call fall
-by \PromptDrop\% because the schema is \SchemaDrop\% smaller, although the base
+fewer tokens per solved task (\BaseTok{} against \FullTok; a paired test
+gives $p=\TokenP$). Most of that saving comes from the fixed part of each call: prompt tokens
+per call fall by \PromptDrop\% because the tool definitions are \SchemaDrop\%
+smaller, although the base
 needs \ExtraCalls{} more calls per run. The pilot cannot show equivalence. Success
-is at the ceiling and no task needed an extension, so the pilot says more about cost
+is at the ceiling, with nearly every task passing in every cell, and no task needed
+an extension, so the pilot says more about cost
 than about capability; a second, smaller model shows the same cost result without
 resolving that question.
 \end{abstract}
@@ -58,11 +60,10 @@ is paid for on every call. We use \emph{effect} for a change made to the workspa
 or a question put to the person. An effect is what a tool does: a read, a write, an
 edit, a command, a question.
 
-We study one cut. The base has five tools, one per effect: read (load), write
-(store), edit (masked store), run (execute) and ask (a trap to the person). Search,
+We study one cut. The base has five tools, one per effect: read, write, edit, run and ask. Search,
 network access and delegation are extensions, bought separately and implying
-nothing. Four macros (plan, serve, check\_ui, remember) are sequences that expand
-to base calls and never join the set. The word \emph{compressed} in our title
+nothing. Four macros (plan, serve, check\_ui, remember) are shortcuts that expand to
+base calls and never join the set. The word \emph{compressed} in our title
 refers to a compressed instruction encoding, where a macro is a short form of a
 base sequence. It does not refer to text compression.
 
@@ -70,8 +71,8 @@ We make four contributions.
 
 \begin{enumerate}
 \item A design with explicit rules: one tool per effect, no mode strings,
-extensions priced separately, macros outside the set, and an admission test for
-anything that wants to join.
+extensions priced separately, macros outside the set, and a simple test for anything
+that wants to join.
 \item A standalone measurement harness where a task is a directory and success is
 the task's own check exiting zero, with no judge and no application runtime.
 \item Pilot evidence that a five-tool set matched a 25-tool set on eight coding
@@ -87,34 +88,35 @@ every task.
 \begin{table}[h]
 \centering
 \small
-\begin{tabular}{lll}
+\begin{tabular}{ll}
 \toprule
-tool & effect & covers \\
+tool & what it does \\
 \midrule
-\texttt{read} & load & a file, or a directory listing \\
-\texttt{write} & store & one whole file \\
-\texttt{edit} & masked store & one exact span inside a file \\
-\texttt{run} & execute & any shell command: tests, builds, git \\
-\texttt{ask} & trap & a blocking question to the person \\
+\texttt{read} & opens a file, or lists a directory \\
+\texttt{write} & writes one whole file \\
+\texttt{edit} & changes one exact span inside a file \\
+\texttt{run} & runs any shell command: tests, builds, git \\
+\texttt{ask} & puts a blocking question to the person \\
 \bottomrule
 \end{tabular}
-\caption{The base tool set. One tool per effect, and none of them takes a mode.}
+\caption{The base tool set. Each tool does one kind of work, and none of them needs a
+mode.}
 \end{table}
 
 The split follows one rule: broaden across objects and stay specific across
 effects. A file and a directory share one tool because the path decides which it
 is. Reading, writing, editing and running stay apart because the permission
 differs, and so does what can go wrong. A tool that could both read and write would
-leave the gate unable to say what it is gating.
+leave the permission check unable to say what it is allowing.
 
-No tool takes a mode. A mode string is a branch the model takes blind: it knows it
+No tool takes a mode. A mode is a choice the model makes blind: it knows it
 wants to find something, and then it has to choose between content and files as
 well. Arguments work better because the workspace can check them. \texttt{read}
 decides between a file and a directory from the path. \texttt{find} decides between
 a content search and a path match from which of \texttt{pattern} or \texttt{glob} is
 present. \texttt{fetch} decides between a search and a page from the field that is
-set. A wrong choice then produces an error the model can read, rather than a schema
-branch it cannot see.
+set. A wrong choice then produces an error the model can read, rather than a hidden branch in a
+schema.
 
 \subsection{Extensions}
 
@@ -128,11 +130,11 @@ rather than a default:
 \item \texttt{+agents}: a child agent, synchronous, so there is no join call.
 \end{itemize}
 
-An extension has to justify its schema. We propose an admission test, in the spirit
-of an area budget for a hardware instruction set: an extension is admitted only if,
-on a reference suite, it reduces tokens per solved task or increases success, net
-of its own schema cost, across at least two models. The test is asymmetric on
-purpose. Paying more for the same success is a reason to decline, not a neutral
+An extension has to earn its keep, because it costs tokens in every call. We propose
+a simple rule, borrowed from chip design where every instruction has to earn its
+area: an extension is admitted only if, on a reference suite, it reduces tokens per
+solved task or increases success, after paying for its own definitions, across at
+least two models. The rule is deliberately one-sided. Paying more for the same success is a reason to decline, not a neutral
 result. On this pilot no extension comes close: each costs more per solved task
 than the base and adds no success.
 
@@ -142,16 +144,16 @@ than the base and adds no success.
 sequences, not tools. A macro can be a button for the person and a sentence for the
 model. What it cannot be is a new entry in the tool set, because then the set grows
 with every convenience and the argument for a small set disappears. A macro is a
-compressed encoding: one short form for a base sequence, in the sense of a
-compressed instruction encoding rather than a compressed prompt.
+compressed encoding: one short form for a base sequence, the way a short instruction can stand
+for a longer one, not the way text is compressed.
 
 \section{Method}
 
 \subsection{Harness}
 
 The harness is standalone. A task is a directory of files copied into a fresh
-workspace and committed as a git baseline. The agent is a model in a loop with
-native tool calls, and success is the task's own check exiting zero. Nothing is
+workspace and committed as a git baseline. The agent is a model in a loop, using its own
+tool-calling interface, and success is the task's own check exiting zero. Nothing is
 judged from the transcript, and nothing in the harness belongs to an application:
 there is no project system and no database, and the loop never guesses intent from
 wording. That matters because a result which depends on a particular product's loop
@@ -159,9 +161,9 @@ is a result about the product.
 
 \subsection{Cells}
 
-Each cell exposes a different subset of the same registry. Five tool sets were run,
+Each cell offers a different subset of the same tools. Five tool sets were run,
 and they differ only in the tools the model can see. The \texttt{full} cell is a
-conventional 25-tool granular harness (\texttt{read\_file}, \texttt{list\_dir},
+conventional 25-tool harness (\texttt{read\_file}, \texttt{list\_dir},
 \texttt{grep}, \texttt{glob}, \texttt{web\_search}, \texttt{delete\_file}, and so
 on), not any product's exact registry, so the comparison is about shape rather than
 brand.
@@ -170,8 +172,8 @@ brand.
 \centering
 \small
 \CellsTable
-\caption{Measured tool sets on the 120B model. Schema size is the serialised native
-tool list; token counts are provider-reported.}
+\caption{Measured tool sets on the 120B model. Size is the tool definitions as the
+model receives them; token counts are reported by the provider.}
 \end{table}
 
 \subsection{Tasks}
@@ -189,7 +191,7 @@ Temperature is zero. Every cell gets the same base system prompt and the same ta
 text, and the treatment is the tool list, plus the macro sentences in one
 \texttt{mixed/prose} arm. Tool results are capped at 6\,KB. An identical call is
 refused while the workspace is unchanged, and the third refusal stops the run.
-Transient provider errors are retried four times with exponential backoff. The step
+Temporary provider errors are retried four times, waiting longer each time. The step
 cap is recorded in the manifest.
 
 \subsection{Metrics and statistics}
@@ -198,13 +200,13 @@ For each session we record success, model calls, prompt and completion tokens, t
 steps, wall time, wrong-tool calls, malformed calls, tool errors and stop reason,
 along with the check's exact output and the resulting diff.
 
-The task, not the run, is the unit of analysis. Success is compared with exact
-McNemar on run-level pairs and a task-clustered bootstrap of the per-task
-difference. Tokens use a paired Wilcoxon signed-rank, exact for small samples,
-because with eight tasks the normal approximation is worthless. We report the
-Pareto frontier of success against cost per solved task, since a set that trades
-schema tokens for steps has no single score. The non-inferiority margin was fixed at
-$-5$ points before the run.
+The task, not the run, is the unit of analysis. Success is compared with an exact McNemar test, which is a paired test for pass or
+fail, and with a bootstrap that resamples tasks rather than runs. Tokens use a paired
+Wilcoxon test, which compares each task with itself and is exact for small samples,
+because with eight tasks the usual approximation is worthless. We report the
+frontier of success against cost per solved task, since a set that trades tool
+definitions for extra steps has no single score. The no-worse margin was fixed at
+5 points before the run.
 
 \section{Results}
 
@@ -212,9 +214,8 @@ $-5$ points before the run.
 
 On the 120B model, every cell solved at least seven of eight tasks, and four cells solved all eight.
 The single failure was a provider error rather than a task failure
-(Section~\ref{sec:failure}). This is a ceiling. Seven tasks pass everywhere, so
-success cannot separate the sets, and a non-inferiority verdict would be trivially
-true.
+(Section~\ref{sec:failure}). This is a ceiling: seven tasks pass everywhere, so
+success cannot separate the sets, and a claim of no worse would be trivially true.
 
 \subsection{Cost}
 
@@ -225,7 +226,7 @@ true.
 \toprule
 measure & \texttt{full} (\FullTools{} tools) & \texttt{base} (\BaseTools{} tools) & change \\
 \midrule
-schema size & \FullSchema{} chars & \BaseSchema{} chars & $-\SchemaDrop\%$ \\
+tool definitions & \FullSchema{} chars & \BaseSchema{} chars & $-\SchemaDrop\%$ \\
 prompt tokens per call & \FullPerCall & \BasePerCall & $-\PromptDrop\%$ \\
 calls per run & \FullCalls & \BaseCalls & $+5.5\%$ \\
 steps per run & \FullSteps & \BaseSteps & $+6.4\%$ \\
@@ -237,23 +238,23 @@ tokens per solved task & \FullTok & \BaseTok & $-\TokenDrop\%$ \\
 
 The base is the cheapest cell per solved task: \BaseTok{} tokens against \FullTok{}
 for the 25-tool set, a \TokenDrop\% reduction. Prompt tokens per call fall from
-\FullPerCall{} to \BasePerCall, a \PromptDrop\% reduction, while the schema shrinks
-by \SchemaDrop\%.
+\FullPerCall{} to \BasePerCall, a \PromptDrop\% reduction, while the tool definitions
+shrink by \SchemaDrop\%.
 
-Those two numbers do not match, and the reason is simple. The schema is only the
-fixed prefix of a call. Task text, tool results and history make up the rest, and
-they do not shrink when tools are removed. A paper that reported only the schema cut
-would overstate the saving by roughly a factor of two.
+Those two numbers do not match, and the reason is simple. The tool definitions are only the
+part of a request that never changes. Task text, tool results and history make up the rest, and
+they do not shrink when tools are removed. Reporting only the cut in tool definitions
+would overstate the saving by about a factor of two.
 
 Extensions add cost without adding success here. Each one costs more per solved task
 than the base, and none recovers the capability it was added for, because no task
-needs it. On this suite an extension is a cost with no buyer, which is the case for
-the admission test.
+needs it. On this suite an extension is a cost with no buyer, which is the case for the rule about
+adding extensions.
 
 \subsection{Paired comparison}
 
 For the base, the token difference is a reduction of \DeltaRun{} per run, with an
-exact paired $p=\TokenP$ and a rank effect of \RankEffect. Every task moved in the
+exact paired $p=\TokenP$ and an effect size of \RankEffect. Every task moved in the
 same direction. At eight tasks that is the smallest $p$ the test can produce, so it
 speaks to direction rather than size.
 
@@ -267,24 +268,24 @@ speaks to direction rather than size.
 
 \subsection{Where the saving comes from}
 
-Cutting the prefix by roughly 658 tokens per call, across about \FullCalls{} calls
+Cutting the fixed part of each call by roughly 658 tokens, across about \FullCalls{} calls
 per run, saves around 4.5k tokens per run. The base takes \ExtraCalls{} more calls
 per run than the full set, which costs a few hundred tokens. Together the two
 effects come to the measured difference of \DeltaRun{} per run.
 
 That gives the design a budget. At these prices the base can absorb about
-\BreakEven{} extra calls per run before the prefix saving is spent. Step inflation
-is the failure mode to watch, and here it used roughly a tenth of the budget.
+\BreakEven{} extra calls per run before the saving is used up. Extra steps are the
+thing to watch, and here it used roughly a tenth of the budget.
 Whether it stays there on longer tasks is the open question.
 
 \subsection{Failure}
 \label{sec:failure}
 
 One session failed: \texttt{rist/css-page}, a provider 500 before the first step. We
-report it rather than drop it, and it counts against the cell under intent-to-treat.
-The cause is infrastructure, not behaviour. That is why the protocol retries
-transient errors four times, and why a per-protocol figure belongs beside the
-primary one.
+report it rather than drop it, and it counts as a failure for that cell, as it would if a person
+ran it. The cause is infrastructure, not behaviour. That is why temporary errors
+are retried four times, and why we also report what happens if that run is set
+aside.
 
 \subsection{A smaller model}
 
@@ -311,10 +312,10 @@ Success does not replicate as cleanly. The base solved \SmallBaseSolved{} agains
 \SmallFullSolved{} for the full set, so the cheaper set also solved one task fewer.
 The disagreement runs both ways: base passed \texttt{css-page}, which full failed,
 and failed \texttt{py-wordcount} and \texttt{refactor-format}, which full passed.
-Exact McNemar on one against two gives $p=1$. We do not read this as a trade
+A paired test on one against two gives $p=1$. We do not read this as a trade
 between accuracy and tokens. The repeat guard ended \SmallRepeat{} of the
 \SmallFailures{} failures in this arm, rather than a wrong answer: the model
-reissued the same call, and the third refusal ended the run. That is a behaviour difference
+reissued the same call, and the third refusal ended the run. That is a difference in behaviour
 between a 20B and a 120B, not evidence that five tools cannot do the task.
 
 The extension cells cost more per solved task than the base in this arm as well
@@ -327,21 +328,21 @@ noise rather than a capability the extension supplied.
 
 \paragraph{Sufficiency.} On the 120B, five tools covered every task in the suite. No failure was
 a missing capability; reads, writes, edits, shell commands and a question were
-enough. This is the part of the design that could have been falsified.
+enough. This is the part of the design that could have gone wrong.
 
-\paragraph{Cost.} The tool set controls roughly a third of the bill on the 120B results,
-and almost two fifths of the per-call prefix. History and results make up the rest,
+\paragraph{Cost.} The tool set accounts for roughly a third of the bill on the 120B results,
+and almost two fifths of each call. History and results make up the rest,
 and a smaller set does not touch them.
 
 \paragraph{Modularity.} The extensions are not dead weight in general. They are
 dead weight here. A repository with dozens of files and a prompt that names none of
 them is where \texttt{+find} should pay for itself, and a paper that tested only
-that case would report the opposite conclusion. That is why the admission test is
-per capability and per suite, not global.
+that case would report the opposite conclusion. That is why the rule is applied per
+capability and per suite, not once for everything.
 
 \paragraph{Tokens are not dollars.} The numbers are provider tokens. With a cached
-system prefix the schema is billed at a fraction of its list price, and the saving
-shrinks accordingly. The mechanism generalises; the magnitude does not.
+system prompt the tool definitions are billed at a fraction of their list price, and the saving
+shrinks accordingly. The mechanism should hold elsewhere; the size of the saving will not.
 
 \section{Threats to validity}
 
@@ -349,16 +350,15 @@ shrinks accordingly. The mechanism generalises; the magnitude does not.
 \item \textbf{Ceiling.} On the 120B, seven of eight tasks pass in every cell. Cost is
 the only axis carrying information, and the suite cannot show a capability loss.
 \item \textbf{Repetition and portability.} Two models, one seed and one
-implementation, at temperature zero, where repeats are near-deterministic but not
-exact. A single
-provider's 500 is visible as a failure, and a second harness has not run these
+implementation, at temperature zero, where repeats are nearly the same each run but not
+exact. A provider's server error is visible as a failure, and a second harness has not run these
 tasks.
-\item \textbf{Token attribution.} The prompt count includes schema, history and
-results together. The per-call split is inferred from differences between cells,
-not metered separately.
+\item \textbf{Token accounting.} The prompt count includes tool definitions, history and
+results together. The split is inferred from differences between cells, not measured
+directly.
 \item \textbf{Harness advantage.} The tasks were written for this harness. They are
 small and self-contained, and a real repository is neither.
-\item \textbf{Judge-free by design.} Success is a test exiting zero, never a model's
+\item \textbf{No judge, by design.} Success is a test exiting zero, never a model's
 opinion. That removes one bias and introduces another: a broken check looks exactly
 like a model failure.
 \end{itemize}
@@ -382,7 +382,7 @@ tool list with macros as short encodings, rather than textual.
 The design borrows its vocabulary from reduced instruction sets, and in particular
 from the RISC-V convention of a small base plus optional extensions
 \cite{waterman2019riscv}. The analogy is a design lens, not a claim of equivalence.
-A model is not silicon, and its decoder has priors that a hardware instruction set
+A model is not silicon, and a model brings habits that hardware
 does not have to satisfy. That difference is why tool names have to be guessable,
 and why errors belong to the set rather than to an implementation.
 
@@ -396,11 +396,11 @@ than the score.
 \item \textbf{Tasks that can fail.} Add an exploration task over a repository that
 names no files in the prompt, and a capability task that needs the network. Add a
 session long enough that history dominates the prompt.
-\item \textbf{Error affordances.} The failures we saw were hallucinated paths and
-malformed arguments, not tool-count problems. Terse errors against errors that list
-the workspace is a cheaper lever than deleting tools, and it has not been measured.
-\item \textbf{The ladder.} Start at the base and promote an extension when the task
-needs it, on the first failed search or the first missing file. That turns the set
+\item \textbf{Better errors.} The failures we saw were invented paths and malformed
+arguments, not tool-count problems. A short error against one that lists the
+workspace is a cheaper lever than deleting tools, and it has not been measured.
+\item \textbf{Start small, add tools when needed.} Begin at the base and add an
+extension on the first failed search or the first missing file. That turns the set
 from a constant into a policy.
 \item \textbf{Repetition and portability.} Three seeds over these cells, then the
 same suite through a second harness.
