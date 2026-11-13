@@ -16,7 +16,7 @@
     "typecode-local": "node scripts/typecode-local.mjs",
     "build:app": "node scripts/build-app.mjs",
     "study": "node study/run.mjs",
-    "study:report": "node study/analyze.mjs"
+    "study:report": "node study/analyze.mjs && node study/report.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",

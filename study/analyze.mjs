@@ -180,7 +180,11 @@ for (const cell of cells) {
     success: subset.length ? solved.length / subset.length : 0,
     taskSuccess: mean([...byTask.values()].map((v) => v.success)),
     tokens,
+    tokensPerRun: subset.length ? tokens / subset.length : 0,
     tokensPerSolved: solved.length ? tokens / solved.length : null,
+    promptTokens: subset.reduce((s, r) => s + r.usage.prompt, 0),
+    completionTokens: subset.reduce((s, r) => s + r.usage.completion, 0),
+    promptPerCall: calls ? subset.reduce((s, r) => s + r.usage.prompt, 0) / calls : 0,
     calls,
     callsPerSolved: solved.length ? calls / solved.length : null,
     stepsMean: subset.length ? stepsTotal / subset.length : 0,
@@ -192,6 +196,7 @@ for (const cell of cells) {
     msMedian: median(subset.map((r) => r.ms)),
     schemaChars: subset[0]?.surface?.schemaChars ?? 0,
     toolCount: subset[0]?.surface?.count ?? 0,
+    tools: subset[0]?.surface?.tools ?? [],
     byTask,
   });
 }
@@ -263,13 +268,22 @@ const out = {
   })),
   comparisons,
   pareto: frontier,
-  failures: runs
+  failureCounts: runs
     .filter((r) => !r.success)
     .reduce((acc, r) => {
       const key = r.error ? 'harness error' : r.stopReason;
       acc[key] = (acc[key] ?? 0) + 1;
       return acc;
     }, {}),
+  failures: runs
+    .filter((r) => !r.success)
+    .map((r) => ({
+      cell: r.cell,
+      task: r.task.id,
+      reason: r.error ? 'harness error' : r.stopReason,
+      error: r.error ?? null,
+      check: String(r.check?.output ?? '').split('\n')[0].slice(0, 200),
+    })),
 };
 writeFileSync(join(RESULTS, 'summary.json'), `${JSON.stringify(out, null, 2)}\n`, 'utf8');
 
@@ -324,8 +338,8 @@ for (const point of sorted) {
 md.push('');
 md.push('## Failures');
 md.push('');
-md.push(Object.entries(out.failures).length
-  ? Object.entries(out.failures).map(([reason, count]) => `- ${reason}: ${count}`).join('\n')
+md.push(Object.entries(out.failureCounts).length
+  ? Object.entries(out.failureCounts).map(([reason, count]) => `- ${reason}: ${count}`).join('\n')
   : '- none recorded');
 md.push('');
 md.push('## Per task');

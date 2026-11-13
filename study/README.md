@@ -61,8 +61,13 @@ Measured, not estimated — `node study/run.mjs --dry` prints the live numbers.
 node study/run.mjs --dry                        # the matrix, tasks and surfaces
 node study/run.mjs --engines small --seeds 0    # pilot on the local model
 node study/run.mjs --cells base,rist --tasks js-sum,validation --jobs 4
-node study/analyze.mjs                          # results/summary.md
+npm run study:report                            # summary.md + the evidence report
 ```
+
+`npm run study:report` runs the analysis and then renders
+`docs/research/rist-report.md` from the measured runs. Every number in that
+report is read from `results/summary.json`, so the prose cannot drift from the
+data.
 
 Models live in `study/config.json`:
 
@@ -188,7 +193,8 @@ overlapping instruction.
 ```
 study/
   run.mjs              matrix, workspace, run, check, record
-  analyze.mjs          statistics and the report
+  analyze.mjs          statistics, summary.json and summary.md
+  report.mjs           the evidence report, generated from summary.json
   config.json          engines and run parameters
   lib/tools.mjs        base ISA, extensions, macros, cells
   lib/model.mjs        OpenAI-compatible, Anthropic, Ollama chat with tools
