@@ -190,7 +190,7 @@ async function runOne(run, index, total) {
     commit,
     changed,
     diff: clip(diff, 2000),
-    usage: result?.usage ?? { prompt: 0, completion: 0, calls: 0 },
+    usage: result?.usage ?? { prompt: 0, completion: 0, calls: 0, reasoning: 0 },
     steps: result?.steps ?? 0,
     wrongTool: result?.wrongTool ?? 0,
     malformed: result?.malformed ?? 0,
@@ -237,7 +237,12 @@ const manifest = {
   tasks: tasks.map((task) => ({ id: task.id, tier: task.tier, check: task.check.cmd })),
   surfaces: cellNames.map((cell) => surfaceInfo(cell)),
 };
-writeFileSync(join(RESULTS, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+writeFileSync(join(RESULTS, `manifest-${engines.map((e) => e.id).join('+')}.json`), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+// The canonical manifest describes the run the paper is built on. A later run
+// with a different engine must not overwrite it.
+if (!existsSync(join(RESULTS, 'manifest.json'))) {
+  writeFileSync(join(RESULTS, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+}
 
 console.log(`\n${runs.length} sessions · ${jobs} job${jobs === 1 ? '' : 's'}`);
 const finished = await pool(runs, jobs, runOne);

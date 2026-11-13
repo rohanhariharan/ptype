@@ -66,7 +66,10 @@ npm run study:report                            # summary.md + the evidence repo
 
 `npm run study:report` runs the analysis and then renders
 `docs/research/rist-report.md` from the measured runs. `npm run paper` regenerates
-`paper/numbers.tex` and `paper/tables.tex` and compiles the draft PDF. Every number in that
+`paper/numbers.tex` and `paper/tables.tex` and compiles the draft PDF.
+`npm run study:tables` aggregates every `results/runs-*.jsonl` plus the main
+ledger into `results/models.md` and `paper/table-models.tex`, which is how the
+32B and 120B rows are compared. Every number in that
 report is read from `results/summary.json`, so the prose cannot drift from the
 data.
 
@@ -154,6 +157,10 @@ macro sentences.
   the loop ends the way it starts: when the model stops calling tools.
 - **The local tier's window is `numCtx`, not 131 072.** Recorded per run rather
   than pretended.
+- **The medium arm runs locally with thinking disabled.** It is a 30B mixture of
+  experts (`qwen3:30b-a3b`) on a 24 GB machine, so its completion tokens measure
+  output rather than hidden deliberation, and its wall clock is a laptop rather
+  than a datacentre.
 - **The `full` surface is a conventional 25-tool harness, not the app's exact
   registry.** It keeps the count and the shape the plan pre-registered without
   importing anything the app owns.

@@ -4,19 +4,34 @@
       "kind": "openai",
       "url": "https://api.openai.com/v1",
       "model": "gpt-5.1",
-      "apiKeyEnv": "OPENAI_API_KEY"
+      "apiKeyEnv": "OPENAI_API_KEY",
+      "params": "proprietary"
     },
     "small": {
       "kind": "ollama",
       "url": "http://localhost:11434",
       "model": "llama3.1:latest",
-      "numCtx": 32768
+      "numCtx": 32768,
+      "params": "8B",
+      "paramBillions": 8
     },
     "cloud": {
       "kind": "ollama",
       "url": "http://localhost:11434",
       "model": "gpt-oss:120b-cloud",
-      "numCtx": 131072
+      "numCtx": 131072,
+      "params": "120B MoE",
+      "paramBillions": 120
+    },
+    "medium": {
+      "kind": "ollama",
+      "url": "http://localhost:11434",
+      "model": "gpt-oss:20b-cloud",
+      "numCtx": 131072,
+      "think": false,
+      "timeoutMs": 900000,
+      "params": "20B, no thinking",
+      "paramBillions": 20
     }
   },
   "cells": [

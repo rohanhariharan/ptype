@@ -110,6 +110,10 @@ async function openaiChat(engine, messages, tools, opts) {
     usage: {
       prompt: Number(data.usage?.prompt_tokens ?? 0),
       completion: Number(data.usage?.completion_tokens ?? 0),
+      // OpenRouter reports hidden reasoning separately. Counting it inside
+      // completion is right for the bill, but the split explains a model whose
+      // output looks enormous for a five-line edit.
+      reasoning: Number(data.usage?.completion_tokens_details?.reasoning_tokens ?? 0),
     },
     stopReason: choice.finish_reason ?? '',
   };
@@ -169,6 +173,7 @@ async function anthropicChat(engine, messages, tools, opts) {
     usage: {
       prompt: Number(data.usage?.input_tokens ?? 0),
       completion: Number(data.usage?.output_tokens ?? 0),
+      reasoning: 0,
     },
     stopReason: data.stop_reason ?? '',
   };
@@ -198,6 +203,8 @@ async function ollamaChat(engine, messages, tools, opts) {
     stream: false,
     options: { temperature: opts.temperature ?? 0, num_ctx: engine.numCtx ?? 32768 },
   };
+  // qwen3 and other thinking models accept `think: false` on the native API.
+  if (engine.think === false) body.think = false;
   if (tools.length) {
     body.tools = tools.map((tool) => ({
       type: 'function',
@@ -222,7 +229,7 @@ async function ollamaChat(engine, messages, tools, opts) {
   return {
     text: typeof message.content === 'string' ? message.content : '',
     toolCalls,
-    usage: { prompt: Number(data.prompt_eval_count ?? 0), completion: Number(data.eval_count ?? 0) },
+    usage: { prompt: Number(data.prompt_eval_count ?? 0), completion: Number(data.eval_count ?? 0), reasoning: 0 },
     stopReason: data.done_reason ?? '',
   };
 }

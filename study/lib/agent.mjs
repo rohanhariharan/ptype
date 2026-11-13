@@ -58,8 +58,8 @@ export async function runAgent({
     { role: 'system', content: systemPrompt(cell) },
     { role: 'user', content: task },
   ];
-  const usage = { prompt: 0, completion: 0, calls: 0 };
-  const delegated = { prompt: 0, completion: 0, calls: 0 };
+  const usage = { prompt: 0, completion: 0, calls: 0, reasoning: 0 };
+  const delegated = { prompt: 0, completion: 0, calls: 0, reasoning: 0 };
   const events = [];
   const questions = [];
   const processes = new Map();
@@ -87,9 +87,10 @@ export async function runAgent({
       stopReason = 'aborted';
       break;
     }
-    const reply = await chat(engine, messages, tools, { temperature, signal });
+    const reply = await chat(engine, messages, tools, { temperature, signal, timeoutMs: engine.timeoutMs });
     usage.prompt += reply.usage.prompt;
     usage.completion += reply.usage.completion;
+    usage.reasoning += reply.usage.reasoning ?? 0;
     usage.calls += 1;
     text = reply.text || text;
 
@@ -161,6 +162,7 @@ export async function runAgent({
           delegated.prompt += child.usage.prompt;
           delegated.completion += child.usage.completion;
           delegated.calls += child.usage.calls;
+          delegated.reasoning += child.usage.reasoning ?? 0;
           ok = child.stopReason !== 'error';
           result = `child agent finished (${child.stopReason}): ${clip(child.text || '(no reply)', 2000)}`;
         } else {
@@ -223,6 +225,7 @@ export async function runAgent({
       prompt: usage.prompt + delegated.prompt,
       completion: usage.completion + delegated.completion,
       calls: usage.calls + delegated.calls,
+      reasoning: usage.reasoning + delegated.reasoning,
     },
     own: usage,
     delegated,
