@@ -55,7 +55,7 @@ also tends to grow, because removing a tool looks like removing a capability.
 This paper asks two questions. How few tools can an agent be given before it starts
 to fail? And what does the reduction cost in tasks completed, and save in tokens?
 We treat the tool set as an instruction set, because the analogy is close: a tool
-name is decoded by the model much as an opcode is decoded by silicon, and the set
+name is decoded by the model much as an opcode is decoded by a processor, and the set
 is paid for on every call. We use \emph{effect} for a change made to the workspace
 or a question put to the person. An effect is what a tool does: a read, a write, an
 edit, a command, a question.
@@ -376,7 +376,7 @@ tool list with macros as short encodings, rather than textual.
 The design borrows its vocabulary from reduced instruction sets, and in particular
 from the RISC-V convention of a small base plus optional extensions
 \cite{waterman2019riscv}. The analogy is a design lens, not a claim of equivalence.
-A model is not silicon, and a model brings habits that hardware
+A model is not a processor, and it brings habits that hardware
 does not have to satisfy. That difference is why tool names have to be guessable,
 and why errors belong to the set rather than to an implementation.
 
