@@ -2426,9 +2426,9 @@ export default function Talk({
             return (
               <div key={i} className={`turn ${t.role}`}>
                 <div className="body">
-                  <div className="bubble">
+                  <div className={`bubble${streaming ? " streaming" : ""}`}>
                     {t.role === "pip" ? <Markdown text={t.text} /> : <Mentions text={t.text} />}
-                    {streaming ? <span className="blink">▍</span> : null}
+                    {streaming ? <span className="pixel-caret" aria-hidden="true" /> : null}
                   </div>
                   {showCopy || canRewind || canEdit || canRetry || canFork || (!!t.usage && !streaming) ? (
                     <div className="bubble-actions">

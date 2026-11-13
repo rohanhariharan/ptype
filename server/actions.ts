@@ -1667,6 +1667,9 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
     const callSystem = system;
     let reply = '';
     let nativeCall: { name: string; args: unknown } | null = null;
+    /** Text already shown live; a tool call ends the stream where it starts. */
+    let streamed = false;
+    let streamingOpen = true;
     const generateStart = Date.now();
     try {
       for await (const c of streamChunks({
@@ -1681,7 +1684,19 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
       })) {
         if (c.think) yield { think: c.think };
         if (c.toolCall) nativeCall = c.toolCall;
-        if (c.token) reply += c.token;
+        if (c.token) {
+          reply += c.token;
+          // Stream the answer as it arrives, but stop the moment a tool call
+          // begins (a brace at the start of a line) so JSON never reaches the
+          // person's screen.
+          if (streamingOpen) {
+            if (/^\s*\{/.test(reply) || /\n\s*\{/.test(reply)) streamingOpen = false;
+            else {
+              streamed = true;
+              yield { token: c.token };
+            }
+          }
+        }
         if (c.usage) {
           calls += 1;
           context = { prompt: c.usage.prompt, completion: c.usage.completion };
@@ -1963,10 +1978,10 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
       }
       return;
     }
-    if (!forced && !research) {
+    if (!forced && !research && !streamed) {
       const before = prose(reply);
-      // What the model says on the way to a tool call is reasoning, not an
-      // answer. It goes to the thoughts panel instead of the work log.
+      // Not streamed, so this was reasoning on the way to a tool call: it goes
+      // to the thoughts panel rather than the work log.
       if (before) yield { think: before.slice(0, 1200) };
     }
     if (research && !researchReport && step >= researchWriteAt && call.tool !== 'research_write') {

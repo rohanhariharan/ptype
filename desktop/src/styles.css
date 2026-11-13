@@ -4753,3 +4753,59 @@ select.input option,
   0%, 100% { opacity: .28; transform: translateY(0); }
   40% { opacity: 1; transform: translateY(-1px); }
 }
+
+
+/* ---------------------------------------------------------- generating --- */
+/* A pixel block at the insertion point, not a typographic character. */
+.pixel-caret {
+  display: inline-block;
+  width: 6px;
+  height: 15px;
+  margin-left: 3px;
+  vertical-align: -2px;
+  background: var(--ink);
+  animation: caret-breathe 1.05s steps(2, end) infinite;
+}
+@keyframes caret-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .22; }
+}
+
+/* A head that runs along the top edge of the answer while it is written. */
+.turn.pip .bubble.streaming { position: relative; overflow: hidden; }
+.turn.pip .bubble.streaming::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 26%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--r4), transparent);
+  animation: generate-sweep 1.5s linear infinite;
+  pointer-events: none;
+}
+.turn.pip .bubble.streaming::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 4px;
+  height: 4px;
+  border-radius: 1px;
+  background: var(--r4);
+  animation: generate-head 1.5s linear infinite;
+  pointer-events: none;
+}
+@keyframes generate-head {
+  from { left: -4px; }
+  to { left: 100%; }
+}
+@keyframes generate-sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(420%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pixel-caret { animation: none; }
+  .turn.pip .bubble.streaming::before { display: none; }
+  .turn.pip .bubble.streaming::after { animation: none; opacity: .5; }
+}

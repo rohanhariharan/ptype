@@ -92552,6 +92552,8 @@ ${modeRules}${loadedSkills}${repoRules}`;
     const callSystem = system;
     let reply = "";
     let nativeCall = null;
+    let streamed = false;
+    let streamingOpen = true;
     const generateStart = Date.now();
     try {
       for await (const c of streamChunks({
@@ -92566,7 +92568,16 @@ ${modeRules}${loadedSkills}${repoRules}`;
       })) {
         if (c.think) yield { think: c.think };
         if (c.toolCall) nativeCall = c.toolCall;
-        if (c.token) reply += c.token;
+        if (c.token) {
+          reply += c.token;
+          if (streamingOpen) {
+            if (/^\s*\{/.test(reply) || /\n\s*\{/.test(reply)) streamingOpen = false;
+            else {
+              streamed = true;
+              yield { token: c.token };
+            }
+          }
+        }
         if (c.usage) {
           calls += 1;
           context = { prompt: c.usage.prompt, completion: c.usage.completion };
@@ -92788,7 +92799,7 @@ ${modeRules}${loadedSkills}${repoRules}`;
       }
       return;
     }
-    if (!forced && !research) {
+    if (!forced && !research && !streamed) {
       const before = prose(reply);
       if (before) yield { think: before.slice(0, 1200) };
     }
