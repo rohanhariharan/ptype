@@ -65,7 +65,8 @@ npm run study:report                            # summary.md + the evidence repo
 ```
 
 `npm run study:report` runs the analysis and then renders
-`docs/research/rist-report.md` from the measured runs. Every number in that
+`docs/research/rist-report.md` from the measured runs. `npm run paper` regenerates
+`paper/numbers.tex` and `paper/tables.tex` and compiles the draft PDF. Every number in that
 report is read from `results/summary.json`, so the prose cannot drift from the
 data.
 

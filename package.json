@@ -16,7 +16,8 @@
     "typecode-local": "node scripts/typecode-local.mjs",
     "build:app": "node scripts/build-app.mjs",
     "study": "node study/run.mjs",
-    "study:report": "node study/analyze.mjs && node study/report.mjs"
+    "study:report": "node study/analyze.mjs && node study/report.mjs",
+    "paper": "node study/latex.mjs && cd paper && pdflatex -interaction=nonstopmode main.tex && pdflatex -interaction=nonstopmode main.tex"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",
