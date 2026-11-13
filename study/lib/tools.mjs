@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path';
 
 /**
@@ -366,8 +366,9 @@ const tools = {
   },
 
   find(root, args) {
-    if (String(args.mode ?? 'content') === 'files') return tools.glob(root, args);
-    return tools.grep(root, args);
+    if (String(args.pattern ?? '').trim()) return tools.grep(root, args);
+    if (String(args.glob ?? '').trim()) return tools.glob(root, { pattern: args.glob, max: args.max });
+    throw new Error('find needs a pattern to search inside files, or a glob to list paths');
   },
 
   glob(root, args) {
@@ -479,6 +480,18 @@ const tools = {
     return hits.length ? hits.join('\n') : 'no memories matched';
   },
 
+  deleteFile(root, args) {
+    const abs = resolveIn(root, args.path);
+    try {
+      const st = statSync(abs);
+      if (st.isDirectory()) throw new Error(`delete_file works on files, not directories: ${args.path}`);
+      rmSync(abs);
+      return `deleted ${args.path}`;
+    } catch (err) {
+      throw new Error(err.code === 'ENOENT' ? `no such file: ${args.path}` : err.message);
+    }
+  },
+
   plan(root, args) {
     const steps = (Array.isArray(args.titles) ? args.titles : []).map((t) => String(t).trim()).filter(Boolean).slice(0, 5);
     if (!steps.length) throw new Error('plan needs 2-5 titles');
@@ -540,6 +553,7 @@ Object.assign(tools, {
   web_fetch: tools.webFetch,
   ask_user: tools.ask,
   memory_read: tools.memoryRead,
+  delete_file: tools.deleteFile,
 });
 
 export { tools as implementations };
@@ -574,8 +588,8 @@ export const FULL = [
   t('check_ui', 'Open a page in headless Chrome and report console errors and overflow at 390 and 1440.', schema({ url: str('Page URL.'), viewports: str('Comma widths, default 390,1440.') }, ['url'])),
   t('web_search', 'Search the web for current information.', schema({ query: str('Search query.'), limit: num('Result count.') }, ['query'])),
   t('web_fetch', 'Read one web page as text.', schema({ url: str('http(s) page.') }, ['url'])),
-  t('delegate', 'Start a child agent that works on a self-contained job.', schema({ task: str('A job the child can finish alone.'), name: str('Short name.') }, ['task'])),
-  t('wait_agents', 'Wait for delegated agents and return their summaries.', schema({ agent_ids: { type: 'array', items: { type: 'string' } }, timeout_ms: num('How long to wait.') })),
+  t('delegate', 'Hand a self-contained job to a child agent and wait for its result.', schema({ task: str('A job the child can finish alone.'), name: str('Short name.') }, ['task'])),
+  t('delete_file', 'Delete one file from the workspace.', schema({ path: str('File path.') }, ['path'])),
   t('ask_user', 'Ask the person a blocking question.', schema({ questions: { type: 'array', items: schema({ question: str('The question.'), options: { type: 'array', items: { type: 'string' } } }, ['question']) } }, ['questions']), 'ask'),
   t('plan', 'Record a 2-5 step plan in plan.md.', schema({ titles: { type: 'array', items: { type: 'string' } } }, ['titles'])),
   t('serve', 'Start the dev server in the background.', schema({ command: str('Dev command.'), port: num('Expected port.') })),
@@ -585,17 +599,42 @@ export const FULL = [
   t('finish', 'Finish the task once the work is complete and verified.', schema({ summary: str('What changed and what was verified.') })),
 ];
 
-/** The eight primitives: one tool per family, no new names for the same job. */
-export const PRIMITIVES = [
+/**
+ * The base ISA: five instructions, one per effect. Read and write are separate
+ * because the permission gate has to tell them apart; edit is a masked store,
+ * not a whole-file write; run is the escape hatch that does the computing; ask
+ * is the trap to the person. None of them takes a mode.
+ */
+export const BASE = [
   t('read', 'Read a file, or list a directory.', schema({ path: str('File or directory path.'), offset: num('First line.'), limit: num('How many lines.') }, ['path'])),
   t('write', 'Write one real file.', schema({ path: str('File path.'), content: str('Full contents.') }, ['path', 'content']), 'write'),
   t('edit', 'Replace one exact piece of text in a file. Use this instead of rewriting a whole file.', schema({ path: str('File path.'), old_string: str('Exact text, whitespace included.'), new_string: str('Replacement.'), replace_all: bool('Replace every occurrence.') }, ['path', 'old_string', 'new_string'])),
   t('run', 'Run a shell command in the workspace.', schema({ cmd: str('Command.'), path: str('Working directory.'), timeout_ms: num('Timeout in milliseconds.') }, ['cmd'])),
-  t('find', 'Search file contents, or find files by path pattern.', schema({ pattern: str('Literal text, a regular expression, or a path pattern.'), mode: { type: 'string', enum: ['content', 'files'], description: 'content searches inside files; files matches paths. Default content.' }, glob: str('Only search files matching this glob.'), max: num('Maximum results.'), ignore_case: bool('Case-insensitive.') }, ['pattern'])),
-  t('fetch', 'Search the web, or read one page as text.', schema({ query: str('Search text.'), url: str('http(s) page.'), limit: num('Result count.') })),
-  t('delegate', 'Start a child agent on a self-contained job.', schema({ task: str('A job the child can finish alone.'), name: str('Short name.') }, ['task'])),
   t('ask', 'Ask the person a blocking question when a default would be wrong.', schema({ questions: { type: 'array', items: schema({ question: str('The question.'), options: { type: 'array', items: { type: 'string' } } }, ['question']) } }, ['questions']), 'ask'),
 ];
+
+/**
+ * Extensions, each one a capability that costs schema and a choice. They are
+ * added to the base explicitly — no extension is implied by another.
+ *
+ *   +find    search inside files, or list paths (inferred from the arguments)
+ *   +net     web search, or one page as text
+ *   +agents  a child agent, synchronous
+ */
+export const EXTENSIONS = {
+  find: [
+    t(
+      'find',
+      'Search inside files, or list files whose path matches. Pass pattern to search contents; pass glob alone to list paths.',
+      schema({ pattern: str('Literal text or a regular expression.'), glob: str('A path glob such as **/*.js, or a filter for a content search.'), max: num('Maximum results.'), ignore_case: bool('Case-insensitive.') }),
+    ),
+  ],
+  net: [t('fetch', 'Search the web, or read one page as text.', schema({ query: str('Search text.'), url: str('http(s) page.'), limit: num('Result count.') }))],
+  agents: [t('delegate', 'Hand a self-contained job to a child agent and wait for its result.', schema({ task: str('A job the child can finish alone.'), name: str('Short name.') }, ['task']))],
+};
+
+/** `rist` is the base with all three extensions: eight tools, no modes. */
+export const PRIMITIVES = [...BASE, ...EXTENSIONS.find, ...EXTENSIONS.net, ...EXTENSIONS.agents];
 
 /** The four macros: fixed moves that cost a schema entry when placed there. */
 export const MACROS = [
@@ -605,17 +644,24 @@ export const MACROS = [
   t('remember', 'Append one memory note.', schema({ text: str('Markdown note.') }, ['text'])),
 ];
 
-export const CELLS = {
-  full: () => FULL,
-  'mixed/schema': () => [...PRIMITIVES, ...MACROS],
-  'mixed/prose': () => PRIMITIVES,
-  rist: () => PRIMITIVES,
+const SPECS = {
+  full: { tools: () => FULL },
+  base: { groups: ['base'] },
+  'base+find': { groups: ['base', 'find'] },
+  'base+find+net': { groups: ['base', 'find', 'net'] },
+  rist: { groups: ['base', 'find', 'net', 'agents'] },
+  'mixed/schema': { groups: ['base', 'find', 'net', 'agents'], macros: true },
+  'mixed/prose': { groups: ['base', 'find', 'net', 'agents'], prose: true },
 };
 
+export const CELLS = Object.keys(SPECS);
+
 export function surfaceTools(cell) {
-  const make = CELLS[cell];
-  if (!make) throw new Error(`unknown cell ${cell}`);
-  return make();
+  const spec = SPECS[cell];
+  if (!spec) throw new Error(`unknown cell ${cell}`);
+  if (spec.tools) return spec.tools();
+  const list = spec.groups.flatMap((group) => (group === 'base' ? BASE : EXTENSIONS[group] ?? []));
+  return spec.macros ? [...list, ...MACROS] : list;
 }
 
 /** The four macro sequences, as sentences. Only the `mixed/prose` cell gets it,

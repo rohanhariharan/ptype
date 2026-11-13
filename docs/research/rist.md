@@ -77,13 +77,19 @@ application runtime, so a result is a property of the tool surface rather than
 of the product that happens to host it. Success is the task's own check exiting
 zero; nothing is judged from the transcript.
 
-The eight primitives are one tool per family — `read` (a file or a directory),
-`write`, `edit`, `run`, `find` (content or path), `fetch` (search or a page),
-`delegate` (a child agent), `ask` (a blocking question). The `full` cell is a
-conventional 25-tool granular harness of the same capability, not the app's
-registry: it keeps the pre-registered count and shape without importing
-anything the app owns. Tool counts and schema sizes are measured from the live
-registry, not typed into a table.
+The surface is cut like a reduced instruction set: a five-instruction **base**
+(`read`, `write`, `edit`, `run`, `ask` — load, store, masked store, execute,
+trap to the person), three optional **extensions** (`+find`, `+net`, `+agents`),
+and four **macros** (`plan`, `serve`, `check_ui`, `remember`) that are pseudo-
+instructions and never part of the base. No instruction takes a mode: `read`
+infers file-or-directory from the path, `fetch` infers search-or-page from the
+field, `find` infers content-or-path from its arguments. `rist` is the base with
+all three extensions, so it stays at eight tools.
+
+The `full` cell is a conventional 25-tool granular harness of the same
+capability, not the app's registry: it keeps the pre-registered count and shape
+without importing anything the app owns. Tool counts and schema sizes are
+measured from the live registry, not typed into a table.
 
 **Tasks.** 40 instances, three tiers:
 
@@ -104,10 +110,16 @@ avoids pseudo-replication.
 **Randomisation.** Task order shuffled per cell with a fixed seed; no cell runs
 all of one tier together.
 
-**Pilot.** Eight tasks, one seed, one model: a smoke test of the harness, not a
-result. It exists to catch harness bugs before the pre-registered runs, and it
-already found two (a `$` in an edit mangled by `String.replace`, and a re-read
-after an edit mistaken for a loop).
+**Pilot.** Eight tasks, one seed, one model, five exploratory arms (`base`,
+`base+find`, `base+find+net`, `rist`, `full`): a smoke test of the harness, not
+a result. Success was at the ceiling, so it measures cost: `base` solved every
+task `full` did and used 4,052 fewer tokens per run (exact Wilcoxon p = 0.008,
+rank effect −1.00); the extensions cost tokens without adding success on this
+suite. It also caught three harness bugs (a `$` in an edit mangled by
+`String.replace`, a re-read after an edit mistaken for a loop, and transient
+provider 500s failing whole runs) and one design lesson: a second way to change
+a file (`apply_patch`) diverted the model from the working path and cost the
+`full` cell three tasks until it was replaced with `delete_file`.
 
 **Sample size.** With 40 paired tasks, a 5-point non-inferiority margin is
 detectable at 80% power when the discordant fraction is below ~0.2 (McNemar).

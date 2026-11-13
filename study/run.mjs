@@ -48,7 +48,7 @@ const configPath = resolve(ROOT, String(flag('config', 'study/config.json')));
 const config = JSON.parse(readFileSync(configPath, 'utf8'));
 
 const cellNames = list(flag('cells', config.cells));
-for (const cell of cellNames) if (!CELLS[cell]) throw new Error(`unknown cell ${cell} (use ${Object.keys(CELLS).join(', ')})`);
+for (const cell of cellNames) if (!CELLS.includes(cell)) throw new Error(`unknown cell ${cell} (use ${CELLS.join(', ')})`);
 
 const engineIds = list(flag('engines', Object.keys(config.engines)));
 const engines = engineIds.map((id) => {

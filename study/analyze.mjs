@@ -93,13 +93,37 @@ function wilcoxon(diffs) {
   }
   const wPlus = ranked.filter((r) => r.d > 0).reduce((s, r) => s + r.rank, 0);
   const wMinus = ranked.filter((r) => r.d < 0).reduce((s, r) => s + r.rank, 0);
-  const mu = (n * (n + 1)) / 4;
-  const sigma = Math.sqrt((n * (n + 1) * (2 * n + 1)) / 24);
-  const z = sigma ? (wPlus - mu) / sigma : 0;
+
+  // With a handful of tasks the normal approximation is worthless, so for
+  // n <= 20 the null distribution is enumerated exactly (2^n sign patterns,
+  // with tied ranks averaged and doubled to stay integral).
+  let p;
+  if (n <= 20) {
+    let counts = new Map([[0, 1]]);
+    for (const r of ranked) {
+      const rank = Math.round(r.rank * 2);
+      const next = new Map(counts);
+      for (const [sum, count] of counts) next.set(sum + rank, (next.get(sum + rank) ?? 0) + count);
+      counts = next;
+    }
+    const observed = Math.round(wPlus * 2);
+    let le = 0;
+    let ge = 0;
+    for (const [sum, count] of counts) {
+      if (sum <= observed) le += count;
+      if (sum >= observed) ge += count;
+    }
+    p = Math.min(1, (2 * Math.min(le, ge)) / 2 ** n);
+  } else {
+    const mu = (n * (n + 1)) / 4;
+    const sigma = Math.sqrt((n * (n + 1) * (2 * n + 1)) / 24);
+    const z = sigma ? (wPlus - mu) / sigma : 0;
+    p = Math.min(1, 2 * (1 - normCdf(Math.abs(z))));
+  }
   return {
     n,
     w: Math.min(wPlus, wMinus),
-    p: n < 10 ? 1 : Math.min(1, 2 * (1 - normCdf(Math.abs(z)))),
+    p,
     effect: (wPlus - wMinus) / (wPlus + wMinus || 1),
   };
 }

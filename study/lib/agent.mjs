@@ -63,7 +63,6 @@ export async function runAgent({
   const events = [];
   const questions = [];
   const processes = new Map();
-  const agents = new Map();
   const seen = new Map();
   let wrongTool = 0;
   let malformed = 0;
@@ -79,7 +78,7 @@ export async function runAgent({
 
   // A child agent gets the same surface, minus delegation itself: one level of
   // recursion, so a `delegate` cannot become an unbounded tree.
-  const childTools = depth >= 1 ? tools.filter((tool) => tool.name !== 'delegate' && tool.name !== 'wait_agents') : tools;
+  const childTools = depth >= 1 ? tools.filter((tool) => tool.name !== 'delegate') : tools;
 
   const ctx = { answers, processes, questions, root };
 
@@ -145,7 +144,9 @@ export async function runAgent({
           stopReason = 'finish';
           stop = true;
         } else if (call.name === 'delegate') {
-          const child = runAgent({
+          // Synchronous: the parent waits. That deletes the join instruction,
+          // which was the only reason `delegate` ever needed a second shape.
+          const child = await runAgent({
             engine,
             cell,
             task: String(call.args.task ?? ''),
@@ -157,22 +158,11 @@ export async function runAgent({
             signal,
             depth: depth + 1,
           });
-          const id = `agent-${agents.size + 1}`;
-          agents.set(id, child);
-          ok = true;
-          result = `started ${id}: ${String(call.args.task ?? '').slice(0, 200)}\nCall wait_agents when you need its result.`;
-          child.then((r) => {
-            delegated.prompt += r.usage.prompt;
-            delegated.completion += r.usage.completion;
-            delegated.calls += r.usage.calls;
-          });
-        } else if (call.name === 'wait_agents') {
-          const ids = Array.isArray(call.args.agent_ids) && call.args.agent_ids.length ? call.args.agent_ids : [...agents.keys()];
-          const settled = await Promise.all(ids.map((id) => agents.get(id)).filter(Boolean));
-          ok = true;
-          result = settled.length
-            ? settled.map((r, i) => `${ids[i]}: ${r.stopReason} — ${clip(r.text, 1200)}`).join('\n\n')
-            : 'no agents are running';
+          delegated.prompt += child.usage.prompt;
+          delegated.completion += child.usage.completion;
+          delegated.calls += child.usage.calls;
+          ok = child.stopReason !== 'error';
+          result = `child agent finished (${child.stopReason}): ${clip(child.text || '(no reply)', 2000)}`;
         } else {
           const signature = `${version}:${call.name}:${JSON.stringify(call.args)}`;
           const count = (seen.get(signature) ?? 0) + 1;

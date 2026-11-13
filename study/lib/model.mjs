@@ -45,16 +45,16 @@ async function post(url, body, headers, timeoutMs, attempt = 0, signal) {
     });
   } catch (err) {
     if (signal?.aborted) throw err;
-    if (attempt < 2) {
-      await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
+    if (attempt < 3) {
+      await new Promise((r) => setTimeout(r, Math.min(8000, 1000 * 2 ** attempt)));
       return post(url, body, headers, timeoutMs, attempt + 1, signal);
     }
     throw new Error(`model request failed: ${err.message}`);
   }
   const text = await res.text();
   if (!res.ok) {
-    if (RETRYABLE.has(res.status) && attempt < 2) {
-      const wait = Number(res.headers.get('retry-after')) * 1000 || 1500 * (attempt + 1);
+    if (RETRYABLE.has(res.status) && attempt < 3) {
+      const wait = Number(res.headers.get('retry-after')) * 1000 || Math.min(8000, 1500 * 2 ** attempt);
       await new Promise((r) => setTimeout(r, wait));
       return post(url, body, headers, timeoutMs, attempt + 1, signal);
     }

@@ -23,7 +23,10 @@
     "full",
     "mixed/schema",
     "mixed/prose",
-    "rist"
+    "rist",
+    "base",
+    "base+find",
+    "base+find+net"
   ],
   "seeds": [
     0,
