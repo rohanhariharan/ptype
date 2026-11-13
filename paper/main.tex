@@ -213,8 +213,11 @@ definitions for extra steps has no single score. The no-worse margin was fixed a
 \subsection{Success}
 
 On the 120B model, every cell solved at least seven of eight tasks, and four cells solved all eight.
-The single failure was a provider error rather than a task failure
-(Section~\ref{sec:failure}). This is a ceiling: seven tasks pass everywhere, so
+The single failure was a provider error rather than a task failure.\footnote{One
+session, \texttt{rist/css-page} on the 120B, returned a provider 500 before the
+first step. It counts as a failure for that cell rather than being dropped. Both
+cells in the base comparison solved all eight tasks, so that comparison is
+unaffected.} This is a ceiling: seven tasks pass everywhere, so
 success cannot separate the sets, and a claim of no worse would be trivially true.
 
 \subsection{Cost}
@@ -277,15 +280,6 @@ That gives the design a budget. At these prices the base can absorb about
 \BreakEven{} extra calls per run before the saving is used up. Extra steps are the
 thing to watch, and here it used roughly a tenth of the budget.
 Whether it stays there on longer tasks is the open question.
-
-\subsection{Failure}
-\label{sec:failure}
-
-One session failed: \texttt{rist/css-page}, a provider 500 before the first step. We
-report it rather than drop it, and it counts as a failure for that cell, as it would if a person
-ran it. The cause is infrastructure, not behaviour. That is why temporary errors
-are retried four times, and why we also report what happens if that run is set
-aside.
 
 \subsection{A smaller model}
 
