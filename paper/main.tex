@@ -9,6 +9,7 @@
 
 \input{numbers}
 \input{tables}
+\input{table-models}
 
 \pagestyle{fancy}
 \fancyhf{}
@@ -37,8 +38,9 @@ fewer tokens per solved task (\BaseTok{} against \FullTok; exact paired
 $p=\TokenP$). Most of that saving is the fixed prefix: prompt tokens per call fall
 by \PromptDrop\% because the schema is \SchemaDrop\% smaller, although the base
 needs \ExtraCalls{} more calls per run. The pilot cannot show equivalence. Success
-is at the ceiling and no task needed an extension, so it says more about cost than
-about capability, and only one model was run.
+is at the ceiling and no task needed an extension, so the pilot says more about cost
+than about capability; a second, smaller model shows the same cost result without
+resolving that question.
 \end{abstract}
 
 \section{Introduction}
@@ -168,8 +170,8 @@ brand.
 \centering
 \small
 \CellsTable
-\caption{Measured tool sets. Schema size is the serialised native tool list; token
-counts are provider-reported.}
+\caption{Measured tool sets on the 120B model. Schema size is the serialised native
+tool list; token counts are provider-reported.}
 \end{table}
 
 \subsection{Tasks}
@@ -208,7 +210,7 @@ $-5$ points before the run.
 
 \subsection{Success}
 
-Every cell solved at least seven of eight tasks, and four cells solved all eight.
+On the 120B model, every cell solved at least seven of eight tasks, and four cells solved all eight.
 The single failure was a provider error rather than a task failure
 (Section~\ref{sec:failure}). This is a ceiling. Seven tasks pass everywhere, so
 success cannot separate the sets, and a non-inferiority verdict would be trivially
@@ -230,7 +232,7 @@ steps per run & \FullSteps & \BaseSteps & $+6.4\%$ \\
 tokens per solved task & \FullTok & \BaseTok & $-\TokenDrop\%$ \\
 \bottomrule
 \end{tabular}
-\caption{Cost of the 25-tool set against the five-tool base.}
+\caption{Cost of the 25-tool set against the five-tool base on the 120B model.}
 \end{table}
 
 The base is the cheapest cell per solved task: \BaseTok{} tokens against \FullTok{}
@@ -259,7 +261,7 @@ speaks to direction rather than size.
 \centering
 \footnotesize
 \PairedTable
-\caption{Each set paired against \texttt{full} by task and seed.}
+\caption{Each set paired against \texttt{full} on the 120B model by task and seed.}
 \label{tab:paired}
 \end{table}
 
@@ -284,13 +286,50 @@ The cause is infrastructure, not behaviour. That is why the protocol retries
 transient errors four times, and why a per-protocol figure belongs beside the
 primary one.
 
+\subsection{A smaller model}
+
+The cost result should not depend on one model. We ran the same five sets and the
+same eight tasks on \SmallModel, the smaller model in the same family, with thinking
+disabled. It is 20B rather than the 27 to 50B range we wanted, and it is the only
+cloud model available to us in that family, so we treat it as a point between the
+two rather than a clean medium tier.
+
+\begin{table}[h]
+\centering
+\small
+\ModelBaseTable
+\caption{The five-tool base against the 25-tool set on both models. The last column
+is the change in tokens per solved task.}
+\end{table}
+
+The cost result replicates and grows. The base uses \SmallBaseTok{} tokens per
+solved task against \SmallFullTok{} for the full set, a \SmallDrop\% reduction,
+where the 120B showed \TokenDrop\%. That is the expected shape, because a fixed
+prompt is a larger share of a cheaper model's bill.
+
+Success does not replicate as cleanly. The base solved \SmallBaseSolved{} against
+\SmallFullSolved{} for the full set, so the cheaper set also solved one task fewer.
+The disagreement runs both ways: base passed \texttt{css-page}, which full failed,
+and failed \texttt{py-wordcount} and \texttt{refactor-format}, which full passed.
+Exact McNemar on one against two gives $p=1$. We do not read this as a trade
+between accuracy and tokens. The repeat guard ended \SmallRepeat{} of the
+\SmallFailures{} failures in this arm, rather than a wrong answer: the model
+reissued the same call, and the third refusal ended the run. That is a behaviour difference
+between a 20B and a 120B, not evidence that five tools cannot do the task.
+
+The extension cells cost more per solved task than the base in this arm as well
+(\SmallFindTok{} for \texttt{+find}, \SmallNetTok{} for \texttt{+net},
+\SmallRistTok{} for \texttt{rist}). \texttt{+net} happened to solve
+\SmallNetSolved{}, but no task in the suite needs the network, so we read that as
+noise rather than a capability the extension supplied.
+
 \section{Discussion}
 
-\paragraph{Sufficiency.} Five tools covered every task in the suite. No failure was
+\paragraph{Sufficiency.} On the 120B, five tools covered every task in the suite. No failure was
 a missing capability; reads, writes, edits, shell commands and a question were
 enough. This is the part of the design that could have been falsified.
 
-\paragraph{Cost.} The tool set controls roughly a third of the bill on this suite,
+\paragraph{Cost.} The tool set controls roughly a third of the bill on the 120B results,
 and almost two fifths of the per-call prefix. History and results make up the rest,
 and a smaller set does not touch them.
 
@@ -307,10 +346,11 @@ shrinks accordingly. The mechanism generalises; the magnitude does not.
 \section{Threats to validity}
 
 \begin{itemize}
-\item \textbf{Ceiling.} Seven of eight tasks pass in every cell. Cost is the only
-axis carrying information, and the suite cannot show a capability loss.
-\item \textbf{Repetition and portability.} One seed and one implementation, at
-temperature zero, where repeats are near-deterministic but not exact. A single
+\item \textbf{Ceiling.} On the 120B, seven of eight tasks pass in every cell. Cost is
+the only axis carrying information, and the suite cannot show a capability loss.
+\item \textbf{Repetition and portability.} Two models, one seed and one
+implementation, at temperature zero, where repeats are near-deterministic but not
+exact. A single
 provider's 500 is visible as a failure, and a second harness has not run these
 tasks.
 \item \textbf{Token attribution.} The prompt count includes schema, history and
@@ -391,7 +431,7 @@ number.
 \centering
 \small
 \PerTaskTable
-\caption{Success rate per task and tool set, in percent.}
+\caption{Success rate per task and tool set on the 120B model, in percent.}
 \end{table}
 
 \begin{thebibliography}{9}
