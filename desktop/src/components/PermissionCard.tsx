@@ -49,7 +49,7 @@ export default function PermissionCard({
 
   return (
     <div className="permission-float" role="dialog" aria-label="Permission request">
-      <p className="p-title">Pip is asking for permission to use a tool.</p>
+      <p className="p-title">Typecode is asking to use a tool.</p>
 
       <div className="p-body">
         <div className="p-tool">

@@ -61,6 +61,41 @@ test.describe('llm endpoint', () => {
     expect(tokens.join('').trim().length).toBeGreaterThan(0);
   });
 
+  test('the tool stream sends the answer once', async ({ request }) => {
+    test.skip((await request.get(`${API}/api/llm/health`)).status() !== 200, 'ollama not available');
+
+    // The answer is streamed live as it is generated; the end of the turn must
+    // not send it a second time. This regression showed up as two identical
+    // halves on every plain chat reply.
+    const res = await request.post(`${API}/api/llm/stream`, {
+      data: {
+        tools: true,
+        messages: [
+          { role: 'user', content: 'Reply with exactly this phrase and nothing else: the quick brown fox jumps over the lazy dog.' },
+        ],
+        numPredict: 48,
+      },
+      timeout: 90_000,
+    });
+    expect(res.status()).toBe(200);
+
+    const body = await res.text();
+    const text = body
+      .split('\n\n')
+      .map((s) => s.replace(/^data: /, '').trim())
+      .filter((s) => s && s !== '[DONE]')
+      .map((s) => {
+        try {
+          return (JSON.parse(s) as { token?: string }).token ?? '';
+        } catch {
+          return '';
+        }
+      })
+      .join('');
+    const phrase = 'quick brown fox';
+    expect(text.toLowerCase().split(phrase).length - 1).toBeLessThanOrEqual(1);
+  });
+
   test('honours a system prompt override', async ({ request }) => {
     test.skip((await request.get(`${API}/api/llm/health`)).status() !== 200, 'ollama not available');
 

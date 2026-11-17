@@ -75,7 +75,7 @@ export default function AskIsland({
   }, [question, canContinue, busy, onChoose, onNext]);
 
   return (
-    <div className="question-float" role="dialog" aria-label="Pip asks a question">
+    <div className="question-float" role="dialog" aria-label="Typecode asks a question">
       <div className="q-head">
         <div
           className="q-progress"

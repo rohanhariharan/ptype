@@ -336,10 +336,10 @@ h1, h2, h3 { letter-spacing: -0.02em; }
 .start-greeting {
   margin: 0;
   font-style: normal;
-  font-weight: 300;
-  font-size: clamp(26px, 2.6vw, 36px);
+  font-weight: 700;
+  font-size: clamp(27px, 2.8vw, 37px);
   line-height: 1.12;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.03em;
   max-width: 32ch;
 }
 .start-prompt {
@@ -436,7 +436,7 @@ h1, h2, h3 { letter-spacing: -0.02em; }
   border-left-color: var(--hair);
   box-shadow: none;
 }
-.talk-side-head h2 { font-family: var(--font-accent); font-weight: 300; }
+.talk-side-head h2 { font-family: var(--font-accent); font-weight: 600; }
 
 .pip-slot { filter: none; }
 
@@ -754,16 +754,6 @@ h1, h2, h3 { letter-spacing: -0.02em; }
   font-family: var(--font-mono);
   font-size: 10.5px;
   font-weight: 500;
-}
-
-.settings-prompt {
-  width: 100%;
-  min-height: 104px;
-  padding: 10px 12px;
-  resize: vertical;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  line-height: 1.6;
 }
 
 /* the workspace drawer floats like the tab bar: inset, rounded, flat paper */

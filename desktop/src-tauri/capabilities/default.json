@@ -11,6 +11,7 @@
     "core:window:allow-set-badge-count",
     "core:window:allow-request-user-attention",
     "updater:default",
+    "notification:default",
     "process:allow-restart"
   ]
 }

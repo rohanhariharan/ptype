@@ -49,7 +49,7 @@ const FILE_TOOLS: NativeTool[] = [
     },
     ['files'],
   ),
-  tool('read_file', 'Read one file from the workspace.', { path: str('File path.'), offset: num('First line.'), limit: num('How many lines.'), ...PROJECT }, ['path']),
+  tool('read_file', 'Read a file (with line numbers) or list a directory.', { path: str('File path.'), offset: num('First line.'), limit: num('How many lines.'), ...PROJECT }, ['path']),
   tool(
     'edit',
     'Replace one exact piece of text in a file. Use this instead of rewriting a whole file.',
@@ -81,11 +81,99 @@ const FILE_TOOLS: NativeTool[] = [
     ['pattern'],
   ),
   tool('list_dir', 'List a directory in the workspace.', { path: str('Directory path.'), ...PROJECT }),
-  tool('run', 'Run a real shell command in the workspace.', { cmd: str('Command to run.'), path: str('Working directory.'), timeout_ms: num('Timeout in milliseconds.'), ...PROJECT }, ['cmd']),
+  tool(
+    'patch',
+    'Apply several exact replacements across one or more files in one step. Either every edit lands or none do.',
+    {
+      edits: {
+        type: 'array',
+        description: 'Replacements to apply, in order.',
+        items: {
+          type: 'object',
+          properties: {
+            path: str('File path.'),
+            old_string: str('The exact text to replace, whitespace included.'),
+            new_string: str('The replacement text.'),
+            replace_all: { type: 'boolean', description: 'Replace every occurrence.' },
+          },
+          required: ['path', 'old_string', 'new_string'],
+        },
+      },
+      ...PROJECT,
+    },
+    ['edits'],
+  ),
+  tool(
+    'todo',
+    "The person's todo list: read it, add an item, tick one off, or remove one.",
+    {
+      op: {
+        type: 'string',
+        enum: ['list', 'add', 'done', 'undo', 'remove', 'clear'],
+        description: 'What to do. Default list.',
+      },
+      text: str('For add: the item, in the person\'s own words.'),
+      id: str('For done, undo or remove: the todo id from the list.'),
+    },
+    ['op'],
+  ),
+  tool(
+    'webfetch',
+    'Fetch one URL and return it as markdown (default), plain text, or raw HTML.',
+    {
+      url: str('An http(s) URL.'),
+      format: {
+        type: 'string',
+        enum: ['markdown', 'text', 'html'],
+        description: 'How to return it. Default markdown.',
+      },
+    },
+    ['url'],
+  ),
+  tool(
+    'execute',
+    'Run JavaScript in a separate context: fetch and the standard built-ins, no imports and no filesystem. console.log and the returned value come back.',
+    {
+      code: str('The JavaScript to run. await works; a top-level return is allowed.'),
+      timeout_ms: num('Milliseconds before it is stopped. Default 20000.'),
+    },
+    ['code'],
+  ),
+  tool(
+    'run',
+    'Run a real shell command. Waits for it to finish unless background is true.',
+    {
+      cmd: str('Command to run.'),
+      path: str('Working directory.'),
+      timeout_ms: num('Timeout in milliseconds. Default 120000, max 600000.'),
+      background: {
+        type: 'boolean',
+        description: 'Start it detached and return at once — for dev servers, watchers and long builds. Read it later with the jobs tool.',
+      },
+      ...PROJECT,
+    },
+    ['cmd'],
+  ),
+  tool(
+    'jobs',
+    'Background commands started with run background:true. List them, read one\'s output, or stop one.',
+    {
+      op: { type: 'string', enum: ['list', 'output', 'stop'], description: 'What to do.' },
+      id: str('The job id, for output and stop.'),
+      lines: num('For output: how many trailing lines. Default 120.'),
+    },
+    ['op'],
+  ),
   tool(
     'check_ui',
-    'Open a page in headless Chrome, screenshot 390/1440, and report console errors, overflow, broken images and CSS class drift.',
-    { url: str('Running page URL.'), path: str('Project file or folder to serve.'), viewports: str('Comma widths, default 390,1440.'), ...PROJECT },
+    'Open a page in headless Chrome and screenshot it, then look at the screenshots yourself. Also reports console errors, overflow, broken images and CSS class drift.',
+    {
+      url: str('Running page URL.'),
+      path: str('Project file or folder to serve.'),
+      viewports: str('Comma widths, default 390,1440. Pass one width for a single look.'),
+      full: { type: 'boolean', description: 'Capture the whole page instead of the first screen.' },
+      ...PROJECT,
+    },
   ),
 ];
 
@@ -146,7 +234,7 @@ const CHAT_TOOLS: NativeTool[] = [
   ),
 ];
 
-const EMAIL_TOOLS: NativeTool[] = [
+export const EMAIL_TOOLS: NativeTool[] = [
   tool(
     'email_search',
     'Search the connected email mailbox (read-only). Use only when the person asks about their email. Omit query for the newest messages.',
@@ -177,10 +265,39 @@ const WORKER_TOOLS: NativeTool[] = [
 ];
 
 /** Talk and the worker share the core file/run tools; each adds its own. */
-export function nativeTools(kind: 'talk' | 'worker'): NativeTool[] {
-  return kind === 'worker'
-    ? [...FILE_TOOLS, ...WORK_TOOLS, ...CHAT_TOOLS, ...WORKER_TOOLS]
-    : [...FILE_TOOLS, ...WORK_TOOLS, ...CHAT_TOOLS, ...EMAIL_TOOLS];
+/**
+ * The agent works with six tools and nothing else. A short list it can hold in
+ * its head beats a long menu it has to choose from, and every tool it cannot
+ * see is one it cannot misuse.
+ */
+const CORE = new Set([
+  'read_file',
+  'glob',
+  'grep',
+  'edit',
+  'write_file',
+  'patch',
+  'run',
+  'webfetch',
+  'ask_user',
+  'load_skill',
+  'spawn_agent',
+  'execute',
+  'jobs',
+  'open_surface',
+  'check_ui',
+]);
+const nameOf = (t: NativeTool) => t.function.name;
+
+/** The agent's whole surface: read and write files, patch, shell, the web,
+ *  a question, a skill, a subagent, and a small JS runtime. */
+export const CORE_TOOLS: NativeTool[] = [...FILE_TOOLS, ...CHAT_TOOLS].filter((t) => CORE.has(nameOf(t)));
+
+export function nativeTools(kind: 'talk' | 'worker' | 'research'): NativeTool[] {
+  if (kind === 'worker') return [...FILE_TOOLS, ...WORK_TOOLS, ...CHAT_TOOLS, ...WORKER_TOOLS];
+  // Research keeps the web, because the report is built from it.
+  if (kind === 'research') return [...CORE_TOOLS, ...CHAT_TOOLS.filter((t) => nameOf(t) === 'web_search')];
+  return CORE_TOOLS;
 }
 
 /** Native tool args are already an object; map them onto the text-call shape. */

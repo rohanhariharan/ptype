@@ -10,6 +10,8 @@ export interface WorkLogAction {
   kind?: string;
   args?: string;
   result?: string;
+  /** Pictures this step produced (a UI check's screenshots). */
+  images?: string[];
   ms?: number;
   ts?: number;
   endedAt?: number;
@@ -201,58 +203,173 @@ function elapsedLabel(start: number, end: number): string {
   return parts.join(" ");
 }
 
+/** One step. Click it to see the command that ran and what came back. */
+function ActionRow({ action, index }: { action: WorkLogAction; index: number }) {
+  const [open, setOpen] = useState(false);
+  const { verb, target, status, tone } = actionParts(action);
+  const args = (action.args ?? "").trim();
+  const result = (action.result ?? "").trim();
+  const shots = action.images ?? [];
+  const canOpen = !!(args || result || shots.length);
+
+  return (
+    <div className="worklog-item">
+      <button
+        type="button"
+        className={`worklog-row${action.running ? " running" : ""}${tone === "pass" ? " pass" : ""}${tone === "fail" ? " fail" : ""}${canOpen ? " expandable" : ""}`}
+        style={{ animationDelay: `${Math.min(index, 10) * 26}ms` }}
+        onClick={() => canOpen && setOpen((value) => !value)}
+        aria-expanded={canOpen ? open : undefined}
+        disabled={!canOpen}
+      >
+        <span className="worklog-verb">{verb}</span>
+        {target ? <span className="worklog-target">{target}</span> : null}
+        {status ? <span className={`worklog-state ${tone}`}>{status}</span> : null}
+        {canOpen ? <span className={`worklog-more${open ? " on" : ""}`} aria-hidden="true" /> : null}
+      </button>
+
+      {open ? (
+        <div className="worklog-detail">
+          {shots.length ? (
+            <div className="worklog-shots">
+              {shots.map((src, at) => (
+                <img key={at} src={src} alt="" />
+              ))}
+            </div>
+          ) : null}
+          {args ? (
+            <>
+              <span className="worklog-detail-label">command</span>
+              <pre>{args}</pre>
+            </>
+          ) : null}
+          {result ? (
+            <>
+              <span className="worklog-detail-label">output</span>
+              <pre>{result}</pre>
+            </>
+          ) : null}
+          {!result && !shots.length ? <span className="worklog-detail-empty">No output was returned.</span> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** A pause to think is part of the work, not a separate record: it sits in the
+ *  same group and folds away with it. */
+function ThoughtRow({ action }: { action: WorkLogAction }) {
+  const [open, setOpen] = useState(false);
+  const text = (action.args ?? action.text ?? "").trim();
+  const ms = action.ms ?? (action.ts && action.endedAt ? action.endedAt - action.ts : undefined);
+  const span = ms && ms >= 1000 ? `${Math.round(ms / 1000)}s` : ms ? "1s" : "";
+  return (
+    <div className="worklog-item thought">
+      <button
+        type="button"
+        className={`worklog-row${open ? " on" : ""}`}
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+      >
+        <span className="worklog-verb">Thought</span>
+        {span ? <span className="worklog-state">{span}</span> : null}
+        <span className={`worklog-more${open ? " on" : ""}`} aria-hidden="true" />
+      </button>
+      {open ? (
+        <div className="worklog-detail">
+          <pre className="thought-text">{text || "No reasoning was returned."}</pre>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function ActionRows({ actions }: { actions: WorkLogAction[] }) {
   return (
     <>
-      {actions.map((action, index) => {
-        const { verb, target, status, tone } = actionParts(action);
-        return (
-          <div
-            className={`worklog-row${action.running ? " running" : ""}${tone === "pass" ? " pass" : ""}${tone === "fail" ? " fail" : ""}`}
-            key={index}
-            style={{ animationDelay: `${Math.min(index, 10) * 26}ms` }}
-          >
-            <span className="worklog-verb">{verb}</span>
-            {target ? <span className="worklog-target">{target}</span> : null}
-            {status ? <span className={`worklog-state ${tone}`} title={action.result?.slice(0, 2000)}>{status}</span> : null}
-          </div>
-        );
-      })}
+      {actions.map((action, index) =>
+        action.kind === "think" ? (
+          <ThoughtRow action={action} key={index} />
+        ) : (
+          <ActionRow action={action} index={index} key={index} />
+        ),
+      )}
     </>
   );
 }
 
+/** Which family a tool belongs to in the collapsed tally. The order here is the
+ *  order the lines appear, so the numbers stay in the same place every turn. */
+const GROUPS: Array<{ label: string; tools: RegExp }> = [
+  { label: "Shell", tools: /^(run|serve|serve_stop|jobs|background)$/ },
+  { label: "Read, Write, Edit", tools: /^(read_file|write_file|write_files|edit|patch)$/ },
+  { label: "Search", tools: /^(grep|glob|web_search|search|academic_search)$/ },
+  { label: "Web", tools: /^(webfetch|fetch)$/ },
+  { label: "Browser", tools: /^(check_ui|open_surface)$/ },
+  { label: "Agent", tools: /^(spawn_agent|run_task|plan)$/ },
+  { label: "Ask", tools: /^(ask_user|permission)$/ },
+  { label: "Skill", tools: /^(load_skill)$/ },
+  { label: "JS", tools: /^(execute)$/ },
+];
+
+function groupLabel(tool: string): string {
+  const name = tool.toLowerCase();
+  const found = GROUPS.find((group) => group.tools.test(name));
+  if (found) return found.label;
+  if (name.startsWith("mcp__")) return "MCP";
+  if (name.startsWith("memory")) return "Memory";
+  if (name.startsWith("connector") || name.startsWith("email")) return "Connectors";
+  return tool || "Did";
+}
+
+/** "4 Shell · 9 Read, Write, Edit" — what the run touched, in the order the
+ *  families are listed above and then whatever else showed up. */
+export function toolCounts(actions: WorkLogAction[]): Array<{ label: string; count: number }> {
+  const counts = new Map<string, number>();
+  const order: string[] = [];
+  for (const action of actions) {
+    if (action.kind === "think") continue;
+    const label = groupLabel(action.tool ?? "");
+    if (!counts.has(label)) order.push(label);
+    counts.set(label, (counts.get(label) ?? 0) + 1);
+  }
+  const ranked = order.map((label) => ({ label, count: counts.get(label) ?? 0 }));
+  ranked.sort((a, b) => {
+    const ai = GROUPS.findIndex((group) => group.label === a.label);
+    const bi = GROUPS.findIndex((group) => group.label === b.label);
+    return (ai < 0 ? 99 : ai) - (bi < 0 ? 99 : bi);
+  });
+  return ranked;
+}
+
 export default function WorkLog({ actions, active = false }: { actions: WorkLogAction[]; active?: boolean }) {
   const running = active || actions.some((action) => action.running);
-  const [open, setOpen] = useState(running);
-  const wasRunning = useRef(running);
+  const [open, setOpen] = useState(false);
   const mountedAt = useRef(Date.now());
   const stoppedAt = useRef<number | null>(null);
   const [now, setNow] = useState(Date.now());
 
-  useEffect(() => {
-    if (wasRunning.current && !running) setOpen(false);
-    if (!wasRunning.current && running) setOpen(true);
-    wasRunning.current = running;
-  }, [running]);
-
   const firstTs = actions.find((action) => typeof action.ts === "number")?.ts;
   const endedAt = [...actions].reverse().find((action) => typeof action.endedAt === "number")?.endedAt;
+  // A group restored from disk has no end stamp; the last step's own time is
+  // the honest one, not the moment the app happened to reopen it.
+  const lastTs = [...actions].reverse().find((action) => typeof action.ts === "number")?.ts;
 
   useEffect(() => {
     if (!running) {
-      if (stoppedAt.current == null) stoppedAt.current = endedAt ?? Date.now();
+      if (stoppedAt.current == null) stoppedAt.current = endedAt ?? lastTs ?? Date.now();
       return;
     }
     stoppedAt.current = null;
     setNow(Date.now());
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
-  }, [running, endedAt]);
+  }, [running, endedAt, lastTs]);
 
   const start = firstTs ?? mountedAt.current;
   const end = running ? now : endedAt ?? stoppedAt.current ?? Date.now();
   const time = start ? elapsedLabel(start, end) : "";
+  const counts = toolCounts(actions);
 
   return (
     <div className={`worklog${running ? " live" : ""}`}>
@@ -262,8 +379,22 @@ export default function WorkLog({ actions, active = false }: { actions: WorkLogA
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
       >
-        <span className="worklog-title">{running ? "Working" : "Worked"}</span>
-        {time ? <span className="worklog-time">{time}</span> : null}
+        <span className="worklog-headline">
+          <span className="worklog-title">{running ? "Working" : "Worked"}</span>
+          {time ? <span className="worklog-time">{time}</span> : null}
+        </span>
+        {/* The tally is the collapsed view: open it and the rows speak for
+            themselves, so the numbers get out of the way. */}
+        {!open && counts.length ? (
+          <span className="worklog-counts">
+            {counts.map((item) => (
+              <span className="worklog-count" key={item.label}>
+                <span className="worklog-count-n">{item.count}</span>
+                {item.label}
+              </span>
+            ))}
+          </span>
+        ) : null}
       </button>
       {open ? (
         <div className="worklog-body">

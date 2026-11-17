@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import {
   BrowserIcon,
   BubbleChatIcon,
+  Globe02Icon,
   CheckListIcon,
   DashboardSquare01Icon,
   Layers01Icon,
@@ -9,7 +10,9 @@ import {
   PlayCircleIcon,
   Plug01Icon,
   Search01Icon,
+  Task01Icon,
   ServerStack01Icon,
+  Settings01Icon,
 } from "@hugeicons/core-free-icons";
 import type { Section, SurfaceRequest } from "./types";
 import Icon from "../components/Icon";
@@ -48,6 +51,7 @@ const icons = {
   overview: <Icon icon={DashboardSquare01Icon} size={16} />,
   talk: <Icon icon={BubbleChatIcon} size={16} />,
   requests: <Icon icon={CheckListIcon} size={16} />,
+  todo: <Icon icon={Task01Icon} size={16} />,
   surface: <Icon icon={BrowserIcon} size={16} />,
   mcps: <Icon icon={ServerStack01Icon} size={16} />,
   connectors: <Icon icon={Plug01Icon} size={16} />,
@@ -55,12 +59,13 @@ const icons = {
   search: <Icon icon={Search01Icon} size={16} />,
   skills: <Icon icon={Layers01Icon} size={16} />,
   mesh: <Icon icon={NetworkIcon} size={16} />,
+  settings: <Icon icon={Settings01Icon} size={16} />,
+  online: <Icon icon={Globe02Icon} size={16} />,
 };
 
 export const TAB_TYPES: TabType[] = [
-  { section: "overview", label: "Overview", group: "work", icon: icons.overview },
   { section: "talk", label: "Talk", group: "work", icon: icons.talk },
-  { section: "requests", label: "Requests", group: "work", icon: icons.requests },
+  { section: "todo", label: "Todo", group: "work", icon: icons.todo },
   { section: "surface", label: "Preview", group: "work", icon: icons.surface, hidden: true },
   { section: "mcps", label: "MCPs", group: "system", icon: icons.mcps },
   { section: "connectors", label: "Connectors", group: "system", icon: icons.connectors },
@@ -68,6 +73,9 @@ export const TAB_TYPES: TabType[] = [
   { section: "rag", label: "Search", group: "system", icon: icons.search },
   { section: "skills", label: "Skills", group: "system", icon: icons.skills },
   { section: "tachyon", label: "Tachyon", group: "tachyon", icon: icons.mesh },
+  { section: "online", label: "Online", group: "system", icon: icons.online },
+  // Settings is a tab like any other, opened from the app menu or the tab menu.
+  { section: "settings", label: "Settings", group: "system", icon: icons.settings, hidden: true },
 ];
 
 const BY_SECTION = new Map<Section, TabType>(TAB_TYPES.map((tab) => [tab.section, tab]));

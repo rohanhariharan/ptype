@@ -92,6 +92,23 @@ interface ToolCall {
   viewports?: string;
   args?: Record<string, unknown>;
   next?: string;
+  /** edit */
+  old_string?: string;
+  new_string?: string;
+  replace_all?: boolean;
+  /** grep / glob */
+  pattern?: string;
+  glob?: string;
+  max?: number;
+  ignore_case?: boolean;
+  /** patch */
+  edits?: Array<{ path?: string; old_string?: string; new_string?: string; replace_all?: boolean }>;
+  /** webfetch */
+  format?: string;
+  /** execute */
+  code?: string;
+  /** todo */
+  op?: string;
 }
 
 const WORKER_TOOLS = nativeTools('worker');

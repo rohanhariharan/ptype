@@ -313,7 +313,13 @@ export function restoreFile(input: string, text: string, exists: boolean, base?:
   }
 }
 
-/** Run a shell command with the user's own PATH, from a directory under home. */export function runCommand(cmd: unknown, inputPath?: string, base?: string, timeoutMs = 120_000): FileResult {
+/** Run a shell command with the user's own PATH, from a directory under home. */export function runCommand(
+  cmd: unknown,
+  inputPath?: string,
+  base?: string,
+  timeoutMs = 120_000,
+  extraEnv: Record<string, string> = {},
+): FileResult {
   try {
     const command = String(cmd ?? '').trim();
     if (!command) return { ok: false, output: 'empty command' };
@@ -322,7 +328,7 @@ export function restoreFile(input: string, text: string, exists: boolean, base?:
       const { path } = resolvePath(inputPath, base);
       cwd = statSync(path).isDirectory() ? path : dirname(path);
     }
-    const result = runShell(cwd, command, timeoutMs);
+    const result = runShell(cwd, command, timeoutMs, extraEnv);
     return {
       ok: result.ok,
       output: `${cwd}\n$ ${command}\n${result.output}`,

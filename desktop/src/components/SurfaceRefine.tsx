@@ -69,7 +69,7 @@ export default function SurfaceRefine({
     setError(null);
     try {
       const result = await api.refine(chosen.text, prompt, kind);
-      if (!result.text.trim()) throw new Error("Pip returned nothing.");
+      if (!result.text.trim()) throw new Error("The model returned nothing.");
       chosen.apply(result.text);
       close();
     } catch (e) {
@@ -168,7 +168,7 @@ export default function SurfaceRefine({
         <button
           className="refine-wand"
           type="button"
-          aria-label="Refine with Pip"
+          aria-label="Refine with Typecode"
           onClick={() => {
             if (!target) return;
             if (target.text.trim()) void run(target, "");
@@ -195,7 +195,7 @@ export default function SurfaceRefine({
         autoFocus
         value={instruction}
         disabled={busy}
-        placeholder="Ask Pip to write or refine here…"
+        placeholder="Ask Typecode to write or refine here…"
         onChange={(event) => setInstruction(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === "Escape") close();
@@ -209,7 +209,7 @@ export default function SurfaceRefine({
       >
         ↵
       </button>
-      {busy ? <span className="refine-label">Pip is working…</span> : null}
+      {busy ? <span className="refine-label">Typecode is working…</span> : null}
       {error ? <span className="refine-err">{error}</span> : null}
     </form>
   );

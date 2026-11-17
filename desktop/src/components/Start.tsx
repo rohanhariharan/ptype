@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { ArrowUp01Icon, Folder01Icon } from "@hugeicons/core-free-icons";
+import { ArrowUp01Icon, Folder01Icon, Globe02Icon } from "@hugeicons/core-free-icons";
 import Icon from "./Icon";
+import MatrixBackdrop, { BACKDROP_DEFAULTS, type BackdropOptions } from "./MatrixBackdrop";
 
 /** The quiet start surface: the person's name, one prompt, and
  *  the new-tab shortcut. Onboarding and legal links live elsewhere now. */
@@ -33,7 +34,7 @@ function greetingFor(name: string): string {
   return GREETINGS[Math.floor(Math.random() * GREETINGS.length)](who);
 }
 
-function StartPrompt({ onStart }: { onStart: (prompt: string) => void }) {
+function StartPrompt({ onStart, placeholder }: { onStart: (prompt: string) => void; placeholder: string }) {
   const [value, setValue] = useState("");
 
   function submit(e: FormEvent) {
@@ -49,10 +50,10 @@ function StartPrompt({ onStart }: { onStart: (prompt: string) => void }) {
       <input
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        placeholder="Ask Pip to build something…"
-        aria-label="Ask Pip to build something"
+        placeholder={placeholder}
+        aria-label="Ask Typecode to build something"
       />
-      <button className="send-round" type="submit" disabled={!value.trim()} aria-label="Start with Pip">
+      <button className="send-round" type="submit" disabled={!value.trim()} aria-label="Start with Typecode">
         <Icon icon={ArrowUp01Icon} size={17} />
       </button>
     </form>
@@ -60,28 +61,46 @@ function StartPrompt({ onStart }: { onStart: (prompt: string) => void }) {
 }
 
 export default function Start({
+  art = true,
+  artOptions = BACKDROP_DEFAULTS,
+  hints = true,
+  placeholder = "Ask Typecode to build something…",
   name,
   onNewTab,
   onStart,
   onOpenFolder,
+  onOnline,
+  onPorch,
+  porchOpen,
   repoError,
 }: {
+  /** The pixel backdrop behind the prompt. */
+  art?: boolean;
+  artOptions?: BackdropOptions;
+  /** The shortcut row under the prompt. */
+  hints?: boolean;
+  placeholder?: string;
   name: string;
   onNewTab: () => void;
   onStart: (prompt: string) => void;
   onOpenFolder?: () => void;
+  onOnline?: () => void;
+  onPorch?: () => void;
+  porchOpen?: boolean;
   repoError?: string | null;
 }) {
   const greeting = useMemo(() => greetingFor(name), [name]);
   return (
     <div className="start-page">
+      {art ? <MatrixBackdrop options={artOptions} /> : null}
       <div className="start-stack">
         <h1 className="start-greeting">{greeting}</h1>
 
-        <StartPrompt onStart={onStart} />
+        <StartPrompt onStart={onStart} placeholder={placeholder} />
 
         {repoError ? <p className="start-error">{repoError}</p> : null}
 
+        {hints ? (
         <div className="start-actions">
           <button className="start-new" onClick={onNewTab} aria-label="New tab (Command N)">
             <kbd>⌘</kbd>
@@ -94,7 +113,22 @@ export default function Start({
               <span>open a repo</span>
             </button>
           ) : null}
+          {onOnline ? (
+            <button className="start-new" onClick={onOnline} aria-label="Online (Command Option O)">
+              <kbd>⌘</kbd>
+              <kbd>⌥</kbd>
+              <kbd>O</kbd>
+              <span>online</span>
+            </button>
+          ) : null}
+          {onPorch ? (
+            <button className="start-new" onClick={onPorch} aria-label="Start up a Porch">
+              <Icon icon={Globe02Icon} size={14} />
+              <span>{porchOpen ? "porch is open" : "start up a porch"}</span>
+            </button>
+          ) : null}
         </div>
+        ) : null}
       </div>
     </div>
   );

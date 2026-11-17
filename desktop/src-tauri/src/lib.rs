@@ -273,12 +273,42 @@ fn start_services(app: &tauri::AppHandle) {
     start_engine(app);
 }
 
+
+/// The macOS menu bar, with Settings where people expect it: Typecode ▸
+/// Settings…, ⌘,. Tauri's default menu is kept and one item is inserted into
+/// the application submenu, which also keeps Edit/Window key equivalents.
+#[cfg(target_os = "macos")]
+fn install_menu(app: &tauri::AppHandle) -> tauri::Result<()> {
+    use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+    use tauri::Emitter;
+
+    let menu = Menu::default(app)?;
+    let settings = MenuItem::with_id(app, "tp-settings", "Settings…", true, Some("CmdOrCtrl+,"))?;
+    if let Some(first) = menu.items()?.into_iter().next() {
+        if let Some(sub) = first.as_submenu() {
+            // After "About", before the separator that leads to Services.
+            sub.insert(&PredefinedMenuItem::separator(app)?, 1)?;
+            sub.insert(&settings, 2)?;
+        }
+    }
+    app.set_menu(menu)?;
+
+    let handle = app.clone();
+    app.on_menu_event(move |_app, event| {
+        if event.id().0.as_str() == "tp-settings" {
+            let _ = handle.emit("typecode://settings", ());
+        }
+    });
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_notification::init())
         .manage(Sidecar(Mutex::new(None)))
         .setup(|app| {
             if cfg!(debug_assertions) {
@@ -288,6 +318,11 @@ pub fn run() {
                         .build(),
                 )?;
             }
+            #[cfg(target_os = "macos")]
+            if let Err(err) = install_menu(&app.handle().clone()) {
+                eprintln!("ptype · menu bar unavailable: {err}");
+            }
+
             let handle = app.handle().clone();
             std::thread::spawn(move || start_services(&handle));
 
@@ -321,13 +356,35 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building tauri application");
 
-    app.run(|app_handle, event| {
+    app.run(|app_handle, event| match event {
+        // Closing the window leaves the process alive on macOS. Without this,
+        // clicking the dock icon did nothing and the app sat there windowless —
+        // the chat was still running, just invisible.
+        tauri::RunEvent::Reopen { .. } => {
+            if let Some(window) = app_handle.get_webview_window("main") {
+                let _ = window.show();
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            } else if let Ok(window) = tauri::WebviewWindowBuilder::new(
+                app_handle,
+                "main",
+                tauri::WebviewUrl::App("index.html".into()),
+            )
+            .title("Typecode")
+            .inner_size(1280.0, 860.0)
+            .min_inner_size(880.0, 620.0)
+            .build()
+            {
+                let _ = window.set_focus();
+            }
+        }
         // Only stop the engine if we started it ourselves.
-        if let tauri::RunEvent::Exit = event {
+        tauri::RunEvent::Exit => {
             SUPERVISE.store(false, Ordering::Relaxed);
             if let Some(mut child) = app_handle.state::<Sidecar>().0.lock().unwrap().take() {
                 let _ = child.kill();
             }
         }
+        _ => {}
     });
 }

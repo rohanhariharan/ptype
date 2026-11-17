@@ -472,7 +472,7 @@ export default function CodeSurface({ surface }: { surface: SurfaceRequest }) {
       <div className="code-float">
         {status === "typing" ? (
           <span className="code-live">
-            <span className="surface-dot" /> Pip is editing
+            <span className="surface-dot" /> Typecode is editing
           </span>
         ) : status === "saving" ? (
           <span className="code-live">saving</span>

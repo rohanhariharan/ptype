@@ -1,9 +1,13 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { spawn } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize as normalizePath } from 'node:path';
 import type { Store } from './store';
 import type { SeedInput } from './store';
-import { chat, chatStream, llmHealth, getProvider, setProvider, listModels, recommendedModels, contextLength, generateTitle, isConfigured, type ChatRequest } from './llm';
+import { chat, chatStream, llmHealth, getProvider, setProvider, listModels, probeModels, recommendedModels, contextLength, generateTitle, isConfigured, type ChatRequest } from './llm';
+import { patchSettings, readSettings, seedSettings, settingsPath, settingsState } from './settings';
+import * as todos from './todos';
+import { readChatTodos } from './chatTodos';
 import { BRANDS, MODELS, systemRamGb } from './catalog';
 import { list as listSubagents } from './subagents';
 import { toolStream } from './actions';
@@ -28,6 +32,7 @@ import { deleteChatLog, renameChatLog, saveChatTurn } from './chats';
 import { transcribe } from './stt';
 import { CATALOG, catalogEntry } from './plugins';
 import * as auth from './auth';
+import * as porch from './porch';
 import * as billing from './billing';
 import * as jobs from './jobs';
 import * as runs from './runs';
@@ -79,6 +84,21 @@ function mimeOf(path: string): string {
  *   GET  /api/device/:key/seeds
  *   POST /api/device/:key/query   { kind, content, project_id?, tags? }
  */
+/** Hand a file to whatever the desktop uses to edit text. */
+function openInEditor(path: string): void {
+  const [command, args] =
+    process.platform === 'darwin'
+      ? ['open', [path]]
+      : process.platform === 'win32'
+        ? ['cmd', ['/c', 'start', '', path]]
+        : ['xdg-open', [path]];
+  try {
+    spawn(command, args, { detached: true, stdio: 'ignore' }).unref();
+  } catch {
+    /* no desktop handler — the path still goes back to the caller */
+  }
+}
+
 export function createHandler(store: Store) {
   return async (req: IncomingMessage, res: ServerResponse) => {
     if (req.method === 'OPTIONS') {
@@ -88,6 +108,11 @@ export function createHandler(store: Store) {
     }
 
     const send = (status: number, body: unknown) => {
+      // A turn that was cancelled, or a tab that closed mid-request, still
+      // reaches the error path after the socket is gone. Writing headers then
+      // throws ERR_HTTP_HEADERS_SENT as an unhandled rejection, which buried
+      // the real failure and filled engine.log with megabytes of noise.
+      if (res.headersSent || res.writableEnded || res.destroyed) return;
       res.writeHead(status, { ...CORS, 'content-type': 'application/json' });
       res.end(JSON.stringify(body));
     };
@@ -760,6 +785,81 @@ export function createHandler(store: Store) {
         return send(200, { agents: listSubagents() });
       }
 
+      if (seg[0] === 'api' && seg[1] === 'chat-todos' && req.method === 'GET') {
+        const chat = url.searchParams.get('chat') ?? '';
+        if (!chat) return send(400, { error: 'chat required' });
+        return send(200, { items: readChatTodos(chat) });
+      }
+
+      if (seg[0] === 'api' && seg[1] === 'todos') {
+        if (req.method === 'GET' && seg.length === 2) return send(200, { items: todos.listTodos(store) });
+        if (req.method === 'POST' && seg.length === 2) {
+          const body = (await readJson(req)) as { text?: string };
+          const todo = todos.addTodo(store, body.text ?? '');
+          if (!todo) return send(400, { error: 'text required' });
+          return send(201, { item: todo, items: todos.listTodos(store) });
+        }
+        if (req.method === 'POST' && seg[2] === 'clear') {
+          return send(200, { removed: todos.clearDone(store), items: todos.listTodos(store) });
+        }
+        if (seg[2] && req.method === 'PATCH') {
+          const body = (await readJson(req)) as { text?: string; done?: boolean };
+          const item = todos.updateTodo(store, seg[2], { text: body.text, done: body.done });
+          if (!item) return send(404, { error: 'no such todo' });
+          return send(200, { item, items: todos.listTodos(store) });
+        }
+        if (seg[2] && req.method === 'DELETE') {
+          const ok = todos.removeTodo(store, seg[2]);
+          return ok ? send(200, { ok, items: todos.listTodos(store) }) : send(404, { error: 'no such todo' });
+        }
+        return send(405, { error: 'method not allowed' });
+      }
+
+      if (seg[0] === 'api' && seg[1] === 'settings') {
+        if (req.method === 'GET' && seg.length === 2) {
+          return send(200, { ...settingsState(), settings: readSettings() });
+        }
+        if (req.method === 'POST' && seg.length === 2) {
+          // A merge, not a replace: the desktop writes its own section.
+          const body = (await readJson(req)) as { app?: Record<string, unknown>; chat?: Record<string, unknown> };
+          return send(200, { ...settingsState(), settings: patchSettings({ app: body.app, chat: body.chat }) });
+        }
+        if (seg[2] === 'open' && req.method === 'POST') {
+          const p = getProvider();
+          const g = readSettings().auth?.google ?? {};
+          // Seed it with what the app already knows, so the file opens with
+          // real values instead of an empty template.
+          seedSettings({
+            engine: { base: `http://${req.headers.host ?? '127.0.0.1:8787'}` },
+            model: { kind: p.kind, url: p.url, model: p.model, apiKey: p.apiKey ?? '' },
+            chat: { systemPrompt: '', startPlaceholder: 'Ask Typecode to build something…' },
+            auth: { google: { clientId: g.clientId ?? '', clientSecret: g.clientSecret ?? '' } },
+          });
+          openInEditor(settingsPath());
+          return send(200, { ok: true, path: settingsPath() });
+        }
+        if (seg[2] === 'reload' && req.method === 'POST') {
+          const file = readSettings();
+          if (file.model?.kind) {
+            setProvider({
+              kind: file.model.kind as never,
+              url: file.model.url,
+              model: file.model.model,
+              apiKey: file.model.apiKey,
+            });
+          }
+          const google = file.auth?.google;
+          if (google) auth.setGoogleConfig(store, google.clientId ?? '', google.clientSecret ?? '');
+          return send(200, { ...settingsState(), settings: file, provider: getProvider() });
+        }
+        return send(404, { error: 'not found' });
+      }
+
+      if (seg[0] === 'api' && seg[1] === 'models' && seg[2] === 'probe' && req.method === 'POST') {
+        const body = (await readJson(req)) as { kind?: string; url?: string; apiKey?: string };
+        return send(200, await probeModels({ kind: body.kind as never, url: body.url, apiKey: body.apiKey }));
+      }
+
       if (seg[0] === 'api' && seg[1] === 'models' && req.method === 'GET') {
         return send(200, {
           models: await listModels(),
@@ -793,6 +893,72 @@ export function createHandler(store: Store) {
         }
       }
 
+      if (seg[0] === 'api' && seg[1] === 'porch') {
+        if (req.method === 'GET' && seg.length === 2) {
+          return send(200, porch.porchState(store));
+        }
+        if (seg[2] === 'open' && req.method === 'POST') {
+          try {
+            await porch.startPorch(store);
+          } catch (err) {
+            return send(409, { error: `Could not open the Porch: ${(err as Error).message}` });
+          }
+          return send(200, porch.porchState(store));
+        }
+        if (seg[2] === 'close' && req.method === 'POST') {
+          porch.stopPorch();
+          return send(200, porch.porchState(store));
+        }
+        if (seg[2] === 'nearby' && req.method === 'GET') {
+          return send(200, { rooms: await porch.nearby(url.searchParams.get('fresh') === '1') });
+        }
+        if (seg[2] === 'join' && req.method === 'POST') {
+          const body = (await readJson(req)) as { url?: string };
+          try {
+            const result = await porch.joinRemote(store, body?.url ?? '');
+            if (!result.ok) return send(400, { error: result.error ?? 'Could not knock.' });
+            return send(200, { ok: true, ...porch.porchState(store) });
+          } catch (err) {
+            return send(502, { error: (err as Error).message });
+          }
+        }
+        if (seg[2] === 'leave' && req.method === 'POST') {
+          porch.cancelOutbound();
+          return send(200, porch.porchState(store));
+        }
+        if (seg[2] === 'name' && req.method === 'PUT') {
+          const body = (await readJson(req)) as { name?: string };
+          return send(200, { roomName: porch.setRoomName(store, body?.name ?? '') });
+        }
+        if (seg[2] === 'host' && req.method === 'POST') {
+          const link = porch.porchState(store).hostUrl;
+          if (!link) return send(400, { error: 'the porch is not open' });
+          auth.openUrl(link);
+          return send(200, { ok: true, url: link });
+        }
+        if (seg[2] === 'room' && req.method === 'POST') {
+          const body = (await readJson(req)) as { open?: boolean };
+          return send(200, { room: porch.closeRoom(body?.open !== false) });
+        }
+        if ((seg[2] === 'allow' || seg[2] === 'deny') && req.method === 'POST') {
+          const body = (await readJson(req)) as { id?: string };
+          const ok = porch.decide(body?.id ?? '', seg[2] === 'allow');
+          if (ok) {
+            const request = porch.statusOf(body?.id ?? '');
+            store.addEvent({
+              kind: 'porch',
+              title: `${seg[2] === 'allow' ? 'let in' : 'turned away'} @${request?.handle ?? 'someone'}`,
+            });
+          }
+          return send(ok ? 200 : 404, { ok, ...porch.porchState(store) });
+        }
+        if (seg[2] === 'kick' && req.method === 'POST') {
+          const body = (await readJson(req)) as { id?: string };
+          return send(200, { ok: porch.kick(body?.id ?? ''), ...porch.porchState(store) });
+        }
+        return send(405, { error: 'method not allowed' });
+      }
+
       if (seg[0] === 'api' && seg[1] === 'auth') {
         if (req.method === 'GET' && seg.length === 2) {
           return send(200, { account: auth.account(store) ?? null, providers: auth.providers(store) });
@@ -802,6 +968,9 @@ export function createHandler(store: Store) {
           if (body?.githubClientId !== undefined) auth.setClientId(store, body.githubClientId);
           if (body?.googleClientId !== undefined || body?.googleClientSecret !== undefined) {
             auth.setGoogleConfig(store, body?.googleClientId ?? '', body?.googleClientSecret ?? '');
+            patchSettings({
+              auth: { google: { clientId: body?.googleClientId ?? '', clientSecret: body?.googleClientSecret ?? '' } },
+            });
           }
           return send(200, { providers: auth.providers(store) });
         }
@@ -834,6 +1003,16 @@ export function createHandler(store: Store) {
           auth.signOut(store);
           if (who) store.addEvent({ kind: 'auth', title: `signed out @${who.login}`, detail: who.provider });
           return send(200, { ok: true });
+        }
+        if (seg[2] === 'google' && seg[3] === 'result' && req.method === 'GET') {
+          return send(200, auth.googleResult());
+        }
+        if (seg[2] === 'google' && seg[3] === 'check' && req.method === 'POST') {
+          try {
+            return send(200, await auth.googleClientKind(store));
+          } catch (err) {
+            return send(502, { kind: 'unknown', message: (err as Error).message });
+          }
         }
         if (seg[2] === 'google' && seg[3] === 'start' && req.method === 'POST') {
           const started = auth.beginGoogle(store);
@@ -1018,6 +1197,7 @@ export function createHandler(store: Store) {
           user?: string;
           assistant?: string;
           userTs?: number;
+          work?: Array<{ tool?: string; label?: string; result?: string }>;
         };
         const project = body?.projectId ? store.project(body.projectId) : undefined;
         if (!project) return send(404, { error: 'project not found' });
@@ -1029,6 +1209,16 @@ export function createHandler(store: Store) {
             title: body.title,
             user: body.user ?? '',
             assistant: body.assistant ?? '',
+            work: Array.isArray(body.work)
+              ? body.work
+                  .filter((step) => step && (step.label || step.tool))
+                  .slice(-40)
+                  .map((step) => ({
+                    tool: typeof step.tool === 'string' ? step.tool : undefined,
+                    label: String(step.label ?? step.tool ?? '').slice(0, 400),
+                    result: typeof step.result === 'string' ? step.result.slice(0, 600) : undefined,
+                  }))
+              : undefined,
             userTs: Number.isFinite(Number(body.userTs)) ? Number(body.userTs) : undefined,
           });
           return send(200, saved);

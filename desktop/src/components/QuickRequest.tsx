@@ -63,12 +63,12 @@ export default function QuickRequest({
 
         <div className="modal-body">
           <p className="muted" style={{ margin: 0, fontSize: 13.5, lineHeight: 1.6 }}>
-            One concrete piece of work Pip can pick up. It joins the project&apos;s queue.
+            One concrete piece of work Typecode can pick up. It joins the project&apos;s queue.
           </p>
 
           {projects.length === 0 ? (
             <div className="panel empty" style={{ display: "grid", gap: 12, justifyItems: "center" }}>
-              <span>No projects yet. Ask Pip to shape one in Talk first.</span>
+              <span>No projects yet. Ask Typecode to shape one in Talk first.</span>
               <button className="btn btn-primary btn-sm" onClick={onTalk}>
                 Open Talk
               </button>
@@ -115,9 +115,9 @@ export default function QuickRequest({
                     const prompt = `Suggest one file or folder path for the request "${title.trim() || "this request"}" in the project "${project?.title ?? ""}". Reply with only the path.`;
                     onAskPip?.(prompt);
                   }}
-                  title="Ask Pip where this result should live"
+                  title="Ask Typecode where this result should live"
                 >
-                  Ask Pip
+                  Ask Typecode
                 </button>
               </div>
               <span className="faint" style={{ fontSize: 12 }}>

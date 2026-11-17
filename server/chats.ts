@@ -6,6 +6,13 @@ import type { ChatMessageRecord, ChatRecord, Project } from '../os';
 import type { Store } from './store';
 import { generateChatTitle } from './llm';
 
+/** One step the turn took: a tool, what it did, what came back. */
+export interface ChatWorkStep {
+  tool?: string;
+  label?: string;
+  result?: string;
+}
+
 export interface ChatTurn {
   projectId: string;
   chatId: string;
@@ -13,6 +20,8 @@ export interface ChatTurn {
   user: string;
   assistant: string;
   userTs?: number;
+  /** What the assistant did between the question and the answer. */
+  work?: ChatWorkStep[];
 }
 
 function slug(value: string): string {
@@ -58,6 +67,25 @@ function ensureChatsDir(root: string): string {
   return dir;
 }
 
+/** The stored work list, as readable lines. A malformed row is skipped rather
+ *  than breaking the whole log file. */
+function parseWork(text: string): string[] {
+  try {
+    const steps = JSON.parse(text) as ChatWorkStep[];
+    if (!Array.isArray(steps)) return [];
+    return steps
+      .map((step) => {
+        const label = String(step?.label ?? step?.tool ?? '').replace(/\s+/g, ' ').trim();
+        const result = String(step?.result ?? '').split('\n')[0]?.trim() ?? '';
+        if (!label) return '';
+        return result && !label.includes(result) ? `${label} — ${result}` : label;
+      })
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
 function render(project: Project, chat: ChatRecord, messages: ChatMessageRecord[]): string {
   const lines = [
     `# ${chat.title}`,
@@ -69,13 +97,19 @@ function render(project: Project, chat: ChatRecord, messages: ChatMessageRecord[
     '',
   ];
   for (const message of messages) {
-    const who = message.role === 'user' ? 'You' : 'Pip';
     const at = new Date(message.ts).toLocaleString([], {
       month: 'short',
       day: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
     });
+    if (message.role === 'work') {
+      const steps = parseWork(message.text);
+      if (!steps.length) continue;
+      lines.push('### Worked', '', ...steps.map((step) => `- ${step}`), '');
+      continue;
+    }
+    const who = message.role === 'user' ? 'You' : 'Typecode';
     lines.push(`## ${who} · ${at}`, '', message.text.trim(), '');
   }
   return `${lines.join('\n')}\n`;
@@ -95,6 +129,7 @@ export async function saveChatTurn(store: Store, project: Project, turn: ChatTur
   }
   const chat = store.ensureChat(project.id, id, title);
   if (turn.user.trim()) store.addChatMessage(chat.id, 'user', turn.user.trim(), turn.userTs ?? Date.now());
+  if (turn.work?.length) store.addChatMessage(chat.id, 'work', JSON.stringify(turn.work));
   if (turn.assistant.trim()) store.addChatMessage(chat.id, 'assistant', turn.assistant.trim());
 
   const root = projectDir(project);

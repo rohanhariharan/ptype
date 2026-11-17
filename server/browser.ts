@@ -396,6 +396,8 @@ export interface CheckUiInput {
   outDir?: string;
   viewports?: UiViewport[];
   timeoutMs?: number;
+  /** Capture the whole page, not just the first screen. */
+  full?: boolean;
 }
 
 const VENDOR_CLASS = /^(lucide|radix|react|astro|svelte|ng-|v-|ember|css-|jsx-|sc-|emotion-|chakra-|mantine-|ant-|el-|ri-|fa-|bi-|icon-)/i;
@@ -580,7 +582,11 @@ export async function checkUi(input: CheckUiInput): Promise<UiCheckResult> {
         (line) => !origin || line.startsWith(origin),
       );
 
-      const capture = await cdp.send('Page.captureScreenshot', { format: 'png', fromSurface: true });
+      const capture = await cdp.send('Page.captureScreenshot', {
+        format: 'png',
+        fromSurface: true,
+        captureBeyondViewport: !!input.full,
+      });
       const shotPath = join(outDir, `${viewport.label}-${viewport.width}.png`);
       writeFileSync(shotPath, Buffer.from(String(capture.data), 'base64'));
       const shot: UiShot = { label: viewport.label, width: viewport.width, height: viewport.height, path: shotPath };

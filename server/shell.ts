@@ -45,7 +45,12 @@ function syntaxError(shellFile: string, command: string): string | null {
   }
 }
 
-export function runShell(cwd: string, command: string, timeoutMs = 120_000): ShellResult {
+export function runShell(
+  cwd: string,
+  command: string,
+  timeoutMs = 120_000,
+  extraEnv: Record<string, string> = {},
+): ShellResult {
   const cmd = String(command ?? '').trim();
   if (!cmd) return { ok: false, output: 'empty command', status: null };
   if (destructive(cmd)) {
@@ -82,7 +87,7 @@ export function runShell(cwd: string, command: string, timeoutMs = 120_000): She
     timeout,
     encoding: 'utf8',
     maxBuffer: 8 * 1024 * 1024,
-    env: { ...process.env, PATH: path, LANG: process.env.LANG || 'en_US.UTF-8' },
+    env: { ...process.env, ...extraEnv, PATH: path, LANG: process.env.LANG || 'en_US.UTF-8' },
   });
 
   const raw = `${res.stdout ?? ''}${res.stderr ?? ''}`.trim();

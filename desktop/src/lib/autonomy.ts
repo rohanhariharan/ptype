@@ -87,7 +87,7 @@ export const POLICY_QUESTIONS: Question[] = [
       {
         id: "none",
         label: "Nothing automatic",
-        desc: "Pip decides whether a failure matters. Riskiest of the three.",
+        desc: "Typecode decides whether a failure matters. Riskiest of the three.",
       },
     ],
   },

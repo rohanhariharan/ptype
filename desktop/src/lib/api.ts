@@ -1,5 +1,7 @@
 import type {
   Account,
+  NearbyRoom,
+  PorchState,
   AskQuestion,
   AuthPoll,
   AuthProvider,
@@ -31,6 +33,10 @@ import type {
   MeshLaunch,
   MeshResp,
   ModelsResp,
+  ModelProbe,
+  SettingsResp,
+  TodoItem,
+  ChatTodo,
   NewRequest,
   PathInfo,
   PermissionAsk,
@@ -222,6 +228,34 @@ export const api = {
 
   models: () => j<ModelsResp>("/api/models"),
 
+  /** This chat's own list, which the agent writes through typecode-todo. */
+  chatTodos: (chat: string) => j<{ items: ChatTodo[] }>(`/api/chat-todos?chat=${encodeURIComponent(chat)}`),
+
+  /** The todo list the person and the agent share. */
+  todos: () => j<{ items: TodoItem[] }>("/api/todos"),
+  addTodo: (text: string) =>
+    j<{ item: TodoItem; items: TodoItem[] }>("/api/todos", { method: "POST", body: JSON.stringify({ text }) }),
+  updateTodo: (id: string, patch: { text?: string; done?: boolean }) =>
+    j<{ item: TodoItem; items: TodoItem[] }>(`/api/todos/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    }),
+  removeTodo: (id: string) =>
+    j<{ items: TodoItem[] }>(`/api/todos/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  clearTodos: () => j<{ removed: number; items: TodoItem[] }>("/api/todos/clear", { method: "POST" }),
+
+  /** The settings file: read it, merge a section, or hand it to the editor. */
+  settings: () => j<SettingsResp>("/api/settings"),
+  saveSettings: (patch: { app?: Record<string, unknown>; chat?: Record<string, unknown> }) =>
+    j<SettingsResp>("/api/settings", { method: "POST", body: JSON.stringify(patch) }),
+  openSettings: () => j<{ ok: boolean; path: string }>("/api/settings/open", { method: "POST" }),
+  /** Re-read the file and adopt it (so a hand edit lands without a restart). */
+  reloadSettings: () => j<SettingsResp & { provider?: unknown }>("/api/settings/reload", { method: "POST" }),
+
+  /** The models one endpoint offers, without making it the active one. */
+  probeModels: (body: { kind: string; url: string; apiKey?: string }) =>
+    j<ModelProbe>("/api/models/probe", { method: "POST", body: JSON.stringify(body) }),
+
   /** A real one-shot completion against the active provider — not a model list. */
   testModel: () =>
     j<{ ok: boolean; model: string; ms: number; sample: string }>("/api/llm/test", { method: "POST" }),
@@ -332,7 +366,16 @@ export const api = {
       body: JSON.stringify({ title }),
     }),
 
-  logChat: (body: { projectId: string; chatId: string; title?: string; user: string; assistant: string; userTs?: number }) =>
+  logChat: (body: {
+    projectId: string;
+    chatId: string;
+    title?: string;
+    user: string;
+    assistant: string;
+    /** What the turn did, saved so the next session can read it back. */
+    work?: Array<{ tool?: string; label: string; result?: string }>;
+    userTs?: number;
+  }) =>
     j<{ chat: ChatSummary; path: string }>("/api/chats/log", {
       method: "POST",
       body: JSON.stringify(body),
@@ -367,6 +410,26 @@ export const api = {
     j<{ server: DevServer | null }>(`/api/projects/${encodeURIComponent(projectId)}/serve`),
 
   servers: () => j<{ servers: DevServer[] }>("/api/servers"),
+
+  /** Porch: the lobby on the local network. */
+  porch: () => j<PorchState>("/api/porch"),
+  porchOpen: () => j<PorchState>("/api/porch/open", { method: "POST" }),
+  porchClose: () => j<PorchState>("/api/porch/close", { method: "POST" }),
+  porchNearby: (fresh = false) => j<{ rooms: NearbyRoom[] }>(`/api/porch/nearby${fresh ? "?fresh=1" : ""}`),
+  porchJoin: (url: string) =>
+    j<PorchState & { ok: boolean }>("/api/porch/join", { method: "POST", body: JSON.stringify({ url }) }),
+  porchLeave: () => j<PorchState>("/api/porch/leave", { method: "POST" }),
+  porchRename: (name: string) =>
+    j<{ roomName: string }>("/api/porch/name", { method: "PUT", body: JSON.stringify({ name }) }),
+  porchHostLink: () => j<{ ok: boolean; url: string }>("/api/porch/host", { method: "POST" }),
+  porchRoom: (open: boolean) =>
+    j<{ room: { open: boolean } }>("/api/porch/room", { method: "POST", body: JSON.stringify({ open }) }),
+  porchAllow: (id: string) =>
+    j<PorchState & { ok: boolean }>("/api/porch/allow", { method: "POST", body: JSON.stringify({ id }) }),
+  porchDeny: (id: string) =>
+    j<PorchState & { ok: boolean }>("/api/porch/deny", { method: "POST", body: JSON.stringify({ id }) }),
+  porchKick: (id: string) =>
+    j<PorchState & { ok: boolean }>("/api/porch/kick", { method: "POST", body: JSON.stringify({ id }) }),
 
   createRequests: (requests: NewRequest[]) =>
     j<{ created: Todo[] }>(`/api/device/${encodeURIComponent(getDeviceKey())}/requests`, {
@@ -524,6 +587,14 @@ export const api = {
   authSignOut: () => j<{ ok: boolean }>("/api/auth/signout", { method: "POST" }),
 
   googleStart: () => j<{ ok: boolean; url?: string; error?: string }>("/api/auth/google/start", { method: "POST" }),
+  /** What the last loopback sign-in actually did, so the app needn't guess. */
+  googleResult: () =>
+    j<{ status: "idle" | "pending" | "ok" | "error"; at: number; error?: string; account?: Account }>(
+      "/api/auth/google/result",
+    ),
+  /** Which kind of client is configured: desktop (PKCE only) or web (secret). */
+  googleCheck: () =>
+    j<{ kind: "desktop" | "web" | "broken" | "unknown"; message: string }>("/api/auth/google/check", { method: "POST" }),
   setGoogleConfig: (googleClientId: string, googleClientSecret: string) =>
     j<{ providers: AuthProvider[] }>("/api/auth/config", {
       method: "PUT",
@@ -589,7 +660,7 @@ export const api = {
     opts: { system?: string; numPredict?: number; onToken: (t: string) => void; signal?: AbortSignal },
   ): Promise<void> =>
     openStream(
-      { messages, system: opts.system, name: "Pip", numPredict: opts.numPredict },
+      { messages, system: opts.system, name: "Typecode", numPredict: opts.numPredict },
       (ev) => {
         if (ev.error) throw new Error(ev.error);
         if (ev.token) opts.onToken(ev.token);
@@ -612,7 +683,7 @@ export const api = {
       projectId?: string;
       onToken: (t: string) => void;
       onNote?: (text: string) => void;
-      onAction: (a: { name?: string; label: string; result?: string; memory?: MemoryEntry; sources?: RagResult[]; integration?: { kind: string; name: string } }) => void;
+      onAction: (a: { name?: string; label: string; result?: string; memory?: MemoryEntry; sources?: RagResult[]; integration?: { kind: string; name: string }; images?: string[] }) => void;
       onStatus?: (s: string) => void;
       onThink?: (t: string) => void;
       onCard?: (c: ProjectCard) => void;
@@ -638,7 +709,7 @@ export const api = {
         conversation: opts.conversation,
         projectId: opts.projectId,
         images: opts.images,
-        name: "Pip",
+        name: "Typecode",
       },
       (ev) => {
         if (ev.error) throw new Error(ev.error);

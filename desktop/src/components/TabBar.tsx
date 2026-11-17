@@ -1,11 +1,35 @@
 import { useEffect, useRef, useState } from "react";
-import { Add01Icon, Cancel01Icon, Search01Icon, Settings01Icon } from "@hugeicons/core-free-icons";
+import {
+  Add01Icon,
+  ArrowLeft01Icon,
+  ArrowRight01Icon,
+  Cancel01Icon,
+  Search01Icon,
+} from "@hugeicons/core-free-icons";
 import type { Section } from "../lib/types";
 import { tabType, type AppTab } from "../lib/tabCatalog";
 import NewTabMenu from "./NewTabMenu";
 import FileTypeIcon from "./FileTypeIcon";
 import Icon from "./Icon";
 import ProjectIcon from "./ProjectIcon";
+
+/** Everyone in the Porch, as the bar draws them. */
+export interface TabPerson {
+  id: string;
+  handle: string;
+  initials: string;
+  hue: number;
+  host?: boolean;
+  at: number;
+}
+
+function since(at: number): string {
+  const mins = Math.round((Date.now() - at) / 60000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.round(mins / 60);
+  return hours < 24 ? `${hours}h ago` : `${Math.round(hours / 24)}d ago`;
+}
 
 export default function TabBar({
   tabs,
@@ -17,7 +41,10 @@ export default function TabBar({
   onClose,
   onNewTab,
   onCommand,
-  onSettings,
+  people = [],
+  side = null,
+  collapsed = false,
+  onToggleCollapse,
 }: {
   tabs: AppTab[];
   activeId: string | null;
@@ -28,27 +55,38 @@ export default function TabBar({
   onClose: (id: string) => void;
   onNewTab: (section: Section) => void;
   onCommand: () => void;
-  onSettings: () => void;
+  people?: TabPerson[];
+  /** "left" or "right" turns the strip into a sidebar. */
+  side?: "left" | "right" | null;
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
 }) {
   const strip = useRef<HTMLDivElement>(null);
-  const [actionsOpen, setActionsOpen] = useState(false);
-  const actionsRef = useRef<HTMLDivElement>(null);
+
+  /**
+   * A face that has just arrived jumps once and settles. Only arrivals count:
+   * the first render records who is already in, so opening the app — or
+   * reopening the Porch — does not make everyone bounce at once.
+   */
+  const seenPeople = useRef<Set<string>>(new Set());
+  const firstRender = useRef(true);
+  const [arrivals, setArrivals] = useState<Set<string>>(new Set());
+  const peopleKey = people.map((person) => person.id).join(",");
 
   useEffect(() => {
-    if (!actionsOpen) return;
-    const onDown = (event: MouseEvent) => {
-      if (!actionsRef.current?.contains(event.target as Node)) setActionsOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setActionsOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [actionsOpen]);
+    const ids = peopleKey ? peopleKey.split(",") : [];
+    if (firstRender.current) {
+      firstRender.current = false;
+      seenPeople.current = new Set(ids);
+      return;
+    }
+    const added = ids.filter((id) => !seenPeople.current.has(id));
+    seenPeople.current = new Set(ids);
+    if (!added.length) return;
+    setArrivals(new Set(added));
+    const done = setTimeout(() => setArrivals(new Set()), 900);
+    return () => clearTimeout(done);
+  }, [peopleKey]);
 
   // Many tabs are fine; keep the current one in view when it changes.
   useEffect(() => {
@@ -124,46 +162,66 @@ export default function TabBar({
         {menuOpen ? <NewTabMenu onPick={onNewTab} onClose={onCloseMenu} /> : null}
       </div>
 
-      <div className="tabbar-actions" ref={actionsRef}>
+      <span className="tabbar-spacer" />
+
+      {/* Everyone in the Porch, then the one control that used to open a menu. */}
+      {people.length ? (
+        <div className="tabbar-people" aria-label="In this Porch">
+          {people.map((person) => (
+            <div className="tab-person" key={person.id}>
+              <button
+                className={`tab-face${arrivals.has(person.id) ? " just-joined" : ""}`}
+                style={{ background: `hsl(${person.hue} 58% 80%)` }}
+                aria-label={`@${person.handle}`}
+              >
+                {person.initials}
+              </button>
+              <div className="tab-profile" role="tooltip">
+                <span className="tab-profile-face" style={{ background: `hsl(${person.hue} 58% 80%)` }}>
+                  {person.initials}
+                </span>
+                <span className="tab-profile-who">
+                  <span className="tab-profile-handle">@{person.handle}</span>
+                  <span className="tab-profile-meta">
+                    {person.host ? "host" : `joined ${since(person.at)}`}
+                  </span>
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      <button
+        className="tabbar-search"
+        onClick={onCommand}
+        aria-label="Search"
+        title="Search (⌘K)"
+      >
+        <Icon icon={Search01Icon} size={15} />
+      </button>
+
+      {side && onToggleCollapse ? (
         <button
-          className={`tabbar-more${actionsOpen ? " on" : ""}`}
-          onClick={() => setActionsOpen((v) => !v)}
-          aria-haspopup="menu"
-          aria-expanded={actionsOpen}
-          aria-label="Menu"
-          title="Menu"
+          className="tabbar-collapse"
+          onClick={onToggleCollapse}
+          aria-label={collapsed ? "Expand the tab sidebar" : "Collapse the tab sidebar"}
+          title={collapsed ? "Expand tabs" : "Collapse tabs"}
         >
-          <span className="dots" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-          </span>
+          <Icon
+            icon={
+              side === "right"
+                ? collapsed
+                  ? ArrowLeft01Icon
+                  : ArrowRight01Icon
+                : collapsed
+                  ? ArrowRight01Icon
+                  : ArrowLeft01Icon
+            }
+            size={15}
+          />
         </button>
-        {actionsOpen ? (
-          <div className="tabbar-menu" role="menu">
-            <button
-              role="menuitem"
-              onClick={() => {
-                setActionsOpen(false);
-                onSettings();
-              }}
-            >
-              <Icon icon={Settings01Icon} size={14} />
-              <span>Settings</span>
-            </button>
-            <button
-              role="menuitem"
-              onClick={() => {
-                setActionsOpen(false);
-                onCommand();
-              }}
-            >
-              <Icon icon={Search01Icon} size={14} />
-              <span>Search</span>
-            </button>
-          </div>
-        ) : null}
-      </div>
+      ) : null}
     </header>
   );
 }

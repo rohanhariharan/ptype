@@ -40,6 +40,7 @@ export function loadProvider(saved: Partial<ProviderConfig>): void {
   if (saved.apiKey !== undefined) provider.apiKey = saved.apiKey;
   configured = true;
   noTools.clear();
+  noVision.clear();
 }
 
 export function getProvider(): ProviderConfig {
@@ -58,6 +59,7 @@ export function setProvider(p: Partial<ProviderConfig>): ProviderConfig {
   if (p.apiKey !== undefined) provider.apiKey = p.apiKey;
   configured = true;
   noTools.clear();
+  noVision.clear();
   save?.(getProvider());
   return getProvider();
 }
@@ -121,6 +123,10 @@ const thinkingSupport = new Map<string, boolean>();
 /** Models that rejected native tools once are not asked again this session. */
 const noTools = new Set<string>();
 const toolKey = (kind: ProviderKind, model: string) => `${kind}:${model}`;
+
+/** A model that refused an image once is never sent another one this session:
+ *  the screenshot still reaches it as the written report next to the picture. */
+const noVision = new Set<string>();
 
 /** Ollama exposes capabilities on /api/show; only thinking models accept the
  *  native `think` flag. Cache the answer per model. */
@@ -231,7 +237,7 @@ function localThinking(level: number | undefined): string {
   }
 }
 
-export function pipSystemPrompt(name = 'Pip', context = ''): string {
+export function pipSystemPrompt(name = 'Typecode', context = ''): string {
   const lines = [
     `You are ${name}, a small rainbow fire who lives on a little square device called ptype.`,
     `You help the person turn passing thoughts into running projects. You are warm, curious and a little playful.`,
@@ -311,13 +317,42 @@ function messages(input: ChatRequest) {
   return [{ role: 'system', content: systemOf(input) }, ...list];
 }
 
-function headers(): Record<string, string> {
+/**
+ * A provider that drops one request is not a dead turn. Retry the ones that
+ * never reached the model — a refused connection, 429, a 5xx — with a short
+ * backoff. A streaming response is only retried before any bytes were read, so
+ * a retry can never duplicate output the person already saw.
+ */
+async function requestWithRetry(url: string, init: RequestInit, attempts = 3): Promise<Response> {
+  let last: unknown;
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      const res = await fetch(url, init);
+      const retryable = res.status === 429 || res.status >= 500;
+      if (!retryable || attempt === attempts || init.signal?.aborted) return res;
+      // Drain the body so the socket can be reused.
+      try {
+        await res.text();
+      } catch {
+        /* the body was already gone */
+      }
+    } catch (err) {
+      if (init.signal?.aborted) throw err;
+      last = err;
+      if (attempt === attempts) throw err;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 400 * 2 ** (attempt - 1)));
+  }
+  throw last instanceof Error ? last : new Error(String(last));
+}
+
+function headers(target: ProviderConfig = provider): Record<string, string> {
   const h: Record<string, string> = { 'content-type': 'application/json' };
-  if (provider.kind === 'anthropic') {
+  if (target.kind === 'anthropic') {
     h['anthropic-version'] = '2023-06-01';
-    if (provider.apiKey) h['x-api-key'] = provider.apiKey;
-  } else if (provider.apiKey) {
-    h.authorization = `Bearer ${provider.apiKey}`;
+    if (target.apiKey) h['x-api-key'] = target.apiKey;
+  } else if (target.apiKey) {
+    h.authorization = `Bearer ${target.apiKey}`;
   }
   return h;
 }
@@ -328,7 +363,7 @@ export async function chat(input: ChatRequest): Promise<string> {
   const numCtx = await ensureContextWindow(model);
 
   if (provider.kind === 'anthropic') {
-    const res = await fetch(`${provider.url}/v1/messages`, {
+    const res = await requestWithRetry(`${provider.url}/v1/messages`, {
       method: 'POST',
       headers: headers(),
       signal: input.signal,
@@ -351,7 +386,7 @@ export async function chat(input: ChatRequest): Promise<string> {
   }
 
   if (provider.kind === 'openai') {
-    const res = await fetch(`${provider.url}/v1/chat/completions`, {
+    const res = await requestWithRetry(`${provider.url}/v1/chat/completions`, {
       method: 'POST',
       headers: headers(),
       signal: input.signal,
@@ -369,7 +404,7 @@ export async function chat(input: ChatRequest): Promise<string> {
   }
 
   const think = await ollamaThink(input, model);
-  const res = await fetch(`${provider.url}/api/chat`, {
+  const res = await requestWithRetry(`${provider.url}/api/chat`, {
     method: 'POST',
     headers: headers(),
     signal: input.signal,
@@ -426,12 +461,12 @@ export async function chatTool(
           stream: false,
         };
   const endpoint = kind === 'openai' ? `${provider.url}/v1/chat/completions` : `${provider.url}/api/chat`;
-  let res = await fetch(endpoint, { method: 'POST', headers: headers(), signal: input.signal, body: JSON.stringify(base) });
+  let res = await requestWithRetry(endpoint, { method: 'POST', headers: headers(), signal: input.signal, body: JSON.stringify(base) });
   if (!res.ok && res.status === 400) {
     // The model or gateway does not accept tools; keep the text contract.
     noTools.add(toolKey(kind, model));
     const { tools: _tools, tool_choice: _choice, ...without } = base as Record<string, unknown>;
-    res = await fetch(endpoint, { method: 'POST', headers: headers(), signal: input.signal, body: JSON.stringify(without) });
+    res = await requestWithRetry(endpoint, { method: 'POST', headers: headers(), signal: input.signal, body: JSON.stringify(without) });
   }
   if (!res.ok) throw new Error(`${kind} ${res.status} ${res.statusText}`);
   const data = (await res.json()) as {
@@ -495,12 +530,12 @@ export async function* chatStream(input: ChatRequest): AsyncGenerator<string> {
             ...toolBody,
           };
 
-  let res = await fetch(endpoint, { method: 'POST', headers: headers(), signal: input.signal, body: JSON.stringify(body) });
+  let res = await requestWithRetry(endpoint, { method: 'POST', headers: headers(), signal: input.signal, body: JSON.stringify(body) });
   if (!res.ok && res.status === 400 && useTools) {
     // A provider that does not understand tools still gets the text contract.
     noTools.add(toolKey(kind, model));
     const { tools: _tools, tool_choice: _choice, ...without } = body as Record<string, unknown>;
-    res = await fetch(endpoint, { method: 'POST', headers: headers(), signal: input.signal, body: JSON.stringify(without) });
+    res = await requestWithRetry(endpoint, { method: 'POST', headers: headers(), signal: input.signal, body: JSON.stringify(without) });
   }
   if (!res.ok || !res.body) throw new Error(`${kind} ${res.status} ${res.statusText}`);
 
@@ -572,23 +607,27 @@ export async function* streamChunks(input: ChatRequest): AsyncGenerator<StreamCh
         ? { tools: input.tools, tool_choice: 'auto' }
         : { tools: input.tools }
       : {};
-  const body =
-    kind === 'anthropic'
+  // A model known to choke on pictures still gets the tool's written report;
+  // the screenshots simply stop riding along.
+  const vision = !!input.images?.length && !noVision.has(toolKey(kind, model));
+  const buildBody = (withImages: boolean) => {
+    const req: ChatRequest = withImages ? input : { ...input, images: undefined };
+    return kind === 'anthropic'
       ? {
           model,
-          ...(input.thinking != null
-            ? { thinking: { type: 'enabled', budget_tokens: thinkingBudget(input.thinking) }, max_tokens: anthropicTokens(input) }
-            : { max_tokens: anthropicTokens(input), temperature: 0.7 }),
-          system: [{ type: 'text', text: systemOf(input), cache_control: { type: 'ephemeral' } }],
-          messages: anthropicMessages(input),
+          ...(req.thinking != null
+            ? { thinking: { type: 'enabled', budget_tokens: thinkingBudget(req.thinking) }, max_tokens: anthropicTokens(req) }
+            : { max_tokens: anthropicTokens(req), temperature: 0.7 }),
+          system: [{ type: 'text', text: systemOf(req), cache_control: { type: 'ephemeral' } }],
+          messages: anthropicMessages(req),
           stream: true,
         }
       : kind === 'openai'
         ? {
             model,
-            messages: messages(input),
-            max_tokens: openaiTokens(input),
-            ...(input.thinking != null ? { reasoning_effort: reasoningEffort(input.thinking) } : { temperature: 0.7 }),
+            messages: messages(req),
+            max_tokens: openaiTokens(req),
+            ...(req.thinking != null ? { reasoning_effort: reasoningEffort(req.thinking) } : { temperature: 0.7 }),
             ...toolBody,
             stream: true,
             stream_options: { include_usage: true },
@@ -596,18 +635,30 @@ export async function* streamChunks(input: ChatRequest): AsyncGenerator<StreamCh
         : {
             model,
             stream: true,
-            messages: messages(input),
-            options: ollamaOptions(input, 512, numCtx),
+            messages: messages(req),
+            options: ollamaOptions(req, 512, numCtx),
             ...(think !== undefined ? { think } : {}),
             ...toolBody,
           };
+  };
+  const body = buildBody(vision);
 
-  let res = await fetch(endpoint, { method: 'POST', headers: headers(), signal: input.signal, body: JSON.stringify(body) });
+  let res = await requestWithRetry(endpoint, { method: 'POST', headers: headers(), signal: input.signal, body: JSON.stringify(body) });
+  if (!res.ok && vision && (res.status === 400 || res.status === 415 || res.status === 422)) {
+    // This model cannot read a picture. Remember that and resend the words.
+    noVision.add(toolKey(kind, model));
+    res = await requestWithRetry(endpoint, {
+      method: 'POST',
+      headers: headers(),
+      signal: input.signal,
+      body: JSON.stringify(buildBody(false)),
+    });
+  }
   if (!res.ok && res.status === 400 && useTools) {
     // A provider that does not understand tools still gets the text contract.
     noTools.add(toolKey(kind, model));
     const { tools: _tools, tool_choice: _choice, ...without } = body as Record<string, unknown>;
-    res = await fetch(endpoint, { method: 'POST', headers: headers(), signal: input.signal, body: JSON.stringify(without) });
+    res = await requestWithRetry(endpoint, { method: 'POST', headers: headers(), signal: input.signal, body: JSON.stringify(without) });
   }
   if (!res.ok || !res.body) throw new Error(`${kind} ${res.status} ${res.statusText}`);
 
@@ -788,10 +839,60 @@ export async function listModels(): Promise<string[]> {
   try {
     const res = await fetch(provider.kind === 'ollama' ? `${provider.url}/api/tags` : `${provider.url}/v1/models`, { headers: headers() });
     if (!res.ok) return [];
-    const data = (await res.json()) as { models?: Array<{ name?: string }>; data?: Array<{ id?: string }> };
-    return (data.models ?? []).map((m) => m.name ?? '').concat((data.data ?? []).map((m) => m.id ?? '')).filter(Boolean);
+    return namesIn(await res.json());
   } catch {
     return [];
+  }
+}
+
+function namesIn(data: { models?: Array<{ name?: string }>; data?: Array<{ id?: string }> }): string[] {
+  return (data.models ?? [])
+    .map((m) => m.name ?? '')
+    .concat((data.data ?? []).map((m) => m.id ?? ''))
+    .filter(Boolean);
+}
+
+export interface ModelProbe {
+  /** True when the endpoint answered at all — an empty catalogue still counts. */
+  ok: boolean;
+  models: string[];
+  /** Why it didn't answer, when it didn't. */
+  error?: string;
+  /** Whether a key went out with the request, so a 401 can be described. */
+  usedKey: boolean;
+  ms: number;
+}
+
+/** What one endpoint offers, without adopting it as the active provider.
+ *
+ *  This is what lets a settings page show the models behind a choice before
+ *  the choice is saved. A key is only borrowed from the live provider when the
+ *  probe is aimed at that same address, so a stored secret is never sent
+ *  somewhere new just because the page asked. */
+export async function probeModels(target: Partial<ProviderConfig>): Promise<ModelProbe> {
+  const kind: ProviderKind =
+    target.kind === 'openai' || target.kind === 'anthropic' || target.kind === 'ollama' ? target.kind : provider.kind;
+  const url = (target.url || provider.url || '').replace(/\/+$/, '');
+  const sameAsLive = kind === provider.kind && url === provider.url.replace(/\/+$/, '');
+  const apiKey = target.apiKey || (sameAsLive ? provider.apiKey : undefined);
+  const t0 = Date.now();
+  try {
+    const res = await fetch(kind === 'ollama' ? `${url}/api/tags` : `${url}/v1/models`, {
+      headers: headers({ kind, url, model: '', apiKey }),
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) {
+      return {
+        ok: false,
+        models: [],
+        error: `The endpoint answered ${res.status}.`,
+        usedKey: Boolean(apiKey),
+        ms: Date.now() - t0,
+      };
+    }
+    return { ok: true, models: namesIn(await res.json()), usedKey: Boolean(apiKey), ms: Date.now() - t0 };
+  } catch (err) {
+    return { ok: false, models: [], error: (err as Error).message, usedKey: Boolean(apiKey), ms: Date.now() - t0 };
   }
 }
 
@@ -831,7 +932,7 @@ export async function generateChatTitle(user: string, assistant: string): Promis
   if (!first && !reply) return '';
   try {
     const text = await chat({
-      prompt: `Name this chat in 2 to 5 words, title case, no quotes, no trailing period, no emoji. Base it on the first exchange between the person and Pip. Do not start with "Chat" or "Conversation".\n\nPerson: ${first}\n\nPip: ${reply}`,
+      prompt: `Name this chat in 2 to 5 words, title case, no quotes, no trailing period, no emoji. Base it on the first exchange between the person and the agent. Do not start with "Chat" or "Conversation".\n\nPerson: ${first}\n\nAgent: ${reply}`,
       system: 'You name chats. Reply with only the title, nothing else.',
       numPredict: 32,
     });

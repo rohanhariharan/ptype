@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getCurrentWindow, UserAttentionType } from "@tauri-apps/api/window";
 import Settings from "./components/Settings";
 import UpdateBadge from "./components/UpdateBadge";
@@ -8,26 +8,49 @@ import CommandPalette, { type Command } from "./components/CommandPalette";
 import QuickRequest from "./components/QuickRequest";
 import RagIndexToast from "./components/RagIndexToast";
 import Start from "./components/Start";
+import Login from "./components/Login";
+import { BACKDROP_DEFAULTS, type BackdropOptions } from "./components/MatrixBackdrop";
+import PorchToast from "./components/PorchToast";
 import Onboarding from "./components/Onboarding";
-import TabBar from "./components/TabBar";
+import TabBar, { type TabPerson } from "./components/TabBar";
 import { useEngine } from "./lib/useEngine";
 import { useControl } from "./lib/useControl";
 import { api, getBase, setBase } from "./lib/api";
+import type { SettingsFile } from "./lib/types";
 import { isTauri, workbench } from "./lib/workbench";
 import { NAV_COMMANDS } from "./lib/navigation";
 import { TAB_TYPES, type AppTab } from "./lib/tabCatalog";
-import type { Section, SurfaceRequest } from "./lib/types";
-import Overview from "./panes/Overview";
+import type { Account, PorchState, Section, SurfaceRequest } from "./lib/types";
 import Talk from "./panes/Talk";
-import Requests from "./panes/Requests";
+import Todo from "./panes/Todo";
 import RepoSetup from "./components/RepoSetup";
 import Surface from "./panes/Surface";
+import Online from "./panes/Online";
 import Skills from "./panes/Skills";
 import MCPs from "./panes/MCPs";
 import Connectors from "./panes/Connectors";
 import Background from "./panes/Background";
 import Search from "./panes/Search";
 import Mesh from "./panes/tachyon/Mesh";
+
+const TABS_KEY = "typecode.tabs.v2";
+
+/** The tab strip as it was: sections, folders, titles, previews. Drafts and
+ *  running turns are deliberately not restored — they belong to a session. */
+function restoreTabs(): { tabs: AppTab[]; active: string | null } {
+  try {
+    const raw = localStorage.getItem(TABS_KEY);
+    if (!raw) return { tabs: [], active: null };
+    const data = JSON.parse(raw) as { tabs?: AppTab[]; active?: string | null };
+    const tabs = (data.tabs ?? [])
+      .filter((tab) => tab && typeof tab.id === "string" && TAB_TYPES.some((type) => type.section === tab.section))
+      .map((tab) => ({ id: tab.id, section: tab.section, projectId: tab.projectId, focusProject: tab.focusProject, title: tab.title, surface: tab.surface }));
+    const active = data.active && tabs.some((tab) => tab.id === data.active) ? data.active : tabs.at(-1)?.id ?? null;
+    return { tabs, active };
+  } catch {
+    return { tabs: [], active: null };
+  }
+}
 
 const THEME_KEY = "ptype.theme";
 const LAYOUT_KEY = "ptype.layout.v2";
@@ -47,10 +70,11 @@ export default function App() {
 
   // The app is a small tabbed workspace. There is no permanent dashboard or
   // sidebar: the start surface is just a name and a shortcut.
-  const [tabs, setTabs] = useState<AppTab[]>([]);
-  const [activeTabId, setActiveTabId] = useState<string | null>(null);
+  const restored = useRef(restoreTabs());
+  const [tabs, setTabs] = useState<AppTab[]>(() => restored.current.tabs);
+  const [activeTabId, setActiveTabId] = useState<string | null>(() => restored.current.active);
   const [newTabOpen, setNewTabOpen] = useState(false);
-  const [userName] = useState(() => {
+  const [userName, setUserName] = useState(() => {
     try {
       return localStorage.getItem("typecode.name") ?? "";
     } catch {
@@ -64,20 +88,59 @@ export default function App() {
       return true;
     }
   });
+  // Sign-in is the first screen, once. Skipping it counts as answered, so the
+  // gate never reappears; Settings can reopen it.
+  const [loginOpen, setLoginOpen] = useState(() => {
+    try {
+      return localStorage.getItem("typecode.gate") !== "1";
+    } catch {
+      return true;
+    }
+  });
+  const [account, setAccount] = useState<Account | null>(null);
+  const [porch, setPorch] = useState<PorchState | null>(null);
+  const [porchBusy, setPorchBusy] = useState<string | null>(null);
+  const [porchError, setPorchError] = useState<string | null>(null);
   const tabSeq = useRef(0);
   const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? tabs[0] ?? null;
   const activeTabKey = activeTab?.id ?? null;
   const activeSection = activeTab?.section;
 
   const [base, setBaseUrl] = useState(getBase());
-  const [settings, setSettings] = useState(false);
   const [showPip, setShowPip] = useState(() => localStorage.getItem("typecode.pip") !== "off");
-  const [settingsSection, setSettingsSection] = useState<"general" | "model" | "appearance" | "legal">("general");
+  const [settingsSection, setSettingsSection] = useState<"general" | "notifications" | "provider" | "type" | "art" | "start" | "theme" | "layout" | "mascot" | "themes" | "advanced" | "legal">("general");
   const [commandOpen, setCommandOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [theme, setTheme] = useState(() => localStorage.getItem(THEME_KEY) || "pixel");
   const [layout, setLayout] = useState(() => localStorage.getItem(LAYOUT_KEY) || "ledger");
   const [systemPrompt, setSystemPrompt] = useState(() => localStorage.getItem(SYSTEM_KEY) || "");
+  const [art, setArt] = useState(() => localStorage.getItem("typecode.art") !== "off");
+  const [artOptions, setArtOptions] = useState<BackdropOptions>(() => {
+    try {
+      const saved = localStorage.getItem("typecode.art.options");
+      return saved ? { ...BACKDROP_DEFAULTS, ...(JSON.parse(saved) as Partial<BackdropOptions>) } : BACKDROP_DEFAULTS;
+    } catch {
+      return BACKDROP_DEFAULTS;
+    }
+  });
+  const [tabbar, setTabbar] = useState(() => {
+    const saved = localStorage.getItem("typecode.tabbar");
+    return saved === "bottom" || saved === "right" || saved === "left" ? saved : "top";
+  });
+  /** Sidebars fold down to their icons. */
+  const [tabbarCollapsed, setTabbarCollapsed] = useState(
+    () => localStorage.getItem("typecode.tabbar.collapsed") === "1",
+  );
+  const [showHints, setShowHints] = useState(() => localStorage.getItem("typecode.start.hints") !== "off");
+  const [startPlaceholder, setStartPlaceholder] = useState(
+    () => localStorage.getItem("typecode.start.placeholder") || "Ask Typecode to build something…",
+  );
+  const [fontSans, setFontSans] = useState(() => localStorage.getItem("typecode.font.sans") || "inter");
+  const [fontAccent, setFontAccent] = useState(() => {
+    // The serif ids are gone; anyone still holding one gets Switzer.
+    const saved = localStorage.getItem("typecode.font.accent");
+    return !saved || saved === "baskerville" || saved === "cormorant" ? "switzer" : saved;
+  });
   const [modelOpen, setModelOpen] = useState(false);
   const modelPrompted = useRef(false);
   const [finishedBadge, setFinishedBadge] = useState(0);
@@ -95,6 +158,88 @@ export default function App() {
     }
   }, [engine.online, engine.config, engine.models]);
 
+  // ---- the settings file ------------------------------------------------
+  // Text settings live in ~/.config/ptype/settings.json rather than in a form.
+  // Read it at boot, re-read when the window comes back (so a hand edit lands),
+  // and write through whenever the app itself changes one.
+  const fileReady = useRef(false);
+
+  const applyFile = useCallback((file: SettingsFile) => {
+    const app = file.app ?? {};
+    if (typeof app.theme === "string") setTheme(app.theme);
+    if (typeof app.layout === "string") setLayout(app.layout);
+    if (typeof app.art === "boolean") setArt(app.art);
+    if (app.artOptions && typeof app.artOptions === "object") {
+      setArtOptions((cur) => ({ ...cur, ...(app.artOptions as BackdropOptions) }));
+    }
+    if (typeof app.showHints === "boolean") setShowHints(app.showHints);
+    if (typeof app.tabbar === "string") setTabbar(app.tabbar);
+    if (typeof app.tabbarCollapsed === "boolean") setTabbarCollapsed(app.tabbarCollapsed);
+    if (typeof app.fontSans === "string") setFontSans(app.fontSans);
+    if (typeof app.fontAccent === "string") {
+      setFontAccent(app.fontAccent === "baskerville" || app.fontAccent === "cormorant" ? "switzer" : app.fontAccent);
+    }
+    if (typeof app.showPip === "boolean") setShowPip(app.showPip);
+    if (typeof file.chat?.startPlaceholder === "string") setStartPlaceholder(file.chat.startPlaceholder);
+    // An empty file must not wipe a prompt the person already had locally: the
+    // file is seeded empty, and this is the first launch that reads it.
+    if (typeof file.chat?.systemPrompt === "string" && (file.chat.systemPrompt || !localStorage.getItem(SYSTEM_KEY))) {
+      setSystemPrompt(file.chat.systemPrompt);
+    }
+  }, []);
+
+  useEffect(() => {
+    void api
+      .reloadSettings()
+      .then((r) => {
+        applyFile(r.settings);
+        if (r.settings.engine?.base) commitBase(r.settings.engine.base);
+      })
+      .catch(() => {
+        /* no engine yet — the defaults stand */
+      })
+      .finally(() => {
+        fileReady.current = true;
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const onFocus = () => {
+      void api
+        .reloadSettings()
+        .then((r) => applyFile(r.settings))
+        .catch(() => {});
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [applyFile]);
+
+  useEffect(() => {
+    if (!fileReady.current) return;
+    const timer = window.setTimeout(() => {
+      void api
+        .saveSettings({
+          app: {
+            theme,
+            layout,
+            art,
+            artOptions,
+            showHints,
+            tabbar,
+            tabbarCollapsed,
+            fontSans,
+            fontAccent,
+            showPip,
+            startPlaceholder,
+          },
+          chat: { systemPrompt, startPlaceholder },
+        })
+        .catch(() => {});
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, [theme, layout, art, artOptions, showHints, tabbar, tabbarCollapsed, fontSans, fontAccent, showPip, startPlaceholder, systemPrompt]);
+
   useEffect(() => {
     document.documentElement.dataset.layout = layout;
     localStorage.setItem(LAYOUT_KEY, layout);
@@ -103,6 +248,55 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem(SYSTEM_KEY, systemPrompt);
   }, [systemPrompt]);
+
+  // Customization: two font stacks and the backdrop, all applied to :root.
+  useEffect(() => {
+    const stacks: Record<string, string> = {
+      inter: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif',
+      switzer: '"Switzer", "Inter", -apple-system, system-ui, sans-serif',
+      system: '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif',
+    };
+    document.documentElement.style.setProperty("--font-sans", stacks[fontSans] ?? stacks.inter);
+    localStorage.setItem("typecode.font.sans", fontSans);
+  }, [fontSans]);
+
+  useEffect(() => {
+    // Headings are Switzer now: the serif was the last thing in the app that
+    // did not match the wordmark.
+    const stacks: Record<string, string> = {
+      switzer: '"Switzer", "Inter", -apple-system, system-ui, sans-serif',
+      inter: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif',
+      system: '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif',
+    };
+    document.documentElement.style.setProperty("--font-accent", stacks[fontAccent] ?? stacks.switzer);
+    localStorage.setItem("typecode.font.accent", fontAccent);
+  }, [fontAccent]);
+
+  useEffect(() => {
+    localStorage.setItem("typecode.art", art ? "on" : "off");
+  }, [art]);
+
+  useEffect(() => {
+    localStorage.setItem("typecode.art.options", JSON.stringify(artOptions));
+  }, [artOptions]);
+
+  useEffect(() => {
+    localStorage.setItem("typecode.start.hints", showHints ? "on" : "off");
+  }, [showHints]);
+
+  useEffect(() => {
+    localStorage.setItem("typecode.tabbar", tabbar);
+    // Collapsing only means something for a sidebar.
+    if (tabbar === "top" || tabbar === "bottom") setTabbarCollapsed(false);
+  }, [tabbar]);
+
+  useEffect(() => {
+    localStorage.setItem("typecode.tabbar.collapsed", tabbarCollapsed ? "1" : "0");
+  }, [tabbarCollapsed]);
+
+  useEffect(() => {
+    localStorage.setItem("typecode.start.placeholder", startPlaceholder);
+  }, [startPlaceholder]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -125,6 +319,8 @@ export default function App() {
     if (def.mode === "light") root.dataset.mode = "light";
     else delete root.dataset.mode;
     localStorage.setItem(THEME_KEY, theme);
+    // read by index.html before the bundle loads, so the first paint is right
+    localStorage.setItem("ptype.mode", def.mode);
   }, [theme]);
 
   // Number keys switch between the tabs that are currently open.
@@ -153,6 +349,17 @@ export default function App() {
   // fights the browser-like new-tab shortcut.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const chord = e.key.toLowerCase();
+      // ⌘⌥O is the room, and it is the one shortcut that carries alt — so it
+      // has to be matched before the guard that throws alt chords away.
+      if ((e.metaKey || e.ctrlKey) && e.altKey && chord === "o") {
+        e.preventDefault();
+        setNewTabOpen(false);
+        setQuickOpen(false);
+        setCommandOpen(false);
+        openTab("online");
+        return;
+      }
       if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
       const key = e.key.toLowerCase();
       // Control+C opens the palette — unless the person is typing or copying
@@ -166,15 +373,21 @@ export default function App() {
         e.preventDefault();
         setNewTabOpen(false);
         setQuickOpen(false);
-        setSettings(false);
         setCommandOpen((v) => !v);
+        return;
+      }
+      if (key === ",") {
+        e.preventDefault();
+        setNewTabOpen(false);
+        setQuickOpen(false);
+        setCommandOpen(false);
+        openSettings();
         return;
       }
       if (key === "k") {
         e.preventDefault();
         setNewTabOpen(false);
         setQuickOpen(false);
-        setSettings(false);
         setCommandOpen((v) => !v);
         return;
       }
@@ -182,14 +395,12 @@ export default function App() {
         e.preventDefault();
         setNewTabOpen(false);
         setCommandOpen(false);
-        setSettings(false);
         setQuickOpen(true);
         return;
       }
       if (key === "n") {
         e.preventDefault();
         setCommandOpen(false);
-        setSettings(false);
         setQuickOpen(false);
         setNewTabOpen((v) => !v);
         return;
@@ -466,13 +677,133 @@ export default function App() {
     engine.refresh();
   }
 
+  // The strip survives a relaunch: losing every open chat because the app was
+  // restarted is not a state a person can trust.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        const keep = tabs.map((tab) => ({
+          id: tab.id,
+          section: tab.section,
+          projectId: tab.projectId,
+          focusProject: tab.focusProject,
+          title: tab.title,
+          surface: tab.surface,
+        }));
+        localStorage.setItem(TABS_KEY, JSON.stringify({ tabs: keep, active: activeTabId }));
+      } catch {
+        /* storage full: the tabs still work this session */
+      }
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [tabs, activeTabId]);
+
   useEffect(() => {
     localStorage.setItem("typecode.pip", showPip ? "on" : "off");
   }, [showPip]);
 
-  function openSettings(section: "general" | "model" | "appearance" | "legal" = "general") {
+  /**
+   * Watch the Porch lobby. A knock is the one thing here that cannot wait for a
+   * refresh, so it polls fast while the Porch is up and idles when it is not —
+   * and re-subscribes the moment that changes, or a knock could sit unseen for
+   * the length of the slow interval.
+   */
+  useEffect(() => {
+    if (!engine.online) return;
+    let alive = true;
+    const tick = async () => {
+      try {
+        const state = await api.porch();
+        if (alive) setPorch(state);
+      } catch {
+        /* engine restarting */
+      }
+    };
+    void tick();
+    const every = porch?.enabled ? 1500 : 12_000;
+    const timer = setInterval(() => void tick(), every);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [engine.online, porch?.enabled]);
+
+  async function startPorch() {
+    setPorchError(null);
+    try {
+      setPorch(await api.porchOpen());
+    } catch (err) {
+      // Usually the port is taken by another copy of the app.
+      setPorchError(err instanceof Error ? err.message : "Could not open the Porch.");
+    }
+  }
+
+  async function stopPorch() {
+    setPorchError(null);
+    try {
+      setPorch(await api.porchClose());
+    } catch {
+      /* the listener is already down */
+    }
+  }
+
+  async function refreshPorch() {
+    try {
+      setPorch(await api.porch());
+    } catch {
+      /* engine restarting */
+    }
+  }
+
+  async function removeGuest(id: string) {
+    try {
+      setPorch(await api.porchKick(id));
+    } catch {
+      /* already gone */
+    }
+  }
+
+  async function answerKnock(id: string, allow: boolean) {
+    setPorchBusy(id);
+    try {
+      const next = allow ? await api.porchAllow(id) : await api.porchDeny(id);
+      setPorch(next);
+    } catch {
+      /* the knock expired between click and answer */
+    } finally {
+      setPorchBusy(null);
+    }
+  }
+
+  // Typecode ▸ Settings in the macOS menu bar (⌘,) opens the tab. The web
+  // build has no menu, so the listener only exists inside the app.
+  useEffect(() => {
+    if (!isTauri()) return;
+    let stop: (() => void) | undefined;
+    void import("@tauri-apps/api/event").then(({ listen }) =>
+      listen("typecode://settings", () => openSettings()).then((un) => {
+        stop = un;
+      }),
+    );
+    return () => stop?.();
+    // openSettings reads the tab list through openTab; rebinding is harmless.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function openSettings(section: "general" | "notifications" | "provider" | "type" | "art" | "start" | "theme" | "layout" | "mascot" | "themes" | "advanced" | "legal" = "general") {
     setSettingsSection(section);
-    setSettings(true);
+    // The sign-in screen covers the app, so asking for Settings has to outrank
+    // it — otherwise Typecode ▸ Settings looks broken on a fresh install. The
+    // gate counts as answered; Account › Sign in reopens it.
+    if (loginOpen) {
+      try {
+        localStorage.setItem("typecode.gate", "1");
+      } catch {
+        /* storage unavailable — the gate returns next launch */
+      }
+      setLoginOpen(false);
+    }
+    openTab("settings");
   }
 
   function cycleTab(dir: number) {
@@ -542,14 +873,14 @@ export default function App() {
       label: "Appearance & themes",
       group: "Do",
       keywords: "settings colours colors palette custom theme appearance",
-      run: () => openSettings("appearance"),
+      run: () => openSettings("type"),
     },
     {
       id: "settings-model",
-      label: "Model settings",
+      label: "Provider settings",
       group: "Do",
       keywords: "settings provider api key endpoint",
-      run: () => openSettings("model"),
+      run: () => openSettings("provider"),
     },
     ...NAV_COMMANDS.map((nav) => ({
       id: `go-${nav.id}`,
@@ -722,34 +1053,14 @@ export default function App() {
 
   function pane(tab: AppTab) {
     switch (tab.section) {
-      case "overview":
-        return (
-          <Overview
-            engine={engine}
-            go={go}
-            onOpenProject={(id) => {
-              const project = engine.snapshot?.projects.find((p) => p.id === id);
-              if (project) openProjectChat(project);
-              else openProject(id);
-            }}
-            paused={paused}
-          />
-        );
-      case "requests":
-        return (
-          <Requests
-            engine={engine}
-            focusProject={tab.focusProject}
-            onClearFocus={() => patchTab(tab.id, { focusProject: null })}
-            paused={paused}
-            onAskPip={askPip}
-          />
-        );
+      case "todo":
+        return <Todo />;
       case "surface":
         return <Surface surface={tab.surface} />;
       case "talk":
         return (
           <Talk
+            tabId={tab.id}
             engine={engine}
             onOpenSection={go}
             onOpenProject={openProject}
@@ -775,6 +1086,52 @@ export default function App() {
         return <Background engine={engine} />;
       case "rag":
         return <Search />;
+      case "online":
+        return (
+          <Online
+            porch={porch}
+            busy={porchBusy}
+            onStart={() => void startPorch()}
+            onStop={() => void stopPorch()}
+            onAllow={(id) => void answerKnock(id, true)}
+            onDeny={(id) => void answerKnock(id, false)}
+            onKick={(id) => void removeGuest(id)}
+            onRefresh={() => void refreshPorch()}
+            error={porchError}
+          />
+        );
+      case "settings":
+        return (
+          <Settings
+            key={settingsSection}
+            engine={engine}
+            base={base}
+            theme={theme}
+            onTheme={setTheme}
+            layout={layout}
+            onLayout={setLayout}
+            initialSection={settingsSection}
+            showPip={showPip}
+            onShowPip={setShowPip}
+            art={art}
+            onArt={setArt}
+            artOptions={artOptions}
+            onArtOptions={setArtOptions}
+            showHints={showHints}
+            onShowHints={setShowHints}
+            tabbar={tabbar}
+            onTabbar={setTabbar}
+            tabbarCollapsed={tabbarCollapsed}
+            onTabbarCollapsed={setTabbarCollapsed}
+            fontSans={fontSans}
+            onFontSans={setFontSans}
+            fontAccent={fontAccent}
+            onFontAccent={setFontAccent}
+            onModels={() => setModelOpen(true)}
+            onSignIn={() => setLoginOpen(true)}
+            onOnline={() => openTab("online")}
+          />
+        );
       case "tachyon":
         return <Mesh engine={engine} />;
       default:
@@ -782,8 +1139,47 @@ export default function App() {
     }
   }
 
+  /** The room, as the tab bar draws it: the host first, then whoever is in. */
+  const people: TabPerson[] =
+    porch?.enabled && porch.guests.length
+      ? [
+          {
+            id: "porch-host",
+            handle: porch.host?.handle || "you",
+            initials: porch.host?.initials || "YO",
+            hue: porch.host?.hue ?? 220,
+            host: true,
+            at: porch.room.since,
+          },
+          ...porch.guests,
+        ].slice(0, 6) // past six the row would eat the tab bar; Online holds the rest
+      : [];
+
+  /** The gate has been answered — signed in, or deliberately not. */
+  function finishLogin(next: Account | null) {
+    try {
+      localStorage.setItem("typecode.gate", "1");
+    } catch {
+      /* storage unavailable — the gate returns next launch, which is harmless */
+    }
+    setAccount(next);
+    if (next?.name && !userName) {
+      try {
+        localStorage.setItem("typecode.name", next.name);
+      } catch {
+        /* ignore */
+      }
+      setUserName(next.name);
+    }
+    setLoginOpen(false);
+  }
+
   return (
-    <div className="app">
+    <div
+      className={`app${tabbar === "bottom" ? " tabbar-bottom" : ""}${tabbar === "right" ? " tabbar-right" : ""}${
+        tabbar === "left" ? " tabbar-left" : ""
+      }${tabbarCollapsed && (tabbar === "left" || tabbar === "right") ? " tabbar-collapsed" : ""}`}
+    >
       <TabBar
         tabs={tabs}
         activeId={activeTabKey}
@@ -797,19 +1193,29 @@ export default function App() {
           setNewTabOpen(false);
           setCommandOpen(true);
         }}
-        onSettings={() => {
-          setNewTabOpen(false);
-          setSettings(true);
-        }}
+        people={people}
+        side={tabbar === "left" || tabbar === "right" ? tabbar : null}
+        collapsed={tabbarCollapsed}
+        onToggleCollapse={() => setTabbarCollapsed((v) => !v)}
       />
 
       <div className="tab-content">
         {tabs.length === 0 ? (
           <Start
-            name={userName}
+            art={art}
+            artOptions={artOptions}
+            hints={showHints}
+            placeholder={startPlaceholder}
+            name={userName || account?.name || ""}
             onNewTab={() => setNewTabOpen(true)}
             onStart={(prompt) => openTab("talk", { draft: prompt, autoSend: true, newTab: true })}
             onOpenFolder={() => void openRepository()}
+            onOnline={() => openTab("online")}
+            onPorch={() => {
+              openTab("online");
+              if (!porch?.enabled) void startPorch();
+            }}
+            porchOpen={!!porch?.enabled}
             repoError={repoError}
           />
         ) : (
@@ -818,10 +1224,13 @@ export default function App() {
             return (
               <section
                 key={tab.id}
-                className={`tab-panel${on ? " on" : ""}${tab.section === "talk" ? " talk" : ""}${tab.section === "surface" ? " surface" : ""}`}
+                className={`tab-panel${on ? " on" : ""}${tab.section === "talk" ? " is-talk" : ""}${tab.section === "surface" ? " is-surface" : ""}`}
                 aria-hidden={!on}
               >
-                {pane(tab)}
+                {/* A preview iframe keeps painting after its panel is
+                    display:none in WebKit, covering whichever tab is open.
+                    Surface panes are mounted only while active. */}
+                {on || tab.section !== "surface" ? pane(tab) : null}
               </section>
             );
           })
@@ -837,28 +1246,6 @@ export default function App() {
         />
       ) : null}
 
-      {settings ? (
-        <Settings
-          engine={engine}
-          base={base}
-          onBase={commitBase}
-          theme={theme}
-          onTheme={setTheme}
-          layout={layout}
-          onLayout={setLayout}
-          initialSection={settingsSection}
-          showPip={showPip}
-          onShowPip={setShowPip}
-          systemPrompt={systemPrompt}
-          onSystemPrompt={setSystemPrompt}
-          onModels={() => {
-            setSettings(false);
-            setModelOpen(true);
-          }}
-          onClose={() => setSettings(false)}
-        />
-      ) : null}
-
       {modelOpen ? (
         <ConnectModel
           config={engine.config}
@@ -871,7 +1258,24 @@ export default function App() {
         />
       ) : null}
 
+      {/* The room already shows the knock inline; only interrupt elsewhere. */}
+      {porch?.pending.length && activeSection !== "online" ? (
+        <div className="porch-stack">
+          {porch.pending.slice(0, 3).map((request) => (
+            <PorchToast
+              key={request.id}
+              request={request}
+              busy={porchBusy === request.id}
+              onAllow={() => void answerKnock(request.id, true)}
+              onDeny={() => void answerKnock(request.id, false)}
+            />
+          ))}
+        </div>
+      ) : null}
+
       <RagIndexToast />
+
+      {loginOpen ? <Login onDone={finishLogin} /> : null}
 
       {onboardingOpen ? (
         <Onboarding

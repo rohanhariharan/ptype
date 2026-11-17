@@ -254,7 +254,10 @@ export interface ChatRecord {
 
 export interface ChatMessageRecord {
   chat_id: string;
-  role: 'user' | 'assistant';
+  /** "work" holds a JSON list of the steps taken between a question and its
+   *  answer, so the transcript can show what was done and the model can read
+   *  it back. */
+  role: 'user' | 'assistant' | 'work';
   text: string;
   ts: number;
 }

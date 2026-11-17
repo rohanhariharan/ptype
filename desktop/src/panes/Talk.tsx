@@ -1,23 +1,16 @@
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 import {
   Add01Icon,
-  ArrowUp01Icon,
   ArrowUp02Icon,
   Copy01Icon,
   Folder01Icon,
-  BubbleChatIcon,
-  ChatGptIcon,
-  ClaudeIcon,
-  CodeIcon,
-  CpuIcon,
-  DeepseekIcon,
   GitForkIcon,
-  GoogleGeminiIcon,
-  MistralIcon,
   PencilEdit01Icon,
-  TelescopeIcon,
   Refresh01Icon,
   SidebarLeft01Icon,
+  Image01Icon,
+  Book02Icon,
+  Calendar01Icon,
   Tick02Icon,
   UndoIcon,
 } from "@hugeicons/core-free-icons";
@@ -26,15 +19,17 @@ import { isTauri, workbench } from "../lib/workbench";
 import type { EngineState } from "../lib/useEngine";
 import { builtSystem, stateContext } from "../lib/instrument";
 import { projectFor, projectRecord, relTime } from "../lib/useEngine";
-import { playChatDoneSound, primeChatDoneSound } from "../lib/chatSound";
+import { playFailureSound, playSuccessSound, primeSound } from "../lib/sounds";
+import { notify } from "../lib/notify";
 import DiffView from "../components/DiffView";
 import Icon from "../components/Icon";
 import ChatsModal from "../components/ChatsModal";
 import IntegrationIcon from "../components/IntegrationIcon";
 import ProjectCard from "../components/ProjectCard";
 import Mentions from "../components/Mentions";
-import PixelPip, { type PipAction, type PipState } from "../components/PixelPip";
+import { type PipAction, type PipState } from "../components/PixelPip";
 import PipStage from "../components/PipStage";
+import ChatTodoIsland from "../components/ChatTodoIsland";
 import AutonomyPolicyModal from "../components/AutonomyPolicy";
 import { compilePolicy, policyComplete, stripAutonomy, type AutonomyPolicy, type CompiledPolicy } from "../lib/autonomy";
 import Markdown from "../components/Markdown";
@@ -64,11 +59,25 @@ import type {
 } from "../lib/types";
 
 interface Turn {
-  role: "you" | "pip" | "tool" | "note" | "cue" | "stop" | "diff" | "card" | "memory" | "sources" | "integrations";
+  role:
+    | "you"
+    | "pip"
+    | "tool"
+    | "note"
+    | "think"
+    | "cue"
+    | "stop"
+    | "diff"
+    | "card"
+    | "memory"
+    | "sources"
+    | "integrations";
   text: string;
   tool?: string;
   running?: boolean;
   result?: string;
+  /** Pictures a step produced, so the person sees what the agent saw. */
+  images?: string[];
   ts?: number;
   endedAt?: number;
   id?: number;
@@ -140,39 +149,9 @@ function actionForTool(tool?: string): PipAction | null {
 
 type ReplyMode = "talk" | "code" | "plan" | "explain" | "research";
 
-const REPLY_MODES: Array<{ id: ReplyMode; label: string; hint: string }> = [
-  { id: "talk", label: "Talk", hint: "Conversation, answers and light actions." },
-  { id: "code", label: "Code", hint: "Code, files, diffs and checks." },
-  { id: "plan", label: "Plan", hint: "Break work into requests; don't run." },
-  { id: "explain", label: "Explain", hint: "Read and explain; don't change." },
-  { id: "research", label: "Research", hint: "Deep research; writes one .md with sources." },
-];
-
-type IconType = Parameters<typeof Icon>[0]["icon"];
-
-/** Brand mark for the active model, falling back to a chip for local ones. */
-const MODEL_MARKS: Array<[RegExp, IconType]> = [
-  [/gpt|chatgpt|^o[1-9]/, ChatGptIcon],
-  [/claude|anthropic/, ClaudeIcon],
-  [/deepseek/, DeepseekIcon],
-  [/gemini/, GoogleGeminiIcon],
-  [/mistral|mixtral/, MistralIcon],
-];
-
-function modelMark(name: string): IconType {
-  const id = (name || "").toLowerCase();
-  return MODEL_MARKS.find(([pattern]) => pattern.test(id))?.[1] ?? CpuIcon;
-}
-
 /** The bar offers three shapes of reply; the rest stay in the engine. */
 /** One colour per thinking level, matching the slider's ramp. */
 const THINK_COLORS = ["#b7f0c8", "#ffe2a0", "#ffb59e", "#ff6a3d", "#7a1f1a"];
-
-const BAR_MODES: Array<{ id: ReplyMode; label: string; icon: IconType }> = [
-  { id: "talk", label: "Talk", icon: BubbleChatIcon },
-  { id: "code", label: "Build", icon: CodeIcon },
-  { id: "research", label: "Research", icon: TelescopeIcon },
-];
 
 const RESEARCH_KINDS: Array<{ id: ResearchKind; label: string; hint: string }> = [
   { id: "academic", label: "Academic sources", hint: "Papers only" },
@@ -182,45 +161,6 @@ const RESEARCH_KINDS: Array<{ id: ResearchKind; label: string; hint: string }> =
 
 type Autonomy = 0 | 1 | 2;
 
-const AUTONOMY_MODES: Array<{ id: Autonomy; name: string; desc: string }> = [
-  {
-    id: 0,
-    name: "Agent loop",
-    desc: "One turn at a time. Pip answers, files nothing extra, and stops.",
-  },
-  {
-    id: 1,
-    name: "Semi-autonomous",
-    desc: "Pip chains a few steps on its own, then waits for you at a checkpoint.",
-  },
-  {
-    id: 2,
-    name: "Self prompting",
-    desc: "Pip writes its own next prompt and starts again, until the project is finished or every task is done.",
-  },
-];
-
-const ROBOT = [
-  "....#....",
-  "..#####..",
-  ".#.....#.",
-  ".#.#.#.#.",
-  ".#.....#.",
-  ".#######.",
-  "..#...#..",
-];
-
-function RobotMark() {
-  return (
-    <svg viewBox="0 0 9 7" width="17" height="14" shapeRendering="crispEdges" aria-hidden="true">
-      {ROBOT.map((row, y) =>
-        [...row].map((cell, x) =>
-          cell === "#" ? <rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} fill="currentColor" /> : null,
-        ),
-      )}
-    </svg>
-  );
-}
 
 const COMMANDS: Array<{ cmd: string; hint: string }> = [
   { cmd: "/run", hint: "run the next task" },
@@ -247,7 +187,7 @@ const COMMANDS: Array<{ cmd: string; hint: string }> = [
   { cmd: "/chats", hint: "switch chats in this project" },
 ];
 
-/** Turn a slash command into the ask Pip actually gets. */
+/** Turn a slash command into the request the model actually gets. */
 function expandCommand(s: string): { clear?: boolean; prompt: string } {
   const m = /^\/(\w+)\s*([\s\S]*)$/.exec(s.trim());
   if (!m) return { prompt: s };
@@ -341,6 +281,115 @@ function fmtCtx(n: number): string {
   return String(n);
 }
 
+/** Three ways to begin, so the first screen is a choice rather than a riddle. */
+const IDEAS: { icon: typeof Image01Icon; title: string; note: string; prompt: string }[] = [
+  {
+    icon: Image01Icon,
+    title: "A landing page",
+    note: "One page for a product or a person, with a clear ask at the bottom.",
+    prompt: "Build me a one-page landing site: a short intro, three feature blocks, and a contact section.",
+  },
+  {
+    icon: Book02Icon,
+    title: "A reading list",
+    note: "Save links, keep a note beside each, and read them in one place.",
+    prompt: "Build me a local reading list: save a link, add a note, mark things read, and filter by tag.",
+  },
+  {
+    icon: Calendar01Icon,
+    title: "A weekly digest",
+    note: "Turn a week of commits into a short, readable standup.",
+    prompt: "Build me a tool that reads this repo's commits from the last week and writes a short standup summary.",
+  },
+];
+
+const TALK_KEY = (tab: string) => `typecode.talk.${tab}`;
+const TALK_KEEP = 40;
+const WORK_LINES = 40;
+const WORK_LINE_CHARS = 180;
+
+/** One step of work, in the shape the engine stores with the chat. */
+export interface WorkStep {
+  tool?: string;
+  label: string;
+  result?: string;
+}
+
+function stepLine(step: WorkStep): string {
+  const label = (step.label ?? step.tool ?? "").replace(/\s+/g, " ").trim();
+  const result = (step.result ?? "").split("\n")[0]?.replace(/\s+/g, " ").trim() ?? "";
+  const line = result && !label.includes(result) ? `${label} → ${result}` : label;
+  return line.slice(0, WORK_LINE_CHARS);
+}
+
+/** Everything the turns actually did, one line per step. */
+export function workLines(turns: Turn[]): string[] {
+  const lines: string[] = [];
+  for (const turn of turns) {
+    if (turn.role !== "tool") continue;
+    const line = stepLine({ tool: turn.tool, label: turn.text, result: turn.result });
+    if (line) lines.push(line);
+  }
+  return lines.slice(-WORK_LINES);
+}
+
+/** The conversation as the model should see it, including what it did.
+ *
+ *  Sending only the spoken turns made the agent forget every tool call the
+ *  moment the next message arrived: it re-read the same files, re-ran the same
+ *  commands and contradicted work already done. Each assistant turn now
+ *  carries the steps that produced it. */
+function transcriptFor(turns: Turn[]): Array<{ role: "user" | "assistant"; content: string }> {
+  const out: Array<{ role: "user" | "assistant"; content: string }> = [];
+  let pending: Turn[] = [];
+  for (const turn of turns) {
+    if (turn.role === "tool" || turn.role === "think") {
+      pending.push(turn);
+      continue;
+    }
+    if (turn.role === "you") {
+      const lines = workLines(pending);
+      if (lines.length) out.push({ role: "user", content: `(This is what I did since your last message: ${lines.join("; ")})` });
+      pending = [];
+      out.push({ role: "user", content: turn.text });
+      continue;
+    }
+    if (turn.role === "pip") {
+      const lines = workLines(pending);
+      pending = [];
+      out.push({
+        role: "assistant",
+        content: lines.length ? `${turn.text}\n\n---\nWhat I did in this turn:\n${lines.map((line) => `- ${line}`).join("\n")}` : turn.text,
+      });
+    }
+  }
+  const leftovers = workLines(pending);
+  if (leftovers.length) {
+    out.push({ role: "user", content: `(This is what I did since your last message: ${leftovers.join("; ")})` });
+  }
+  return out;
+}
+
+interface SavedTalk {
+  turns: Turn[];
+  conversation: { id: string; title: string };
+  chatTitle: string;
+}
+
+/** The transcript this tab had before the app was restarted, if any. */
+function readSavedChat(tabId?: string): SavedTalk | null {
+  if (!tabId) return null;
+  try {
+    const raw = localStorage.getItem(TALK_KEY(tabId));
+    if (!raw) return null;
+    const data = JSON.parse(raw) as SavedTalk;
+    if (!Array.isArray(data.turns) || !data.conversation?.id) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
 export default function Talk({
   engine,
   onOpenSection,
@@ -349,6 +398,7 @@ export default function Talk({
   projectId,
   onProjectChange,
   onTitle,
+  tabId,
   onWorking,
   draft,
   autoSend,
@@ -366,6 +416,8 @@ export default function Talk({
   onProjectChange?: (project: { id: string; title: string }) => void;
   /** The tab title follows the conversation, not the project. */
   onTitle?: (title: string) => void;
+  /** This tab's identity, so its transcript can survive a relaunch. */
+  tabId?: string;
   onWorking?: (working: boolean) => void;
   draft?: string;
   autoSend?: boolean;
@@ -373,7 +425,8 @@ export default function Talk({
   showPip?: boolean;
   systemPrompt?: string;
 }) {
-  const [turns, setTurns] = useState<Turn[]>([]);
+  const savedTalk = useRef(readSavedChat(tabId));
+  const [turns, setTurns] = useState<Turn[]>(() => savedTalk.current?.turns ?? []);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [pipMood, setPipMood] = useState<"idle" | "done" | "error">("idle");
@@ -387,8 +440,6 @@ export default function Talk({
     pipMoodTimer.current = window.setTimeout(() => setPipMood("idle"), 2600);
   }
   const [status, setStatus] = useState("thinking");
-  const [thoughts, setThoughts] = useState("");
-  const [showThoughts, setShowThoughts] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [automode, setAutomode] = useState(() => localStorage.getItem("ptype.automode") === "1");
   const [thinking, setThinking] = useState(() => {
@@ -399,7 +450,6 @@ export default function Talk({
   const [view, setView] = useState<string>("pip"); // "pip" or a thread's todo_id
   const [chatsOpen, setChatsOpen] = useState(false);
   const [modeOpen, setModeOpen] = useState(false);
-  const [autonomyOpen, setAutonomyOpen] = useState(false);
   const [autonomy, setAutonomy] = useState<Autonomy>(() => {
     const saved = Number(localStorage.getItem("typecode.autonomy"));
     return saved === 1 || saved === 2 ? saved : 0;
@@ -418,7 +468,6 @@ export default function Talk({
   const [policyOpen, setPolicyOpen] = useState(false);
   const [streaming, setStreaming] = useState<null | "hard" | "small">(null);
   const streamTimer = useRef<number | null>(null);
-  const [replyOpen, setReplyOpen] = useState(false);
   const [replyMode, setReplyMode] = useState<ReplyMode>(() => {
     const saved = localStorage.getItem("typecode.replyMode");
     return saved === "code" || saved === "plan" || saved === "explain" || saved === "research" ? saved : "talk";
@@ -444,7 +493,7 @@ export default function Talk({
   const [gitErr, setGitErr] = useState<string | null>(null);
   const [selectedDayKey, setSelectedDayKey] = useState("");
   const [nerd, setNerd] = useState(() => localStorage.getItem("typecode.nerd") === "1");
-  const [chatTitle, setChatTitle] = useState("New chat");
+  const [chatTitle, setChatTitle] = useState(() => savedTalk.current?.chatTitle ?? "New chat");
   const reportedTitle = useRef("");
   const [sideTab, setSideTab] = useState<"commits" | "agents">("commits");
   const [agents, setAgents] = useState<SubagentView[]>([]);
@@ -463,9 +512,8 @@ export default function Talk({
   const [workspaceFiles, setWorkspaceFiles] = useState<Array<{ path: string; bytes: number }>>([]);
   const scroller = useRef<HTMLDivElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
+  const attachInput = useRef<HTMLInputElement>(null);
   const modeMenu = useRef<HTMLDivElement>(null);
-  const autonomyMenu = useRef<HTMLDivElement>(null);
-  const replyMenu = useRef<HTMLDivElement>(null);
   const contextMenu = useRef<HTMLDivElement>(null);
   const abort = useRef<AbortController | null>(null);
   const stopRef = useRef<() => void>(() => {});
@@ -477,7 +525,7 @@ export default function Talk({
   const turnStartedAt = useRef(0);
   const firstToolOfTurn = useRef(true);
   // Memories Pip writes are anchored to this chat, so they can be linked back.
-  const conversation = useRef(newConversation());
+  const conversation = useRef(savedTalk.current?.conversation ?? newConversation());
 
   const state = useMemo(() => stateContext(engine.snapshot), [engine.snapshot]);
   const system = useMemo(() => builtSystem(systemPrompt), [systemPrompt]);
@@ -493,12 +541,15 @@ export default function Talk({
   const snapshotRef = useRef(engine.snapshot);
   const questionsRef = useRef(questions);
   const permissionRef = useRef(permission);
-  /** Messages typed while Pip is working, in the order they were sent. */
+  /** Messages typed while Typecode is working, in the order they were sent. */
   const queuedRef = useRef<Array<{ text: string; images: string[] }>>([]);
   /** Usage for the turn in flight; stamped onto the answer when it lands. */
   const turnUsage = useRef<TurnUsage | null>(null);
   const busyRef = useRef(busy);
   const failuresRef = useRef<string[]>([]);
+  /** The steps of the turn in flight, saved with the chat so a reopened
+   *  conversation still knows what was done. */
+  const workRef = useRef<WorkStep[]>([]);
   const replyRef = useRef("");
   const usedIntegrations = useRef<Array<{ kind: string; name: string }>>([]);
   const autoSteps = useRef(0);
@@ -661,7 +712,7 @@ export default function Talk({
   // Create/resume the audio context on the first real gesture, so the finish
   // chime can still play when the turn ends much later (including auto-sends).
   useEffect(() => {
-    const prime = () => primeChatDoneSound();
+    const prime = () => primeSound();
     window.addEventListener("pointerdown", prime, { once: true });
     window.addEventListener("keydown", prime, { once: true });
     return () => {
@@ -729,37 +780,34 @@ export default function Talk({
     [],
   );
 
-  useEffect(() => {
-    if (!autonomyOpen) return;
-    const onPointer = (e: MouseEvent) => {
-      if (!autonomyMenu.current?.contains(e.target as Node)) setAutonomyOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setAutonomyOpen(false);
-    };
-    document.addEventListener("mousedown", onPointer);
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onPointer);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [autonomyOpen]);
 
+  // A restart used to lose the conversation with the tab. Keep the last turns
+  // on disk so reopening the app puts the chat back where it was.
   useEffect(() => {
-    if (!replyOpen) return;
-    const onPointer = (e: MouseEvent) => {
-      if (!replyMenu.current?.contains(e.target as Node)) setReplyOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setReplyOpen(false);
-    };
-    document.addEventListener("mousedown", onPointer);
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onPointer);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [replyOpen]);
+    if (!tabId) return;
+    const timer = window.setTimeout(() => {
+      try {
+        if (!turns.length) {
+          localStorage.removeItem(TALK_KEY(tabId));
+          return;
+        }
+        const keep = turns.slice(-TALK_KEEP).map((turn) => ({
+          ...turn,
+          text: turn.text.slice(0, 20_000),
+          result: turn.result ? turn.result.slice(0, 4_000) : undefined,
+          before: turn.before ? turn.before.slice(0, 4_000) : undefined,
+          after: turn.after ? turn.after.slice(0, 4_000) : undefined,
+        }));
+        localStorage.setItem(
+          TALK_KEY(tabId),
+          JSON.stringify({ turns: keep, conversation: conversation.current, chatTitle }),
+        );
+      } catch {
+        /* storage full — the chat still works this session */
+      }
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [turns, chatTitle, tabId]);
 
   useEffect(() => {
     stopRef.current = stopTurn;
@@ -784,6 +832,9 @@ export default function Talk({
         if (Number.isFinite(n)) setThinking(Math.max(0, Math.min(4, Math.round(n))));
       } else if (detail.action === "automode") {
         setAutomode(!!detail.value);
+      } else if (detail.action === "autonomy") {
+        const n = Number(detail.value);
+        if (Number.isFinite(n)) setAutonomy(Math.max(0, Math.min(2, Math.round(n))) as Autonomy);
       }
     };
     window.addEventListener("typecode:talk", onTalk);
@@ -1092,20 +1143,11 @@ export default function Talk({
     }, 400);
   }
 
-  function chooseAutonomy(level: Autonomy) {
-    if (loopTimer.current) window.clearTimeout(loopTimer.current);
-    loopTimer.current = null;
-    cancelStream();
-    autoSteps.current = 0;
-    lastFailures.current = "";
-    setAutonomy(level);
-  }
-
   async function send(prompt?: string, auto = false, base?: Turn[], images?: string[]) {
     const raw = (prompt ?? input).trim();
     if (!raw) return;
     const carrying = images ?? attachments.map((a) => a.dataUrl);
-    // A message typed while Pip is working waits its turn instead of being
+    // A message typed while Typecode is working waits its turn instead of being
     // dropped. It is sent as soon as the current turn lands.
     if (busy && !auto) {
       queuedRef.current = [...queuedRef.current, { text: raw, images: carrying }];
@@ -1253,7 +1295,6 @@ export default function Talk({
               setPalette(null);
               setErr(null);
                         setModeOpen(false);
-              setReplyOpen(false);
               setContextOpen(false);
               setChatsOpen(true);
               return;
@@ -1329,11 +1370,10 @@ export default function Talk({
       setChatTitle(provisional);
     }
     const source = history ?? turns;
-    const hist = source
-      .filter((t) => t.role === "you" || t.role === "pip")
-      .map((t) => ({ role: t.role === "you" ? "user" : "assistant", content: t.text }));
+    const hist = transcriptFor(source);
 
     failuresRef.current = [];
+    workRef.current = [];
     replyRef.current = "";
     questionsRef.current = null;
     setTurns((cur) => [...(history ?? cur), { role: "you", text: q, ts: turnStartedAt.current || Date.now() }]);
@@ -1347,13 +1387,11 @@ export default function Talk({
     turnUsage.current = null;
     setStatus("thinking");
     pipWorked.current = false;
-    setThoughts("");
-    setShowThoughts(false);
     stopped.current = false;
     sourcesRef.current = [];
     pipId.current = null;
     abort.current = new AbortController();
-    primeChatDoneSound();
+    primeSound();
     let completed = false;
 
     try {
@@ -1367,7 +1405,21 @@ export default function Talk({
         projectId,
         images: carrying.length ? carrying : undefined,
         onStatus: (s) => setStatus(s),
-        onThink: (t) => setThoughts((cur) => cur + t),
+        onThink: (t) => {
+          // Inline and in order: the reasoning sits between the actions it
+          // produced, collapsed to one line until you ask for it.
+          const now = Date.now();
+          setTurns((cur) => {
+            const copy = [...cur];
+            const last = copy[copy.length - 1];
+            if (last?.role === "think") {
+              copy[copy.length - 1] = { ...last, text: last.text + t, endedAt: now };
+            } else {
+              copy.push({ role: "think", text: t, ts: now, endedAt: now });
+            }
+            return copy;
+          });
+        },
         onQuestion: (q) => {
           setQuestions(q);
           setQIndex(0);
@@ -1479,9 +1531,10 @@ export default function Talk({
             }
             const ts = firstToolOfTurn.current ? turnStartedAt.current || Date.now() : Date.now();
             firstToolOfTurn.current = false;
-            copy.push({ role: "tool", text: a.label, tool: a.name, result: a.result, running, ts });
+            copy.push({ role: "tool", text: a.label, tool: a.name, result: a.result, images: a.images, running, ts });
             return copy;
           });
+          workRef.current.push({ tool: a.name, label: a.label, result: a.result?.slice(0, 400) });
         },
         signal: abort.current.signal,
       });
@@ -1491,8 +1544,11 @@ export default function Talk({
       completed = true;
     } catch (e) {
       if (!(e instanceof DOMException && e.name === "AbortError")) {
-        setErr(e instanceof Error ? e.message : String(e));
+        const message = e instanceof Error ? e.message : String(e);
+        setErr(message);
         setMood("error");
+        playFailureSound();
+        void notify("Typecode hit a problem", message);
       }
     } finally {
       setBusy(false);
@@ -1538,12 +1594,13 @@ export default function Talk({
       if (completed && !stopped.current && !abort.current?.signal.aborted) {
         setPipBurst(pipWorked.current);
         setMood("done");
-        playChatDoneSound();
+        playSuccessSound();
         window.dispatchEvent(new CustomEvent("typecode:chat-finished"));
         if (!questionsRef.current && !permissionRef.current && !next && autonomyRef.current > 0 && policyRef.current) {
           window.setTimeout(scheduleNext, 500);
         }
         const assistant = stripAutonomy(replyRef.current).trim();
+        void notify("Typecode finished the turn", assistant.split("\n").find((line) => line.trim()) ?? "Ready.");
         if (usedIntegrations.current.length) {
           const integrations = [...usedIntegrations.current];
           usedIntegrations.current = [];
@@ -1557,6 +1614,7 @@ export default function Talk({
               title: conversation.current.title,
               user: raw,
               assistant,
+              work: workRef.current.length ? workRef.current.slice(-WORK_LINES) : undefined,
               userTs: turnStartedAt.current || undefined,
             })
             .then((saved) => {
@@ -1628,8 +1686,6 @@ export default function Talk({
       : pipMood;
   const runningTool = [...turns].reverse().find((t) => t.role === "tool" && t.running)?.tool;
   const pipAction = pipState === "working" ? actionForTool(runningTool) : null;
-  const last = turns[turns.length - 1];
-  const showThinking = busy && !questions && !permission && !(last?.role === "pip" && last.text.trim()) && !(last?.role === "tool" && last.running);
   const activeModel = engine.models?.provider.model ?? engine.config?.model ?? "";
   const providerKind = engine.models?.provider.kind ?? engine.config?.kind ?? "ollama";
   const thinkingLevels =
@@ -1680,7 +1736,12 @@ export default function Talk({
   const sysArc = usedArc * (promptPart / usedShare);
   const stateArc = measured ? 0 : usedArc * (stateTokens / usedShare);
   const chatArc = usedArc * (replyPart / usedShare);
-  const ctxRing = `conic-gradient(
+  // An empty conic gradient still paints a sliver at its start, so at zero the
+  // ring is just the track.
+  const ctxRing =
+    usedArc <= 0
+      ? 'var(--hair)'
+      : `conic-gradient(
     var(--ink) 0 ${sysArc}%,
     var(--ctx-2) ${sysArc}% ${sysArc + stateArc}%,
     var(--ctx-3) ${sysArc + stateArc}% ${usedArc}%,
@@ -1732,17 +1793,6 @@ export default function Talk({
     setView("pip");
   }
 
-  function toggleReply() {
-    setReplyOpen((v) => !v);
-    setModeOpen(false);
-    setContextOpen(false);
-  }
-
-  function chooseMode(mode: ReplyMode) {
-    setReplyMode(mode);
-    setReplyOpen(false);
-  }
-
   function chooseResearchKind(kind: ResearchKind) {
     setResearchKind(kind);
     if (kind === "academic") setAcademicOnly(true);
@@ -1761,25 +1811,12 @@ export default function Talk({
 
   function toggleMode() {
     setModeOpen((v) => !v);
-    setReplyOpen(false);
     setContextOpen(false);
   }
 
   function toggleContext() {
     setContextOpen((v) => !v);
     setModeOpen(false);
-    setReplyOpen(false);
-  }
-
-  function startCommands() {
-    if (busy) return;
-    setModeOpen(false);
-    setReplyOpen(false);
-    setContextOpen(false);
-    setView("pip");
-    setInput("/");
-    setPalette(palettesFor("/"));
-    window.setTimeout(() => composer.current?.focus(), 0);
   }
 
   const projectName = (id: string) => engine.snapshot?.projects.find((p) => p.id === id)?.title;
@@ -1971,11 +2008,33 @@ export default function Talk({
       conversation.current = { id: chat.id, title: chat.title };
       setChatTitle(chat.title);
       setTurns([
-        ...detail.messages.map((m) => ({
-          role: m.role === "user" ? ("you" as const) : ("pip" as const),
-          text: m.text,
-          ts: m.ts,
-        })),
+        ...detail.messages.flatMap((m): Turn[] => {
+          if (m.role === "work") {
+            // The steps that produced the answer that follows. They belong
+            // between the question and the reply, where they happened.
+            try {
+              const steps = JSON.parse(m.text) as WorkStep[];
+              return Array.isArray(steps)
+                ? steps.map((step) => ({
+                    role: "tool" as const,
+                    text: step.label ?? step.tool ?? "",
+                    tool: step.tool,
+                    result: step.result,
+                    ts: m.ts,
+                  }))
+                : [];
+            } catch {
+              return [];
+            }
+          }
+          return [
+            {
+              role: m.role === "user" ? ("you" as const) : ("pip" as const),
+              text: m.text,
+              ts: m.ts,
+            },
+          ];
+        }),
         { role: "cue", text: `opened chat “${chat.title}”` },
       ]);
       setChatsOpen(false);
@@ -2042,12 +2101,13 @@ export default function Talk({
       if (!picked) return;
       setDirBusy(true);
       setErr(null);
-      const result = await api.openRepo(picked);
+      // Direct: the chat works in the folder you picked, not a copy of it.
+      const result = await api.openRepo(picked, { mode: "direct" });
       onProjectChange?.(result.project);
       setGitProjectId(result.project.id);
       conversation.current = newConversation();
     setChatTitle("New chat");
-      setTurns([{ role: "cue", text: `changed folder to ${result.project.title}` }]);
+      setTurns([{ role: "cue", text: `working in ${result.opened.root}` }]);
     } catch (err) {
       const message = err instanceof Error ? err.message : typeof err === "string" ? err : "";
       setErr(message || "could not change folder");
@@ -2070,89 +2130,6 @@ export default function Talk({
         </button>
 
         <div className="talk-head-right">
-        {nerd ? <div className="ctx-wrap" ref={contextMenu}>
-          <button
-            className={`ctx-dial${contextOpen ? " open" : ""}`}
-            onClick={toggleContext}
-            title={
-              contextLimit
-                ? `${contextUsed.toLocaleString()} of ${contextLimit.toLocaleString()} tokens`
-                : "Context usage"
-            }
-            aria-haspopup="dialog"
-            aria-expanded={contextOpen}
-            aria-label="Context usage"
-          >
-            <span className="ctx-ring" style={{ background: ctxRing }} />
-            <span className="ctx-value">{contextPct}%</span>
-          </button>
-
-          {contextOpen ? (
-            <div className="ctx-popover panel" role="dialog" aria-label="Context usage">
-              <div className="ctx-pop-head">
-                <span>Context</span>
-                <strong>{contextPct}%</strong>
-              </div>
-              <div className="ctx-tokens">
-                {contextUsed.toLocaleString()} / {contextLimit.toLocaleString()} tokens
-              </div>
-              <div className="ctx-bar">
-                <i className="seg-1" style={{ width: `${sysArc}%` }} />
-                <i className="seg-2" style={{ width: `${stateArc}%` }} />
-                <i className="seg-3" style={{ width: `${chatArc}%` }} />
-              </div>
-              <div className="ctx-legend">
-                <div>
-                  <i className="seg-1" />
-                  <span>{measured ? "prompt" : "system"}</span>
-                  <b>{fmtCtx(measured ? measured.prompt : systemTokens + stateTokens)}</b>
-                </div>
-                {measured ? null : (
-                  <div>
-                    <i className="seg-2" />
-                    <span>chat</span>
-                    <b>{fmtCtx(chatTokens)}</b>
-                  </div>
-                )}
-                {measured ? (
-                  <div>
-                    <i className="seg-3" />
-                    <span>reply</span>
-                    <b>{fmtCtx(measured.completion)}</b>
-                  </div>
-                ) : null}
-                <div>
-                  <i className="seg-track" />
-                  <span>left</span>
-                  <b>{fmtCtx(contextRemaining)}</b>
-                </div>
-              </div>
-              <p className="ctx-note">
-                {measured ? "Measured from the last turn's prompt and reply." : "Estimated from this chat and the live project state."}
-              </p>
-              <div className="ctx-actions">
-                <button
-                  className="btn btn-sm"
-                  onClick={() => {
-                    setContextOpen(false);
-                    onChooseModel?.();
-                  }}
-                >
-                  Model…
-                </button>
-                <button
-                  className="btn btn-sm"
-                  onClick={() => {
-                    clearConversation();
-                    setContextOpen(false);
-                  }}
-                >
-                  Clear chat
-                </button>
-              </div>
-            </div>
-          ) : null}
-        </div> : null}
         <button
           className={`talk-side-toggle${sideOpen ? " on" : ""}`}
           onClick={() => setSideOpen((v) => !v)}
@@ -2212,7 +2189,7 @@ export default function Talk({
                   ))
                 ) : (
                   <p className="talk-side-empty">
-                    No subagents yet. Ask Pip to start one and it works here while you keep talking.
+                    No subagents yet. Ask Typecode to start one and it works here while you keep talking.
                   </p>
                 )}
               </section>
@@ -2348,9 +2325,29 @@ export default function Talk({
           />
         ) : turns.length === 0 ? (
           <div className="chat-empty">
-            <PixelPip state={pipState} size={133} />
-            <h2 className="chat-empty-title">Ask Pip</h2>
-            <p className="muted">Ask about your projects, or tell Pip what to make.</p>
+            <h2 className="chat-empty-title">Let's get started</h2>
+            <p className="muted">Pick a place to start, or say something else.</p>
+            <div className="idea-cards">
+              {IDEAS.map((idea) => (
+                <button
+                  key={idea.title}
+                  type="button"
+                  className="idea-card"
+                  onClick={() => {
+                    setInput(idea.prompt);
+                    composer.current?.focus();
+                  }}
+                >
+                  <span className="idea-head">
+                    <span className="idea-icon">
+                      <Icon icon={idea.icon} size={15} />
+                    </span>
+                    <span className="idea-title">{idea.title}</span>
+                  </span>
+                  <span className="idea-note">{idea.note}</span>
+                </button>
+              ))}
+            </div>
           </div>
         ) : (
           turns.map((t, i) => {
@@ -2404,17 +2401,36 @@ export default function Talk({
                   {t.text}
                 </div>
               );
-            if (t.role === "tool") {
-              // Consecutive tool steps are one work log. The first row owns the
-              // group; the rest render nothing so the timeline stays together.
-              if (i > 0 && turns[i - 1]?.role === "tool") return null;
+            if (t.role === "think" || t.role === "tool") {
+              // Thinking and tool steps are one stretch of work. The first row
+              // owns the group; the rest render nothing, so a turn stays a
+              // single "Working" that folds the reasoning away with it.
+              if (i > 0 && (turns[i - 1]?.role === "think" || turns[i - 1]?.role === "tool")) return null;
               const group: Turn[] = [];
               for (let j = i; j < turns.length; j++) {
                 const item = turns[j];
-                if (!item || item.role !== "tool") break;
+                if (!item || (item.role !== "tool" && item.role !== "think")) break;
                 group.push(item);
               }
-              return <WorkLog key={`work-${i}`} actions={group} active={busy && i + group.length === turns.length} />;
+              return (
+                <WorkLog
+                  key={`work-${i}`}
+                  actions={group.map((item) =>
+                    item.role === "think"
+                      ? { kind: "think", args: item.text, ts: item.ts, endedAt: item.endedAt }
+                      : {
+                          tool: item.tool,
+                          text: item.text,
+                          result: item.result,
+                          running: item.running,
+                          images: item.images,
+                          ts: item.ts,
+                          endedAt: item.endedAt,
+                        },
+                  )}
+                  active={busy && i + group.length === turns.length}
+                />
+              );
             }
             const streaming = t.role === "pip" && busy && i === turns.length - 1;
             const point = rewindPoint(i);
@@ -2459,30 +2475,30 @@ export default function Talk({
           })
         )}
 
-        {!questions && (showThinking || thoughts) ? (
-          <div className={`thinking ${showThoughts ? "open" : ""}`}>
-            <button className="ghost-toggle" onClick={() => setShowThoughts((v) => !v)} disabled={!thoughts}>
-              {busy ? (
-                <img
-                  className="spinner-gif"
-                  src="/spinner.gif"
-                  width={22}
-                  height={22}
-                  alt=""
-                  aria-hidden="true"
-                  draggable={false}
-                />
-              ) : null}
-              <span className={`lbl ${busy ? "live" : ""}`}>{busy ? `${status}…` : "thoughts"}</span>
-              {thoughts ? <span className="chev">{showThoughts ? "▾" : "▸"}</span> : null}
-            </button>
-            {showThoughts && thoughts ? <pre className="ghost">{thoughts}</pre> : null}
+        {/* The reasoning lives in the transcript now; this is only the live
+            status while a turn is running. */}
+        {!questions && busy ? (
+          <div className="thinking">
+            <span className="ghost-toggle" role="status">
+              <img
+                className="spinner-gif"
+                src="/spinner.gif"
+                width={22}
+                height={22}
+                alt=""
+                aria-hidden="true"
+                draggable={false}
+              />
+              <span className="lbl live">{status}…</span>
+            </span>
           </div>
         ) : null}
 
         {err ? <div className="panel pad err-panel">{err}</div> : null}
         </div>
       </div>
+
+      <ChatTodoIsland chatId={conversation.current.id} busy={busy} />
 
       <div className="composer-wrap">
         {editing != null ? (
@@ -2539,7 +2555,6 @@ export default function Talk({
               setPolicyOpen(false);
               if (next.prompt === "small") setAutonomySource("small");
               else if (next.prompt === "fixed") setAutonomySource("hard");
-              setAutonomyOpen(true);
             }}
           />
         ) : null}
@@ -2634,7 +2649,7 @@ export default function Talk({
             className={`${autonomy > 0 ? "autonomous-input" : ""}${streaming ? " streaming-input" : ""}`}
             value={input}
             rows={1}
-            placeholder={busy ? "Pip is working — type to queue the next message" : "Ask Pip — / commands"}
+            placeholder={busy ? "Typecode is working — type to queue the next message" : "Ask Typecode — / commands"}
             onChange={(e) => {
               if (streaming) cancelStream();
               const v = e.target.value;
@@ -2682,57 +2697,32 @@ export default function Talk({
           <div className="composer-row">
             <button
               className="composer-tool"
-              onClick={startCommands}
-              disabled={busy}
-              title="Commands (/)"
-              aria-label="Open commands"
+              onClick={() => attachInput.current?.click()}
+              title="Attach a file"
+              aria-label="Attach a file"
             >
               <Icon icon={Add01Icon} size={16} />
             </button>
+            <input
+              ref={attachInput}
+              type="file"
+              multiple
+              hidden
+              onChange={(e) => {
+                attachFiles(e.target.files ?? []);
+                e.target.value = "";
+              }}
+            />
 
             <div className="composer-meta">
             <button
-              className="meta-seg model-chip"
+              className="composer-name"
               onClick={onChooseModel}
               title={activeModel || "Choose a model"}
               aria-label={`Model: ${activeModel || "none"}`}
             >
-              <Icon icon={modelMark(activeModel)} size={15} />
+              {activeModel || "no model"}
             </button>
-
-            <div className="mode-wrap" ref={replyMenu}>
-              <button
-                className={`mode-chip meta-seg${replyOpen ? " open" : ""}`}
-                onClick={toggleReply}
-                title={`Reply mode: ${BAR_MODES.find((m) => m.id === replyMode)?.label ?? "Talk"}`}
-                aria-label="Reply mode"
-                aria-haspopup="dialog"
-                aria-expanded={replyOpen}
-              >
-                <Icon
-                  icon={(BAR_MODES.find((m) => m.id === replyMode) ?? BAR_MODES[0]).icon}
-                  size={15}
-                />
-              </button>
-              {replyOpen ? (
-                <div className="mode-popover panel reply-pop" role="dialog" aria-label="Reply mode">
-                  <div className="reply-pop-head">Reply mode</div>
-                  {BAR_MODES.map((m) => (
-                    <button
-                      key={m.id}
-                      className={`reply-opt${replyMode === m.id ? " on" : ""}`}
-                      onClick={() => chooseMode(m.id)}
-                    >
-                      <span className="reply-opt-main">
-                        <b>{m.label}</b>
-                        <span>{REPLY_MODES.find((r) => r.id === m.id)?.hint ?? ""}</span>
-                      </span>
-                      {replyMode === m.id ? <span className="reply-check">✓</span> : null}
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-            </div>
 
             <div className="mode-wrap" ref={modeMenu}>
               <button
@@ -2787,142 +2777,101 @@ export default function Talk({
                 </div>
               ) : null}
             </div>
-
-            <div className="mode-wrap" ref={autonomyMenu}>
-              <button
-                className={`mode-chip meta-seg autonomy-chip${autonomyOpen ? " open" : ""}`}
-                onClick={() => setAutonomyOpen((v) => !v)}
-                title={`Agent autonomy: ${AUTONOMY_MODES[autonomy].name}`}
-                aria-haspopup="dialog"
-                aria-expanded={autonomyOpen}
-                aria-label={`Agent autonomy: ${AUTONOMY_MODES[autonomy].name}`}
-              >
-                <RobotMark />
-              </button>
-
-              {autonomyOpen ? (
-                <div className="mode-popover panel autonomy-pop" role="dialog" aria-label="Agent autonomy">
-                  <div className="auto-head">
-                    <span className="auto-level">{autonomy + 1} / 3</span>
-                  </div>
-
-                  <div className="auto-bar" role="group" aria-label="Autonomy level">
-                    {AUTONOMY_MODES.map((m) => (
-                      <button
-                        key={m.id}
-                        className={`auto-seg${autonomy >= m.id ? " on" : ""}`}
-                        onClick={() => chooseAutonomy(m.id)}
-                        aria-label={m.name}
-                        title={m.name}
-                      >
-                        {Array.from({ length: 6 }, (_, i) => (
-                          <i key={i} className={autonomy >= m.id ? "on" : ""} />
-                        ))}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="auto-list" role="radiogroup" aria-label="Autonomy mode">
-                    {AUTONOMY_MODES.map((m) => (
-                      <button
-                        key={m.id}
-                        className={`auto-row${autonomy === m.id ? " on" : ""}`}
-                        role="radio"
-                        aria-checked={autonomy === m.id}
-                        onClick={() => chooseAutonomy(m.id)}
-                      >
-                        <i className="auto-dot" />
-                        {m.name}
-                      </button>
-                    ))}
-                  </div>
-
-                  <p className="auto-desc">{AUTONOMY_MODES[autonomy].desc}</p>
-
-                  {autonomy > 0 && !policy ? (
-                    <div className="auto-policy">
-                      <p>This feature requires setting up a Policy.</p>
-                      <button
-                        className="btn btn-primary btn-sm"
-                        onClick={() => {
-                          setAutonomyOpen(false);
-                          setPolicyOpen(true);
-                        }}
-                      >
-                        Set up Autonomous Policy
-                      </button>
-                    </div>
-                  ) : null}
-
-                  {autonomy > 0 && policy ? (
-                    <div className="auto-source">
-                      {autonomy === 2 ? (
-                        <>
-                          <span className="auto-source-label">Self prompts written by</span>
-                          <div className="auto-source-opts">
-                            <button
-                              className={autonomySource === "hard" ? "on" : ""}
-                              onClick={() => setAutonomySource("hard")}
-                            >
-                              Hard coded
-                            </button>
-                            <button
-                              className={autonomySource === "small" ? "on" : ""}
-                              onClick={() => setAutonomySource("small")}
-                            >
-                              Small model
-                            </button>
-                          </div>
-                          <p className="auto-source-note">
-                            {autonomySource === "hard"
-                              ? "A fixed next prompt each time."
-                              : "A smaller agent reads the state and writes the next prompt."}
-                          </p>
-                        </>
-                      ) : null}
-                      <button
-                        className="auto-policy-link"
-                        onClick={() => {
-                          setAutonomyOpen(false);
-                          setPolicyOpen(true);
-                        }}
-                      >
-                        <span>Policy</span>
-                        <b>{compiledPolicy?.summary.find((row) => row.label === "Complete")?.value}</b>
-                        <span className="auto-policy-edit">change</span>
-                      </button>
-                    </div>
-                  ) : null}
-
-                  <p className="auto-note">
-                    Prompts keep going until the project is finished or every task is done.
-                  </p>
-                </div>
-              ) : null}
-            </div>
-
             </div>
 
             <span className="spacer" />
             {busy ? (
-              <button className="send-round stop" onClick={stopTurn} title="Stop this turn" aria-label="Stop">
+              <button className="send-stop" onClick={stopTurn} title="Stop this turn" aria-label="Stop">
                 <span className="stop-square" />
               </button>
             ) : (
-              <button
-                className={`send-round${autonomy > 0 ? " autonomous" : ""}`}
-                onClick={() => void send()}
-                disabled={!input.trim() || !!streaming}
-                title="Send"
-                aria-label="Send"
-              >
-                {autonomy > 0 ? (
-                  <RobotMark />
-                ) : (
-                  <Icon icon={ArrowUp01Icon} size={17} />
-                )}
-              </button>
+              <span className="send-hint" aria-hidden="true">
+                <kbd>enter</kbd>
+              </span>
             )}
+            <div className="ctx-wrap composer-ctx" ref={contextMenu}>
+            <button
+            className={`ctx-dial${contextOpen ? " open" : ""}`}
+            onClick={toggleContext}
+            title={
+            contextLimit
+            ? `${contextUsed.toLocaleString()} of ${contextLimit.toLocaleString()} tokens`
+            : "Context usage"
+            }
+            aria-haspopup="dialog"
+            aria-expanded={contextOpen}
+            aria-label="Context usage"
+            >
+            <span className="ctx-ring" style={{ background: ctxRing }} />
+            <span className="ctx-value">{contextPct}%</span>
+            </button>
+
+            {contextOpen ? (
+            <div className="ctx-popover panel" role="dialog" aria-label="Context usage">
+            <div className="ctx-pop-head">
+            <span>Context</span>
+            <strong>{contextPct}%</strong>
+            </div>
+            <div className="ctx-tokens">
+            {contextUsed.toLocaleString()} / {contextLimit.toLocaleString()} tokens
+            </div>
+            <div className="ctx-bar">
+            <i className="seg-1" style={{ width: `${sysArc}%` }} />
+            <i className="seg-2" style={{ width: `${stateArc}%` }} />
+            <i className="seg-3" style={{ width: `${chatArc}%` }} />
+            </div>
+            <div className="ctx-legend">
+            <div>
+            <i className="seg-1" />
+            <span>{measured ? "prompt" : "system"}</span>
+            <b>{fmtCtx(measured ? measured.prompt : systemTokens + stateTokens)}</b>
+            </div>
+            {measured ? null : (
+            <div>
+            <i className="seg-2" />
+            <span>chat</span>
+            <b>{fmtCtx(chatTokens)}</b>
+            </div>
+            )}
+            {measured ? (
+            <div>
+            <i className="seg-3" />
+            <span>reply</span>
+            <b>{fmtCtx(measured.completion)}</b>
+            </div>
+            ) : null}
+            <div>
+            <i className="seg-track" />
+            <span>left</span>
+            <b>{fmtCtx(contextRemaining)}</b>
+            </div>
+            </div>
+            <p className="ctx-note">
+            {measured ? "Measured from the last turn's prompt and reply." : "Estimated from this chat and the live project state."}
+            </p>
+            <div className="ctx-actions">
+            <button
+            className="btn btn-sm"
+            onClick={() => {
+            setContextOpen(false);
+            onChooseModel?.();
+            }}
+            >
+            Model…
+            </button>
+            <button
+            className="btn btn-sm"
+            onClick={() => {
+            clearConversation();
+            setContextOpen(false);
+            }}
+            >
+            Clear chat
+            </button>
+            </div>
+            </div>
+            ) : null}
+            </div>
           </div>
         </div>
       </div>

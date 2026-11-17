@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { Store } from './store';
 
 /**
@@ -32,7 +32,40 @@ const GOOGLE = {
 const SETTINGS_AUTH_GOOGLE = 'auth_google';
 const SETTINGS_GOOGLE_ID = 'google_client_id';
 const SETTINGS_GOOGLE_SECRET = 'google_client_secret';
-const googleStates = new Map<string, number>();
+/** Live sign-ins, keyed by the `state` we sent. The PKCE verifier rides along
+ *  so the callback can prove it holds the secret it started with. */
+const googleStates = new Map<string, { at: number; verifier: string }>();
+
+/**
+ * The outcome of the last loopback sign-in. The callback lands in a browser
+ * tab, so without this the app can only wait and hope — it would sit on
+ * "waiting" for two minutes and then say "timed out" whatever actually
+ * happened. With it, the app shows the real answer the moment it exists.
+ */
+export interface GoogleOutcome {
+  status: 'idle' | 'pending' | 'ok' | 'error';
+  at: number;
+  error?: string;
+  account?: Account;
+}
+
+let googleOutcome: GoogleOutcome = { status: 'idle', at: 0 };
+
+export function googleResult(): GoogleOutcome {
+  // A pending flow that was abandoned stops claiming to be pending.
+  if (googleOutcome.status === 'pending' && Date.now() - googleOutcome.at > 600_000) {
+    return { status: 'idle', at: googleOutcome.at };
+  }
+  return googleOutcome;
+}
+
+/**
+ * ptype's own Desktop OAuth client. Desktop clients are public clients: the
+ * id is not a secret and a secret would protect nothing, so the engine uses
+ * PKCE instead and ships only the id. Override with
+ * PTYPE_GOOGLE_CLIENT_ID (env wins over the UI).
+ */
+const DEFAULT_GOOGLE_ID = '502960491628-euobk8b0vf3n296174sfv61ene87gjc7.apps.googleusercontent.com';
 
 /**
  * ptype's own OAuth app. Device flow needs no client secret, so a client id is
@@ -42,6 +75,9 @@ const DEFAULT_CLIENT_ID = 'Ov23li3VAU4SpKwsTOO0';
 
 /** The signed-in user, as the console sees them (never includes the token). */
 export interface Account {
+  /** Stable identity minted on first sign-in. Porch keys on this, not on the
+   *  handle, so renaming yourself breaks nothing. */
+  id: string;
   provider: string;
   login: string;
   name: string;
@@ -63,6 +99,7 @@ export interface Provider {
 }
 
 interface Stored {
+  id?: string;
   provider: string;
   login: string;
   name: string;
@@ -112,12 +149,16 @@ export function setClientId(store: Store, id: string): void {
 export function providers(store: Store): Provider[] {
   return [
     { id: 'github', name: 'GitHub', configured: !!clientId(store) },
-    { id: 'google', name: 'Google', configured: !!(googleClientId(store) && googleClientSecret(store)) },
+    // PKCE means the client secret is optional; an id alone is enough.
+    { id: 'google', name: 'Google', configured: !!googleClientId(store) },
+    // Apple needs a paid team for the entitlement (and an https relay for the
+    // web flow), so it stays unconfigured until that account exists.
+    { id: 'apple', name: 'Apple', configured: false },
   ];
 }
 
 export function googleClientId(store: Store): string {
-  return (process.env.PTYPE_GOOGLE_CLIENT_ID || store.getSetting(SETTINGS_GOOGLE_ID) || '').trim();
+  return (process.env.PTYPE_GOOGLE_CLIENT_ID || store.getSetting(SETTINGS_GOOGLE_ID) || DEFAULT_GOOGLE_ID).trim();
 }
 
 export function googleClientSecret(store: Store): string {
@@ -165,6 +206,7 @@ export function account(store: Store): Account | undefined {
   const s = storedGoogle(store) ?? stored(store);
   if (!s) return undefined;
   return {
+    id: s.id ?? '',
     provider: s.provider,
     login: s.login,
     name: s.name,
@@ -173,7 +215,9 @@ export function account(store: Store): Account | undefined {
     scope: s.scope,
     since: s.since,
     plan: planFor(),
-    handle: s.handle || s.login,
+    // No fallback to `login`: the handle screen needs to know whether this
+    // account has actually claimed one.
+    handle: s.handle,
   };
 }
 
@@ -252,6 +296,7 @@ export async function pollDeviceFlow(store: Store): Promise<PollResult> {
     pending.delete('github');
     const user = await fetchUser(data.access_token);
     const record: Stored = {
+      id: randomUUID(),
       provider: 'github',
       login: user.login,
       name: user.name,
@@ -308,8 +353,16 @@ export function openVerification(): void {
 
 // ---- google (loopback redirect flow) -------------------------------------
 
+/** Loopback on the port the engine actually listens on. RFC 8252 prefers
+ *  `127.0.0.1` over `localhost`, which some firewalls intercept. */
 function redirectUri(): string {
-  return 'http://localhost:8787/api/auth/google/callback';
+  const base = process.env.PTYPE_PUBLIC_URL || `http://127.0.0.1:${process.env.PORT ?? 8787}`;
+  return `${base.replace(/\/$/, '')}/api/auth/google/callback`;
+}
+
+/** base64url without padding, which is what both PKCE and `state` want. */
+function b64url(buf: Buffer): string {
+  return buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
 function sanitizeHandle(h: string): string {
@@ -326,17 +379,27 @@ export function beginGoogle(store: Store): { url: string } | { error: string } {
   if (!id) return { error: 'no Google client id configured' };
   const state = randomUUID();
   const now = Date.now();
-  for (const [k, v] of googleStates) if (now - v > 600_000) googleStates.delete(k);
-  googleStates.set(state, now);
+  for (const [k, v] of googleStates) if (now - v.at > 600_000) googleStates.delete(k);
+
+  // PKCE: the verifier stays here, the challenge goes to Google. A code that
+  // leaks out of the browser is useless without the verifier.
+  const verifier = b64url(randomBytes(32));
+  const challenge = b64url(createHash('sha256').update(verifier).digest());
+  googleStates.set(state, { at: now, verifier });
+
+  // No `prompt=select_account`: with one Google session in the browser that
+  // forces a pointless account picker. Google still asks when it must.
   const params = new URLSearchParams({
     client_id: id,
     redirect_uri: redirectUri(),
     response_type: 'code',
     scope: GOOGLE.scope,
     state,
+    code_challenge: challenge,
+    code_challenge_method: 'S256',
     access_type: 'online',
-    prompt: 'select_account',
   });
+  googleOutcome = { status: 'pending', at: now };
   return { url: `${GOOGLE.auth}?${params.toString()}` };
 }
 
@@ -345,26 +408,48 @@ export async function googleCallback(
   code: string,
   state: string,
 ): Promise<{ ok: boolean; error?: string; account?: Account }> {
-  if (!code || !state || !googleStates.has(state)) return { ok: false, error: 'invalid or expired sign-in' };
+  const pendingState = state ? googleStates.get(state) : undefined;
+  if (!code || !state || !pendingState) {
+    const error = 'That sign-in expired or was already used. Try again.';
+    googleOutcome = { status: 'error', at: Date.now(), error };
+    return { ok: false, error };
+  }
   googleStates.delete(state);
   const id = googleClientId(store);
+  if (!id) {
+    const error = 'No Google client id is configured.';
+    googleOutcome = { status: 'error', at: Date.now(), error };
+    return { ok: false, error };
+  }
   const secret = googleClientSecret(store);
-  if (!id || !secret) return { ok: false, error: 'Google client not configured' };
+
+  const body = new URLSearchParams({
+    code,
+    client_id: id,
+    redirect_uri: redirectUri(),
+    grant_type: 'authorization_code',
+    code_verifier: pendingState.verifier,
+  });
+  // Desktop clients don't need a secret; send one only if it was configured,
+  // so the PKCE-only path works on a stock install.
+  if (secret) body.set('client_secret', secret);
 
   const res = await fetch(GOOGLE.token, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
-    body: new URLSearchParams({
-      code,
-      client_id: id,
-      client_secret: secret,
-      redirect_uri: redirectUri(),
-      grant_type: 'authorization_code',
-    }),
+    body,
   });
   const data = (await res.json()) as { access_token?: string; error?: string; error_description?: string };
   if (!res.ok || !data.access_token) {
-    return { ok: false, error: data.error_description || data.error || `google: ${res.status}` };
+    // Google's installed-app flow needs only PKCE. If it asks for a secret,
+    // the client was created as a Web application, which always requires one.
+    const raw = data.error_description || data.error || `google: ${res.status}`;
+    const webClient = /client_secret is missing/i.test(raw);
+    const error = webClient
+      ? 'This Google client is a Web application and needs a client secret. Create a Desktop app client in the Cloud console and use its id, or paste the secret in Settings › Account › Google client.'
+      : raw;
+    googleOutcome = { status: 'error', at: Date.now(), error };
+    return { ok: false, error };
   }
 
   const ures = await fetch(GOOGLE.user, { headers: { authorization: `Bearer ${data.access_token}` } });
@@ -374,6 +459,7 @@ export async function googleCallback(
   const handle = suggestHandle(name, email);
 
   const record: Stored = {
+    id: randomUUID(),
     provider: 'google',
     login: handle,
     name,
@@ -381,11 +467,15 @@ export async function googleCallback(
     email,
     scope: GOOGLE.scope,
     since: Date.now(),
-    token: data.access_token,
+    // The id_token/profile is all we need. Google's access token dies in an
+    // hour and we never call Google again, so it is not written to disk.
+    token: '',
     handle,
   };
   store.putSetting(SETTINGS_AUTH_GOOGLE, JSON.stringify(record));
-  return { ok: true, account: account(store) };
+  const acct = account(store);
+  googleOutcome = { status: 'ok', at: Date.now(), account: acct };
+  return { ok: true, account: acct };
 }
 
 /** Change the public @handle on the signed-in account. */
@@ -408,6 +498,52 @@ export function setHandle(store: Store, handle: string): Account | undefined {
   return undefined;
 }
 
+/**
+ * Ask Google what kind of client this is, without a real authorization code.
+ * A bogus code gets rejected either way, but the reason says everything: a Web
+ * client demands a secret before it looks at the code at all. Cheap enough to
+ * run whenever someone saves a client, so nobody has to discover it mid-login.
+ */
+export async function googleClientKind(
+  store: Store,
+): Promise<{ kind: 'desktop' | 'web' | 'broken' | 'unknown'; message: string }> {
+  const id = googleClientId(store);
+  if (!id) return { kind: 'broken', message: 'No client id is configured.' };
+  const body = new URLSearchParams({
+    client_id: id,
+    code: 'typecode-probe',
+    grant_type: 'authorization_code',
+    redirect_uri: redirectUri(),
+    code_verifier: b64url(randomBytes(32)),
+  });
+  const secret = googleClientSecret(store);
+  if (secret) body.set('client_secret', secret);
+  let res: Response;
+  try {
+    res = await fetch(GOOGLE.token, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
+      body,
+    });
+  } catch (err) {
+    return { kind: 'unknown', message: `Could not reach Google: ${(err as Error).message}` };
+  }
+  const data = (await res.json()) as { error?: string; error_description?: string };
+  const raw = `${data.error ?? ''} ${data.error_description ?? ''}`.trim();
+  if (/client_secret is missing/i.test(raw)) {
+    return { kind: 'web', message: 'Web application client — needs a client secret.' };
+  }
+  if (/client secret is invalid/i.test(raw)) {
+    return { kind: 'web', message: 'Web application client — the secret is wrong.' };
+  }
+  if (/invalid_client|unauthorized_client/i.test(raw)) {
+    return { kind: 'broken', message: 'Google does not recognize this client id.' };
+  }
+  // Anything else means Google accepted the client and only objected to the
+  // probe code, which is exactly what a working Desktop client does.
+  return { kind: 'desktop', message: 'Desktop app client — no secret needed.' };
+}
+
 export function openUrl(url: string): void {
   const cmd = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'cmd' : 'xdg-open';
   const args = process.platform === 'win32' ? ['/c', 'start', '', url] : [url];
@@ -415,6 +551,26 @@ export function openUrl(url: string): void {
 }
 
 export function callbackPage(ok: boolean, message: string): string {
-  const title = ok ? 'Signed in to ptype' : 'ptype sign-in failed';
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font-family:-apple-system,system-ui,sans-serif;background:#f7f5ef;color:#111;display:grid;place-items:center;height:100vh;margin:0}main{max-width:420px;text-align:center;padding:32px}h1{font-size:20px;font-weight:600;margin:0 0 8px}p{color:#555;line-height:1.6;margin:0}</style></head><body><main><h1>${title}</h1><p>${message}</p></main><script>setTimeout(function(){window.close()},2500)</script></body></html>`;
+  const title = ok ? 'Signed in' : 'Sign-in failed';
+  const lede = ok
+    ? `${message} This tab closes itself; if it does not, close it and go back to the app.`
+    : message;
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${title} · Typecode</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+    :root { color-scheme: light dark; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; background: #f7f5ef; color: #111; display: grid; place-items: center; min-height: 100vh; margin: 0; padding: 24px; box-sizing: border-box; }
+    main { width: min(420px, 100%); }
+    h1 { font-family: "Libre Baskerville", Georgia, serif; font-weight: 400; font-size: 26px; letter-spacing: -.02em; margin: 0 0 10px; }
+    p { color: #555; line-height: 1.6; margin: 0; font-size: 14px; }
+    button { margin-top: 22px; appearance: none; border: 0; border-radius: 9px; background: #111; color: #f7f5ef; font: inherit; font-size: 13px; padding: 10px 16px; cursor: pointer; }
+    @media (prefers-color-scheme: dark) { body { background: #1b1c1f; color: #eef1f6; } p { color: #9aa4b4; } button { background: #eef1f6; color: #111; } }
+  </style></head><body><main>
+    <h1>${title}</h1>
+    <p>${lede}</p>
+    <button onclick="window.close()">Close this tab</button>
+  </main>
+  <script>
+    // The app has the account already; this tab has said its piece.
+    setTimeout(function () { window.close(); }, ${ok ? 1200 : 8000});
+  </script>
+  </body></html>`;
 }

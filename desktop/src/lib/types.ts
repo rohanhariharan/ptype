@@ -224,7 +224,9 @@ export interface ChatSummary {
 
 export interface ChatMessage {
   chat_id: string;
-  role: "user" | "assistant";
+  /** "work" is a JSON list of the steps taken between a question and its
+   *  answer, so a reopened chat remembers what was done. */
+  role: "user" | "assistant" | "work";
   text: string;
   ts: number;
 }
@@ -478,6 +480,16 @@ export interface CatalogModel {
   note: string;
 }
 
+/** What one endpoint offers, asked for without saving it as the active one. */
+export interface ModelProbe {
+  ok: boolean;
+  models: string[];
+  error?: string;
+  /** Whether a key went out with the request. */
+  usedKey: boolean;
+  ms: number;
+}
+
 export interface ModelsResp {
   catalog?: { brands: CatalogBrand[]; models: CatalogModel[]; ramGb: number };
   models: string[];
@@ -485,6 +497,38 @@ export interface ModelsResp {
   provider: ProviderConfig;
   contextLength: number;
   configured?: boolean;
+}
+
+/** The settings file on disk: the text settings live here, not in the UI. */
+export interface SettingsFile {
+  engine?: { base?: string };
+  model?: { kind?: string; url?: string; model?: string; apiKey?: string };
+  chat?: { systemPrompt?: string; startPlaceholder?: string };
+  auth?: { google?: { clientId?: string; clientSecret?: string } };
+  app?: Record<string, unknown>;
+}
+
+/** One line on the todo list — the agent reads and writes the same one. */
+export interface TodoItem {
+  id: string;
+  text: string;
+  done: boolean;
+  created: number;
+  doneAt?: number;
+}
+
+/** One row of this chat's list, written by the agent. */
+export interface ChatTodo {
+  name: string;
+  description: string;
+  done: boolean;
+}
+
+export interface SettingsResp {
+  path: string;
+  exists: boolean;
+  ok: boolean;
+  settings: SettingsFile;
 }
 
 export interface DeviceInfo {
@@ -575,6 +619,8 @@ export interface PluginsResp {
 }
 
 export interface Account {
+  /** Stable identity minted on first sign-in. */
+  id: string;
   provider: string;
   login: string;
   name: string;
@@ -612,6 +658,45 @@ export interface AuthPoll {
   error?: string;
 }
 
+export interface PorchRequest {
+  id: string;
+  handle: string;
+  /** Two letters, drawn from the handle — the host sees a face, not a name. */
+  initials: string;
+  hue: number;
+  at: number;
+  status: "pending" | "allowed" | "denied" | "expired";
+  answeredAt?: number;
+}
+
+export interface PorchHost {
+  handle: string;
+  initials: string;
+  hue: number;
+}
+
+export interface PorchState {
+  enabled: boolean;
+  host: PorchHost;
+  hostId: string;
+  room: { open: boolean; since: number };
+  pending: PorchRequest[];
+  guests: PorchRequest[];
+  url: string | null;
+  hostUrl: string | null;
+  roomName: string;
+  name: string | null;
+  outbound: { host: string; room: string; status: string } | null;
+}
+
+/** Another Porch answering on this network. */
+export interface NearbyRoom {
+  name: string;
+  host: string;
+  room: string;
+  url: string;
+}
+
 export interface ProjectCard {
   id: string;
   title: string;
@@ -625,7 +710,10 @@ export type Section =
   | "overview"
   | "talk"
   | "requests"
+  | "todo"
   | "surface"
+  | "settings"
+  | "online"
   | "skills"
   | "mcps"
   | "connectors"

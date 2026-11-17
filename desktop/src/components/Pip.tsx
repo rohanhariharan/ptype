@@ -6,7 +6,7 @@ export default function Pip({ className }: { className?: string }) {
   const flame = `flame-${id}`;
   const core = `core-${id}`;
   return (
-    <svg className={className ?? "pip-svg"} viewBox="0 0 240 250" role="img" aria-label="Pip, the ptype mascot, waving">
+    <svg className={className ?? "pip-svg"} viewBox="0 0 240 250" role="img" aria-label="The Typecode mascot, waving">
       <defs>
         <linearGradient id={flame} gradientUnits="userSpaceOnUse" x1="70" y1="205" x2="170" y2="45">
           <stop className="pip-stop" offset="0%" stopColor="#FFB59E" />

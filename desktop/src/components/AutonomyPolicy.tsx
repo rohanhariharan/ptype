@@ -51,7 +51,7 @@ export default function AutonomyPolicyModal({
 
         <div className="policy-body">
           <p className="policy-lede">
-            Autonomy needs a definition. These answers decide what Pip may start, what counts as
+            Autonomy needs a definition. These answers decide what Typecode may start, what counts as
             finished, and when it stops to ask. Each answer compiles into a fixed prompt for the loop.
           </p>
 
