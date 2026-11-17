@@ -64,6 +64,18 @@ export function setProvider(p: Partial<ProviderConfig>): ProviderConfig {
   return getProvider();
 }
 
+export interface ChatTurn {
+  role: 'user' | 'assistant' | 'tool';
+  content: string;
+  /** Native tool calls this assistant turn made. A call and its result travel
+   *  as a pair so the model can see what it did. */
+  toolCalls?: Array<{ id: string; name: string; args: unknown }>;
+  /** For role 'tool': the call this turn answers. */
+  toolCallId?: string;
+  /** For role 'tool': the tool that ran. */
+  name?: string;
+}
+
 export interface ChatRequest {
   prompt: string;
   model?: string;
@@ -77,7 +89,7 @@ export interface ChatRequest {
   /** Override the persona entirely. */
   system?: string;
   /** Full conversation (multi-turn memory). If set, `prompt` is ignored. */
-  messages?: Array<{ role: 'user' | 'assistant'; content: string }>;
+  messages?: ChatTurn[];
   /** Images pasted or dropped into this message, as data URLs or bare base64. */
   images?: string[];
   /** Cancels the provider request (the Stop button / a stopped run). */
@@ -258,7 +270,7 @@ function systemOf(input: ChatRequest): string {
 }
 
 /** The user turns: the provided conversation, or the single prompt. */
-function userMessages(input: ChatRequest): Array<{ role: 'user' | 'assistant'; content: string }> {
+function userMessages(input: ChatRequest): ChatTurn[] {
   return input.messages && input.messages.length > 0 ? input.messages : [{ role: 'user', content: input.prompt }];
 }
 
@@ -269,17 +281,42 @@ export function splitImage(input: string): { mediaType: string; data: string } {
   return { mediaType: 'image/png', data: input.trim() };
 }
 
-/** Anthropic wants image blocks, not content strings. */
+/** Anthropic wants image blocks, not content strings — and its tool results
+ *  arrive as content blocks on a user turn, not as tool turns. */
 function anthropicMessages(input: ChatRequest) {
-  const list = userMessages(input).map((m) => ({ role: m.role, content: m.content as unknown }));
+  const out: Array<{ role: string; content: unknown }> = [];
+  for (const turn of userMessages(input)) {
+    if (turn.role === 'tool') {
+      const block = { type: 'tool_result', tool_use_id: turn.toolCallId ?? '', content: turn.content };
+      const last = out[out.length - 1];
+      // Consecutive results belong to one user turn, which is what Anthropic
+      // requires when several calls are answered at once.
+      if (last && last.role === 'user' && Array.isArray(last.content) && (last.content as Array<{ type?: string }>).every((b) => b.type === 'tool_result')) {
+        (last.content as unknown[]).push(block);
+      } else {
+        out.push({ role: 'user', content: [block] });
+      }
+      continue;
+    }
+    if (turn.role === 'assistant' && turn.toolCalls?.length) {
+      const blocks: unknown[] = [];
+      if (turn.content) blocks.push({ type: 'text', text: turn.content });
+      for (const call of turn.toolCalls) {
+        blocks.push({ type: 'tool_use', id: call.id, name: call.name, input: call.args ?? {} });
+      }
+      out.push({ role: 'assistant', content: blocks });
+      continue;
+    }
+    out.push({ role: turn.role, content: turn.content });
+  }
   const images = (input.images ?? []).filter(Boolean).slice(0, 4);
-  if (!images.length) return list;
-  for (let i = list.length - 1; i >= 0; i--) {
-    if (list[i].role !== 'user') continue;
-    list[i] = {
+  if (!images.length) return out;
+  for (let i = out.length - 1; i >= 0; i--) {
+    if (out[i].role !== 'user') continue;
+    out[i] = {
       role: 'user',
       content: [
-        { type: 'text', text: String(list[i].content ?? '') || 'What is in this image?' },
+        { type: 'text', text: String(out[i].content ?? '') || 'What is in this image?' },
         ...images.map((img) => {
           const { mediaType, data } = splitImage(img);
           return { type: 'image', source: { type: 'base64', media_type: mediaType, data } };
@@ -288,13 +325,33 @@ function anthropicMessages(input: ChatRequest) {
     };
     break;
   }
-  return list;
+  return out;
 }
 
 /** OpenAI/Ollama-style message list (system as a message). Images ride on the
  *  last user message only — that is the message the person just sent. */
 function messages(input: ChatRequest) {
-  const list = userMessages(input).map((m) => ({ ...m }) as Record<string, unknown>);
+  const ollama = provider.kind === 'ollama';
+  const list: Record<string, unknown>[] = userMessages(input).map((turn) => {
+    if (turn.role === 'tool') {
+      // Ollama names the tool; the OpenAI shape pairs the result with a call id.
+      return ollama
+        ? { role: 'tool', tool_name: turn.name, content: turn.content }
+        : { role: 'tool', tool_call_id: turn.toolCallId, content: turn.content };
+    }
+    if (turn.toolCalls?.length) {
+      return {
+        role: 'assistant',
+        content: turn.content ?? '',
+        tool_calls: turn.toolCalls.map((call) =>
+          ollama
+            ? { function: { name: call.name, arguments: call.args ?? {} } }
+            : { id: call.id, type: 'function', function: { name: call.name, arguments: JSON.stringify(call.args ?? {}) } },
+        ),
+      };
+    }
+    return { role: turn.role, content: turn.content };
+  });
   const images = (input.images ?? []).filter(Boolean).slice(0, 4);
   if (images.length) {
     for (let i = list.length - 1; i >= 0; i--) {
@@ -584,8 +641,9 @@ export async function* chatStream(input: ChatRequest): AsyncGenerator<string> {
 export interface StreamChunk {
   token?: string;
   think?: string;
-  /** A provider-native function call, already parsed. */
-  toolCall?: { name: string; args: unknown };
+  /** A provider-native function call, already parsed. `id` is the provider's
+   *  own call id when it gives one, so the result can answer the right call. */
+  toolCall?: { id?: string; name: string; args: unknown };
   /** Real token counts for this call, when the provider reports them. */
   usage?: { prompt: number; completion: number };
 }
@@ -664,11 +722,12 @@ export async function* streamChunks(input: ChatRequest): AsyncGenerator<StreamCh
 
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
-  const native = new Map<number, { name: string; args: string }>();
+  const native = new Map<number, { id: string; name: string; args: string }>();
+  let callSeq = 0;
   const takeNative = () => {
     const out = [...native.values()].filter((call) => call.name);
     native.clear();
-    return out;
+    return out.map((call) => ({ ...call, id: call.id || `call_${++callSeq}` }));
   };
   let buf = '';
   for (;;) {
@@ -684,7 +743,7 @@ export async function* streamChunks(input: ChatRequest): AsyncGenerator<StreamCh
       if (!line || line.startsWith('event:')) continue;
       const payload = line.startsWith('data: ') ? line.slice(6) : line;
       if (payload === '[DONE]') {
-        for (const call of takeNative()) yield { toolCall: { name: call.name, args: parseToolArgs(call.args) } };
+        for (const call of takeNative()) yield { toolCall: { id: call.id, name: call.name, args: parseToolArgs(call.args) } };
         return;
       }
       let obj: Record<string, unknown>;
@@ -724,7 +783,7 @@ export async function* streamChunks(input: ChatRequest): AsyncGenerator<StreamCh
             delta?: {
               content?: string;
               reasoning_content?: string;
-              tool_calls?: Array<{ index?: number; function?: { name?: string; arguments?: string } }>;
+              tool_calls?: Array<{ index?: number; id?: string; function?: { name?: string; arguments?: string } }>;
             };
             finish_reason?: string;
           }>;
@@ -734,27 +793,36 @@ export async function* streamChunks(input: ChatRequest): AsyncGenerator<StreamCh
         if (delta?.content) yield { token: delta.content };
         for (const call of delta?.tool_calls ?? []) {
           const index = call.index ?? 0;
-          const entry = native.get(index) ?? { name: '', args: '' };
+          const entry = native.get(index) ?? { id: '', name: '', args: '' };
+          if (call.id) entry.id = call.id;
           if (call.function?.name) entry.name += call.function.name;
           if (call.function?.arguments) entry.args += call.function.arguments;
           native.set(index, entry);
         }
         if (choice?.finish_reason === 'tool_calls') {
-          for (const call of takeNative()) yield { toolCall: { name: call.name, args: parseToolArgs(call.args) } };
+          for (const call of takeNative()) yield { toolCall: { id: call.id, name: call.name, args: parseToolArgs(call.args) } };
         }
       } else {
         const msg = (obj as {
           message?: {
             content?: string;
             thinking?: string;
-            tool_calls?: Array<{ function?: { name?: string; arguments?: unknown } }>;
+            tool_calls?: Array<{ id?: string; function?: { name?: string; arguments?: unknown } }>;
           };
         }).message;
         if (msg?.thinking) yield { think: msg.thinking };
         if (msg?.content) yield { token: msg.content };
         for (const call of msg?.tool_calls ?? []) {
           if (call.function?.name) {
-            yield { toolCall: { name: call.function.name, args: parseToolArgs(call.function.arguments) } };
+            // Ollama does not send a call id; one is made so the result can
+            // still be tied back to the call it answers.
+            yield {
+              toolCall: {
+                id: call.id || `call_${++callSeq}`,
+                name: call.function.name,
+                args: parseToolArgs(call.function.arguments),
+              },
+            };
           }
         }
         if ((obj as { done?: boolean }).done) {
@@ -770,7 +838,7 @@ export async function* streamChunks(input: ChatRequest): AsyncGenerator<StreamCh
       }
     }
   }
-  for (const call of takeNative()) yield { toolCall: { name: call.name, args: parseToolArgs(call.args) } };
+  for (const call of takeNative()) yield { toolCall: { id: call.id, name: call.name, args: parseToolArgs(call.args) } };
 }
 
 export async function llmHealth(): Promise<boolean> {

@@ -49193,15 +49193,37 @@ function splitImage(input) {
   return { mediaType: "image/png", data: input.trim() };
 }
 function anthropicMessages(input) {
-  const list6 = userMessages(input).map((m) => ({ role: m.role, content: m.content }));
+  const out = [];
+  for (const turn of userMessages(input)) {
+    if (turn.role === "tool") {
+      const block = { type: "tool_result", tool_use_id: turn.toolCallId ?? "", content: turn.content };
+      const last = out[out.length - 1];
+      if (last && last.role === "user" && Array.isArray(last.content) && last.content.every((b) => b.type === "tool_result")) {
+        last.content.push(block);
+      } else {
+        out.push({ role: "user", content: [block] });
+      }
+      continue;
+    }
+    if (turn.role === "assistant" && turn.toolCalls?.length) {
+      const blocks = [];
+      if (turn.content) blocks.push({ type: "text", text: turn.content });
+      for (const call of turn.toolCalls) {
+        blocks.push({ type: "tool_use", id: call.id, name: call.name, input: call.args ?? {} });
+      }
+      out.push({ role: "assistant", content: blocks });
+      continue;
+    }
+    out.push({ role: turn.role, content: turn.content });
+  }
   const images = (input.images ?? []).filter(Boolean).slice(0, 4);
-  if (!images.length) return list6;
-  for (let i = list6.length - 1; i >= 0; i--) {
-    if (list6[i].role !== "user") continue;
-    list6[i] = {
+  if (!images.length) return out;
+  for (let i = out.length - 1; i >= 0; i--) {
+    if (out[i].role !== "user") continue;
+    out[i] = {
       role: "user",
       content: [
-        { type: "text", text: String(list6[i].content ?? "") || "What is in this image?" },
+        { type: "text", text: String(out[i].content ?? "") || "What is in this image?" },
         ...images.map((img) => {
           const { mediaType, data } = splitImage(img);
           return { type: "image", source: { type: "base64", media_type: mediaType, data } };
@@ -49210,10 +49232,25 @@ function anthropicMessages(input) {
     };
     break;
   }
-  return list6;
+  return out;
 }
 function messages(input) {
-  const list6 = userMessages(input).map((m) => ({ ...m }));
+  const ollama = provider.kind === "ollama";
+  const list6 = userMessages(input).map((turn) => {
+    if (turn.role === "tool") {
+      return ollama ? { role: "tool", tool_name: turn.name, content: turn.content } : { role: "tool", tool_call_id: turn.toolCallId, content: turn.content };
+    }
+    if (turn.toolCalls?.length) {
+      return {
+        role: "assistant",
+        content: turn.content ?? "",
+        tool_calls: turn.toolCalls.map(
+          (call) => ollama ? { function: { name: call.name, arguments: call.args ?? {} } } : { id: call.id, type: "function", function: { name: call.name, arguments: JSON.stringify(call.args ?? {}) } }
+        )
+      };
+    }
+    return { role: turn.role, content: turn.content };
+  });
   const images = (input.images ?? []).filter(Boolean).slice(0, 4);
   if (images.length) {
     for (let i = list6.length - 1; i >= 0; i--) {
@@ -49500,10 +49537,11 @@ async function* streamChunks(input) {
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   const native = /* @__PURE__ */ new Map();
+  let callSeq = 0;
   const takeNative = () => {
     const out = [...native.values()].filter((call) => call.name);
     native.clear();
-    return out;
+    return out.map((call) => ({ ...call, id: call.id || `call_${++callSeq}` }));
   };
   let buf = "";
   for (; ; ) {
@@ -49519,7 +49557,7 @@ async function* streamChunks(input) {
       if (!line || line.startsWith("event:")) continue;
       const payload = line.startsWith("data: ") ? line.slice(6) : line;
       if (payload === "[DONE]") {
-        for (const call of takeNative()) yield { toolCall: { name: call.name, args: parseToolArgs(call.args) } };
+        for (const call of takeNative()) yield { toolCall: { id: call.id, name: call.name, args: parseToolArgs(call.args) } };
         return;
       }
       let obj;
@@ -49560,13 +49598,14 @@ async function* streamChunks(input) {
         if (delta?.content) yield { token: delta.content };
         for (const call of delta?.tool_calls ?? []) {
           const index = call.index ?? 0;
-          const entry = native.get(index) ?? { name: "", args: "" };
+          const entry = native.get(index) ?? { id: "", name: "", args: "" };
+          if (call.id) entry.id = call.id;
           if (call.function?.name) entry.name += call.function.name;
           if (call.function?.arguments) entry.args += call.function.arguments;
           native.set(index, entry);
         }
         if (choice?.finish_reason === "tool_calls") {
-          for (const call of takeNative()) yield { toolCall: { name: call.name, args: parseToolArgs(call.args) } };
+          for (const call of takeNative()) yield { toolCall: { id: call.id, name: call.name, args: parseToolArgs(call.args) } };
         }
       } else {
         const msg = obj.message;
@@ -49574,7 +49613,13 @@ async function* streamChunks(input) {
         if (msg?.content) yield { token: msg.content };
         for (const call of msg?.tool_calls ?? []) {
           if (call.function?.name) {
-            yield { toolCall: { name: call.function.name, args: parseToolArgs(call.function.arguments) } };
+            yield {
+              toolCall: {
+                id: call.id || `call_${++callSeq}`,
+                name: call.function.name,
+                args: parseToolArgs(call.function.arguments)
+              }
+            };
           }
         }
         if (obj.done) {
@@ -49590,7 +49635,7 @@ async function* streamChunks(input) {
       }
     }
   }
-  for (const call of takeNative()) yield { toolCall: { name: call.name, args: parseToolArgs(call.args) } };
+  for (const call of takeNative()) yield { toolCall: { id: call.id, name: call.name, args: parseToolArgs(call.args) } };
 }
 async function llmHealth() {
   try {
@@ -92279,6 +92324,7 @@ function boundedHistory(list6, cap = HISTORY_CAP) {
     total += size;
     out.unshift(list6[i]);
   }
+  while (out.length && out[0].role === "tool") out.shift();
   if (out.length < list6.length) {
     out.unshift({
       role: "user",
@@ -93437,6 +93483,19 @@ function connectorBlock(store3) {
 Configured connectors in this app. Use email_search/email_read or connector_send to use them; never say you have no access without checking:
 ${lines.join("\n")}`;
 }
+function claimGap(text2, did) {
+  const one = (said) => `One thing, plainly: ${said}`;
+  if (!did.testRan && /\b(\d+\s+)?tests?\s+(all\s+)?(pass|passed|passes|green)\b|\btest suite\s+(passes|is green)\b/i.test(text2)) {
+    return one("nothing ran the tests in this turn, so treat that as unchecked.");
+  }
+  if (!did.buildRan && /\b(the\s+)?build\s+(passes|passed|succeeds|is clean|is green)\b|\bit (builds|compiles)\b/i.test(text2)) {
+    return one("no build ran in this turn, so treat that as unchecked.");
+  }
+  if (did.wrote && !did.uiChecked && /\b(looks? (good|right|clean|fine)|renders? (correctly|right|fine)|no (console )?(errors|warnings)|layout is (fine|correct))\b/i.test(text2)) {
+    return one("I edited the page but never looked at it in a browser this turn, so that is unchecked.");
+  }
+  return "";
+}
 function* chunk(s) {
   for (const w of s.split(/(\s+)/)) if (w) yield w;
 }
@@ -93615,6 +93674,10 @@ ${modeRules}${loadedSkills}${repoRules}${cwdRules}`;
   let stuck = 0;
   let lastCall = null;
   const actionLabels = [];
+  const filesWritten = /* @__PURE__ */ new Set();
+  let uiChecked = false;
+  let buildRan = false;
+  let testRan = false;
   let mustAnswer = false;
   let researchReport = null;
   let usage = { prompt: 0, completion: 0 };
@@ -93628,6 +93691,35 @@ ${modeRules}${loadedSkills}${repoRules}${cwdRules}`;
   let sinceThinking = 0;
   let thinkChunk = nextChunk();
   const thinkingOn = (input.thinking ?? 0) > 0;
+  const recordStep = (said, name4, args, callId, result2) => {
+    if (callId) {
+      history.push({ role: "assistant", content: said, toolCalls: [{ id: callId, name: name4, args }] });
+      history.push({ role: "tool", toolCallId: callId, name: name4, content: result2 });
+      return;
+    }
+    history.push({ role: "assistant", content: said });
+    history.push({ role: "user", content: result2 });
+  };
+  const stateBlock = () => {
+    const bits = [];
+    const done = actionLabels.length;
+    if (done) bits.push(`${done} action${done === 1 ? "" : "s"} so far.`);
+    if (filesWritten.size) bits.push(`You wrote ${[...filesWritten].slice(-6).join(", ")}.`);
+    if (uiChecked) bits.push("You have looked at the page with check_ui.");
+    else if (filesWritten.size) bits.push("You have not looked at the result with check_ui.");
+    const running2 = listJobs().filter((job) => job.status === "running");
+    if (running2.length) {
+      bits.push(
+        `${running2.length} background command${running2.length === 1 ? "" : "s"} running: ${running2.map((job) => `${job.command.slice(0, 48)}${job.url ? ` at ${job.url}` : ""}`).join("; ")}.`
+      );
+    }
+    const chat2 = input.conversation?.id;
+    const open = chat2 ? readChatTodos(chat2).filter((item) => !item.done).map((item) => item.name) : [];
+    if (open.length) bits.push(`Still open on this chat's list: ${open.slice(0, 6).join(", ")}.`);
+    return bits.length ? `
+
+Where this turn is: ${bits.join(" ")}` : "";
+  };
   let freshShots = [];
   const researchWriteAt = 10;
   const MAX_STEPS = Math.max(4, Math.min(150, Number(process.env.PTYPE_MAX_STEPS ?? 40)));
@@ -93946,11 +94038,17 @@ ${modeRules}${loadedSkills}${repoRules}${cwdRules}`;
       }
       if (text2) {
         for (const piece of chunk(unsaid())) yield { token: piece };
+        const gap = claimGap(text2, { buildRan, testRan, uiChecked, wrote: filesWritten.size > 0 });
+        if (gap) yield { token: `
+
+${gap}` };
       } else if (actionLabels.length) {
         for (const piece of chunk(`Done \u2014 ${actionLabels.slice(-3).join("; ")}.`)) yield { token: piece };
       }
       return;
     }
+    const callId = nativeCall && nativeCall.name === call.tool ? nativeCall.id : void 0;
+    const callArgs = nativeCall && nativeCall.name === call.tool ? nativeCall.args : call;
     if (!forced && !research && !streamed) {
       const before = prose(reply);
       if (before) yield { think: before.slice(0, 1200) };
@@ -94019,17 +94117,18 @@ ${demand}`
       if (verdict === "deny") {
         yield { action: { name: call.tool, label: `denied ${ask2.title.toLowerCase()}` } };
         sinceThinking += 1;
-        history.push({ role: "assistant", content: reply });
-        history.push({
-          role: "user",
-          content: `(The person denied ${call.tool}. Do not call it again this turn. Say what you would have done and ask how they want to proceed.)`
-        });
+        recordStep(
+          reply,
+          call.tool ?? "",
+          callArgs,
+          callId,
+          "The person denied this call. Do not call it again this turn. Say what you would have done and ask how they want to proceed."
+        );
         continue;
       }
       if (verdict === "always") remember(store3, call.tool ?? "", boundProject?.id);
       grantedTools.add(call.tool ?? "");
     }
-    history.push({ role: "assistant", content: reply });
     const buf = [];
     let done = false;
     const running2 = callAction(
@@ -94068,10 +94167,15 @@ ${demand}`
       actionLabels.push(`failed ${call.tool}`);
       yield { action: { name: call.tool, label: `${call.tool} failed: ${message.slice(0, 140)}` } };
       sinceThinking += 1;
-      history.push({
-        role: "user",
-        content: `(${call.tool} failed -> ${message}) Do not repeat the same broken call. Explain the failure or take a different next step.`
-      });
+      recordStep(
+        reply,
+        call.tool ?? "",
+        callArgs,
+        callId,
+        `${message}
+
+Do not repeat the same broken call. Explain the failure or take a different next step.`
+      );
       continue;
     }
     if (aborted()) {
@@ -94092,6 +94196,22 @@ ${demand}`
     if (call.tool === "write_file" || call.tool === "write_files") {
       writtenFiles += 1;
       writtenLines += String(call.content ?? "").split("\n").length;
+    }
+    const wrote = ["write_file", "write_files", "edit", "patch"].includes(call.tool ?? "");
+    if (wrote && ok) {
+      if (call.tool === "write_files" && Array.isArray(call.files)) {
+        for (const file2 of call.files) if (file2?.path) filesWritten.add(String(file2.path));
+      } else if (call.tool === "patch" && Array.isArray(call.edits)) {
+        for (const edit of call.edits) if (edit?.path) filesWritten.add(String(edit.path));
+      } else if (call.path) {
+        filesWritten.add(String(call.path));
+      }
+    }
+    if (call.tool === "check_ui") uiChecked = true;
+    if (call.tool === "run") {
+      const cmd = String(call.cmd ?? "");
+      if (/\b(test|vitest|jest|pytest|playwright|cypress)\b/i.test(cmd)) testRan = true;
+      if (/\b(build|tsc|compile|cargo build|go build|make)\b/i.test(cmd)) buildRan = true;
     }
     if (ANSWER_AFTER.has(call.tool ?? "") && !research && !actionable) mustAnswer = true;
     if (out.report?.path) researchReport = out.report.path;
@@ -94123,10 +94243,22 @@ ${demand}`
       return;
     }
     const researchNote = research ? researchReport ? " The report is written; stop calling tools." : step + 1 >= researchWriteAt ? " Research search budget is spent. Call research_write now with every source." : ` Research step ${step + 1}/${researchWriteAt}; write the report when you have enough evidence.` : "";
-    history.push({
-      role: "user",
-      content: mustAnswer ? `(${call.tool} -> ${truncateOutput(out.result)})${researchNote} Now answer the person about what this means. Do not call another tool. Use plain prose or markdown if it helps. No JSON.` : `(${call.tool} -> ${truncateOutput(out.result)})${researchNote} Take the next step if there is one. When the work is done, reply to the person about what changed and what is next. No JSON if you are done.`
-    });
+    const resultText = truncateOutput(out.result);
+    if (callId) {
+      const content = mustAnswer ? `${resultText}${researchNote}
+
+Now answer the person about what this means. Do not call another tool.` : `${resultText}${researchNote}${stateBlock()}`;
+      recordStep(reply, call.tool ?? "", callArgs, callId, content);
+    } else {
+      history.push({
+        role: "assistant",
+        content: reply
+      });
+      history.push({
+        role: "user",
+        content: mustAnswer ? `(${call.tool} -> ${resultText})${researchNote} Now answer the person about what this means. Do not call another tool. Use plain prose or markdown if it helps. No JSON.` : `(${call.tool} -> ${resultText})${researchNote} Take the next step if there is one. When the work is done, reply to the person about what changed and what is next. No JSON if you are done.`
+      });
+    }
   }
 }
 

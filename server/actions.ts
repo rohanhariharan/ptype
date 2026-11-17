@@ -7,9 +7,10 @@ import { truncateOutput } from './truncate';
 import { formatNote } from './format';
 import * as background from './background';
 import * as todos from './todos';
+import { readChatTodos } from './chatTodos';
 import { runJs } from './execute';
 import { dirname, join, relative, resolve, sep } from 'node:path';
-import { generateTitle, getProvider, streamChunks } from './llm';
+import { generateTitle, getProvider, streamChunks, type ChatTurn } from './llm';
 import { extractToolCall, prose } from './agent';
 import * as runs from './runs';
 import { callMcpTool, mcpTools } from './mcpClient';
@@ -180,18 +181,18 @@ function needsPermission(tool?: string): boolean {
  *  conversation keeps everything on disk; only what is sent is trimmed. */
 const HISTORY_CAP = Number(process.env.PTYPE_HISTORY_CAP ?? 40_000);
 
-function boundedHistory(
-  list: Array<{ role: 'user' | 'assistant'; content: string }>,
-  cap = HISTORY_CAP,
-): Array<{ role: 'user' | 'assistant'; content: string }> {
+function boundedHistory(list: ChatTurn[], cap = HISTORY_CAP): ChatTurn[] {
   let total = 0;
-  const out: Array<{ role: 'user' | 'assistant'; content: string }> = [];
+  const out: ChatTurn[] = [];
   for (let i = list.length - 1; i >= 0; i--) {
     const size = String(list[i].content ?? '').length;
     if (out.length && total + size > cap) break;
     total += size;
     out.unshift(list[i]);
   }
+  // A tool result whose call was trimmed away is not a legal turn, and a model
+  // reading one is answering a question it never asked. Drop the orphan.
+  while (out.length && out[0].role === 'tool') out.shift();
   if (out.length < list.length) {
     out.unshift({
       role: 'user',
@@ -1527,10 +1528,34 @@ export function runIntent(prompt: string): boolean {
     && !/\b(plan|break down|breakdown)\b/.test(p);
 }
 
+/** The gap between what a closing answer claims and what the turn actually did.
+ *  Narrow on purpose: only sentences a person would read as "this was checked".
+ *  It returns one line, appended to the answer, so the claim is never left
+ *  standing unverified — and it never costs a second model call. */
+export function claimGap(
+  text: string,
+  did: { buildRan: boolean; testRan: boolean; uiChecked: boolean; wrote: boolean },
+): string {
+  const one = (said: string) => `One thing, plainly: ${said}`;
+  if (!did.testRan && /\b(\d+\s+)?tests?\s+(all\s+)?(pass|passed|passes|green)\b|\btest suite\s+(passes|is green)\b/i.test(text)) {
+    return one('nothing ran the tests in this turn, so treat that as unchecked.');
+  }
+  if (!did.buildRan && /\b(the\s+)?build\s+(passes|passed|succeeds|is clean|is green)\b|\bit (builds|compiles)\b/i.test(text)) {
+    return one('no build ran in this turn, so treat that as unchecked.');
+  }
+  if (
+    did.wrote &&
+    !did.uiChecked &&
+    /\b(looks? (good|right|clean|fine)|renders? (correctly|right|fine)|no (console )?(errors|warnings)|layout is (fine|correct))\b/i.test(text)
+  ) {
+    return one('I edited the page but never looked at it in a browser this turn, so that is unchecked.');
+  }
+  return '';
+}
+
 function* chunk(s: string) {
   for (const w of s.split(/(\s+)/)) if (w) yield w;
 }
-
 /** Strip code so a ? inside a snippet does not look like a question to the user. */
 /** A final prose turn after the tool loop. The model is explicitly told not to
  *  call another tool, and a fallback guarantees the person never gets a card
@@ -1541,7 +1566,7 @@ function* chunk(s: string) {
  * the answer. One small call, no tools, no history written back.
  */
 async function* reflect(
-  history: Array<{ role: 'user' | 'assistant'; content: string }>,
+  history: ChatTurn[],
   system: string,
   signal?: AbortSignal,
 ): AsyncGenerator<ToolEvent> {
@@ -1565,7 +1590,7 @@ async function* reflect(
 }
 
 async function* finalAnswer(
-  history: Array<{ role: 'user' | 'assistant'; content: string }>,
+  history: ChatTurn[],
   system: string,
   model: string | undefined,
   signal: AbortSignal | undefined,
@@ -1743,7 +1768,7 @@ export async function* toolStream(
   input: {
     prompt?: string;
     system?: string;
-    messages?: Array<{ role: 'user' | 'assistant'; content: string }>;
+    messages?: ChatTurn[];
     automode?: boolean;
     conversation?: { id?: string; title?: string };
     /** Aborted by the surface's Stop button or by a stopped run. */
@@ -1762,7 +1787,7 @@ export async function* toolStream(
     images?: string[];
   },
 ): AsyncGenerator<ToolEvent> {
-  const history = input.messages?.length ? [...input.messages] : [{ role: 'user' as const, content: input.prompt ?? '' }];
+  const history: ChatTurn[] = input.messages?.length ? [...input.messages] : [{ role: 'user' as const, content: input.prompt ?? '' }];
   const instruction = await toolInstruction(store);
   const mode: ReplyMode =
     input.mode === 'code' || input.mode === 'plan' || input.mode === 'explain' || input.mode === 'research'
@@ -1841,6 +1866,12 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
   /** The last tool call and what it returned, so a repeat can be explained. */
   let lastCall: { tool?: string; result: string } | null = null;
   const actionLabels: string[] = [];
+  /** What this turn has actually done. The model is told, instead of being
+   *  left to reconstruct it — and its closing claims are checked against it. */
+  const filesWritten = new Set<string>();
+  let uiChecked = false;
+  let buildRan = false;
+  let testRan = false;
   let mustAnswer = false;
   let researchReport: string | null = null;
   /** Running totals across every model call in this turn — what it cost. */
@@ -1864,6 +1895,45 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
   let thinkChunk = nextChunk();
   /** A person who turned thinking down does not get pauses either. */
   const thinkingOn = (input.thinking ?? 0) > 0;
+
+  /** Record a step the way the model can read it back. A native call travels
+   *  as an assistant turn carrying the call and a tool turn carrying what came
+   *  back, so the next request shows the model its own work instead of a user
+   *  message pretending to be one. The text-JSON fallback has no call id, so it
+   *  keeps the older shape. */
+  const recordStep = (said: string, name: string, args: unknown, callId: string | undefined, result: string) => {
+    if (callId) {
+      history.push({ role: 'assistant', content: said, toolCalls: [{ id: callId, name, args }] });
+      history.push({ role: 'tool', toolCallId: callId, name, content: result });
+      return;
+    }
+    history.push({ role: 'assistant', content: said });
+    history.push({ role: 'user', content: result });
+  };
+
+  /** Where this turn is, in four lines or fewer. It rides along with every tool
+   *  result: what has been written, whether the result was ever looked at, what
+   *  is still running, what the chat's list still says is open. */
+  const stateBlock = (): string => {
+    const bits: string[] = [];
+    const done = actionLabels.length;
+    if (done) bits.push(`${done} action${done === 1 ? '' : 's'} so far.`);
+    if (filesWritten.size) bits.push(`You wrote ${[...filesWritten].slice(-6).join(', ')}.`);
+    if (uiChecked) bits.push('You have looked at the page with check_ui.');
+    else if (filesWritten.size) bits.push('You have not looked at the result with check_ui.');
+    const running = background.listJobs().filter((job) => job.status === 'running');
+    if (running.length) {
+      bits.push(
+        `${running.length} background command${running.length === 1 ? '' : 's'} running: ${running
+          .map((job) => `${job.command.slice(0, 48)}${job.url ? ` at ${job.url}` : ''}`)
+          .join('; ')}.`,
+      );
+    }
+    const chat = input.conversation?.id;
+    const open = chat ? readChatTodos(chat).filter((item) => !item.done).map((item) => item.name) : [];
+    if (open.length) bits.push(`Still open on this chat's list: ${open.slice(0, 6).join(', ')}.`);
+    return bits.length ? `\n\nWhere this turn is: ${bits.join(' ')}` : '';
+  };
   /** Pictures a tool handed back — screenshots the model should look at on its
    *  very next step, then let go of so they never pile up in the transcript. */
   let freshShots: string[] = [];
@@ -1907,7 +1977,7 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
     // step only, so the transcript cannot grow a screenshot per turn.
     const stepImages = freshShots.length ? freshShots : step === 0 ? input.images : undefined;
     freshShots = [];
-    let nativeCall: { name: string; args: unknown } | null = null;
+    let nativeCall: { id?: string; name: string; args: unknown } | null = null;
     /** Text already shown live; a tool call ends the stream where it starts. */
     let streamed = false;
     let stepThinkChars = 0;
@@ -2269,11 +2339,20 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
       }
       if (text) {
         for (const piece of chunk(unsaid())) yield { token: piece };
+        // A sentence the person just read should not be quietly untrue: if it
+        // claims a result nothing in this turn produced, say so after it rather
+        // than letting it stand.
+        const gap = claimGap(text, { buildRan, testRan, uiChecked, wrote: filesWritten.size > 0 });
+        if (gap) yield { token: `\n\n${gap}` };
       } else if (actionLabels.length) {
         for (const piece of chunk(`Done — ${actionLabels.slice(-3).join('; ')}.`)) yield { token: piece };
       }
       return;
     }
+    // A native call and its result belong together; a call recovered from text
+    // has no id, so it keeps the prose shape.
+    const callId = nativeCall && nativeCall.name === call.tool ? nativeCall.id : undefined;
+    const callArgs = nativeCall && nativeCall.name === call.tool ? nativeCall.args : call;
     if (!forced && !research && !streamed) {
       const before = prose(reply);
       // Not streamed, so this was reasoning on the way to a tool call: it goes
@@ -2370,17 +2449,18 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
       if (verdict === 'deny') {
         yield { action: { name: call.tool, label: `denied ${ask.title.toLowerCase()}` } };
         sinceThinking += 1;
-        history.push({ role: 'assistant', content: reply });
-        history.push({
-          role: 'user',
-          content: `(The person denied ${call.tool}. Do not call it again this turn. Say what you would have done and ask how they want to proceed.)`,
-        });
+        recordStep(
+          reply,
+          call.tool ?? '',
+          callArgs,
+          callId,
+          'The person denied this call. Do not call it again this turn. Say what you would have done and ask how they want to proceed.',
+        );
         continue;
       }
       if (verdict === 'always') permissions.remember(store, call.tool ?? '', boundProject?.id);
       grantedTools.add(call.tool ?? '');
     }
-    history.push({ role: 'assistant', content: reply });
     // Run the action, draining any live events (file diffs) it emits as it goes.
     const buf: ToolEvent[] = [];
     let done = false;
@@ -2420,10 +2500,13 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
       actionLabels.push(`failed ${call.tool}`);
       yield { action: { name: call.tool, label: `${call.tool} failed: ${message.slice(0, 140)}` } };
       sinceThinking += 1;
-      history.push({
-        role: 'user',
-        content: `(${call.tool} failed -> ${message}) Do not repeat the same broken call. Explain the failure or take a different next step.`,
-      });
+      recordStep(
+        reply,
+        call.tool ?? '',
+        callArgs,
+        callId,
+        `${message}\n\nDo not repeat the same broken call. Explain the failure or take a different next step.`,
+      );
       continue;
     }
     if (aborted()) {
@@ -2447,6 +2530,23 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
     if (call.tool === 'write_file' || call.tool === 'write_files') {
       writtenFiles += 1;
       writtenLines += String(call.content ?? '').split('\n').length;
+    }
+    // What this turn touched, kept in a form the model can be told about.
+    const wrote = ['write_file', 'write_files', 'edit', 'patch'].includes(call.tool ?? '');
+    if (wrote && ok) {
+      if (call.tool === 'write_files' && Array.isArray(call.files)) {
+        for (const file of call.files as Array<{ path?: string }>) if (file?.path) filesWritten.add(String(file.path));
+      } else if (call.tool === 'patch' && Array.isArray(call.edits)) {
+        for (const edit of call.edits as Array<{ path?: string }>) if (edit?.path) filesWritten.add(String(edit.path));
+      } else if (call.path) {
+        filesWritten.add(String(call.path));
+      }
+    }
+    if (call.tool === 'check_ui') uiChecked = true;
+    if (call.tool === 'run') {
+      const cmd = String(call.cmd ?? '');
+      if (/\b(test|vitest|jest|pytest|playwright|cypress)\b/i.test(cmd)) testRan = true;
+      if (/\b(build|tsc|compile|cargo build|go build|make)\b/i.test(cmd)) buildRan = true;
     }
     if (ANSWER_AFTER.has(call.tool ?? '') && !research && !actionable) mustAnswer = true;
     if (out.report?.path) researchReport = out.report.path;
@@ -2488,12 +2588,27 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
           ? ' Research search budget is spent. Call research_write now with every source.'
           : ` Research step ${step + 1}/${researchWriteAt}; write the report when you have enough evidence.`
       : '';
-    history.push({
-      role: 'user',
-      content: mustAnswer
-        ? `(${call.tool} -> ${truncateOutput(out.result)})${researchNote} Now answer the person about what this means. Do not call another tool. Use plain prose or markdown if it helps. No JSON.`
-        : `(${call.tool} -> ${truncateOutput(out.result)})${researchNote} Take the next step if there is one. When the work is done, reply to the person about what changed and what is next. No JSON if you are done.`,
-    });
+    const resultText = truncateOutput(out.result);
+    if (callId) {
+      // The call and its result are a pair, so the next step can see what this
+      // one actually did. The state block goes with the data, never as an
+      // instruction pretending to be the person.
+      const content = mustAnswer
+        ? `${resultText}${researchNote}\n\nNow answer the person about what this means. Do not call another tool.`
+        : `${resultText}${researchNote}${stateBlock()}`;
+      recordStep(reply, call.tool ?? '', callArgs, callId, content);
+    } else {
+      history.push({
+        role: 'assistant',
+        content: reply,
+      });
+      history.push({
+        role: 'user',
+        content: mustAnswer
+          ? `(${call.tool} -> ${resultText})${researchNote} Now answer the person about what this means. Do not call another tool. Use plain prose or markdown if it helps. No JSON.`
+          : `(${call.tool} -> ${resultText})${researchNote} Take the next step if there is one. When the work is done, reply to the person about what changed and what is next. No JSON if you are done.`,
+      });
+    }
   }
   // The loop only leaves through completion, a stop, or a real failure. There
   // is no step budget that can end a turn mid-task.
