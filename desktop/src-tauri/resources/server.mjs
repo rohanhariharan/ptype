@@ -49602,12 +49602,14 @@ async function llmHealth() {
   }
 }
 var OLLAMA_RECOMMENDED = [
-  // cloud (run remotely, no download)
+  // cloud (run remotely, no download) — checked against the registry, so the
+  // picker never offers a tag that fails with "manifest does not exist".
+  "kimi-k3.1-pro:cloud",
+  "deepseek-v4-pro:cloud",
+  "kimi-k3:cloud",
+  "glm-5.3:cloud",
+  "nemotron-3-ultra:cloud",
   "gpt-oss:120b-cloud",
-  "deepseek-v3.1:671b-cloud",
-  "qwen3-coder:480b-cloud",
-  "kimi-k2:1t-cloud",
-  "glm-4.6:cloud",
   // popular local
   "llama3.2",
   "qwen3:8b",

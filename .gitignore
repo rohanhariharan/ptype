@@ -25,3 +25,9 @@ ptype.db-shm
 
 # macOS
 .DS_Store
+
+# scratch (test scripts, local captures)
+*.tmp.mjs
+localstorage.sqlite3
+fake-llm.log
+test-results/
