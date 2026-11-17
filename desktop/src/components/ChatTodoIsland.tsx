@@ -7,13 +7,15 @@ import type { ChatTodo } from "../lib/types";
  * `typecode-todo`; the person reads it and cannot tick anything — the checks
  * are the agent's account of its own work.
  *
- * Collapsed, it slides to the app's edge as a small tab: the same segmented bar
- * and the chevron, nothing else.
+ * Collapsed, it is one thin strip on the bottom edge; open, the rows float up
+ * over the transcript so the prompt bar never moves.
  */
 export default function ChatTodoIsland({ chatId, busy }: { chatId: string; busy: boolean }) {
   const [items, setItems] = useState<ChatTodo[]>([]);
+  // Collapsed is the resting state: the bottom edge keeps one line of progress
+  // until the person opens the list.
   const [collapsed, setCollapsed] = useState(
-    () => localStorage.getItem("typecode.chatTodos.collapsed") === "1",
+    () => localStorage.getItem("typecode.chatTodos.collapsed") !== "0",
   );
 
   const load = useCallback(() => {
@@ -71,7 +73,7 @@ export default function ChatTodoIsland({ chatId, busy }: { chatId: string; busy:
           aria-label={collapsed ? "Show this chat's todos" : "Hide this chat's todos"}
           aria-expanded={!collapsed}
         >
-          <span className={`chev${collapsed ? " right" : " down"}`} aria-hidden="true" />
+          <span className={`chev${collapsed ? " up" : " down"}`} aria-hidden="true" />
         </button>
       </div>
 

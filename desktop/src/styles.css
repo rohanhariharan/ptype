@@ -4959,58 +4959,17 @@ select.input option,
 
 
 /* ---------------------------------------------------------- generating --- */
-/* A pixel block at the insertion point, not a typographic character. */
-.pixel-caret {
-  display: inline-block;
-  width: 6px;
-  height: 15px;
-  margin-left: 3px;
-  vertical-align: -2px;
-  background: var(--ink);
-  animation: caret-breathe 1.05s steps(2, end) infinite;
-}
-@keyframes caret-breathe {
-  0%, 100% { opacity: 1; }
-  50% { opacity: .22; }
+/* The answer arrives as words that fade in one at a time. There is no caret,
+   no sweeping head, and nothing else moving while you read. */
+.fade-words { white-space: pre-wrap; }
+.fade-word { animation: word-in .2s ease both; }
+@keyframes word-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
-/* A head that runs along the top edge of the answer while it is written. */
-.turn.pip .bubble.streaming { position: relative; overflow: hidden; }
-.turn.pip .bubble.streaming::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 26%;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, var(--r4), transparent);
-  animation: generate-sweep 1.5s linear infinite;
-  pointer-events: none;
-}
-.turn.pip .bubble.streaming::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 4px;
-  height: 4px;
-  border-radius: 1px;
-  background: var(--r4);
-  animation: generate-head 1.5s linear infinite;
-  pointer-events: none;
-}
-@keyframes generate-head {
-  from { left: -4px; }
-  to { left: 100%; }
-}
-@keyframes generate-sweep {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(420%); }
-}
 @media (prefers-reduced-motion: reduce) {
-  .pixel-caret { animation: none; }
-  .turn.pip .bubble.streaming::before { display: none; }
-  .turn.pip .bubble.streaming::after { animation: none; opacity: .5; }
+  .fade-word { animation: none; }
 }
 
 /* ============================================================== login --- */
@@ -5567,29 +5526,23 @@ select.input option,
 }
 .send-stop:hover { background: var(--glass-2); }
 
-/* ---- This chat's list: an island beside the prompt bar ---- */
+/* ---- This chat's list: a strip on the bottom edge, above the prompt bar --- */
 .todo-island {
-  position: absolute;
-  left: 22px;
-  bottom: 132px;
+  position: relative;
   z-index: 6;
-  width: 232px;
-  padding: 9px 10px 11px;
+  width: min(760px, 100%);
+  margin-bottom: 6px;
+  padding: 6px 10px;
   border: 1px solid var(--hair);
-  border-radius: 13px;
+  border-radius: 11px;
   background: var(--glass-2);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  /* the slide in and out of the app's edge */
-  transition: width .26s cubic-bezier(.2, .7, .3, 1), left .26s cubic-bezier(.2, .7, .3, 1),
-    padding .26s ease, border-radius .26s ease;
 }
+/* Collapsed is the same strip, one row tall — the segments and the count are
+   the whole of it. Nothing slides to an edge. */
 .todo-island.collapsed {
-  left: 0;
-  width: 118px;
-  padding: 7px 8px;
-  border-radius: 0 12px 12px 0;
-  border-left: 0;
+  padding: 6px 10px;
 }
 .island-head { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .island-bar { display: flex; flex: 1; gap: 3px; min-width: 0; height: 4px; }
@@ -5628,9 +5581,32 @@ select.input option,
   transition: transform .18s ease;
 }
 .island-chev .chev.down { transform: rotate(45deg) translateY(-2px); }
-.island-chev .chev.right { transform: rotate(-45deg); }
+.island-chev .chev.up { transform: rotate(-135deg); }
 
-.island-rows { display: grid; gap: 9px; margin-top: 9px; }
+/* The rows float above the strip, so opening the list never pushes the prompt
+   bar down or shifts what you were typing. */
+.island-rows {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 6px);
+  display: grid;
+  gap: 9px;
+  max-height: min(320px, 40vh);
+  overflow-y: auto;
+  padding: 11px 12px;
+  border: 1px solid var(--hair);
+  border-radius: 12px;
+  background: var(--glass-2);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  animation: island-rise .18s ease both;
+  scrollbar-width: thin;
+}
+@keyframes island-rise {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
 .island-row { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
 .island-check {
   display: grid;

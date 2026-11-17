@@ -30,6 +30,7 @@ import Mentions from "../components/Mentions";
 import { type PipAction, type PipState } from "../components/PixelPip";
 import PipStage from "../components/PipStage";
 import ChatTodoIsland from "../components/ChatTodoIsland";
+import FadeWords from "../components/FadeWords";
 import AutonomyPolicyModal from "../components/AutonomyPolicy";
 import { compilePolicy, policyComplete, stripAutonomy, type AutonomyPolicy, type CompiledPolicy } from "../lib/autonomy";
 import Markdown from "../components/Markdown";
@@ -2443,8 +2444,15 @@ export default function Talk({
               <div key={i} className={`turn ${t.role}`}>
                 <div className="body">
                   <div className={`bubble${streaming ? " streaming" : ""}`}>
-                    {t.role === "pip" ? <Markdown text={t.text} /> : <Mentions text={t.text} />}
-                    {streaming ? <span className="pixel-caret" aria-hidden="true" /> : null}
+                    {t.role === "pip" ? (
+                      streaming ? (
+                        <FadeWords text={t.text} />
+                      ) : (
+                        <Markdown text={t.text} />
+                      )
+                    ) : (
+                      <Mentions text={t.text} />
+                    )}
                   </div>
                   {showCopy || canRewind || canEdit || canRetry || canFork || (!!t.usage && !streaming) ? (
                     <div className="bubble-actions">
@@ -2497,8 +2505,6 @@ export default function Talk({
         {err ? <div className="panel pad err-panel">{err}</div> : null}
         </div>
       </div>
-
-      <ChatTodoIsland chatId={conversation.current.id} busy={busy} />
 
       <div className="composer-wrap">
         {editing != null ? (
@@ -2558,6 +2564,11 @@ export default function Talk({
             }}
           />
         ) : null}
+
+        {/* This chat's list sits on the bottom edge, in line with the prompt
+            bar. Collapsed it is one thin strip; opening it grows upward so the
+            prompt never moves. */}
+        <ChatTodoIsland chatId={conversation.current.id} busy={busy} />
 
         <div
           className={`composer-float${questions || permission ? " is-hidden" : ""}${autonomy > 0 ? " autonomous" : ""}${streaming ? " streaming" : ""}`}
