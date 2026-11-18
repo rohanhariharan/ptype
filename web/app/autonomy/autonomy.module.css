@@ -10,7 +10,7 @@
 .title {
   margin: 0;
   font-family: var(--font-accent);
-  font-weight: 300;
+  font-weight: 700;
   font-size: clamp(44px, 6.4vw, 92px);
   line-height: 0.98;
   letter-spacing: -0.03em;
@@ -35,7 +35,7 @@
 .heading {
   margin: 0;
   font-family: var(--font-accent);
-  font-weight: 300;
+  font-weight: 700;
   font-size: clamp(30px, 4.2vw, 56px);
   line-height: 1.04;
   letter-spacing: -0.028em;
@@ -53,7 +53,7 @@
 .featureTitle {
   margin: 0;
   font-family: var(--font-accent);
-  font-weight: 300;
+  font-weight: 700;
   font-size: 24px;
   line-height: 1.2;
   letter-spacing: -0.02em;
@@ -86,7 +86,7 @@
 .planPrice {
   margin: 12px 0 0;
   font-family: var(--font-accent);
-  font-weight: 300;
+  font-weight: 700;
   font-size: 34px;
   line-height: 1.1;
   letter-spacing: -0.02em;
@@ -208,7 +208,7 @@
 .pointTitle {
   margin: 0;
   font-family: var(--font-accent);
-  font-weight: 300;
+  font-weight: 700;
   font-size: 22px;
   line-height: 1.2;
   letter-spacing: -0.02em;

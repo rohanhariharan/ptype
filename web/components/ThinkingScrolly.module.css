@@ -158,10 +158,11 @@
   margin: 0;
   color: #f4f1e9;
   font-family: var(--font-accent);
-  font-weight: 300;
+  font-weight: 700;
   font-size: clamp(64px, 10vw, 156px);
   line-height: 0.96;
-  letter-spacing: -0.035em;
+  /* Bold at 156px needs more air between letters than the old light cut did. */
+  letter-spacing: -0.022em;
 }
 
 .fourWrap {

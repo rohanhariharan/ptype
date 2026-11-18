@@ -19,7 +19,7 @@
 .title {
   margin: 26px 0 0;
   font-family: var(--font-accent);
-  font-weight: 300;
+  font-weight: 700;
   font-size: clamp(34px, 5.5vw, 76px);
   line-height: 1.04;
   letter-spacing: -0.028em;
@@ -61,7 +61,7 @@
   margin: 0;
   max-width: 16ch;
   font-family: var(--font-accent);
-  font-weight: 300;
+  font-weight: 700;
   font-size: clamp(30px, 4.2vw, 56px);
   line-height: 1.04;
   letter-spacing: -0.028em;
@@ -144,7 +144,7 @@
 .stepTitle {
   margin: 0;
   font-family: var(--font-accent);
-  font-weight: 300;
+  font-weight: 700;
   font-size: 26px;
   line-height: 1.15;
   letter-spacing: -0.02em;
@@ -349,7 +349,7 @@
   margin: 0 0 8px;
   font-family: var(--font-accent);
   font-size: 24px;
-  font-weight: 400;
+  font-weight: 700;
   line-height: 1.1;
   letter-spacing: -0.015em;
 }

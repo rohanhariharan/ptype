@@ -41,9 +41,10 @@
 .intro h1 {
   max-width: 320px;
   font-size: 40px;
-  font-weight: 600;
-  line-height: 48px;
-  letter-spacing: -2.4px;
+  font-weight: 700;
+  line-height: 46px;
+  /* Bold needs less negative tracking than the light cut did. */
+  letter-spacing: -1.5px;
   text-wrap: balance;
   color: var(--text-primary);
 }
@@ -118,8 +119,8 @@ a.secondary {
 
   .intro h1 {
     font-size: 32px;
-    line-height: 40px;
-    letter-spacing: -1.92px;
+    line-height: 38px;
+    letter-spacing: -1.1px;
   }
 }
 

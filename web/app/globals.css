@@ -312,12 +312,12 @@ blockquote {
   position: relative;
 }
 
-/* display type is Switzer, semibold; emphasis is the italic cut */
+/* display type is Switzer, bold; emphasis is the italic cut */
 h1,
 h2,
 h3 {
   font-family: var(--font-accent);
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: -0.025em;
   line-height: 1.08;
 }
@@ -1454,7 +1454,7 @@ em {
 }
 .stat-num {
   font-family: var(--font-accent);
-  font-weight: 300;
+  font-weight: 700;
   font-size: clamp(46px, 5vw, 78px);
   letter-spacing: -0.03em;
   line-height: 1;
@@ -1485,7 +1485,7 @@ em {
 }
 .quote blockquote {
   font-family: var(--font-accent);
-  font-weight: 300;
+  font-weight: 700;
   font-size: clamp(30px, 4vw, 56px);
   line-height: 1.14;
   letter-spacing: -0.02em;
@@ -1925,7 +1925,7 @@ em {
 .wordmark {
   font-family: var(--font-accent);
   font-size: 19px;
-  font-weight: 400;
+  font-weight: 700;
   line-height: 1;
   letter-spacing: -0.02em;
 }
@@ -2158,7 +2158,7 @@ em {
 .doctitle {
   margin: 0;
   font-family: var(--font-accent);
-  font-weight: 300;
+  font-weight: 700;
   font-size: clamp(40px, 5.4vw, 76px);
   line-height: 1;
   letter-spacing: -0.03em;
@@ -2200,7 +2200,7 @@ em {
 .prose h2 {
   margin: 72px 0 0;
   font-family: var(--font-accent);
-  font-weight: 300;
+  font-weight: 700;
   font-size: clamp(26px, 3.2vw, 38px);
   line-height: 1.1;
   letter-spacing: -0.025em;

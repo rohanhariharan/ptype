@@ -103,7 +103,7 @@
 .releaseTitle {
   margin: 0;
   font-family: var(--font-accent);
-  font-weight: 300;
+  font-weight: 700;
   font-size: clamp(26px, 3.4vw, 38px);
   line-height: 1.1;
   letter-spacing: -0.025em;
@@ -175,7 +175,7 @@
 .os {
   margin: 0;
   font-family: var(--font-accent);
-  font-weight: 400;
+  font-weight: 700;
   font-size: 22px;
   line-height: 1.1;
   letter-spacing: -0.02em;
@@ -289,7 +289,7 @@
   color: var(--ink);
   font-family: var(--font-accent);
   font-size: 46px;
-  font-weight: 400;
+  font-weight: 700;
   line-height: 1;
   letter-spacing: -0.03em;
 }
