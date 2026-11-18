@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 
 /** A small scroll chapter between the hero and the loop: the Typecode matrix
  *  emits the word “Typecode”, which slides right while cycling through the
- *  site's faces, then settles into the serif cut before the loop begins. */
+ *  site's cuts, then settles into the light italic before the loop begins. */
 const BLUES = ["#2b4976", "#33568c", "#42679f", "#5279b4", "#6a93d2"];
 const T_CELLS = [
   [0, 0],
@@ -15,7 +15,7 @@ const T_CELLS = [
 ];
 const FACES: Array<{ family: string; style: CSSProperties; key: string }> = [
   {
-    key: "serif-italic",
+    key: "rest",
     family: "var(--font-accent)",
     style: { fontFamily: "var(--font-accent)", fontStyle: "italic", fontWeight: 400, letterSpacing: "-0.03em", fontSize: "clamp(54px, 8vw, 96px)" },
   },
@@ -30,7 +30,7 @@ const FACES: Array<{ family: string; style: CSSProperties; key: string }> = [
     style: { fontFamily: "var(--font-mono)", fontStyle: "normal", fontWeight: 500, letterSpacing: "0.02em", textTransform: "uppercase", fontSize: "clamp(34px, 5.2vw, 62px)" },
   },
   {
-    key: "serif",
+    key: "sans-regular",
     family: "var(--font-accent)",
     style: { fontFamily: "var(--font-accent)", fontStyle: "normal", fontWeight: 400, letterSpacing: "-0.02em", fontSize: "clamp(52px, 7.8vw, 92px)" },
   },
