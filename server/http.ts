@@ -11,6 +11,7 @@ import { readChatTodos } from './chatTodos';
 import { BRANDS, MODELS, systemRamGb } from './catalog';
 import { list as listSubagents } from './subagents';
 import { toolStream } from './actions';
+import { fetchUrl } from './webfetch';
 import { answerQuestion } from './questions';
 import { answerPermission, clear as clearPermissions, rules as permissionRules, type Decision } from './permissions';
 import { rootDir, projectDir, tree, reveal, openFile, pathInfo, revealPath, openPath, gitLog, gitBranch } from './workspace';
@@ -52,6 +53,39 @@ const CORS = {
   'access-control-allow-headers': 'content-type, mcp-session-id',
   'access-control-expose-headers': 'mcp-session-id',
 };
+
+/** Just enough HTML entity decoding for a title or a description. */
+function entities(text: string): string {
+  return text
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;|&#x27;/g, "'")
+    .replace(/&nbsp;/g, ' ')
+    .trim();
+}
+
+/** A meta tag's content, whichever order its attributes come in. */
+function metaContent(html: string, names: string[]): string {
+  for (const name of names) {
+    const tag = new RegExp(`<meta[^>]*(?:property|name)=["']${name}["'][^>]*>`, 'i').exec(html)?.[0] ?? '';
+    const content = /content=["']([\s\S]*?)["']/i.exec(tag)?.[1];
+    if (content?.trim()) return entities(content);
+  }
+  return '';
+}
+
+function pageTitle(html: string): string {
+  const social = metaContent(html, ['og:title', 'twitter:title']);
+  if (social) return social.slice(0, 300);
+  const plain = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1];
+  return plain ? entities(plain).slice(0, 300) : '';
+}
+
+function pageDescription(html: string): string {
+  return metaContent(html, ['og:description', 'twitter:description', 'description']).slice(0, 500);
+}
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -789,6 +823,17 @@ export function createHandler(store: Store) {
         const chat = url.searchParams.get('chat') ?? '';
         if (!chat) return send(400, { error: 'chat required' });
         return send(200, { items: readChatTodos(chat) });
+      }
+
+      // A page's own title and description, for a local app saving a link.
+      // The fetch happens here, on this machine, so a file:// page is not
+      // stopped by CORS and no third-party proxy sees the URL.
+      if (seg[0] === 'api' && seg[1] === 'fetch' && req.method === 'POST') {
+        const body = (await readJson(req)) as { url?: string };
+        const reply = await fetchUrl(String(body.url ?? ''), 'html');
+        if (!reply.ok) return send(502, { error: reply.output });
+        const html = reply.output.slice(0, 400_000);
+        return send(200, { url: reply.url, title: pageTitle(html), description: pageDescription(html) });
       }
 
       if (seg[0] === 'api' && seg[1] === 'todos') {

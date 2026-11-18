@@ -97325,6 +97325,26 @@ var CORS = {
   "access-control-allow-headers": "content-type, mcp-session-id",
   "access-control-expose-headers": "mcp-session-id"
 };
+function entities(text2) {
+  return text2.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0?39;|&#x27;/g, "'").replace(/&nbsp;/g, " ").trim();
+}
+function metaContent(html, names2) {
+  for (const name4 of names2) {
+    const tag2 = new RegExp(`<meta[^>]*(?:property|name)=["']${name4}["'][^>]*>`, "i").exec(html)?.[0] ?? "";
+    const content = /content=["']([\s\S]*?)["']/i.exec(tag2)?.[1];
+    if (content?.trim()) return entities(content);
+  }
+  return "";
+}
+function pageTitle(html) {
+  const social = metaContent(html, ["og:title", "twitter:title"]);
+  if (social) return social.slice(0, 300);
+  const plain = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1];
+  return plain ? entities(plain).slice(0, 300) : "";
+}
+function pageDescription(html) {
+  return metaContent(html, ["og:description", "twitter:description", "description"]).slice(0, 500);
+}
 var MIME2 = {
   ".html": "text/html; charset=utf-8",
   ".htm": "text/html; charset=utf-8",
@@ -97941,6 +97961,13 @@ ${context}`;
         const chat2 = url.searchParams.get("chat") ?? "";
         if (!chat2) return send(400, { error: "chat required" });
         return send(200, { items: readChatTodos(chat2) });
+      }
+      if (seg[0] === "api" && seg[1] === "fetch" && req.method === "POST") {
+        const body = await readJson3(req);
+        const reply = await fetchUrl(String(body.url ?? ""), "html");
+        if (!reply.ok) return send(502, { error: reply.output });
+        const html = reply.output.slice(0, 4e5);
+        return send(200, { url: reply.url, title: pageTitle(html), description: pageDescription(html) });
       }
       if (seg[0] === "api" && seg[1] === "todos") {
         if (req.method === "GET" && seg.length === 2) return send(200, { items: listTodos(store3) });
