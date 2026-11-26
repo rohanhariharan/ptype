@@ -5,7 +5,7 @@ import Footer from "@/components/Footer";
 export const metadata: Metadata = {
   title: "ptype Docs",
   description:
-    "The manual for Typecode and the ptype engine: install, projects, verification, agents, models, memory, MCP, Tachyon and local sharing.",
+    "The manual for Typecode: install, first run, chats, verification, rewinding, context, tools, models, memory, MCP and the local API.",
   alternates: { canonical: "/docs" },
   robots: { index: true, follow: true },
 };
@@ -13,17 +13,18 @@ export const metadata: Metadata = {
 const INDEX: [string, string][] = [
   ["install", "Install"],
   ["first-run", "First run"],
-  ["projects", "Projects and requests"],
+  ["chats", "Chats and folders"],
+  ["keys", "Keys"],
   ["verification", "Verification"],
-  ["agents", "Agents and background work"],
-  ["skills", "Skills"],
+  ["asking", "Questions"],
+  ["rewind", "Rewind"],
+  ["context", "Context"],
+  ["tools", "Tools"],
   ["models", "Models"],
   ["memory", "Memory and search"],
-  ["tachyon", "Tachyon"],
-  ["local", "typecode.local"],
   ["api", "MCP and the API"],
   ["security", "Security"],
-  ["plans", "Plans and licence"],
+  ["licence", "Licence"],
 ];
 
 export default function DocsPage() {
@@ -55,153 +56,217 @@ export default function DocsPage() {
             <div className="prose">
               <h2 id="install">Install</h2>
               <p>
-                There is a one line installer, and there are plain builds for each platform. The
-                installer clears the macOS warning for you, so there is no trip to System Settings.
+                Typecode runs in your terminal: one Go binary, and an engine it starts when you run
+                it. The binary finds the engine beside itself, so there is nothing to configure.
+              </p>
+              <p>
+                A Homebrew formula is written and tested; it goes public with the first signed
+                release. Until then, build it from source, which takes a minute:
               </p>
               <pre>
-                <code>curl -fsSL https://ptype.app/install | sh</code>
-              </pre>
-              <p>On macOS you can also use Homebrew:</p>
-              <pre>
-                <code>brew install --cask ptype</code>
+                <code>
+                  {`git clone https://github.com/rohanhariharan/ptype\ncd ptype\nnpm install && npm run build:api\nmake -C controller install`}
+                </code>
               </pre>
               <p>
-                Builds exist for macOS on Intel and Apple silicon, Windows x64, and Linux on x64
-                and arm64. The app carries its own engine, so there is no Node, Python or server to
-                install first.
+                Building needs Go, and Node 22 or 24 — the engine is a Node bundle. Running it needs
+                Node on <code>PATH</code> too, because the terminal application launches the engine
+                with it.
+              </p>
+              <pre>
+                <code>{"typecode .          # work in this folder\ntypecode init      # choose a model and permissions"}</code>
+              </pre>
+              <p>
+                macOS is what is tested today. A signed install is coming; the old desktop app is{" "}
+                <a href="/why">withdrawn for now</a>.
               </p>
 
               <h2 id="first-run">First run</h2>
               <p>
-                On first launch Typecode starts with a model on this machine and shows what it
-                found. If there is no local model, it offers a free hosted one without a card. Local
-                is the default; a hosted provider only sees the prompts you send it.
+                <code>typecode init</code> opens a seven page panel: what this machine has, which
+                model to use, whether it may change files without asking, which tools are installed,
+                and an optional project brief. It writes <code>~/.config/ptype/settings.json</code>{" "}
+                and nothing else, and it is safe to run again — it opens with your current answers
+                filled in.
               </p>
               <p>
-                Nothing is created until you ask for work. Opening the app does not make a project,
-                and talking to it does not either.
+                A model is checked before it is saved: Ollama gets a real one-token call, and a hosted
+                key is checked against the provider&rsquo;s model list. A key that has never been used
+                is a guess, and the panel does not save guesses.
+              </p>
+              <p>
+                <code>typecode init --yes</code> skips the panel for a script, and{" "}
+                <code>--brief</code> lets it write <code>TYPECODE.md</code> in the current repository.
               </p>
 
-              <h2 id="projects">Projects and requests</h2>
+              <h2 id="chats">Chats and folders</h2>
               <p>
-                A request is a sentence you write. Typecode files it into a project, breaks it into
-                steps, and starts a run. Every request needs somewhere to put the result, so it
-                ends in a file or a folder inside the project.
+                You run Typecode in a folder, and that folder is the workspace: relative paths
+                resolve there, and new files belong there. Each conversation is a chat with its own
+                transcript, list of open work, and record of what changed.
               </p>
               <ul>
-                <li>Every step is visible as it happens, with the files it touched.</li>
-                <li>A failed run can be retried from where it stopped.</li>
-                <li>The sidebar keeps the open requests for the project you are in.</li>
+                <li>
+                  <code>/sessions</code> browses every chat on the machine, filters by title as you
+                  type, and searches inside the messages with <code>ctrl+f</code>.
+                </li>
+                <li>
+                  <code>ctrl+r</code> renames the selected chat, <code>ctrl+d</code> deletes it.
+                </li>
+                <li>
+                  The chats rail (<code>ctrl+b</code>) keeps recent conversations beside the prompt;
+                  it reopens the way you left it.
+                </li>
               </ul>
+
+              <h2 id="keys">Keys</h2>
+              <p>The terminal has more in it than a prompt. These are the ones worth knowing:</p>
+              <pre>
+                <code>{`enter          send
+shift+enter    newline in the message (ctrl+j always works)
+ctrl+enter     queue the message for when this turn ends
+ctrl+o         auto / build / plan
+ctrl+b         chats rail
+ctrl+r         diff and agents rail
+esc esc        stop the current turn
+click          a message, to rewind to it
+/compact       fold the conversation into a brief
+/settings      theme, provider, endpoint, key, notify, panel  (ctrl+,)
+               surface: solid or glass
+/theme         colour scheme: Dracula, Nord, Gruvbox and eight more
+/doctor        what is installed, and what is not
+/sessions      search and reopen a chat`}</code>
+              </pre>
 
               <h2 id="verification">Verification</h2>
               <p>
-                A written file is not a finished one. Before a step counts as done, Typecode runs the
-                checks the project supports: compileall and pytest for Python, node --check for
-                JavaScript, language server errors for everything else, and the final verification gate.
+                A written file is not a finished one. Before a turn counts as finished, Typecode runs
+                the checks the project supports: the test command, the build, language server
+                diagnostics, and a headless browser at 390 and 1440 for anything that renders.
               </p>
               <p>
-                Work that fails those checks is not committed and is not copied into the project.
-                Only a step that passes becomes a commit.
+                Running a check and passing one are recorded separately. An answer that says “the
+                build passes” after a build that failed is corrected in the same breath, and a claim
+                nobody checked is marked unverified rather than left standing.
+              </p>
+              <p>
+                The gate has three levels: <code>off</code>, <code>label</code> (retry once, then say
+                so), and <code>enforce</code> (do not finish unverified). It is per request, and the
+                setup panel writes the default to <code>~/.config/ptype/tui.json</code>.
               </p>
 
-              <h2 id="agents">Agents and background work</h2>
+              <h2 id="asking">Questions</h2>
               <p>
-                Work can keep running outside the current conversation. Background jobs continue
-                while you use other parts of the app, and the local agent mesh can hand tasks
-                between tools on this machine.
+                When a decision belongs to you, the turn stops and puts the question on screen with
+                its options. The composer keeps working, so an answer can be an option or a sentence
+                of your own. Nothing else in the conversation proceeds while it waits.
               </p>
-              <ul>
-                <li>One control pauses or stops everything that is running.</li>
-                <li>You can start opencode, Claude Code or Codex on a project from inside Typecode.</li>
-                <li>Specialist plugins add working guidance and capabilities to the agent.</li>
-              </ul>
+              <p>
+                This is the difference between a turn that waits and a turn that ends: a model that
+                writes its questions as prose and stops has ended, and nothing is listening. That is
+                why the prompt tells it to ask with the tool, and why a turn that forgets is asked
+                once more before it can finish.
+              </p>
 
-              <h2 id="skills">Skills</h2>
+              <h2 id="rewind">Rewind</h2>
               <p>
-                Skills are reusable working instructions. Typecode ships with a frontend skill
-                (layout, type, motion, accessibility and visual QA) and a backend skill (API
-                contracts, validation, data, auth, migrations, tests and observability). The worker
-                loads the matching skill for a task; either surface can load another with
-                <code>load_skill</code>.
+                Every message can be rewound to. Going back cuts the conversation at that point and
+                restores every file written since, from the record the engine kept while editing.
+                The conversation forks to a new chat, so the old transcript stays in the browser.
+              </p>
+              <p>
+                A file whose earlier state was too large to keep is reported rather than silently
+                skipped.
+              </p>
+
+              <h2 id="context">Context</h2>
+              <p>
+                The bar under the prompt is the window: what the last call carried, against the size
+                the provider reports, with the share the provider served from its prompt cache. The
+                panel beside it splits the same number three ways — the fixed base, the conversation,
+                and tool output.
+              </p>
+              <p>
+                <code>/compact</code> folds the conversation into a brief and continues from it, so a
+                long session does not quietly grow until the model forgets the top of it. The full
+                transcript stays in the browser.
+              </p>
+
+              <h2 id="tools">Tools</h2>
+              <p>
+                The agent has a small surface on purpose: read, find, write, edit, run, debug, fetch,
+                look at the page, ask, and load a skill. Everything else is a sequence of those.
               </p>
               <ul>
-                <li>Add one in the Skills tab.</li>
-                <li>Drop a markdown file with frontmatter into <code>~/.config/ptype/skills/</code>.</li>
-                <li>Use <code>POST /api/skills</code> with a name, description, triggers and body.</li>
+                <li>
+                  <strong>run</strong> is asynchronous and streams. A long command does not freeze
+                  the interface, and stopping the turn kills the process.
+                </li>
+                <li>
+                  <strong>debug</strong> speaks the Debug Adapter Protocol: a breakpoint, a step, the
+                  locals, and an expression, for Python and for anything with <code>lldb-dap</code>.
+                </li>
+                <li>
+                  <strong>check_ui</strong> loads a page in headless Chrome and reports console
+                  errors, overflow, broken images and layout drift.
+                </li>
+                <li>
+                  <strong>spawn_agent</strong> hands an independent job to a subagent and returns its
+                  summary. Background shell jobs keep running after a turn, with an indicator under
+                  the prompt.
+                </li>
+                <li>
+                  <strong>MCP</strong> tools attach from other servers, and are namespaced so they do
+                  not collide.
+                </li>
               </ul>
 
               <h2 id="models">Models</h2>
-              <p>
-                Any of these work, and you can switch between them per conversation:
-              </p>
+              <p>Any of these work, one choice per machine:</p>
               <ul>
                 <li>Ollama, running on your machine.</li>
                 <li>Any endpoint that speaks the OpenAI API.</li>
                 <li>Anthropic.</li>
               </ul>
               <p>
-                A thinking depth slider runs from fast and cheap to slow and thorough. The context
-                dial shows how much room is left before the model starts forgetting the top of the
-                conversation.
+                Thinking effort runs from off to deep, and is off by default: a reasoning budget is
+                paid again at every step of a turn, which is how a small task becomes a slow one. The
+                context meter and the prompt cache report what each call actually cost.
               </p>
-
-              <h3>Reply modes</h3>
               <p>
-                Talk answers the question. Code works in the project. Plan produces the steps
-                without running them. Explain walks through what it found. Research writes a
-                sourced report to a file.
+                Reply modes are <strong>auto</strong> (plan and carry it out), <strong>build</strong>{" "}
+                (ask before touching the machine) and <strong>plan</strong> (read and search, never
+                write or run). Plan mode can still use the language server, search, fetch, run
+                JavaScript and ask you questions.
               </p>
 
               <h2 id="memory">Memory and search</h2>
               <p>
-                Memory is a set of markdown files you can open and read. Notes are scoped to the
-                whole machine, to one project, or to one agent. Each agent gets a level: read,
-                read and write, or delete as well.
+                Memory is a set of notes you can open and read. Notes are scoped to the whole machine,
+                or to one project. The agent keeps them with <code>memory_create</code> and reads them
+                back with <code>memory_read</code>.
               </p>
               <p>
-                Local search returns passages with the path and line they came from, so a claim can
-                be checked rather than trusted. Web search and academic search go through
-                OpenAlex and Crossref, and both need no key.
+                Local search returns passages with the path and line they came from, so a claim can be
+                checked rather than trusted. Web search and academic search go through OpenAlex and
+                Crossref, and neither needs a key.
               </p>
               <p>
                 Research mode writes one report with every source at the bottom, by default into{" "}
-                <code>~/ptype/research/</code>. Reports can be sent to an Obsidian vault, or
-                created as a Notion page with a local integration token.
+                <code>~/ptype/research/</code>.
               </p>
-
-              <h2 id="tachyon">Tachyon</h2>
-              <p>
-                Tachyon is the mesh under a project. Every worker is a node on it, so a step can
-                declare what it depends on and release the moment the step before it lands. The
-                mesh view shows what each agent is doing and what moved between them.
-              </p>
-              <p>
-                Agents coordinate over the wire, a small command language, so handing off work does
-                not cost a model call.
-              </p>
-
-              <h2 id="local">typecode.local</h2>
-              <p>
-                Started from inside Typecode, typecode.local puts a guest room on your own network. A
-                colleague opens it in a browser, enters a six character code, and talks to an agent
-                running on your machine.
-              </p>
-              <ul>
-                <li>The first join needs your approval, and you can revoke anyone after that.</li>
-                <li>The code rotates on demand.</li>
-                <li>Guests get the conversation and the agent&rsquo;s live actions, nothing else.</li>
-                <li>No filesystem tools, no project files, no engine routes.</li>
-              </ul>
 
               <h2 id="api">MCP and the API</h2>
               <p>
-                The engine listens on your machine only. There is no cloud in the path.
+                The engine listens on your machine only, and starts itself when you run{" "}
+                <code>typecode</code>. There is no cloud in the path.
               </p>
               <pre>
                 <code>{`Base URL   http://localhost:8787
-Health     http://localhost:8787/api/health
-MCP        http://localhost:8787/mcp   (JSON-RPC 2.0 over HTTP)`}</code>
+Health     GET  /api/health
+Models     GET  /api/models
+MCP        POST /mcp   (JSON-RPC 2.0 over HTTP)
+Chat       POST /api/llm/stream   (server-sent events)`}</code>
               </pre>
               <p>To let another agent drive Typecode, point its MCP client at the endpoint:</p>
               <pre>
@@ -209,11 +274,12 @@ MCP        http://localhost:8787/mcp   (JSON-RPC 2.0 over HTTP)`}</code>
               </pre>
               <p>
                 Typecode is also an MCP client, so outside tools and data sources can be attached to
-                it. The Table is a live key and value feed for scripts, dashboards and devices.
+                it. <code>/doctor</code> in the chat reports what answered, and what did not.
               </p>
               <p>
-                Data lives in <code>~/ptype/ptype.db</code>, and each project is a folder under{" "}
-                <code>~/ptype/</code>.
+                Projects live under <code>~/ptype/</code>. The database is at{" "}
+                <code>~/.local/share/typecode/ptype.db</code>, and settings, skills and MCP servers
+                are under <code>~/.config/ptype/</code>.
               </p>
 
               <h2 id="security">Security</h2>
@@ -224,30 +290,27 @@ MCP        http://localhost:8787/mcp   (JSON-RPC 2.0 over HTTP)`}</code>
               <ul>
                 <li>Your model provider receives the prompts you send it.</li>
                 <li>Web and academic search send the query you typed.</li>
-                <li>A report leaves the machine when you export it to Notion.</li>
+                <li>Every tool that changes something is one the agent was offered; plan mode is not offered any.</li>
               </ul>
               <p>
                 The local API has no authentication and allows any origin, because it is a trusted
-                service on your own machine. Keep port 8787 off the network. If you need to reach
-                Typecode from outside, use the sharing controls rather than opening the port.
+                service on your own machine. Keep port 8787 off the network. Anything that can reach
+                that port can run the agent.
               </p>
 
-              <h2 id="plans">Plans and licence</h2>
+              <h2 id="licence">Licence</h2>
               <p>
                 Typecode is free for one person on one machine, and everything that runs locally is
-                included. Spark at $5 a month and Pro at $20 a month are in the build, and neither
-                can be bought yet. Team and Enterprise are planned. If you already have a licence
-                key, paste it in Settings → Licence key; it is checked on your machine, with no
+                included. If you already have a licence key, it is checked on your machine, with no
                 account and no phone home.
               </p>
               <p>
                 The free download is licensed for personal use only. Using it at work needs a
-                separate licence, which is issued by hand until a checkout exists. Write to{" "}
+                separate licence, which is issued by hand. Write to{" "}
                 <a href="mailto:hello@ptype.app">hello@ptype.app</a> for that.
               </p>
               <p>
-                The current plans are on <a href="/pricing">the pricing page</a>, and the full
-                licence is on <a href="/legal">the legal page</a>.
+                The full licence is on <a href="/legal">the legal page</a>.
               </p>
             </div>
           </div>

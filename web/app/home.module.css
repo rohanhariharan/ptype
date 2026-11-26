@@ -1,0 +1,330 @@
+.page {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ------------------------------------------------------------------ hero --- */
+.hero {
+  padding: 128px 0 24px;
+  text-align: center;
+}
+
+.seq {
+  position: relative;
+  width: 100%;
+  margin-bottom: 8px;
+}
+
+.lede {
+  margin: 8px auto 0;
+  max-width: 56ch;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.62;
+}
+
+.cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 32px;
+}
+
+.hero .cta {
+  justify-content: center;
+}
+
+.primary,
+.ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 46px;
+  padding: 0 22px;
+  border-radius: 999px;
+  font-size: 14px;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.primary {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.primary:hover {
+  background: var(--btn-hover);
+}
+
+.ghost {
+  border: 1px solid var(--hair-2);
+  color: var(--ink);
+}
+
+.ghost:hover {
+  border-color: var(--ink);
+}
+
+.note {
+  margin: 18px 0 0;
+  color: var(--faint);
+  font-size: 13px;
+}
+
+/* ------------------------------------------------------------- ascii band --- */
+.band {
+  position: relative;
+  margin-top: 96px;
+  padding: 132px 0;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+/* the field fades into the page, so its edge never shows as a hard line */
+.band::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px 0;
+  height: 46%;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent, var(--bg) 92%);
+}
+
+.bandBg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  opacity: 0.9;
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 18%, #000 82%, transparent);
+  mask-image: linear-gradient(180deg, transparent, #000 18%, #000 82%, transparent);
+}
+
+.bandInner {
+  position: relative;
+  z-index: 1;
+}
+
+/* on a dark page the field is a glow behind the type, not a panel */
+:global([data-theme="dark"]) .bandBg {
+  opacity: 0.42;
+}
+
+.statement {
+  margin: 0;
+  max-width: 20ch;
+  font-family: var(--font-accent);
+  font-weight: 700;
+  font-size: clamp(32px, 4.6vw, 62px);
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+}
+
+.body {
+  margin: 24px 0 0;
+  max-width: 56ch;
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1.62;
+}
+
+/* --------------------------------------------------------------- cards --- */
+.cards {
+  padding: 104px 0 0;
+}
+
+.cardGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.cardSlot {
+  aspect-ratio: 3 / 3.6;
+  min-height: 320px;
+}
+
+.cardBody {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  height: 100%;
+  padding: 26px 24px 30px;
+}
+
+.cardIcon {
+  width: 40px;
+  height: 40px;
+  color: #33568c;
+}
+
+:global([data-theme="dark"]) .cardIcon {
+  color: #5f88c6;
+}
+
+/* each glyph carries one slow loop: a lit room, a tick that draws, a nudge */
+.cardIcon :global(.px-lit) {
+  animation: pxBreathe 2.8s ease-in-out infinite;
+  transform-origin: 50% 50%;
+}
+
+.cardIcon :global(.px-draw) {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: pxDraw 4.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.cardIcon :global(.px-rewind) {
+  animation: pxNudge 3.4s ease-in-out infinite;
+}
+
+@keyframes pxBreathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.2; }
+}
+
+@keyframes pxDraw {
+  0% { stroke-dashoffset: 1; opacity: 0.55; }
+  16%, 84% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 0.55; }
+}
+
+@keyframes pxNudge {
+  0%, 70%, 100% { transform: none; }
+  14%, 42% { transform: translateX(-1.6px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cardIcon :global(*) { animation: none !important; }
+  .cardIcon :global(.px-draw) { stroke-dashoffset: 0; }
+}
+
+.cardTitle {
+  margin: 0;
+  font-family: var(--font-accent);
+  font-weight: 700;
+  font-size: 22px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.cardText {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cardCopy {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+
+/* --------------------------------------------------------------- steps --- */
+.steps {
+  padding: 118px 0 0;
+}
+
+.stepList {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 44px;
+  margin: 64px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  border-top: 1px solid var(--hair-2);
+  padding-top: 20px;
+}
+
+.stepNum {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.16em;
+  color: var(--faint);
+}
+
+.stepTitle {
+  margin: 14px 0 0;
+  font-family: var(--font-accent);
+  font-weight: 700;
+  font-size: 22px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.stepBody {
+  margin: 10px 0 0;
+  max-width: 40ch;
+  color: var(--muted);
+  font-size: 15.5px;
+  line-height: 1.6;
+}
+
+/* --------------------------------------------------------------- close --- */
+.close {
+  padding: 128px 0 110px;
+  margin-top: 108px;
+}
+
+.closeTitle {
+  margin: 0;
+  max-width: 24ch;
+  font-family: var(--font-accent);
+  font-weight: 700;
+  font-size: clamp(28px, 3.6vw, 48px);
+  line-height: 1.06;
+  letter-spacing: -0.03em;
+}
+
+/* ---------------------------------------------------------- responsive --- */
+@media (max-width: 980px) {
+  .hero {
+    padding-top: 116px;
+  }
+
+  .band {
+    padding: 88px 0;
+    margin-top: 64px;
+  }
+  .cards {
+    padding-top: 72px;
+  }
+  .cardGrid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .cardSlot {
+    aspect-ratio: auto;
+    height: 300px;
+  }
+  .stepList {
+    grid-template-columns: 1fr;
+    gap: 28px;
+    margin-top: 44px;
+  }
+  .steps {
+    padding-top: 76px;
+  }
+  .close {
+    padding: 84px 0 72px;
+    margin-top: 72px;
+  }
+}

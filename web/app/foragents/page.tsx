@@ -161,7 +161,9 @@ export default function ForAgentsPage() {
 Health     GET /api/health
 MCP        POST http://localhost:8787/mcp   (alias /api/mcp)
 Protocol   MCP JSON-RPC 2.0, 2024-11-05
-Data       ~/ptype/ptype.db and ~/ptype/<project-slug>/
+Projects   ~/ptype/<project-slug>/
+Database   ~/.local/share/typecode/ptype.db
+Config     ~/.config/ptype/  (settings, skills, MCP servers)
 Auth       none. CORS: *
 `}</code>
               </pre>
@@ -348,8 +350,8 @@ test, finish, mcp__<server>__<tool>`}</code>
                   workspace may contain secrets, and the worker can read it.
                 </li>
                 <li>
-                  Tachyon can start opencode or Claude Code with auto-approve flags, which removes
-                  the confirmation step.
+                  In auto mode the agent writes files and runs shell commands without asking. The
+                  ask-first posture is recorded per machine in <code>~/.config/ptype/tui.json</code>.
                 </li>
                 <li>
                   <code>web_search</code> and <code>academic_search</code> are the only designated

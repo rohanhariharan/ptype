@@ -1,0 +1,92 @@
+/*
+ * The lock is drawn at 0.74em tall, which puts it at roughly 60% of the tile
+ * height whatever the hero's display size is.
+ */
+.svg {
+  display: block;
+  height: 0.74em;
+  width: auto;
+  overflow: visible;
+  animation: drop 260ms cubic-bezier(0.2, 1, 0.36, 1) both;
+}
+
+.face {
+  fill: var(--glyph, #ffffff);
+}
+
+.hole {
+  fill: var(--plate, #000000);
+}
+
+/* the shackle swings on its left leg, which stays in the body */
+.shackle {
+  stroke: var(--glyph, #ffffff);
+  transform-box: view-box;
+  transform-origin: 32px 56px;
+  animation: shackle 1700ms cubic-bezier(0.3, 0.7, 0.2, 1) 180ms both;
+}
+
+/* the body takes the hit when the shackle lands */
+.body {
+  transform-box: view-box;
+  transform-origin: 50px 104px;
+  animation: click 1700ms linear 180ms both;
+}
+
+@keyframes drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-10%) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* lift and swing at 26%, hold until 52%, snap home at 63%, settle */
+@keyframes shackle {
+  0%,
+  10% {
+    transform: none;
+  }
+  26%,
+  52% {
+    transform: translateY(-9px) rotate(-15deg);
+  }
+  63% {
+    transform: translateY(0.6px) rotate(1.5deg);
+  }
+  70% {
+    transform: translateY(-1px) rotate(-0.8deg);
+  }
+  76%,
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes click {
+  0%,
+  58% {
+    transform: none;
+  }
+  64% {
+    transform: scale(1, 0.985);
+  }
+  72% {
+    transform: scale(1, 1.006);
+  }
+  78%,
+  100% {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .svg,
+  .shackle,
+  .body {
+    animation: none;
+  }
+}

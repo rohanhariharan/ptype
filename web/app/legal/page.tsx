@@ -14,6 +14,7 @@ const INDEX: [string, string][] = [
   ["licence", "Licence"],
   ["commercial", "Commercial use"],
   ["privacy", "Privacy"],
+  ["desktop-app", "The desktop app"],
   ["warranty", "Warranty"],
   ["contact", "Contact"],
 ];
@@ -70,20 +71,19 @@ export default function LegalPage() {
               <h2 id="commercial">Commercial use</h2>
               <p>
                 Using Typecode at work needs a separate licence. There is no checkout for one yet, so
-                commercial licences are issued by hand. Write to us and describe what you want to
-                do with it. If you already have a key, paste it in Settings → Licence key; it is
-                checked on your machine.
+                commercial licences are issued by hand: write to us and describe what you want to do
+                with it. A key is checked on your machine, with no account and no phone home.
               </p>
               <p>
-                The free download is personal use only. Nothing in the app enforces that today; the
-                licence is the whole of it, and we would rather keep it that way than put a lock in
-                a program that runs on your own machine.
+                The free download is personal use only. Nothing in the software enforces that today;
+                the licence is the whole of it, and we would rather keep it that way than put a lock
+                in a program that runs on your own machine.
               </p>
 
               <h2 id="privacy">Privacy</h2>
               <p>
-                Typecode runs on your computer. There is no account, no sign in, and no telemetry: the
-                app does not report what you do, what you build or how often you open it.
+                Typecode runs on your computer. There is no account, no sign in, and no telemetry: it
+                does not report what you do, what you build or how often you open it.
               </p>
               <p>Four things can leave the machine, and only when you ask for them:</p>
               <ul>
@@ -93,7 +93,7 @@ export default function LegalPage() {
                 </li>
                 <li>Web search sends the query you typed.</li>
                 <li>Academic search sends its query to OpenAlex or Crossref.</li>
-                <li>A report leaves when you export it to Notion or to a vault on a connected drive.</li>
+                <li>A hosted model provider receives the prompt you sent it — nothing else.</li>
               </ul>
               <p>
                 The engine serves a local API on port 8787 with no authentication, because it is
@@ -102,6 +102,15 @@ export default function LegalPage() {
               <p>
                 This website is static. It sets no cookies for advertising or analytics, and the
                 theme you pick is stored in your own browser.
+              </p>
+
+              <h2 id="desktop-app">The desktop app</h2>
+              <p>
+                The desktop application is withdrawn while the terminal version becomes the product.
+                If you installed it, nothing on your disk was deleted with it: projects stay in{" "}
+                <code>~/ptype</code>, the record stays in{" "}
+                <code>~/.local/share/typecode/ptype.db</code>, and the terminal version reads the same
+                ones.
               </p>
 
               <h2 id="warranty">Warranty</h2>

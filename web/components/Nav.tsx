@@ -2,93 +2,69 @@
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import PillNav from "./reactbits/PillNav/PillNav";
 import ThemeToggle from "./ThemeToggle";
+import PlatformIcon from "./PlatformIcon";
 import PtypeMark from "./PtypeMark";
+import styles from "./Nav.module.css";
 
-const LINKS: [string, string][] = [
-  ["/typecode", "Typecode 4"],
-  ["/autonomy", "Autonomy"],
-  ["/pricing", "Pricing"],
-  ["/docs", "Docs"],
+const LINKS: { label: string; href: string }[] = [
+  { label: "Typecode", href: "/typecode" },
+  { label: "Docs", href: "/docs" },
 ];
 
-const MINIMAL: [string, string][] = [
-  ["/docs", "Docs"],
-  ["/foragents", "For agents"],
+const MINIMAL: { label: string; href: string }[] = [
+  { label: "Docs", href: "/docs" },
+  { label: "For agents", href: "/foragents" },
 ];
 
 export default function Nav({ minimal = false }: { minimal?: boolean }) {
   const path = usePathname();
-  const links = minimal ? MINIMAL : LINKS;
-  const [open, setOpen] = useState(false);
-
-  useEffect(() => setOpen(false), [path]);
+  const items = minimal ? MINIMAL : LINKS;
+  const [theme, setTheme] = useState<"light" | "dark">("light");
 
   useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
-
-  const current = (href: string) => path === href || (href !== "/" && path.startsWith(`${href}/`));
+    const read = () => setTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+    read();
+    const observer = new MutationObserver(read);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => observer.disconnect();
+  }, []);
 
   return (
-    <header className="sitebar">
-      <nav className="sitebar-inner" aria-label="Primary">
-        <a className="sitebrand" href="/" aria-label="ptype home">
-          <PtypeMark className="mark" />
-          <span className="wordmark">ptype</span>
+    <header className={styles.bar}>
+      <div className={styles.inner}>
+        <a className={styles.brand} href="/" aria-label="ptype home">
+          <PtypeMark className={styles.mark} />
+          <span className={styles.wordmark}>ptype</span>
         </a>
 
-        <div className="sitenav">
-          {links.map(([href, label]) => (
-            <a key={href} href={href} aria-current={current(href) ? "page" : undefined}>
-              {label}
-            </a>
-          ))}
-        </div>
+        <PillNav
+          theme={theme}
+          layout="joined"
+          size="md"
+          surface="glass"
+          itemStyle="pill"
+          hoverEffect="glide"
+          indicator="pill"
+          highlightColor="#33568c"
+          highlightTextColor="#ffffff"
+          textColor={theme === "dark" ? "#e7e3d9" : "#2b2b2b"}
+          items={[
+            ...items,
+            {
+              label: "Get for macOS",
+              href: "/docs#install",
+              icon: <PlatformIcon os="macos" size={13} />,
+            },
+          ]}
+          activeHref={path}
+          intro
+          collapse="auto"
+        />
 
-        <span className="nav-right">
-          <a className="nav-download" href="/downloads">
-            Download
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M12 4v12M7 11l5 5 5-5" />
-            </svg>
-          </a>
-          <ThemeToggle />
-          <button
-            type="button"
-            className="nav-menu-button"
-            aria-label={open ? "Close menu" : "Open menu"}
-            aria-expanded={open}
-            aria-controls="site-menu"
-            onClick={() => setOpen((v) => !v)}
-          >
-            {open ? (
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-                <path d="M6 6l12 12M18 6 6 18" />
-              </svg>
-            ) : (
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-                <path d="M4 7h16M4 12h16M4 17h16" />
-              </svg>
-            )}
-          </button>
-        </span>
-
-        {open ? (
-          <div className="nav-drawer" id="site-menu">
-            {links.map(([href, label]) => (
-              <a key={href} href={href} aria-current={current(href) ? "page" : undefined}>
-                {label}
-              </a>
-            ))}
-          </div>
-        ) : null}
-      </nav>
+        <ThemeToggle />
+      </div>
     </header>
   );
 }

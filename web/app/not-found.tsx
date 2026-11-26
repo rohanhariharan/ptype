@@ -28,7 +28,7 @@ export default function NotFound() {
               <p>
                 The <a href="/">home page</a> explains what ptype builds. <a href="/typecode">Typecode</a>{" "}
                 is the product, <a href="/docs">the docs</a> are the manual, and{" "}
-                <a href="/downloads">downloads</a> has the builds.
+                <a href="/docs#install">the docs</a> have the install.
               </p>
             </div>
           </div>

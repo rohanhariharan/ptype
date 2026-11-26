@@ -1,0 +1,68 @@
+.bar {
+  position: fixed;
+  top: 18px;
+  left: 0;
+  right: 0;
+  z-index: 60;
+  display: flex;
+  justify-content: center;
+  padding: 0 20px;
+  pointer-events: none;
+}
+
+.inner {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding-right: 4px;
+}
+
+.wordmark {
+  font-family: var(--font-accent);
+  font-weight: 700;
+  font-size: 19px;
+  letter-spacing: -0.02em;
+  color: #14151a;
+}
+
+.mark {
+  width: 24px;
+  height: 24px;
+  color: #33568c;
+}
+
+:global([data-theme="dark"]) .mark {
+  color: #5f88c6;
+}
+
+:global([data-theme="dark"]) .wordmark {
+  color: #f4f1e9;
+}
+
+/* the toggle rides beside the pill rather than inside it */
+.inner :global(.theme-toggle) {
+  margin-left: 0;
+  width: 42px;
+  height: 42px;
+  background: var(--glass-2);
+  border-color: var(--hair-2);
+  box-shadow: var(--glass-shadow);
+}
+
+@media (max-width: 880px) {
+  .bar {
+    top: 12px;
+    padding: 0 14px;
+  }
+  .inner {
+    width: 100%;
+  }
+}

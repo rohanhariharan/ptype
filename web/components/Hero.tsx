@@ -9,7 +9,7 @@ const SHOTS = [
   "/landscapes/1036.jpg",
   "/landscapes/1043.jpg",
 ];
-const DOWNLOADS = "/downloads";
+const DOWNLOADS = "/docs#install";
 
 /**
  * The hero scene: a full-bleed landscape that shuffles between shots, with the
