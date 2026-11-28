@@ -1,0 +1,7 @@
+# ESP-IDF build products
+build/
+sdkconfig
+sdkconfig.old
+
+# Component Manager downloads (re-fetched from idf_component.yml)
+managed_components/
