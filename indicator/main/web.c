@@ -156,18 +156,20 @@ static esp_err_t agent_post(httpd_req_t *req)
     cJSON *st = cJSON_GetObjectItemCaseSensitive(j, "state");
     cJSON *ti = cJSON_GetObjectItemCaseSensitive(j, "title");
     cJSON *el = cJSON_GetObjectItemCaseSensitive(j, "elapsed_s");
+    cJSON *ic = cJSON_GetObjectItemCaseSensitive(j, "icon");
 
     const char *state = cJSON_IsString(st) ? st->valuestring : "idle";
     const char *title = cJSON_IsString(ti) ? ti->valuestring : "";
+    const char *icon  = cJSON_IsString(ic) ? ic->valuestring : "";
     int elapsed = cJSON_IsNumber(el) ? el->valueint : 0;
 
     bsp_display_lock(200);
-    ui_agent(state, title, elapsed);
+    ui_agent(state, title, elapsed, icon);
     bsp_display_unlock();
 
     snprintf(s_json, sizeof(s_json),
-             "{\"state\":\"%s\",\"title\":\"%s\",\"elapsed_s\":%d}",
-             state, title, elapsed);
+             "{\"state\":\"%s\",\"title\":\"%s\",\"elapsed_s\":%d,\"icon\":\"%s\"}",
+             state, title, elapsed, icon);
 
     cJSON_Delete(j);
     httpd_resp_set_type(req, "application/json");

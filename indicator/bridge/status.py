@@ -25,6 +25,20 @@ DEFAULT_DB = os.path.expanduser("~/.local/share/opencode/opencode.db")
 
 # Tool states that mean the agent is stopped, waiting for a human.
 PENDING_STATES = {"pending", "awaiting_permission", "awaiting-approval", "permission"}
+# Tools that only finish when a person replies. OpenCode records the question
+# tool as "running" for as long as it is waiting for an answer.
+ASK_TOOLS = {"question", "ask"}
+
+# What the tool looks like on the panel.
+TOOL_ICONS = {
+    "shell": "terminal", "bash": "terminal", "exec": "terminal", "terminal": "terminal",
+    "read": "book", "view": "book", "cat": "book",
+    "write": "pen", "edit": "pen", "apply_patch": "pen", "multiedit": "pen", "patch": "pen",
+    "grep": "search", "glob": "search", "search": "search", "find": "search",
+    "webfetch": "globe", "web": "globe", "fetch": "globe", "browser": "globe",
+    "todowrite": "list", "todoread": "list", "todo": "list",
+    "task": "brain", "plan": "brain",
+}
 
 
 def read_state(db_path, window_ms):
@@ -53,33 +67,48 @@ def read_state(db_path, window_ms):
         for r in busy:
             part = con.execute(
                 """
-                select json_extract(data, '$.state.status') as status
+                select json_extract(data, '$.name')   as name,
+                       json_extract(data, '$.state.status') as status
                 from session_part
                 where session_id = ? and type = 'tool'
                 order by time_updated desc limit 1
                 """,
                 (r["id"],),
             ).fetchone()
+            name   = (part["name"] if part else None) or ""
             status = (part["status"] if part else None) or ""
-            if status in PENDING_STATES:
+            asking = name in ASK_TOOLS and status in ("running", "pending")
+            if status in PENDING_STATES or asking:
                 elapsed = (now - (r["time_busy"] or now)) // 1000
-                return "needs", title_of(r), max(0, elapsed)
+                return "needs", title_of(r), max(0, elapsed), "question"
 
         if busy:
             r = busy[0]
+            part = con.execute(
+                """
+                select json_extract(data, '$.name') as name
+                from session_part
+                where session_id = ? and type = 'tool'
+                order by time_updated desc limit 1
+                """,
+                (r["id"],),
+            ).fetchone()
+            tool = (part["name"] if part else None) or ""
+            icon = TOOL_ICONS.get(tool, "hardhat")
             elapsed = (now - (r["time_busy"] or now)) // 1000
-            return "working", title_of(r), max(0, elapsed)
+            return "working", title_of(r), max(0, elapsed), icon
 
         if rows:
             r = rows[0]
             outcome = (r["idle_outcome"] or "").lower()
             state = "error" if outcome in ("failed", "interrupted", "error") else "idle"
+            icon = "warning" if state == "error" else "moon"
             elapsed = (now - (r["time_idle"] or now)) // 1000
-            return state, title_of(r), max(0, elapsed)
+            return state, title_of(r), max(0, elapsed), icon
 
-        return "idle", "", 0
+        return "idle", "", 0, "moon"
     except sqlite3.Error as e:
-        return "error", f"db: {e}", 0
+        return "error", f"db: {e}", 0, "warning"
     finally:
         try:
             con.close()
@@ -137,13 +166,13 @@ def main():
         print(f"display at {args.host} -> {addr}", flush=True)
 
     if args.once:
-        state, title, elapsed = read_state(args.db, window_ms)
-        print(json.dumps({"state": state, "title": title, "elapsed_s": elapsed}))
+        state, title, elapsed, icon = read_state(args.db, window_ms)
+        print(json.dumps({"state": state, "title": title, "elapsed_s": elapsed, "icon": icon}))
         return
 
     while True:
-        state, title, elapsed = read_state(args.db, window_ms)
-        payload = {"state": state, "title": title, "elapsed_s": elapsed}
+        state, title, elapsed, icon = read_state(args.db, window_ms)
+        payload = {"state": state, "title": title, "elapsed_s": elapsed, "icon": icon}
 
         try:
             post(addr, args.host, args.port, payload)

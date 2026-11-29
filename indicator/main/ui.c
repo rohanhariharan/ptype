@@ -23,6 +23,7 @@
 
 extern const lv_font_t ui_26;
 extern const lv_font_t ui_72;
+extern const lv_font_t icons_96;
 
 enum { ST_OFFLINE, ST_IDLE, ST_WORKING, ST_NEEDS, ST_ERROR, ST_COUNT };
 
@@ -31,7 +32,7 @@ static const uint32_t COLORS[ST_COUNT] = { MUTED, MINT, AMBER, EMBER, RED };
 
 static lv_obj_t *s_title;
 static lv_obj_t *s_word;
-static lv_obj_t *s_dot;
+static lv_obj_t *s_icon;
 static lv_obj_t *s_elapsed;
 static lv_obj_t *s_boot;
 
@@ -40,7 +41,44 @@ static int      s_base_elapsed;
 static int64_t  s_recv_ms;
 static bool     s_have;
 static char     s_title_text[96];
+static char     s_icon_name[24];
 static int64_t  s_last_draw_ms;
+
+static uint32_t icon_code(const char *name, int st)
+{
+    if (name) {
+        if (!strcmp(name, "question")) return 0xF059;
+        if (!strcmp(name, "hardhat"))  return 0xF807;
+        if (!strcmp(name, "terminal")) return 0xF120;
+        if (!strcmp(name, "book"))     return 0xF518;
+        if (!strcmp(name, "search"))   return 0xF002;
+        if (!strcmp(name, "pen"))      return 0xF304;
+        if (!strcmp(name, "globe"))    return 0xF0AC;
+        if (!strcmp(name, "brain"))    return 0xF5DC;
+        if (!strcmp(name, "list"))     return 0xF0AE;
+        if (!strcmp(name, "moon"))     return 0xF186;
+        if (!strcmp(name, "warning"))  return 0xF071;
+        if (!strcmp(name, "plug"))     return 0xF1E6;
+        if (!strcmp(name, "check"))    return 0xF058;
+    }
+    switch (st) {
+    case ST_NEEDS:   return 0xF059;
+    case ST_WORKING: return 0xF807;
+    case ST_ERROR:   return 0xF071;
+    case ST_OFFLINE: return 0xF1E6;
+    default:         return 0xF186;
+    }
+}
+
+static void set_glyph(uint32_t cp)
+{
+    char b[5];
+    b[0] = (char)(0xE0 | (cp >> 12));
+    b[1] = (char)(0x80 | ((cp >> 6) & 0x3F));
+    b[2] = (char)(0x80 | (cp & 0x3F));
+    b[3] = 0;
+    if (strcmp(lv_label_get_text(s_icon), b) != 0) lv_label_set_text(s_icon, b);
+}
 
 static void fmt_elapsed(int secs, char *buf, size_t n)
 {
@@ -55,11 +93,12 @@ static void paint(void)
     int st = s_state;
     lv_label_set_text(s_word, WORDS[st]);
     lv_obj_set_style_text_color(s_word, lv_color_hex(COLORS[st]), 0);
-    lv_obj_set_style_bg_color(s_dot, lv_color_hex(COLORS[st]), 0);
+    lv_obj_set_style_text_color(s_icon, lv_color_hex(COLORS[st]), 0);
+    set_glyph(icon_code(s_icon_name, st));
     lv_label_set_text(s_title, s_title_text);
 }
 
-void ui_agent(const char *state, const char *title, int elapsed_s)
+void ui_agent(const char *state, const char *title, int elapsed_s, const char *icon)
 {
     s_have        = true;
     s_recv_ms     = esp_timer_get_time() / 1000;
@@ -73,6 +112,8 @@ void ui_agent(const char *state, const char *title, int elapsed_s)
 
     strncpy(s_title_text, title ? title : "", sizeof(s_title_text) - 1);
     s_title_text[sizeof(s_title_text) - 1] = 0;
+    strncpy(s_icon_name, icon ? icon : "", sizeof(s_icon_name) - 1);
+    s_icon_name[sizeof(s_icon_name) - 1] = 0;
 
     lv_obj_add_flag(s_boot, LV_OBJ_FLAG_HIDDEN);
     paint();
@@ -100,7 +141,7 @@ static void tick_cb(lv_timer_t *t)
 
     if (st == ST_OFFLINE) {
         lv_label_set_text(s_elapsed, "");
-        lv_obj_set_style_bg_opa(s_dot, LV_OPA_40, 0);
+        lv_obj_set_style_text_opa(s_icon, LV_OPA_40, 0);
         return;
     }
 
@@ -119,7 +160,7 @@ static void tick_cb(lv_timer_t *t)
     } else {
         opa = LV_OPA_COVER;
     }
-    lv_obj_set_style_bg_opa(s_dot, (lv_opa_t)opa, 0);
+    lv_obj_set_style_text_opa(s_icon, (lv_opa_t)opa, 0);
 }
 
 void ui_start(void)
@@ -137,26 +178,23 @@ void ui_start(void)
     lv_label_set_long_mode(s_title, LV_LABEL_LONG_DOT);
     lv_obj_align(s_title, LV_ALIGN_TOP_MID, 0, 46);
 
-    s_dot = lv_obj_create(scr);
-    lv_obj_remove_style_all(s_dot);
-    lv_obj_set_size(s_dot, 16, 16);
-    lv_obj_set_style_radius(s_dot, 8, 0);
-    lv_obj_set_style_bg_color(s_dot, lv_color_hex(MUTED), 0);
-    lv_obj_set_style_bg_opa(s_dot, LV_OPA_COVER, 0);
-    lv_obj_align(s_dot, LV_ALIGN_CENTER, 0, -84);
-    lv_obj_clear_flag(s_dot, LV_OBJ_FLAG_SCROLLABLE);
+    s_icon = lv_label_create(scr);
+    lv_obj_set_style_text_font(s_icon, &icons_96, 0);
+    lv_obj_set_style_text_color(s_icon, lv_color_hex(MUTED), 0);
+    set_glyph(0xF1E6);
+    lv_obj_align(s_icon, LV_ALIGN_CENTER, 0, -92);
 
     s_word = lv_label_create(scr);
     lv_label_set_text(s_word, "offline");
     lv_obj_set_style_text_font(s_word, &ui_72, 0);
     lv_obj_set_style_text_color(s_word, lv_color_hex(MUTED), 0);
-    lv_obj_align(s_word, LV_ALIGN_CENTER, 0, 6);
+    lv_obj_align(s_word, LV_ALIGN_CENTER, 0, 12);
 
     s_elapsed = lv_label_create(scr);
     lv_label_set_text(s_elapsed, "");
     lv_obj_set_style_text_font(s_elapsed, &ui_26, 0);
     lv_obj_set_style_text_color(s_elapsed, lv_color_hex(MUTED), 0);
-    lv_obj_align(s_elapsed, LV_ALIGN_CENTER, 0, 92);
+    lv_obj_align(s_elapsed, LV_ALIGN_CENTER, 0, 96);
 
     /* Until the first POST arrives. */
     s_boot = lv_label_create(scr);

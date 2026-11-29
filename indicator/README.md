@@ -7,7 +7,7 @@ screen, a pulse that means "still going".
 ```
         Repurposing the old ESP box
 
-                 ●
+                 ⌂            <- icon, changes with the action
               working
                12m 04s
 ```
@@ -26,6 +26,22 @@ State is derived from the session rows, not the UI:
 | newest tool part status `pending` | blocked on an approval — **needs you** |
 | `idle` message with `outcome = failed/interrupted` | **error** |
 | otherwise | **idle** |
+
+Icons are Font Awesome solid, one glyph per action:
+
+| | |
+| --- | --- |
+| `?` | a question is waiting for you, or an approval |
+| hard hat | working, action unknown |
+| terminal | running a shell command |
+| book / search | reading, or grepping |
+| pen | writing or editing a file |
+| globe | fetching from the web |
+| list | updating the todo list |
+| brain | delegating to a subagent |
+| moon | idle |
+| warning | the last turn failed |
+| plug | the display has not heard from the bridge |
 
 ## Board
 
