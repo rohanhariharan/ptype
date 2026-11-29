@@ -172,28 +172,109 @@ bool photos_remove(const char *name)
     return true;
 }
 
+
+/* ---------------------------------------------------------------- EXIF */
+
+static uint16_t rd16(const uint8_t *p, int le)
+{
+    return le ? (uint16_t)(p[0] | (p[1] << 8)) : (uint16_t)((p[0] << 8) | p[1]);
+}
+
+static uint32_t rd32(const uint8_t *p, int le)
+{
+    return le ? ((uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24))
+              : (((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | (uint32_t)p[3]);
+}
+
+/* EXIF Orientation (tag 0x0112): 1 = as stored, 6 = rotate 90 CW, 8 = 90 CCW,
+ * 3 = 180, 2/4/5/7 are the mirrored variants. Phones write this instead of
+ * rotating the pixels, so without it portrait shots come out sideways. */
+static int exif_orientation(const uint8_t *jpg, size_t len)
+{
+    if (len < 4 || jpg[0] != 0xFF || jpg[1] != 0xD8) return 1;
+
+    size_t i = 2;
+    while (i + 4 <= len) {
+        if (jpg[i] != 0xFF) { i++; continue; }
+        uint8_t m = jpg[i + 1];
+        if (m == 0xFF) { i++; continue; }
+        if (m == 0xD8 || m == 0x01 || (m >= 0xD0 && m <= 0xD7)) { i += 2; continue; }
+        if (m == 0xDA || m == 0xD9) break;
+
+        uint16_t slen = (uint16_t)((jpg[i + 2] << 8) | jpg[i + 3]);
+        if (slen < 2 || i + 2 + slen > len) break;
+
+        const uint8_t *p    = jpg + i + 4;
+        size_t         plen = (size_t)slen - 2;
+
+        if (m == 0xE1 && plen >= 14 && memcmp(p, "Exif\0\0", 6) == 0) {
+            const uint8_t *t    = p + 6;
+            size_t         tlen = plen - 6;
+            if (tlen >= 8) {
+                int      le  = (t[0] == 'I' && t[1] == 'I');
+                uint32_t off = rd32(t + 4, le);
+                if (off + 2 <= tlen) {
+                    const uint8_t *ifd = t + off;
+                    size_t n = rd16(ifd, le);
+                    for (size_t k = 0; k < n; k++) {
+                        const uint8_t *e = ifd + 2 + k * 12;
+                        if ((size_t)(e + 12 - t) > tlen) break;
+                        if (rd16(e, le) != 0x0112) continue;
+                        if (rd16(e + 2, le) == 3 && rd32(e + 4, le) >= 1) {
+                            uint16_t v = rd16(e + 8, le);
+                            if (v >= 1 && v <= 8) return v;
+                        }
+                    }
+                }
+            }
+            break;
+        }
+        i += 2 + slen;
+    }
+    return 1;
+}
+
 /* ----------------------------------------------------------- decode/render */
 
-static void cover_resize(const uint16_t *src, int sw, int sh, uint16_t *dst)
+
+static void cover_resize(const uint16_t *src, int sw, int sh, int orient, uint16_t *dst)
 {
-    float scale = fmaxf((float)W / sw, (float)H / sh);
-    float ox    = ((float)sw * scale - W) * 0.5f;
-    float oy    = ((float)sh * scale - H) * 0.5f;
+    /* Work in "displayed" space: orientation 5-8 swap width and height. */
+    int rotated = (orient >= 5);
+    int dw = rotated ? sh : sw;
+    int dh = rotated ? sw : sh;
+
+    float scale = fmaxf((float)W / dw, (float)H / dh);
+    float ox    = ((float)dw * scale - W) * 0.5f;
+    float oy    = ((float)dh * scale - H) * 0.5f;
 
     for (int y = 0; y < H; y++) {
-        float sy = (y + 0.5f + oy) / scale - 0.5f;
-        int   y0 = (int)sy;
-        float fy = sy - (float)y0;
-        if (y0 < 0) { y0 = 0; fy = 0; }
-        int y1 = y0 + 1; if (y1 >= sh) y1 = sh - 1;
-
         if ((y & 15) == 0) vTaskDelay(1);      /* keep IDLE1 / the watchdog fed */
+        float dy = (y + 0.5f + oy) / scale - 0.5f;
+
         for (int x = 0; x < W; x++) {
-            float sx = (x + 0.5f + ox) / scale - 0.5f;
-            int   x0 = (int)sx;
-            float fx = sx - (float)x0;
+            float dx = (x + 0.5f + ox) / scale - 0.5f;
+
+            float sx, sy;
+            switch (orient) {
+            case 2:  sx = (float)(sw - 1) - dx; sy = dy;                        break;
+            case 3:  sx = (float)(sw - 1) - dx; sy = (float)(sh - 1) - dy;      break;
+            case 4:  sx = dx;                   sy = (float)(sh - 1) - dy;      break;
+            case 5:  sx = dy;                   sy = dx;                        break;
+            case 6:  sx = dy;                   sy = (float)(sh - 1) - dx;      break;
+            case 7:  sx = (float)(sw - 1) - dy; sy = (float)(sh - 1) - dx;      break;
+            case 8:  sx = (float)(sw - 1) - dy; sy = dx;                        break;
+            default: sx = dx;                   sy = dy;                        break;
+            }
+
+            int   x0 = (int)floorf(sx), y0 = (int)floorf(sy);
+            float fx = sx - (float)x0,  fy = sy - (float)y0;
             if (x0 < 0) { x0 = 0; fx = 0; }
+            if (y0 < 0) { y0 = 0; fy = 0; }
             int x1 = x0 + 1; if (x1 >= sw) x1 = sw - 1;
+            int y1 = y0 + 1; if (y1 >= sh) y1 = sh - 1;
+            if (x0 >= sw) x0 = sw - 1;
+            if (y0 >= sh) y0 = sh - 1;
 
             uint16_t c00 = src[y0 * sw + x0], c01 = src[y0 * sw + x1];
             uint16_t c10 = src[y1 * sw + x0], c11 = src[y1 * sw + x1];
@@ -233,6 +314,8 @@ static bool show(const char *name)
     size_t got = fread(jpg, 1, st.st_size, f);
     fclose(f);
     if (got != (size_t)st.st_size) { free(jpg); return false; }
+
+    int orient = exif_orientation(jpg, got);
 
     esp_jpeg_image_cfg_t cfg = {
         .indata      = jpg,
@@ -278,14 +361,14 @@ static bool show(const char *name)
 
     int slot = s_fb_next;
     s_fb_next ^= 1;
-    cover_resize(dec, out.width, out.height, s_fb[slot]);
+    cover_resize(dec, out.width, out.height, orient, s_fb[slot]);
     free(dec);
 
     bsp_display_lock(1000);
     ui_set_image(&s_dsc[slot]);
     bsp_display_unlock();
 
-    ESP_LOGI(TAG, "%s %dx%d -> scale 1/%d", name, w, h, 1 << scale);
+    ESP_LOGI(TAG, "%s %dx%d -> scale 1/%d, orientation %d", name, w, h, 1 << scale, orient);
     return true;
 }
 

@@ -72,7 +72,8 @@ frame/
 
 ## Notes
 
-- Photos are decoded with the ROM TJPGD decoder into PSRAM, rescaled by the
+- Photos are decoded with the ROM TJPGD decoder into PSRAM, rotated as their
+  EXIF Orientation tag says, rescaled by the
   largest power of two that still covers 480×480, then bilinear-resampled with a
   cover crop. Decoding a multi-megapixel JPEG blocks its core for several
   seconds, which is why the task watchdog timeout is 30 s.
