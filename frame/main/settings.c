@@ -31,7 +31,7 @@ void settings_defaults(frame_settings_t *s)
     s->clock_size     = 1;
     s->clock_corner   = 3;
     s->show_date      = 1;
-    s->tz_offset_min  = 600;          /* +10:00, adjusted from the browser */
+    s->tz_offset_min  = -300;         /* EST, UTC-5; the page can override */
     s->clock_color    = 0xE8EAEF;
 }
 

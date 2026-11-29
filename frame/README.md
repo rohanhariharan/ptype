@@ -7,8 +7,8 @@ cloud service.
 
 The clock has two looks:
 
-- **Lock screen** — huge ultra-light numerals (Inter Display Thin at 200 px,
-  160 px for five-character times), date above, both centred on the photo.
+- **Lock screen** — huge bold numerals (Inter Display Bold at 200 px, 160 px
+  for five-character times), date above, both centred on the photo.
 - **Compact** — a corner label on a dark plate, size and corner selectable.
 
 ## First boot
@@ -37,7 +37,7 @@ no credentials.
 | Seconds per photo | 5–3600 |
 | Style | Lock screen or Compact |
 | Size / Position / Colour / 12-hour / Date | clock styling |
-| Time zone | *Use this device's time* takes the browser's current UTC offset |
+| Time zone | defaults to EST (UTC−5); *Use this device's time* takes the browser's current offset |
 
 Settings are saved to NVS and applied within a second; no reboot.
 
