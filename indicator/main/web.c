@@ -12,6 +12,8 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "ui.h"
+
+#define MAX_OPTIONS 6
 #include "wifi.h"
 
 static const char *TAG = "web";
@@ -176,6 +178,47 @@ static esp_err_t agent_post(httpd_req_t *req)
     return httpd_resp_send(req, "{\"ok\":true}", HTTPD_RESP_USE_STRLEN);
 }
 
+static esp_err_t question_post(httpd_req_t *req)
+{
+    char body[2048];
+    int  len = read_body(req, body, sizeof(body) - 1);
+    if (len <= 0) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "no body");
+    body[len] = 0;
+
+    cJSON *j = cJSON_Parse(body);
+    if (!j) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "bad json");
+
+    const char *q   = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(j, "question"));
+    const char *fid = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(j, "form_id"));
+    const char *fld = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(j, "field"));
+    const char *sid = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(j, "session_id"));
+    const char *cb  = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(j, "cb"));
+    cJSON *multi    = cJSON_GetObjectItemCaseSensitive(j, "multi");
+
+    const char *labels[MAX_OPTIONS] = { 0 };
+    const char *values[MAX_OPTIONS] = { 0 };
+    int n = 0;
+
+    cJSON *opts = cJSON_GetObjectItemCaseSensitive(j, "options");
+    cJSON *o;
+    cJSON_ArrayForEach(o, opts) {
+        if (n >= MAX_OPTIONS) break;
+        labels[n] = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(o, "label"));
+        values[n] = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(o, "value"));
+        if (labels[n]) n++;
+    }
+
+    bsp_display_lock(200);
+    ui_question(q ? q : "", labels, values, n, fid ? fid : "", fld ? fld : "",
+                sid ? sid : "", cb ? cb : "",
+                cJSON_IsTrue(multi));
+    bsp_display_unlock();
+
+    cJSON_Delete(j);
+    httpd_resp_set_type(req, "application/json");
+    return httpd_resp_send(req, "{\"ok\":true}", HTTPD_RESP_USE_STRLEN);
+}
+
 const char *web_state_json(void) { return s_json; }
 
 void web_start(bool setup_mode)
@@ -197,10 +240,11 @@ void web_start(bool setup_mode)
     }
 
     static const httpd_uri_t routes[] = {
-        { .uri = "/",           .method = HTTP_GET,  .handler = root_get    },
-        { .uri = "/setup",      .method = HTTP_POST, .handler = setup_post  },
-        { .uri = "/api/agent",  .method = HTTP_GET,  .handler = agent_get   },
-        { .uri = "/api/agent",  .method = HTTP_POST, .handler = agent_post  },
+        { .uri = "/",             .method = HTTP_GET,  .handler = root_get      },
+        { .uri = "/setup",        .method = HTTP_POST, .handler = setup_post    },
+        { .uri = "/api/agent",    .method = HTTP_GET,  .handler = agent_get     },
+        { .uri = "/api/agent",    .method = HTTP_POST, .handler = agent_post    },
+        { .uri = "/api/question", .method = HTTP_POST, .handler = question_post },
     };
     for (size_t i = 0; i < sizeof(routes) / sizeof(routes[0]); i++) {
         httpd_register_uri_handler(srv, &routes[i]);

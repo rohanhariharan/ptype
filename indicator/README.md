@@ -57,6 +57,22 @@ Type is Inter Display: Regular 26 for the title and clock, SemiBold 72 for the
 state word. Fonts are generated with `lv_font_conv` and **must** keep
 `--no-compress`; compressed glyphs render as noise on this LVGL build.
 
+## Answering from the box
+
+When a question form is open, the panel shows the question and its choices:
+
+- **tap BOOT** — move the highlight
+- **hold BOOT** — send that answer
+
+The bridge fetches the open form from OpenCode's HTTP API, pushes it to the
+display, and listens on `0.0.0.0:8787` for the answer. Confirming posts back to
+`/api/session/{id}/form/{formID}/reply` with `{"answer": {"q0": "<value>"}}`, so
+the tool resolves exactly as if it had been answered in the app.
+
+API notes: the desktop server listens on loopback only, so the port is read from
+`lsof`; auth is HTTP Basic with user **opencode** and the password in
+`~/.config/opencode/service.json`; `GET /openapi.json` documents the surface.
+
 ## Bridge
 
 ```sh

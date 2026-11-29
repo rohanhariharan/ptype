@@ -1,7 +1,11 @@
 #include <string.h>
 
 #include "bsp/esp-bsp.h"
+#include "driver/gpio.h"
 #include "esp_log.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "nvs_flash.h"
 
 #include "ui.h"
@@ -14,6 +18,55 @@
 #endif
 
 static const char *TAG = "indicator";
+
+#define BTN_GPIO     0
+#define BTN_HOLD_US  600000      /* short tap cycles, hold sends */
+
+static void button_task(void *arg)
+{
+    (void)arg;
+    gpio_config_t io = {
+        .pin_bit_mask = 1ULL << BTN_GPIO,
+        .mode         = GPIO_MODE_INPUT,
+        .pull_up_en   = GPIO_PULLUP_ENABLE,
+        .pull_down_en = GPIO_PULLDOWN_DISABLE,
+        .intr_type    = GPIO_INTR_DISABLE,
+    };
+    gpio_config(&io);
+
+    bool    down = false;
+    bool    fired = false;
+    int64_t t0 = 0;
+
+    for (;;) {
+        if (gpio_get_level(BTN_GPIO) == 0) {
+            if (!down) {
+                vTaskDelay(pdMS_TO_TICKS(20));
+                if (gpio_get_level(BTN_GPIO) != 0) {
+                    vTaskDelay(pdMS_TO_TICKS(20));
+                    continue;
+                }
+                down  = true;
+                fired = false;
+                t0    = esp_timer_get_time();
+            }
+            if (!fired && esp_timer_get_time() - t0 >= BTN_HOLD_US) {
+                fired = true;
+                bsp_display_lock(200);
+                ui_question_confirm();
+                bsp_display_unlock();
+            }
+        } else if (down) {
+            down = false;
+            if (!fired) {
+                bsp_display_lock(200);
+                ui_question_next();
+                bsp_display_unlock();
+            }
+        }
+        vTaskDelay(pdMS_TO_TICKS(20));
+    }
+}
 
 void app_main(void)
 {
@@ -54,6 +107,8 @@ void app_main(void)
         bsp_display_unlock();
         web_start(true);
     }
+
+    xTaskCreatePinnedToCore(button_task, "button", 3072, NULL, 3, NULL, 0);
 
     ESP_LOGI(TAG, "indicator up");
 }
