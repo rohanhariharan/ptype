@@ -8,6 +8,7 @@
 #include "nvs_flash.h"
 
 #include "audio.h"
+#include "call.h"
 #include "ui.h"
 #include "wifi.h"
 #include "ws.h"
@@ -115,10 +116,12 @@ void app_main(void)
         ESP_LOGI(TAG, "online on '%s'", ssid);
         ui_status("Ready when you are");
         ws_start(SERVER_URL);
+        call_start();
     } else {
         char ip[16] = { 0 };
         wifi_start_ap(ip, sizeof(ip));
         ui_status("Join the box-setup Wi-Fi");
+        call_start();
     }
 
     xTaskCreatePinnedToCore(capture_task, "capture", 4096, NULL, 6, NULL, 1);

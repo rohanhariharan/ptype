@@ -1,6 +1,9 @@
 #include "audio.h"
 
+#include <math.h>
 #include <string.h>
+
+#include "esp_heap_caps.h"
 
 #include "bsp/esp-bsp.h"
 #include "driver/i2s_std.h"
@@ -79,6 +82,28 @@ int audio_read_mono(int16_t *dst, int frames)
         done += n;
     }
     return done;
+}
+
+void audio_play_notes(const int *freqs, int count, int note_ms, int gap_ms)
+{
+    int n = SR * note_ms / 1000;
+    int g = SR * gap_ms / 1000;
+    int16_t *buf = heap_caps_malloc((size_t)n * sizeof(int16_t), MALLOC_CAP_SPIRAM);
+    int16_t *gap = heap_caps_calloc((size_t)(g > 0 ? g : 1), sizeof(int16_t), MALLOC_CAP_SPIRAM);
+    if (!buf) return;
+
+    for (int k = 0; k < count; k++) {
+        for (int i = 0; i < n; i++) {
+            float t = (float)i / SR;
+            float env = expf(-3.0f * t) * (i < 160 ? (float)i / 160.0f : 1.0f);
+            buf[i] = (int16_t)(0.55f * env * 32767.0f *
+                               sinf(2.0f * 3.14159265f * (float)freqs[k] * t));
+        }
+        audio_play_mono(buf, n);
+        if (gap) audio_play_mono(gap, g);
+    }
+    free(buf);
+    free(gap);
 }
 
 void audio_play_mono(const int16_t *pcm, int samples)

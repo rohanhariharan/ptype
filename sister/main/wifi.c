@@ -32,7 +32,7 @@ static void mdns_start(void)
         ESP_LOGW(TAG, "mdns init failed");
         return;
     }
-    mdns_hostname_set("box");
+    mdns_hostname_set("getrohan");
     mdns_instance_name_set("Dot frame");
     mdns_service_add(NULL, "_http", "_tcp", 80, NULL, 0);
     ESP_LOGI(TAG, "answering at http://box.local");

@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>getrohan</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 50% 28%, #1b1f2a 0%, #0b0d12 68%);
+    color: #E8EAEF;
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    user-select: none;
+    overflow: hidden;
+  }
+  .wrap { display: flex; flex-direction: column; align-items: center; gap: 30px; padding: 24px; }
+
+  .ring {
+    width: min(64vw, 300px); aspect-ratio: 1;
+    border: 0; padding: 0; cursor: pointer;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle at 33% 26%, #ff9a8a 0%, #f4402c 34%, #c21818 60%, #780a0a 100%);
+    box-shadow:
+      0 20px 0 #6b0909,
+      0 34px 46px rgba(0,0,0,.62),
+      inset 0 14px 24px rgba(255,255,255,.30),
+      inset 0 -20px 30px rgba(0,0,0,.48);
+    transition: transform .07s ease, box-shadow .07s ease, filter .2s ease;
+  }
+  .ring:active, .ring.down {
+    transform: translateY(15px);
+    box-shadow:
+      0 4px 0 #6b0909,
+      0 12px 20px rgba(0,0,0,.5),
+      inset 0 10px 20px rgba(255,255,255,.16),
+      inset 0 -10px 20px rgba(0,0,0,.55);
+  }
+  .ring[disabled] { filter: grayscale(.55) brightness(.65); cursor: default; }
+
+  .label { font-size: 15px; letter-spacing: .02em; color: #8A93A3; text-align: center; }
+  .answer { min-height: 30px; font-size: 23px; font-weight: 600; text-align: center; }
+  .answer.muted { color: #8A93A3; font-weight: 400; font-size: 17px; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <button id="ring" class="ring" aria-label="Call Rohan"></button>
+    <div class="label" id="label">Tap to call Rohan</div>
+    <div class="answer" id="answer"></div>
+  </div>
+
+<script>
+const ringEl  = document.getElementById('ring');
+const labelEl = document.getElementById('label');
+const answerEl = document.getElementById('answer');
+
+let waiting = false;
+let lastSeq = -1;
+let timer = null;
+
+function chime() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    const ac = new AC();
+    const t0 = ac.currentTime;
+    [1046.5, 1318.5, 1568.0].forEach((f, i) => {
+      const o = ac.createOscillator();
+      const g = ac.createGain();
+      o.type = 'sine';
+      o.frequency.value = f;
+      const t = t0 + i * 0.15;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.22, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+      o.connect(g).connect(ac.destination);
+      o.start(t);
+      o.stop(t + 0.6);
+    });
+    setTimeout(() => ac.close(), 1400);
+  } catch (e) {}
+}
+
+async function poll(started) {
+  timer = setInterval(async () => {
+    try {
+      const s = await (await fetch('/state', {cache: 'no-store'})).json();
+      if (s.state === 'answered' && s.seq !== lastSeq) {
+        lastSeq = s.seq;
+        clearInterval(timer);
+        waiting = false;
+        ringEl.disabled = false;
+        labelEl.textContent = 'Tap to call Rohan';
+        answerEl.className = 'answer';
+        answerEl.textContent = 'Rohan: ' + s.answer;
+        chime();
+      } else if (Date.now() - started > 60000) {
+        clearInterval(timer);
+        waiting = false;
+        ringEl.disabled = false;
+        labelEl.textContent = 'Tap to call Rohan';
+        answerEl.className = 'answer muted';
+        answerEl.textContent = 'No answer';
+      }
+    } catch (e) {}
+  }, 650);
+}
+
+async function press() {
+  if (waiting) return;
+  waiting = true;
+  ringEl.classList.add('down');
+  setTimeout(() => ringEl.classList.remove('down'), 120);
+  ringEl.disabled = true;
+  answerEl.textContent = '';
+  answerEl.className = 'answer';
+  labelEl.textContent = 'Calling…';
+
+  try {
+    await fetch('/ring', {method: 'POST'});
+  } catch (e) {
+    labelEl.textContent = 'Could not reach the device';
+    waiting = false;
+    ringEl.disabled = false;
+    return;
+  }
+  poll(Date.now());
+}
+
+ringEl.addEventListener('click', press);
+</script>
+</body>
+</html>

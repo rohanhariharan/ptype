@@ -12,3 +12,6 @@ int  audio_read_mono(int16_t *dst, int frames);
 
 /* Play 48 kHz mono s16le. Blocks for the duration of the buffer. */
 void audio_play_mono(const int16_t *pcm, int samples);
+
+/* Play a short melody: one sine note per frequency, with a small gap. */
+void audio_play_notes(const int *freqs, int count, int note_ms, int gap_ms);
