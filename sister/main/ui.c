@@ -1,179 +1,67 @@
 /*
- * ui.c — a face and a speech bubble.
+ * ui.c — the idle dashboard.
  *
- * Big cream eyes and a mouth on near-black. While the button is held the eyes
- * go wide and the bubble fills with words as they are recognised; while the
- * reply is playing the mouth moves.
+ * Clock and date from the network, a stopwatch that counts since boot and
+ * never pauses (it keeps counting under the call overlay), the last answer,
+ * and where to find this panel on the network.
  */
 #include "ui.h"
 
-#include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 #include "bsp/esp-bsp.h"
 #include "esp_timer.h"
 #include "lvgl.h"
+#include "wifi.h"
 
 #define PAPER  0x12151C
+#define INK    0xE8EAEF
+#define MUTED  0x8A93A3
 #define CREAM  0xF3E7D3
-#define INK    0x1A1D24
-#define BLUSH  0xE39A9A
 
 extern const lv_font_t ui_26;
+extern const lv_font_t ui_72;
 
-static lv_obj_t *s_tail;
-static lv_obj_t *s_bubble;
-static lv_obj_t *s_text;
+static lv_obj_t *s_time;
+static lv_obj_t *s_date;
+static lv_obj_t *s_up;
+static lv_obj_t *s_up_caption;
+static lv_obj_t *s_last;
+static lv_obj_t *s_net;
 
-static char    s_full[600];
-static int     s_reveal = -1;
-static int64_t s_next_reveal;
-static lv_obj_t *s_eye_l;
-static lv_obj_t *s_eye_r;
-static lv_obj_t *s_mouth;
-static lv_obj_t *s_cheek_l;
-static lv_obj_t *s_cheek_r;
-
-static volatile bool s_speaking;
-static volatile bool s_listening;
-static int64_t       s_next_blink;
-static int64_t       s_blink_until;
-
-#define EYE_W      84
-#define EYE_H      84
-#define EYE_Y      196
-#define MOUTH_W    176
-#define MOUTH_H    28
-#define MOUTH_Y    322
-
-static void place_face(void)
-{
-    int wide = s_listening ? 1 : 0;
-    lv_obj_set_size(s_eye_l, EYE_W + wide * 6, EYE_H + wide * 8);
-    lv_obj_set_size(s_eye_r, EYE_W + wide * 6, EYE_H + wide * 8);
-    lv_obj_set_pos(s_eye_l, 118 - wide * 3, EYE_Y - wide * 4);
-    lv_obj_set_pos(s_eye_r, 278 - wide * 3, EYE_Y - wide * 4);
-}
-
-static void bubble_show(bool show)
-{
-    if (show) {
-        lv_obj_clear_flag(s_bubble, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_flag(s_tail, LV_OBJ_FLAG_HIDDEN);
-    } else {
-        lv_obj_add_flag(s_bubble, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(s_tail, LV_OBJ_FLAG_HIDDEN);
-    }
-}
-
-static void scroll_to_end(bool animate)
-{
-    lv_obj_update_layout(s_bubble);
-    lv_obj_scroll_to_y(s_bubble, LV_COORD_MAX, animate ? LV_ANIM_ON : LV_ANIM_OFF);
-}
-
-static void set_text(const char *text)
-{
-    lv_label_set_text(s_text, text ? text : "");
-    bubble_show(text && text[0]);
-    scroll_to_end(false);
-}
-
-void ui_partial(const char *text)
-{
-    bsp_display_lock(200);
-    s_reveal = -1;
-    s_listening = true;
-    place_face();
-    set_text(text);
-    bsp_display_unlock();
-}
-
-void ui_thinking(void)
-{
-    bsp_display_lock(200);
-    s_reveal = -1;
-    s_listening = false;
-    place_face();
-    set_text("...");
-    bsp_display_unlock();
-}
-
-void ui_reply(const char *text)
-{
-    bsp_display_lock(200);
-    s_listening = false;
-    place_face();
-    strncpy(s_full, text ? text : "", sizeof(s_full) - 1);
-    s_full[sizeof(s_full) - 1] = 0;
-    s_reveal = 0;
-    s_next_reveal = 0;
-    lv_label_set_text(s_text, "");
-    bubble_show(s_full[0] != 0);
-    bsp_display_unlock();
-}
-
-void ui_speaking(bool on) { s_speaking = on; }
-
-void ui_idle(void)
-{
-    bsp_display_lock(200);
-    s_listening = false;
-    place_face();
-    bubble_show(false);
-    bsp_display_unlock();
-}
-
-void ui_status(const char *line)
-{
-    bsp_display_lock(200);
-    s_reveal = -1;
-    set_text(line);
-    bsp_display_unlock();
-}
+static char s_last_text[64];
 
 static void tick_cb(lv_timer_t *t)
 {
     (void)t;
-    int64_t now = esp_timer_get_time() / 1000;
 
-    /* Blink now and then. */
-    if (now >= s_next_blink && now >= s_blink_until) {
-        s_blink_until = now + 110;
-        s_next_blink  = now + 3200 + (now % 2600);
-    }
-    bool closed = now < s_blink_until;
-    int  h = closed ? 12 : (s_listening ? EYE_H + 8 : EYE_H);
-    lv_obj_set_height(s_eye_l, h);
-    lv_obj_set_height(s_eye_r, h);
+    /* Uptime stopwatch: monotonic since power-on, never reset by UI changes. */
+    int64_t secs = esp_timer_get_time() / 1000000;
+    char buf[24];
+    snprintf(buf, sizeof(buf), "%02d:%02d:%02d",
+             (int)(secs / 3600), (int)((secs / 60) % 60), (int)(secs % 60));
+    if (strcmp(lv_label_get_text(s_up), buf) != 0) lv_label_set_text(s_up, buf);
 
-    /* Reply reveals a word at a time, scrolling as it grows. */
-    if (s_reveal >= 0 && now >= s_next_reveal) {
-        int len = (int)strlen(s_full);
-        if (s_reveal < len) {
-            int i = s_reveal;
-            while (i < len && s_full[i] != ' ') i++;
-            if (i < len) i++;
-            s_reveal = i;
-            char tmp[600];
-            memcpy(tmp, s_full, (size_t)i);
-            tmp[i] = 0;
-            lv_label_set_text(s_text, tmp);
-            scroll_to_end(true);
-            s_next_reveal = now + 120;
-        } else {
-            s_reveal = -1;
-        }
+    time_t now = time(NULL);
+    if (now > 1700000000) {
+        struct tm tm;
+        localtime_r(&now, &tm);
+        char tb[16], db[24];
+        strftime(tb, sizeof(tb), "%I:%M", &tm);
+        if (tb[0] == '0') memmove(tb, tb + 1, strlen(tb));
+        strftime(db, sizeof(db), "%a %b %d", &tm);
+        if (strcmp(lv_label_get_text(s_time), tb) != 0) lv_label_set_text(s_time, tb);
+        if (strcmp(lv_label_get_text(s_date), db) != 0) lv_label_set_text(s_date, db);
     }
 
-    /* Mouth: moves only while the reply is playing. */
-    int mh = MOUTH_H;
-    if (s_speaking) {
-        float ph = (float)(now % 260) / 260.0f;
-        mh = MOUTH_H + (int)(34.0f * (0.5f + 0.5f * sinf(ph * 6.2831853f)));
+    char ip[20] = "";
+    if (wifi_ip(ip, sizeof(ip))) {
+        char net[64];
+        snprintf(net, sizeof(net), "getrohan.local  ·  %s  ·  %s", wifi_ssid(), ip);
+        if (strcmp(lv_label_get_text(s_net), net) != 0) lv_label_set_text(s_net, net);
     }
-    lv_obj_set_height(s_mouth, mh);
 }
 
 void ui_start(void)
@@ -182,81 +70,68 @@ void ui_start(void)
     lv_obj_set_style_bg_color(scr, lv_color_hex(PAPER), 0);
     lv_obj_clear_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
 
-    /* Tail first, so the bubble covers its top half. */
-    s_tail = lv_obj_create(scr);
-    lv_obj_remove_style_all(s_tail);
-    lv_obj_set_size(s_tail, 30, 30);
-    lv_obj_set_style_bg_color(s_tail, lv_color_hex(CREAM), 0);
-    lv_obj_set_style_bg_opa(s_tail, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(s_tail, 6, 0);
-    lv_obj_set_style_transform_rotation(s_tail, 450, 0);
-    lv_obj_set_pos(s_tail, 225, 122);
-    lv_obj_clear_flag(s_tail, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_flag(s_tail, LV_OBJ_FLAG_HIDDEN);
+    s_time = lv_label_create(scr);
+    lv_label_set_text(s_time, "--:--");
+    lv_obj_set_style_text_font(s_time, &ui_72, 0);
+    lv_obj_set_style_text_color(s_time, lv_color_hex(INK), 0);
+    lv_obj_align(s_time, LV_ALIGN_TOP_MID, 0, 22);
 
-    s_bubble = lv_obj_create(scr);
-    lv_obj_remove_style_all(s_bubble);
-    lv_obj_set_pos(s_bubble, 36, 14);
-    lv_obj_set_size(s_bubble, 408, 124);
-    lv_obj_set_style_bg_color(s_bubble, lv_color_hex(CREAM), 0);
-    lv_obj_set_style_bg_opa(s_bubble, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(s_bubble, 24, 0);
-    lv_obj_set_style_pad_all(s_bubble, 12, 0);
-    lv_obj_set_style_border_width(s_bubble, 0, 0);
-    lv_obj_set_scrollbar_mode(s_bubble, LV_SCROLLBAR_MODE_OFF);
-    lv_obj_clear_flag(s_bubble, LV_OBJ_FLAG_SCROLL_ELASTIC);
-    lv_obj_add_flag(s_bubble, LV_OBJ_FLAG_HIDDEN);
+    s_date = lv_label_create(scr);
+    lv_label_set_text(s_date, "");
+    lv_obj_set_style_text_font(s_date, &ui_26, 0);
+    lv_obj_set_style_text_color(s_date, lv_color_hex(MUTED), 0);
+    lv_obj_align(s_date, LV_ALIGN_TOP_MID, 0, 104);
 
-    s_text = lv_label_create(s_bubble);
-    lv_obj_set_width(s_text, LV_PCT(100));
-    lv_obj_set_style_text_font(s_text, &ui_26, 0);
-    lv_obj_set_style_text_color(s_text, lv_color_hex(INK), 0);
-    lv_obj_set_style_text_align(s_text, LV_TEXT_ALIGN_LEFT, 0);
-    lv_label_set_long_mode(s_text, LV_LABEL_LONG_WRAP);
-    lv_label_set_text(s_text, "");
+    s_up = lv_label_create(scr);
+    lv_label_set_text(s_up, "00:00:00");
+    lv_obj_set_style_text_font(s_up, &ui_72, 0);
+    lv_obj_set_style_text_color(s_up, lv_color_hex(CREAM), 0);
+    lv_obj_align(s_up, LV_ALIGN_TOP_MID, 0, 190);
 
-    /* Cheeks */
-    s_cheek_l = lv_obj_create(scr);
-    lv_obj_remove_style_all(s_cheek_l);
-    lv_obj_set_size(s_cheek_l, 46, 46);
-    lv_obj_set_style_radius(s_cheek_l, 23, 0);
-    lv_obj_set_style_bg_color(s_cheek_l, lv_color_hex(BLUSH), 0);
-    lv_obj_set_style_bg_opa(s_cheek_l, LV_OPA_30, 0);
-    lv_obj_set_pos(s_cheek_l, 84, 286);
-    lv_obj_clear_flag(s_cheek_l, LV_OBJ_FLAG_SCROLLABLE);
+    s_up_caption = lv_label_create(scr);
+    lv_label_set_text(s_up_caption, "uptime");
+    lv_obj_set_style_text_font(s_up_caption, &ui_26, 0);
+    lv_obj_set_style_text_color(s_up_caption, lv_color_hex(MUTED), 0);
+    lv_obj_align(s_up_caption, LV_ALIGN_TOP_MID, 0, 272);
 
-    s_cheek_r = lv_obj_create(scr);
-    lv_obj_remove_style_all(s_cheek_r);
-    lv_obj_set_size(s_cheek_r, 46, 46);
-    lv_obj_set_style_radius(s_cheek_r, 23, 0);
-    lv_obj_set_style_bg_color(s_cheek_r, lv_color_hex(BLUSH), 0);
-    lv_obj_set_style_bg_opa(s_cheek_r, LV_OPA_30, 0);
-    lv_obj_set_pos(s_cheek_r, 350, 286);
-    lv_obj_clear_flag(s_cheek_r, LV_OBJ_FLAG_SCROLLABLE);
+    s_last = lv_label_create(scr);
+    lv_label_set_text(s_last, "");
+    lv_obj_set_style_text_font(s_last, &ui_26, 0);
+    lv_obj_set_style_text_color(s_last, lv_color_hex(CREAM), 0);
+    lv_obj_set_width(s_last, 440);
+    lv_obj_set_style_text_align(s_last, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_align(s_last, LV_ALIGN_BOTTOM_MID, 0, -92);
 
-    s_eye_l = lv_obj_create(scr);
-    lv_obj_remove_style_all(s_eye_l);
-    lv_obj_set_style_radius(s_eye_l, 42, 0);
-    lv_obj_set_style_bg_color(s_eye_l, lv_color_hex(CREAM), 0);
-    lv_obj_set_style_bg_opa(s_eye_l, LV_OPA_COVER, 0);
-    lv_obj_clear_flag(s_eye_l, LV_OBJ_FLAG_SCROLLABLE);
+    s_net = lv_label_create(scr);
+    lv_label_set_text(s_net, "getrohan.local");
+    lv_obj_set_style_text_font(s_net, &ui_26, 0);
+    lv_obj_set_style_text_color(s_net, lv_color_hex(MUTED), 0);
+    lv_obj_align(s_net, LV_ALIGN_BOTTOM_MID, 0, -40);
 
-    s_eye_r = lv_obj_create(scr);
-    lv_obj_remove_style_all(s_eye_r);
-    lv_obj_set_style_radius(s_eye_r, 42, 0);
-    lv_obj_set_style_bg_color(s_eye_r, lv_color_hex(CREAM), 0);
-    lv_obj_set_style_bg_opa(s_eye_r, LV_OPA_COVER, 0);
-    lv_obj_clear_flag(s_eye_r, LV_OBJ_FLAG_SCROLLABLE);
+    lv_timer_create(tick_cb, 250, NULL);
+    tick_cb(NULL);
+}
 
-    s_mouth = lv_obj_create(scr);
-    lv_obj_remove_style_all(s_mouth);
-    lv_obj_set_pos(s_mouth, 152, MOUTH_Y);
-    lv_obj_set_size(s_mouth, MOUTH_W, MOUTH_H);
-    lv_obj_set_style_radius(s_mouth, 14, 0);
-    lv_obj_set_style_bg_color(s_mouth, lv_color_hex(CREAM), 0);
-    lv_obj_set_style_bg_opa(s_mouth, LV_OPA_COVER, 0);
-    lv_obj_clear_flag(s_mouth, LV_OBJ_FLAG_SCROLLABLE);
+void ui_note_answer(const char *answer)
+{
+    if (!answer) return;
+    strncpy(s_last_text, answer, sizeof(s_last_text) - 1);
+    s_last_text[sizeof(s_last_text) - 1] = 0;
 
-    place_face();
-    lv_timer_create(tick_cb, 40, NULL);
+    time_t now = time(NULL);
+    char buf[80];
+    if (now > 1700000000) {
+        struct tm tm;
+        localtime_r(&now, &tm);
+        char hm[8];
+        strftime(hm, sizeof(hm), "%I:%M", &tm);
+        if (hm[0] == '0') memmove(hm, hm + 1, strlen(hm));
+        snprintf(buf, sizeof(buf), "%s  ·  %s", s_last_text, hm);
+    } else {
+        snprintf(buf, sizeof(buf), "%s", s_last_text);
+    }
+
+    bsp_display_lock(200);
+    lv_label_set_text(s_last, buf);
+    bsp_display_unlock();
 }

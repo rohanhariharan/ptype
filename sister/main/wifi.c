@@ -22,6 +22,8 @@ static const char *TAG = "wifi";
 
 static EventGroupHandle_t s_ev;
 static esp_netif_t       *s_ap_netif;
+static esp_netif_t       *s_sta_netif;
+static char               s_ssid[33];
 static int                s_retry;
 static bool               s_inited;
 static volatile bool      s_connected;
@@ -73,7 +75,7 @@ static void net_init(void)
 
     esp_netif_init();
     esp_event_loop_create_default();
-    esp_netif_create_default_wifi_sta();
+    s_sta_netif = esp_netif_create_default_wifi_sta();
     s_ap_netif = esp_netif_create_default_wifi_ap();
 
     wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
@@ -113,6 +115,9 @@ bool wifi_connect(const char *ssid, const char *pass, int timeout_ms)
     net_init();
     s_retry = 0;
     xEventGroupClearBits(s_ev, GOT_IP | FAILED);
+
+    strncpy(s_ssid, ssid, sizeof(s_ssid) - 1);
+    s_ssid[sizeof(s_ssid) - 1] = 0;
 
     wifi_config_t wc = { 0 };
     strncpy((char *)wc.sta.ssid, ssid, sizeof(wc.sta.ssid) - 1);
@@ -164,3 +169,14 @@ bool wifi_start_ap(char *ip_out, size_t ip_len)
 }
 
 bool wifi_is_connected(void) { return s_connected; }
+
+const char *wifi_ssid(void) { return s_ssid; }
+
+bool wifi_ip(char *out, size_t n)
+{
+    esp_netif_ip_info_t ip = { 0 };
+    if (!s_sta_netif || !s_connected) return false;
+    if (esp_netif_get_ip_info(s_sta_netif, &ip) != ESP_OK) return false;
+    snprintf(out, n, IPSTR, IP2STR(&ip.ip));
+    return true;
+}

@@ -1,8 +1,8 @@
 idf_component_register(
-    SRCS "main.c" "wifi.c" "ui.c" "audio.c" "ws.c" "call.c" "fonts/ui_26.c"
+    SRCS "main.c" "wifi.c" "ui.c" "audio.c" "call.c" "fonts/ui_26.c" "fonts/ui_72.c"
     INCLUDE_DIRS "." "fonts"
     EMBED_TXTFILES "index.html"
-    REQUIRES lvgl esp_wifi esp_event esp_netif nvs_flash esp_timer esp_http_client esp_http_server
+    REQUIRES lvgl esp_wifi esp_event esp_netif nvs_flash esp_timer esp_http_server
              espressif__esp_websocket_client mdns json
     PRIV_REQUIRES waveshare__esp32_s3_touch_lcd_4b espressif__esp_codec_dev esp_driver_gpio
 )

@@ -15,3 +15,6 @@ bool wifi_connect(const char *ssid, const char *pass, int timeout_ms);
 bool wifi_start_ap(char *ip_out, size_t ip_len);
 
 bool wifi_is_connected(void);
+
+const char *wifi_ssid(void);
+bool wifi_ip(char *out, size_t n);

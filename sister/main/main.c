@@ -1,17 +1,16 @@
+#include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "bsp/esp-bsp.h"
-#include "driver/gpio.h"
 #include "esp_log.h"
-#include "freertos/FreeRTOS.h"
-#include "freertos/task.h"
+#include "esp_sntp.h"
 #include "nvs_flash.h"
 
 #include "audio.h"
 #include "call.h"
 #include "ui.h"
 #include "wifi.h"
-#include "ws.h"
 
 #if __has_include("secrets.h")
 #include "secrets.h"
@@ -20,67 +19,18 @@
 
 static const char *TAG = "sister";
 
-/* The Mac running sister/server/server.py. */
-#define SERVER_URL  "ws://10.0.0.224:8001/"
-#define BTN_GPIO    0
-
-static volatile bool s_recording;
-
-static void capture_task(void *arg)
+static void timezone_setup(void)
 {
-    (void)arg;
-    int16_t buf[1024];
-    for (;;) {
-        if (!s_recording) {
-            vTaskDelay(pdMS_TO_TICKS(20));
-            continue;
-        }
-        int n = audio_read_mono(buf, 1024);
-        if (n > 0) ws_send_pcm(buf, n);
-    }
+    setenv("TZ", "EST5EDT,M3.2.0,M11.1.0", 1);
+    tzset();
 }
 
-static void button_task(void *arg)
+/* Only valid once the network stack is up: SNTP uses tcpip_callback. */
+static void sntp_start(void)
 {
-    (void)arg;
-    gpio_config_t io = {
-        .pin_bit_mask = 1ULL << BTN_GPIO,
-        .mode         = GPIO_MODE_INPUT,
-        .pull_up_en   = GPIO_PULLUP_ENABLE,
-        .pull_down_en = GPIO_PULLDOWN_DISABLE,
-        .intr_type    = GPIO_INTR_DISABLE,
-    };
-    gpio_config(&io);
-
-    bool down = false;
-    int  beat = 0;
-    for (;;) {
-        if (++beat >= 250) {                 /* ~5 s */
-            beat = 0;
-            ESP_LOGI(TAG, "gpio0=%d ws=%d rec=%d", gpio_get_level(BTN_GPIO),
-                     ws_connected(), s_recording);
-        }
-        if (gpio_get_level(BTN_GPIO) == 0) {
-            if (!down) {
-                vTaskDelay(pdMS_TO_TICKS(20));
-                if (gpio_get_level(BTN_GPIO) == 0) {
-                    down = true;
-                    ESP_LOGI(TAG, "button down");
-                    ui_partial("Listening...");
-                    s_recording = true;
-                    ws_send_start();
-                }
-            }
-        } else if (down) {
-            down = false;
-            ESP_LOGI(TAG, "button up");
-            s_recording = false;
-            vTaskDelay(pdMS_TO_TICKS(80));      /* let the last chunk go out */
-            ws_send_end();
-            ui_thinking();
-        }
-        vTaskDelay(pdMS_TO_TICKS(20));
-    }
+    esp_sntp_setoperatingmode(ESP_SNTP_OPMODE_POLL);
+    esp_sntp_setservername(0, "pool.ntp.org");
+    esp_sntp_init();
 }
 
 void app_main(void)
@@ -92,6 +42,10 @@ void app_main(void)
     }
 
     bsp_display_start();
+
+    /* tzset is safe before the network; SNTP is started after Wi-Fi. */
+    timezone_setup();
+
     bsp_display_lock(0);
     ui_start();
     bsp_display_unlock();
@@ -114,18 +68,12 @@ void app_main(void)
 
     if (have && wifi_connect(ssid, pass, 20000)) {
         ESP_LOGI(TAG, "online on '%s'", ssid);
-        ui_status("Ready when you are");
-        ws_start(SERVER_URL);
-        call_start();
+        sntp_start();
     } else {
         char ip[16] = { 0 };
         wifi_start_ap(ip, sizeof(ip));
-        ui_status("Join the box-setup Wi-Fi");
-        call_start();
     }
 
-    xTaskCreatePinnedToCore(capture_task, "capture", 4096, NULL, 6, NULL, 1);
-    xTaskCreatePinnedToCore(button_task, "button", 3072, NULL, 5, NULL, 0);
-
+    call_start();
     ESP_LOGI(TAG, "sister up");
 }

@@ -1,47 +1,43 @@
-# Sister
+# getrohan
 
-A face on the 4-inch Waveshare board that listens while you hold a button, shows
-your words in a speech bubble, and answers out loud in a warm voice. Everything
-runs on the Mac; the board is a face, a microphone and a speaker.
+A wall panel for the 4-inch Waveshare board.
+
+**Idle** it shows the time, the date, a stopwatch that counts since power-on and
+never pauses, the last answer that was given, and where to find it on the
+network. **When someone presses the call button**, it rings, shows three answers
+on its touchscreen, and sends the chosen one back to the page.
 
 ```
-        ┌────────────────────────┐
-        │  Hi sweetie! How's     │   <- bubble: your words, then the reply
-        │  your day going?       │
-        └──────────┬─────────────┘
-                   ▼
-              ◉         ◉            <- eyes blink, widen while listening
-                   ▬▬▬               <- mouth moves while she talks
+  8:41            <- clock (NTP)
+  Tue Dec 1       <- date
+
+  00:14:32        <- uptime stopwatch, monotonic, survives any UI change
+  uptime
+
+  I'm coming · 8:39
+  getrohan.local · SiyaRo · 10.0.0.120
 ```
 
-## How it fits together
+## The page
 
-- **Board** (`main/`): holds BOOT to talk. Streams 48 kHz mono PCM over a
-  WebSocket, shows partial transcripts as they arrive, and plays the reply.
-  Volume is set to 100 on every boot.
-- **Mac** (`server/server.py`): whisper.cpp transcribes (partials every ~1.1 s),
-  Ollama (`llama3.2:3b`) answers with a child-friendly prompt, and macOS `say`
-  speaks it. No cloud services.
+`http://getrohan.local` (or `http://<board-ip>`) is one big red 3D button.
 
-## Run the server
+- Press it → `POST /ring` → the board plays a doorbell and shows **Give me 10!**,
+  **I'm coming**, **Wait**.
+- Tap one → the board chimes, the page polls `GET /state`, shows
+  *"Rohan: I'm coming"* and plays a chime.
 
-```sh
-python3 server/server.py
-```
+Endpoints:
 
-It listens on `0.0.0.0:8001`. Install it as a login agent so it is always there:
+| | |
+| --- | --- |
+| `GET /` | the page |
+| `POST /ring` | ring the board |
+| `GET /state` | `{"state","answer","seq"}` — `seq` increments per answer |
 
-```sh
-cp server/com.rohan.sister-voice.plist ~/Library/LaunchAgents/
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.rohan.sister-voice.plist
-```
+mDNS host name is **getrohan**; the page lives on port 80.
 
-Logs: `/tmp/sister.log`, `/tmp/sister.err`.
-
-Settings at the top of `server/server.py`: `VOICE`, `LLM_MODEL`, `MODEL`
-(whisper), `PARTIAL_EVERY`. The persona is `SYSTEM`.
-
-## Flash the board
+## Build and flash
 
 ```sh
 . ~/esp/esp-idf/export.sh
@@ -52,12 +48,16 @@ idf.py -p /dev/tty.usbmodem* flash
 ```
 
 Wi-Fi comes from `main/secrets.h` (gitignored) or NVS, with a `box-setup` AP as
-fallback. The server address is `SERVER_URL` in `main/main.c`.
+fallback.
 
 ## Notes
 
-- 48 kHz mono on the wire in both directions, so the board never resamples.
-- The reply audio is collected in PSRAM (~10 s) and played on its own task.
-- The bubble is a rounded rect with a rotated square for the tail; the face is
-  plain LVGL objects, no images.
-- `secrets.h`, `build/` and `managed_components/` are gitignored.
+- The uptime stopwatch is driven by `esp_timer_get_time()`, not the wall clock,
+  so NTP jumps and UI changes cannot reset or stall it.
+- Time is set over SNTP **after** Wi-Fi connects; calling `esp_sntp_init()`
+  earlier asserts (`tcpip_callback: Invalid mbox`) because lwIP is not up yet.
+  `setenv("TZ", …)` is safe at any point.
+- Sounds are synthesised (`audio_play_notes`): a two-note doorbell and a
+  three-note chime, at max volume.
+- The earlier voice build (face + bubble + local whisper/Ollama server) is in
+  git history and `server/` still exists, but it is no longer used by the board.

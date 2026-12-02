@@ -19,6 +19,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "lvgl.h"
+#include "ui.h"
 
 extern const lv_font_t ui_26;
 
@@ -87,6 +88,7 @@ static void answer_cb(lv_event_t *e)
 
     lv_obj_set_style_bg_color(s_options[idx], lv_color_hex(0x1A1D24), 0);
     lv_obj_set_style_text_color(s_options[idx], lv_color_hex(0xF3E7D3), 0);
+    ui_note_answer(ANSWERS[idx]);
 
     xTaskCreate(sound_task, "chime", 3072, (void *)(intptr_t)1, 5, NULL);
 }
