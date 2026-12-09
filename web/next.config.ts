@@ -10,6 +10,7 @@ const nextConfig: NextConfig = {
   basePath: base || undefined,
   assetPrefix: base ? `${base}/` : undefined,
   turbopack: { root: process.cwd() },
+  experimental: { agentUpgrade: "security" },
 };
 
 export default nextConfig;
