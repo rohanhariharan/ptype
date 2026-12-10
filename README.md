@@ -310,7 +310,5 @@ typecheck, engine bundle, and the site build. The **website** workflow publishes
 
 ## License
 
-**ptype Personal Use License** — personal, noncommercial use only. You may not
-use it to make money, and you may not redistribute it in exchange for money.
-See [LICENSE](LICENSE). Commercial use and distribution for money require a
-separate license.
+MIT. Use it at work, in a client project, in something you sell — keep the
+copyright notice and the licence text with any copy you distribute.
