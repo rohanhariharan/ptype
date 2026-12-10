@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import CalmVideo from "./CalmVideo";
-import ProtoGoo from "./ProtoGoo";
+import ProtoGlobe from "./ProtoGlobe";
 import s from "./ZoomWall.module.css";
 
 const TILES: {
@@ -121,7 +121,7 @@ export default function ZoomWall() {
           ))}
 
           <div className={s.logo}>
-            <ProtoGoo />
+            <ProtoGlobe />
           </div>
         </div>
       </div>
