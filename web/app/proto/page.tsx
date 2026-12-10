@@ -226,7 +226,7 @@ export default function ProtoAgent() {
                   <p className={p.fileName}>MIT · source included</p>
                   <p className={p.cardText}>curl -fsSL https://ptype.app/install | sh</p>
                   <a className={p.sourceLink} href="/download/proto-engine-0.1.0.tar.gz">
-                    Download the source, 2.6 MB <span aria-hidden="true">→</span>
+                    Download the source, 0.3 MB <span aria-hidden="true">→</span>
                   </a>
                 </div>
               </Reveal>

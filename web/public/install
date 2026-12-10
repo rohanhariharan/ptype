@@ -57,9 +57,6 @@ say "installing the engine's dependencies…"
 say "building the engine…"
 ( cd "$DEST" && npm run build:api )
 
-say "installing the app's dependencies…"
-( cd "$DEST/electron-app" && npm install --no-audit --no-fund --loglevel=error )
-
 say ""
 say "Installed to $DEST"
-say "Start it with:  cd \"$DEST\" && npm run app"
+say "Start it with:  cd \"$DEST\" && npm run api"

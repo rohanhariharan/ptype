@@ -7,14 +7,16 @@ console for a group of agents: you name one with an `@mention` and it takes the
 turn — reads the project, runs the tools, writes the files, and leaves the
 record where you can read it.
 
-There are three pieces:
+There are two pieces:
 
 - **The engine** (`server/`) — a local Node server. A project ledger in SQLite,
   an LLM-backed agent with real tools, real git history, and an **MCP server**
   so other agents can drive it.
-- **The app** (`electron-app/`) — the desktop window over that engine. One
-  process, one database, nothing in the middle.
-- **The site** (`web/`) — the website, built as a static export.
+- **The site** (`web/`) — the website, built as a static export. It carries the
+  source archive and the one-line installer.
+
+The desktop app that shipped with it has been removed; a new one is being built
+on the same engine.
 
 Everything is local. The only network dependency is whichever model provider
 you choose (Ollama by default).
@@ -32,13 +34,8 @@ ollama pull llama3.1:latest     # or gemma3:1b for something lighter
 
 npm install
 npm run build:api               # bundle the engine  → server/dist/server.mjs
-npm run api                     # run it alone       → http://localhost:8787
-npm run app                     # or open proto Engine, which starts it for you
+npm run api                     # run it            → http://localhost:8787
 ```
-
-There is one desktop app: the Electron shell in `electron-app/`. It bundles the
-same engine, keeps its database in the app's data directory, and is the only
-build we ship.
 
 ---
 
@@ -267,7 +264,6 @@ types describe what the engine produces and what the window draws.
 ```
 server/      the engine: store, agent, tools, workspace, llm, mcp, http
 os/          the thread model and draw-list the surfaces share with the engine
-electron-app/ the desktop app (Electron main + preload + renderer)
 web/         the website (Next.js, static export)
 brand/       brand assets, including the mark and the app icon
 design/      working files for the identity
@@ -286,8 +282,7 @@ history there.
 npm run build:api    # bundle the engine
 npm run typecheck    # tsc over server/
 npm run api          # run the engine on :8787
-npm run app          # open the desktop app against the bundle
-npm run app:dist     # electron-builder → electron-app/release
+npm run pack:release # rebuild the source archive the site serves
 ```
 
 The website is built from `web/`:
@@ -300,9 +295,9 @@ cd web && npm install && npm run build
 
 ## Releases
 
-`npm run app:dist` builds a macOS arm64 bundle into `electron-app/release/`. It
-is unsigned today; the app runs from the repository and there is no public
-installer yet. Pushes and pull requests to `main` run the **ci** workflow:
+`npm run pack:release` writes `web/public/download/proto-engine-<v>.tar.gz` and
+its checksum; the site serves both, and `/install` fetches and builds them.
+Pushes and pull requests to `main` run the **ci** workflow:
 typecheck, engine bundle, and the site build. The **website** workflow publishes
 `web/out` to the site repository when it changes.
 

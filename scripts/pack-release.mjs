@@ -21,7 +21,7 @@ const staging = mkdtempSync(join(tmpdir(), "proto-pack-"));
 const target = join(staging, name);
 mkdirSync(target, { recursive: true });
 
-const INCLUDE = ["server", "os", "electron-app", "package.json", "package-lock.json", "tsconfig.json", "README.md", "LICENSE"];
+const INCLUDE = ["server", "os", "package.json", "package-lock.json", "tsconfig.json", "README.md", "LICENSE"];
 const SKIP = new Set(["node_modules", "release", ".data", "dist", ".next", "out"]);
 
 for (const entry of INCLUDE) {

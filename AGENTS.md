@@ -18,7 +18,7 @@ Rules for new UI:
 3. Do not add counts next to headings. The list itself is the count.
 4. Keep status visible only when it changes what the person can do next; otherwise leave it out.
 
-This applies to every pane, modal, sidebar, and popover in `electron-app/renderer`.
+This applies to every pane, modal, sidebar, and popover in the desktop app.
 
 ## Building the engine
 
@@ -28,10 +28,6 @@ One bundle, no single-executable step:
 npm run build:api     # server/index.ts → server/dist/server.mjs
 ```
 
-The app reads that bundle at `server/dist/server.mjs` in development and from
-`Resources/server/server.mjs` in a packaged build (`electron-builder`
-`extraResources`). `npm run app` opens the shell; `npm run app:dist` packages it
-into `electron-app/release/`.
-
-Electron is the only desktop build. There is no Tauri shell and no SEA binary to
-produce, so nothing has to be copied into a resources folder by hand.
+The app that ships reads that bundle at `server/dist/server.mjs`. There is no
+Tauri shell and no SEA binary to produce, so nothing has to be copied into a
+resources folder by hand. The next desktop app is still to be built.
