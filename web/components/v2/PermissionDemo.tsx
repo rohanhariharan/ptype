@@ -19,14 +19,14 @@ const ROLES = [
  */
 export default function PermissionDemo() {
   return (
-    <div className={s.frame} role="img" aria-label="proto Agent asking permission to run a command in the project">
+    <div className={s.frame} role="img" aria-label="proto Engine asking permission to run a command in the project">
       <div className={s.bar}>
         <span className={s.lights} aria-hidden="true">
           <i />
           <i />
           <i />
         </span>
-        <span className={s.title}>proto Agent</span>
+        <span className={s.title}>proto Engine</span>
         <span className={s.path}>~/dev/ptype/api</span>
       </div>
 
@@ -61,7 +61,7 @@ export default function PermissionDemo() {
           </span>
 
           <div className={s.card}>
-            <p className={s.cardHead}>proto Agent wants to run a command</p>
+            <p className={s.cardHead}>proto Engine wants to run a command</p>
             <pre className={s.cmd}>pnpm vitest run retry</pre>
             <p className={s.cardMeta}>in ~/dev/ptype/api · nothing leaves this machine</p>
             <div className={s.actions}>
@@ -79,7 +79,7 @@ export default function PermissionDemo() {
           </p>
 
           <div className={s.composer}>
-            <span className={s.placeholder}>Ask proto Agent to build something…</span>
+            <span className={s.placeholder}>Ask proto Engine to build something…</span>
             <span className={s.send} aria-hidden="true">↑</span>
           </div>
         </div>

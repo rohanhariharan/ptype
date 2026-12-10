@@ -33,7 +33,7 @@ export async function computer(action: string, query?: string): Promise<Computer
     return {
       ok: false,
       error:
-        'computer access is not running. It is a service the proto Agent desktop app starts with the engine; a standalone engine has no Mac to look at.',
+        'computer access is not running. It is a service the proto Engine desktop app starts with the engine; a standalone engine has no Mac to look at.',
     };
   }
   const name = String(action || '').trim().toLowerCase();

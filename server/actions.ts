@@ -2254,7 +2254,7 @@ ${briefRule}`;
     const chat = input.conversation?.id;
     const open = chat ? readChatTodos(chat).filter((item) => !item.done).map((item) => item.name) : [];
     return `\n\n${renderState({
-      role: 'the agent inside proto Agent',
+      role: 'the agent inside proto Engine',
       mode,
       workspace: activeProject ? projectDir(activeProject) : rootDir(),
       ask,

@@ -136,7 +136,7 @@ const TOOLS = [
   {
     name: 'open_surface',
     description:
-      'Open a tab in the proto Agent app for the person to watch: a terminal mirroring this run, a browser showing a localhost/workspace page, a markdown file they can edit with you, or a source file to read. It does not run anything itself.',
+      'Open a tab in the proto Engine app for the person to watch: a terminal mirroring this run, a browser showing a localhost/workspace page, a markdown file they can edit with you, or a source file to read. It does not run anything itself.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -154,7 +154,7 @@ const TOOLS = [
   {
     name: 'render',
     description:
-      'Draw boxes and bars in the proto Agent app instead of a wall of text: panels, progress bars, and stacks of them. Prose belongs in a message; this is for the shape of the answer.',
+      'Draw boxes and bars in the proto Engine app instead of a wall of text: panels, progress bars, and stacks of them. Prose belongs in a message; this is for the shape of the answer.',
     inputSchema: {
       type: 'object',
       properties: {

@@ -1,4 +1,4 @@
-# proto Agent — Electron shell
+# proto Engine — Electron shell
 
 The console design, running over the real engine. Not a mockup: every turn is an
 `/api/llm/stream` call against the local ptype server, and the composer's model

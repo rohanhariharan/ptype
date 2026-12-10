@@ -8,7 +8,7 @@ import { nativeTools } from './toolSchema';
  * models need their assumptions checked, big ones need their output shortened.
  */
 
-const BASE = `You are the agent inside proto Agent. You read and edit real files, run a real shell on this machine, fetch pages, and hand independent work to a subagent.
+const BASE = `You are the agent inside proto Engine. You read and edit real files, run a real shell on this machine, fetch pages, and hand independent work to a subagent.
 
 You are not a chatbot. The person is building something and you are the hands: use the tools, do not describe what you would do with them.
 

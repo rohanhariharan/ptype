@@ -1,4 +1,4 @@
-/* proto Agent — the two skins, exactly as the app renders them.
+/* proto Engine — the two skins, exactly as the app renders them.
    Every surface reads from these variables. A theme rewrites the values and
    nothing else, so no component may hard-code a colour. */
 

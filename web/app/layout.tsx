@@ -7,7 +7,7 @@ const DESCRIPTION =
 
 export const metadata: Metadata = {
   title: "ptype AI",
-  description: "ptype builds AI software that runs on your machine and your network. proto Agent is the first product.",
+  description: "ptype builds AI software that runs on your machine and your network. proto Engine is the first product.",
   metadataBase: new URL(SITE),
   applicationName: "ptype",
   alternates: { canonical: "/" },
@@ -24,7 +24,7 @@ export const metadata: Metadata = {
   ],
   openGraph: {
     title: "ptype AI",
-    description: "ptype builds AI software that runs on your machine and your network. proto Agent is the first product.",
+    description: "ptype builds AI software that runs on your machine and your network. proto Engine is the first product.",
     url: SITE,
     siteName: "ptype",
     type: "website",
@@ -35,7 +35,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "ptype AI",
-    description: "ptype builds AI software that runs on your machine and your network. proto Agent is the first product.",
+    description: "ptype builds AI software that runs on your machine and your network. proto Engine is the first product.",
     images: ["/og.png"],
   },
   robots: { index: true, follow: true },

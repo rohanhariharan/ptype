@@ -316,7 +316,7 @@ const PAGE_STYLE = `
 function page(title: string, body: string): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)} · proto Agent</title><style>${PAGE_STYLE}</style></head>
+<title>${esc(title)} · proto Engine</title><style>${PAGE_STYLE}</style></head>
 <body><main>
 <div class="mark" aria-hidden="true">${'<i></i>'.repeat(9)}</div>
 ${body}
@@ -413,7 +413,7 @@ function hostPage(store: Store, verified: boolean): string {
       'Not the host',
       `<h1>This link is not the host link</h1>
        <p class="big">A host link carries the id of the machine that owns this Porch. This one does not match, so it grants nothing.</p>
-       <p class="note">Open the Porch from proto Agent on the host machine to get the current link.</p>`,
+       <p class="note">Open the Porch from proto Engine on the host machine to get the current link.</p>`,
     );
   }
   const pending = [...state.requests.values()].filter((r) => r.status === 'pending');
@@ -585,7 +585,7 @@ function browsePorches(): Promise<{ instance: string }[]> {
       child.kill();
       const found: { instance: string }[] = [];
       for (const line of out.split('\n')) {
-        // "12:34:56.789  Add  3  4 local.  _ptype._tcp.  proto Agent ptype1"
+        // "12:34:56.789  Add  3  4 local.  _ptype._tcp.  proto Engine ptype1"
         const match = line.match(/^\s*[\d:.]+\s+Add\s+\d+\s+\d+\s+\S+\s+_ptype\._tcp\.\s+(.+?)\s*$/);
         if (match) found.push({ instance: match[1] });
       }
@@ -782,7 +782,7 @@ function registerMdns(name: string, port: number): void {
   const ip = process.env.PORCH_IP || lanAddress();
   if (!ip) return;
   try {
-    const child = spawn('dns-sd', ['-P', `proto Agent ${name}`, SERVICE_TYPE, 'local', String(port), `${name}.local`, ip], {
+    const child = spawn('dns-sd', ['-P', `proto Engine ${name}`, SERVICE_TYPE, 'local', String(port), `${name}.local`, ip], {
       stdio: 'ignore',
       detached: true,
     });

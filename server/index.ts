@@ -84,7 +84,7 @@ seedSettings({
     model: getProvider().model,
     apiKey: getProvider().apiKey ?? '',
   },
-  chat: { systemPrompt: '', startPlaceholder: 'Ask proto Agent to build something…' },
+  chat: { systemPrompt: '', startPlaceholder: 'Ask proto Engine to build something…' },
   auth: { google: { clientId: '', clientSecret: '' } },
 });
 

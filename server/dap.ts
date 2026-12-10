@@ -392,7 +392,7 @@ export async function start(options: StartOptions): Promise<DapStop> {
   try {
     await session.request('initialize', {
       clientID: 'ptype',
-      clientName: 'proto Agent',
+      clientName: 'proto Engine',
       adapterID: adapter.language,
       linesStartAt1: true,
       columnsStartAt1: true,

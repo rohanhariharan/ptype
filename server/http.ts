@@ -541,7 +541,7 @@ export function createHandler(store: Store) {
         return send(200, { agents: listMeshAgents(), running: listMeshRunning() });
       }
       if (req.method === 'POST' && seg[2] === 'launch') {
-        if (control.isPaused()) return send(423, { error: 'proto Agent is paused — resume control to start new work' });
+        if (control.isPaused()) return send(423, { error: 'proto Engine is paused — resume control to start new work' });
         const body = (await readJson(req)) as { project_id?: string; agent?: string };
         try {
           return send(200, { run: launchMeshAgent(store, String(body?.project_id ?? ''), String(body?.agent ?? '')) });
@@ -1009,7 +1009,7 @@ export function createHandler(store: Store) {
           seedSettings({
             engine: { base: `http://${req.headers.host ?? '127.0.0.1:8787'}` },
             model: { kind: p.kind, url: p.url, model: p.model, apiKey: p.apiKey ?? '' },
-            chat: { systemPrompt: '', startPlaceholder: 'Ask proto Agent to build something…' },
+            chat: { systemPrompt: '', startPlaceholder: 'Ask proto Engine to build something…' },
             auth: { google: { clientId: g.clientId ?? '', clientSecret: g.clientSecret ?? '' } },
           });
           openInEditor(settingsPath());

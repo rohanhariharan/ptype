@@ -8,7 +8,7 @@ import PtypeMark from "./PtypeMark";
 import styles from "./Nav.module.css";
 
 const LINKS: { label: string; href: string }[] = [
-  { label: "proto Agent", href: "/proto" },
+  { label: "proto Engine", href: "/proto" },
   { label: "Docs", href: "/foragents" },
 ];
 

@@ -129,7 +129,7 @@ export async function sendConnector(
       await mailer.sendMail({
         from: connector.config.from,
         to,
-        subject: String(opts?.subject ?? `proto Agent update from ${connector.name}`).slice(0, 200),
+        subject: String(opts?.subject ?? `proto Engine update from ${connector.name}`).slice(0, 200),
         text: message,
       });
       return { ok: true, status: 200 };
@@ -178,7 +178,7 @@ export async function notifyConnectors(store: Store, event: ConnectorEvent, text
 export async function testConnector(store: Store, id: string): Promise<SendResult & { connector?: ConnectorRecord }> {
   const connector = store.connector(id);
   if (!connector) return { ok: false, status: 0, error: 'connector not found' };
-  const result = await sendConnector(connector, `proto Agent test message from ${connector.name}.`);
+  const result = await sendConnector(connector, `proto Engine test message from ${connector.name}.`);
   return { ...result, connector };
 }
 

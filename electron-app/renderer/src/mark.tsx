@@ -56,7 +56,7 @@ function Mark() {
   const light = params.has('light') ? params.get('light') !== '0' : theme === 'light';
 
   return (
-    <div className="brand-mark" role="img" aria-label="proto Agent">
+    <div className="brand-mark" role="img" aria-label="proto Engine">
       {source ? (
         <MetallicPaint
           imageSrc={source}

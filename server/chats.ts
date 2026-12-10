@@ -111,7 +111,7 @@ function render(project: Project, chat: ChatRecord, messages: ChatMessageRecord[
       lines.push('### Worked', '', ...steps.map((step) => `- ${step}`), '');
       continue;
     }
-    const who = message.role === 'user' ? 'You' : 'proto Agent';
+    const who = message.role === 'user' ? 'You' : 'proto Engine';
     lines.push(`## ${who} · ${at}`, '', message.text.trim(), '');
   }
   return `${lines.join('\n')}\n`;

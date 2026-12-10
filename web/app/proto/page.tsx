@@ -8,7 +8,7 @@ import s from "@/app/new/new.module.css";
 import p from "./proto.module.css";
 
 export const metadata: Metadata = {
-  title: "proto Agent — ptype",
+  title: "proto Engine — ptype",
   description:
     "A desktop console for a group of agents. Name one with an @mention and it takes the turn: it reads your project, runs the tools, and leaves the record where you can read it.",
   robots: { index: false, follow: false },
@@ -56,7 +56,7 @@ export default function ProtoAgent() {
 
             <div className={p.heroFoot}>
               <p className={p.lede}>
-                proto Agent is a desktop console for a group of agents. You name one with an
+                proto Engine is a desktop console for a group of agents. You name one with an
                 @mention, and that one takes the turn: it reads your project, runs the tools, and
                 leaves the record where you can read it.
               </p>
@@ -210,19 +210,49 @@ export default function ProtoAgent() {
           </div>
         </section>
 
+        <section className={`${p.section} ${p.ink}`}>
+          <div className={s.wrap}>
+            <div className={p.split}>
+              <Reveal>
+                <h2 className={`${p.h2} ${p.h2Light}`}>Open source</h2>
+                <p className={`${p.body} ${p.bodyInk}`}>
+                  The engine, the app and this site are one repository under the MIT licence. Clone
+                  it, read it, change it, ship it. No account, no key, no telemetry.
+                </p>
+              </Reveal>
+
+              <Reveal delay={0.1}>
+                <div className={p.card}>
+                  <p className={p.fileName}>MIT · one repository</p>
+                  <p className={p.cardText}>
+                    git clone https://github.com/rohanhariharan/ptype
+                  </p>
+                  <a
+                    className={p.sourceLink}
+                    href="https://github.com/rohanhariharan/ptype"
+                  >
+                    Browse the source <span aria-hidden="true">→</span>
+                  </a>
+                </div>
+              </Reveal>
+            </div>
+          </div>
+        </section>
+
         <section className={p.close}>
           <div className={s.wrap}>
             <Reveal>
               <h2 className={p.closeTitle}>Open the folder. Address the team.</h2>
               <p className={p.body}>
-                There is no installer yet. proto Agent runs from the repository, against the engine
-                you already have.
+                proto Engine runs from the repository today: clone it, build the bundle, open the
+                app. There is no installer yet.
               </p>
               <div className={s.actions}>
-                <a className={s.btnSolid} href="/docs">
+                <a className={s.btnSolid} href="/foragents">
                   Read the docs
                 </a>
                 <a className={s.btnQuiet} href="/new">
+
                   Back to ptype <span aria-hidden="true">→</span>
                 </a>
               </div>

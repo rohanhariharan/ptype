@@ -16,7 +16,7 @@ export default function SiteNav({ active }: { active?: "proto" }) {
             aria-current={active === "proto" ? "page" : undefined}
           >
             <img className={s.navProtoIcon} src="/brand/proto-agent-white.svg" alt="" width={20} height={20} />
-            <span>proto Agent</span>
+            <span>proto Engine</span>
             <svg
               className={s.navProtoArrow}
               viewBox="0 0 14 14"

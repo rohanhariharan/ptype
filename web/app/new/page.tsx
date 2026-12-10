@@ -13,7 +13,7 @@ import s from "./new.module.css";
 export const metadata: Metadata = {
   title: "ptype — AI that runs on your machine",
   description:
-    "Software that runs on hardware you own. proto Agent is a team of agents on your computer: it reads the project, makes the change, and tells you what it could not verify.",
+    "Software that runs on hardware you own. proto Engine is a team of agents on your computer: it reads the project, makes the change, and tells you what it could not verify.",
   robots: { index: false, follow: false },
 };
 
@@ -37,7 +37,7 @@ const PILLARS = [
 
 const STEPS: [string, string, string][] = [
   ["01", "You describe the work", "One sentence at the prompt, the way you would ask someone sitting next to you."],
-  ["02", "It writes the files", "proto Agent reads the project, makes the change, and runs the checks against what it produced."],
+  ["02", "It writes the files", "proto Engine reads the project, makes the change, and runs the checks against what it produced."],
   ["03", "It says what it checked", "Tests, diagnostics, the page itself. What passed is stated plainly; what nobody checked is marked unverified."],
 ];
 
@@ -56,13 +56,13 @@ export default function NewSite() {
 
               <div className={s.heroAside}>
                 <p className={s.lede}>
-                  Software that runs on hardware you own. proto Agent is a group of agents on your
+                  Software that runs on hardware you own. proto Engine is a group of agents on your
                   computer: name one with an @mention and it reads the project, makes the change,
                   and tells you what it could not verify.
                 </p>
                 <div className={s.actions}>
                   <a className={s.btnQuiet} href="/proto">
-                    Meet proto Agent <span aria-hidden="true">→</span>
+                    Meet proto Engine <span aria-hidden="true">→</span>
                   </a>
                 </div>
               </div>
@@ -167,7 +167,7 @@ export default function NewSite() {
               </p>
               <div className={s.actions}>
                 <a className={s.btnSolid} href="/proto">
-                  Meet proto Agent
+                  Meet proto Engine
                 </a>
                 <a className={s.btnQuiet} href="/foragents">
                   Read the docs <span aria-hidden="true">→</span>

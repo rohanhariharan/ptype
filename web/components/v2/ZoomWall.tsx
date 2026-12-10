@@ -35,7 +35,7 @@ const TILES: {
 ];
 
 /**
- * The wall: proto Agent at the centre of everything it keeps. As the section
+ * The wall: proto Engine at the centre of everything it keeps. As the section
  * scrolls, the mosaic pulls back and more of the wall comes into frame.
  */
 export default function ZoomWall() {
@@ -100,7 +100,7 @@ export default function ZoomWall() {
     <section
       ref={sectionRef}
       className={s.section}
-      aria-label="proto Agent, surrounded by nature"
+      aria-label="proto Engine, surrounded by nature"
     >
       <div ref={stageRef} className={s.stage}>
         <div ref={mosaicRef} className={s.mosaic}>

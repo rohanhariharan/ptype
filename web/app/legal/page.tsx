@@ -29,7 +29,7 @@ export default function LegalPage() {
           <div className="wrap">
             <h1 className="doctitle">Legal</h1>
             <p className="doclede">
-              The licence proto Agent ships under, what that means if you use it at work, and what the
+              The licence proto Engine ships under, what that means if you use it at work, and what the
               software does with your data.
             </p>
 
@@ -57,13 +57,13 @@ export default function LegalPage() {
 
               <h2 id="commercial">The name</h2>
               <p>
-                The MIT licence covers the code. It does not grant the ptype or proto Agent names,
+                The MIT licence covers the code. It does not grant the ptype or proto Engine names,
                 the mark or the icon — please don&rsquo;t use them to suggest that a fork is ours.
               </p>
 
               <h2 id="privacy">Privacy</h2>
               <p>
-                proto Agent runs on your computer. There is no account, no sign in, and no telemetry: it
+                proto Engine runs on your computer. There is no account, no sign in, and no telemetry: it
                 does not report what you do, what you build or how often you open it.
               </p>
               <p>Four things can leave the machine, and only when you ask for them:</p>
@@ -98,7 +98,7 @@ export default function LegalPage() {
               <p>
                 The software is provided as is, without warranty of any kind. The author is not
                 liable for any claim, damage or other liability arising from it or from its use.
-                Keep your own backups. proto Agent writes real files, so treat a new project as untrusted
+                Keep your own backups. proto Engine writes real files, so treat a new project as untrusted
                 until you have checked the result.
               </p>
 

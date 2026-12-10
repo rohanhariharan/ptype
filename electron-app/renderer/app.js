@@ -1,6 +1,6 @@
 'use strict';
 
-/* proto Agent in Electron.
+/* proto Engine in Electron.
    The shell is the design; the engine is real. A turn is an actual
    /api/llm/stream call, and it is written back with /api/chats/log so the
    conversation survives a restart. */
@@ -954,7 +954,7 @@ function permissionCard() {
 
   const title = document.createElement('p');
   title.className = 'p-title';
-  title.textContent = 'proto Agent is asking to use a tool.';
+  title.textContent = 'proto Engine is asking to use a tool.';
 
   const tool = document.createElement('div');
   tool.className = 'p-tool';
@@ -1319,7 +1319,7 @@ function syncComposers() {
         : '<path d="M12 8.5L3.12132 17.3787C2.72349 17.7765 2.5 18.3161 2.5 18.8787C2.5 20.0503 3.44975 21 4.62132 21C5.18393 21 5.72349 20.7765 6.12132 20.3787L15 11.5"/><path d="M16.1207 5.03693L20.3682 9.3197C21.014 9.97093 21.3369 10.2966 21.4435 10.6774C21.5188 10.9467 21.5188 11.2317 21.4435 11.501C21.3369 11.8819 21.014 12.2075 20.3682 12.8587C19.7223 13.51 19.3994 13.8356 19.0216 13.943C18.7546 14.019 18.4719 14.019 18.2048 13.943C17.8271 13.8356 17.5042 13.51 16.8583 12.8587L10.0245 5.96802C8.99015 4.92507 8.47297 4.40359 8.50109 3.94831C8.51495 3.7239 8.60259 3.51054 8.75017 3.34197C9.04956 3 9.78095 3 11.2437 3C12.4209 3 13.0095 3 13.5574 3.16035C13.8406 3.24325 14.1139 3.3574 14.3723 3.50071C14.8721 3.77792 15.2883 4.19759 16.1207 5.03693Z"/>';
     }
     const prompt = $('.prompt', slot);
-    prompt.placeholder = chat ? 'Ask anything…' : 'Ask proto Agent to build something…';
+    prompt.placeholder = chat ? 'Ask anything…' : 'Ask proto Engine to build something…';
     $('[data-model]', slot).textContent = state.model || '—';
 
     const head = $('[data-head]', slot);

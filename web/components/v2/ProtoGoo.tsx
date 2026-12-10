@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 
 /**
- * The proto Agent mark as a lava lamp: five blobs drift, swell and merge on a
+ * The proto Engine mark as a lava lamp: five blobs drift, swell and merge on a
  * goo filter for a few seconds, then ease back into the exact artwork of
  * /brand/proto-agent.svg.
  *
@@ -124,7 +124,7 @@ export default function ProtoGoo({ className }: { className?: string }) {
       className={className}
       viewBox="0 0 258 258"
       role="img"
-      aria-label="proto Agent"
+      aria-label="proto Engine"
     >
       <defs>
         <filter id="proto-goo" x="-20%" y="-20%" width="140%" height="140%" colorInterpolationFilters="sRGB">

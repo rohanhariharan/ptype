@@ -2169,7 +2169,7 @@ em {
   }
 }
 
-/* the wide 96 x 48 panel used on the proto Agent page */
+/* the wide 96 x 48 panel used on the proto Engine page */
 .pixel-panel.ptype-panel {
   max-width: 100%;
   margin: 0;
@@ -2181,7 +2181,7 @@ em {
   margin: 0;
 }
 
-/* the 96 x 48 mesh panel on the proto Agent page */
+/* the 96 x 48 mesh panel on the proto Engine page */
 .pixel-panel.tachyon-panel {
   max-width: 880px;
   margin: 0 auto;

@@ -2,12 +2,13 @@ import PtypeMark from "./PtypeMark";
 import styles from "./Footer.module.css";
 
 const PRODUCT: [string, string][] = [
-  ["/proto", "proto Agent"],
+  ["/proto", "proto Engine"],
   ["/foragents", "Docs"],
 ];
 
 const COMPANY: [string, string][] = [
   ["mailto:hello@ptype.app", "Contact"],
+  ["https://github.com/rohanhariharan/ptype", "Source"],
   ["/foragents", "For agents"],
   ["/legal", "Legal"],
 ];

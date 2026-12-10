@@ -21,7 +21,7 @@ export default function SiteFooter() {
             <h2>Product</h2>
             <ul>
               <li>
-                <a href="/proto">proto Agent</a>
+                <a href="/proto">proto Engine</a>
               </li>
               <li>
                 <a href="/foragents">Docs</a>
@@ -33,6 +33,9 @@ export default function SiteFooter() {
             <ul>
               <li>
                 <a href="mailto:hello@ptype.app">Contact</a>
+              </li>
+              <li>
+                <a href="https://github.com/rohanhariharan/ptype">Source</a>
               </li>
               <li>
                 <a href="/foragents">For agents</a>

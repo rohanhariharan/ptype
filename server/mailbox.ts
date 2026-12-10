@@ -1,6 +1,6 @@
 /** Read-only mailbox access over IMAP.
  *
- *  proto Agent can already send mail through an email connector; this module lets
+ *  proto Engine can already send mail through an email connector; this module lets
  *  the agent look at what is in the mailbox. Nothing here writes flags, moves
  *  messages, deletes anything or sends mail — the client only opens a mailbox,
  *  searches and fetches.

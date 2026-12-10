@@ -1,9 +1,9 @@
 {
   "name": "proto-agent",
-  "productName": "proto Agent",
+  "productName": "proto Engine",
   "private": true,
   "version": "0.1.0",
-  "description": "proto Agent \u2014 the console shell over the local engine.",
+  "description": "proto Engine \u2014 the console shell over the local engine.",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
@@ -22,7 +22,7 @@
   },
   "build": {
     "appId": "app.ptype.protoagent",
-    "productName": "proto Agent",
+    "productName": "proto Engine",
     "directories": {
       "output": "release",
       "buildResources": "build"

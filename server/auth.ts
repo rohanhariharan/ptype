@@ -555,7 +555,7 @@ export function callbackPage(ok: boolean, message: string): string {
   const lede = ok
     ? `${message} This tab closes itself; if it does not, close it and go back to the app.`
     : message;
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${title} · proto Agent</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${title} · proto Engine</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>
     :root { color-scheme: light dark; }
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; background: #f7f5ef; color: #111; display: grid; place-items: center; min-height: 100vh; margin: 0; padding: 24px; box-sizing: border-box; }
     main { width: min(420px, 100%); }

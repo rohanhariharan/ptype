@@ -2,7 +2,7 @@
 
 **AI that runs on your machine.**
 
-ptype builds local-first AI software. The product is **proto Agent**, a desktop
+ptype builds local-first AI software. The product is **proto Engine**, a desktop
 console for a group of agents: you name one with an `@mention` and it takes the
 turn — reads the project, runs the tools, writes the files, and leaves the
 record where you can read it.
@@ -33,7 +33,7 @@ ollama pull llama3.1:latest     # or gemma3:1b for something lighter
 npm install
 npm run build:api               # bundle the engine  → server/dist/server.mjs
 npm run api                     # run it alone       → http://localhost:8787
-npm run app                     # or open proto Agent, which starts it for you
+npm run app                     # or open proto Engine, which starts it for you
 ```
 
 There is one desktop app: the Electron shell in `electron-app/`. It bundles the
@@ -84,7 +84,7 @@ model), or via `POST /api/config`.
 
 When you run a task, the model drives **real tools** inside the project
 workspace. A new project lives at `~/ptype/<project>/` (override with
-`PTYPE_HOME`). **Open a repo** instead and proto Agent creates an isolated git
+`PTYPE_HOME`). **Open a repo** instead and proto Engine creates an isolated git
 worktree at `~/ptype/repos/<repo>-<hash>` on a `ptype/<slug>` branch, so the
 person's own checkout, branch and uncommitted changes are untouched.
 
@@ -112,7 +112,7 @@ Tool loops use the provider's **native function tools** when it supports them
 not asked again for that model; the loop falls back to the one-JSON-object
 contract, so every provider keeps working.
 
-proto Agent detects the repository's own commands from its manifests and
+proto Engine detects the repository's own commands from its manifests and
 lockfiles (npm/pnpm/yarn/bun, Cargo, Go, Python, Make, just, Gradle/Maven) and
 stores `install`, `test`, `build`, `lint` and `dev` per project. The worker is
 told to use those, and the gate runs the project's `test` command.
@@ -209,7 +209,7 @@ The log is written after each completed turn and includes the user and Pip text.
 
 ### Skills
 
-proto Agent ships with two built-in skills:
+proto Engine ships with two built-in skills:
 
 - **frontend** — responsive layout, type and spacing, motion, accessibility and the visual QA checks.
 - **backend** — API contracts, validation, data modelling, auth, migrations, tests and observability.

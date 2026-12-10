@@ -8,7 +8,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { installCli } from './cliInstall';
 
-const HEADER = `# proto Agent memory
+const HEADER = `# proto Engine memory
 
 One line per thing worth remembering: decisions, not transcripts.
 \`ptype-memory log "..."\` adds one, newest first.
@@ -30,7 +30,7 @@ const SOURCE = `#!/bin/sh
 set -eu
 
 MEM="\${PTYPE_MEMORY:-$HOME/.config/ptype/ptype-memory.md}"
-HEADER='# proto Agent memory
+HEADER='# proto Engine memory
 
 One line per thing worth remembering: decisions, not transcripts.
 \`ptype-memory log "..."\` adds one, newest first.
