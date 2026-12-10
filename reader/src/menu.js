@@ -3,6 +3,32 @@
  * they log and close; nothing is wired to a model yet.
  */
 
+const api = window.reader;
+
+const ACTIONS = {
+  diagram: {
+    system: "You turn a passage into a diagram. Reply with only a Mermaid graph TD block, no prose and no code fence.",
+    prompt: (text) => `Turn this into a diagram:\n\n${text}`,
+  },
+  explain: {
+    system: "You explain a passage in plain language. Two to four sentences. No preamble, no restating the passage.",
+    prompt: (text) => `Explain this passage:\n\n${text}`,
+  },
+  summarise: {
+    system: "You summarise. At most three short bullets. No preamble.",
+    prompt: (text) => `Summarise this:\n\n${text}`,
+  },
+  rewrite: {
+    system: "You rewrite a passage more clearly while keeping its meaning. Reply with the rewrite only.",
+    prompt: (text) => `Rewrite this:\n\n${text}`,
+  },
+  translate: {
+    system:
+      "You translate. If the passage is not English, translate it into English; otherwise translate it into Spanish. Reply with the translation only.",
+    prompt: (text) => `Translate this:\n\n${text}`,
+  },
+};
+
 const ITEMS = [
   {
     id: "diagram",
@@ -92,12 +118,62 @@ export function mountContextMenu(view) {
     show(event.clientX, event.clientY);
   });
 
+  const answer = document.createElement("aside");
+  answer.className = "answer";
+  answer.hidden = true;
+  document.body.appendChild(answer);
+
+  const hideAnswer = () => {
+    answer.hidden = true;
+  };
+
+  const ask = async (id, x, y) => {
+    const sel = view.state.selection.main;
+    const text = view.state.sliceDoc(sel.from, sel.to).trim();
+    if (!text) return;
+
+    const action = ACTIONS[id];
+    const model = localStorage.getItem("reader.model") || "llama3.2:3b";
+
+    answer.hidden = false;
+    answer.style.left = `${Math.min(x, window.innerWidth - 400)}px`;
+    answer.style.top = `${Math.min(y, window.innerHeight - 220)}px`;
+    answer.innerHTML = "";
+
+    const head = document.createElement("header");
+    head.className = "answer-head";
+    const title = document.createElement("span");
+    title.className = "answer-title";
+    title.textContent = ITEMS.find((i) => i.id === id)?.label || id;
+    const meta = document.createElement("span");
+    meta.className = "answer-meta";
+    meta.textContent = model;
+    head.append(title, meta);
+
+    const body = document.createElement("div");
+    body.className = "answer-body thinking";
+    body.textContent = "Thinking…";
+
+    answer.append(head, body);
+
+    const result = await api.ai({ system: action.system, prompt: action.prompt(text), model });
+
+    body.classList.remove("thinking");
+    if (result?.ok) {
+      body.textContent = result.text || "(nothing came back)";
+      meta.textContent = `${result.model} · ${(result.ms / 1000).toFixed(1)}s`;
+    } else {
+      body.textContent = `Ollama didn't answer (${result?.error || "unknown error"}). Start it with \`ollama serve\` and pull a model.`;
+      meta.textContent = "no model";
+    }
+  };
+
   menu.addEventListener("click", (event) => {
     const item = event.target.closest(".menu-item");
     if (!item) return;
-    // dangling: nothing is wired yet
-    console.info("[menu]", item.dataset.id);
+    const { left, top } = menu.getBoundingClientRect();
     close();
+    ask(item.dataset.id, left + 12, top + 12);
     view.focus();
   });
 
@@ -120,6 +196,14 @@ export function mountContextMenu(view) {
   document.addEventListener(
     "pointerdown",
     (event) => {
+      if (!answer.hidden && !answer.contains(event.target)) hideAnswer();
+    },
+    true,
+  );
+
+  document.addEventListener(
+    "pointerdown",
+    (event) => {
       if (!open) return;
       if (!menu.contains(event.target)) close();
     },
@@ -127,6 +211,7 @@ export function mountContextMenu(view) {
   );
 
   document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !answer.hidden) hideAnswer();
     if (event.key === "Escape" && open) {
       event.preventDefault();
       close();

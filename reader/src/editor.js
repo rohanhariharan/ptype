@@ -1,6 +1,7 @@
 import { EditorView, ViewPlugin, Decoration, WidgetType, keymap, drawSelection, highlightSpecialChars } from "@codemirror/view";
 import { EditorState, Compartment, StateField } from "@codemirror/state";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
+import { search, searchKeymap } from "@codemirror/search";
 import { markdown } from "@codemirror/lang-markdown";
 import { syntaxHighlighting, HighlightStyle } from "@codemirror/language";
 import { tags } from "@lezer/highlight";
@@ -80,6 +81,64 @@ class Check extends WidgetType {
     return s;
   }
 }
+
+let baseDir = "";
+
+export function setBaseDir(dir) {
+  baseDir = dir || "";
+}
+
+const isImageLine = (text) => /^\s*(?:!\[[^\]]*\]\([^)]+\)\s*)+$/.test(text);
+
+const resolveSrc = (src) => {
+  if (!src || /^([a-z][a-z0-9+.-]*:|\/\/|#)/i.test(src)) return src;
+  try {
+    return new URL(src, "file://" + baseDir + "/").href;
+  } catch {
+    return src;
+  }
+};
+
+const fileName = (src) => decodeURIComponent(src.split(/[?#]/)[0].split("/").pop() || src);
+
+class Figures extends WidgetType {
+  constructor(items) {
+    super();
+    this.items = items;
+  }
+  eq(other) {
+    return other.items.map((i) => i.src).join("|") === this.items.map((i) => i.src).join("|");
+  }
+  toDOM() {
+    const wrap = document.createElement("div");
+    wrap.className = "cm-figures";
+    for (const item of this.items) {
+      const fig = document.createElement("figure");
+      fig.className = "cm-figure";
+
+      const img = document.createElement("img");
+      img.src = resolveSrc(item.src);
+      img.alt = item.alt || "";
+      img.loading = "lazy";
+
+      const name = document.createElement("span");
+      name.className = "cm-fig-name";
+      name.textContent = fileName(item.src);
+
+      fig.append(img, name);
+      wrap.appendChild(fig);
+    }
+    return wrap;
+  }
+}
+
+const parseImages = (text) => {
+  const out = [];
+  for (const m of text.matchAll(/!\[([^\]]*)\]\(([^)]+)\)/g)) {
+    out.push({ alt: m[1], src: m[2].trim() });
+  }
+  return out;
+};
 
 const hide = Decoration.replace({});
 const bullet = Decoration.replace({ widget: new Bullet() });
@@ -230,6 +289,21 @@ function tables(state) {
   while (i < state.doc.lines) {
     const line = state.doc.line(i);
     const next = i < state.doc.lines ? state.doc.line(i + 1) : null;
+    if (isImageLine(line.text)) {
+      const items = parseImages(line.text);
+      let endNo = i;
+      while (endNo < state.doc.lines && isImageLine(state.doc.line(endNo + 1).text)) {
+        endNo++;
+        items.push(...parseImages(state.doc.line(endNo).text));
+      }
+      const to = state.doc.line(endNo).to;
+      if (!hit(line.from, to)) {
+        list.push(Decoration.replace({ widget: new Figures(items), block: true }).range(line.from, to));
+      }
+      i = endNo + 1;
+      continue;
+    }
+
     if (/^\s*\|/.test(line.text) && next && /^\s*\|?\s*:?-{3,}/.test(next.text)) {
       const rows = [line.text, next.text];
       let endNo = i + 1;
@@ -321,6 +395,8 @@ export function createEditor({ parent, doc, onDoc, onSave }) {
       EditorView.lineWrapping,
       sourceMode.of([]),
       tableField,
+      search({ top: true }),
+      keymap.of(searchKeymap),
       theme,
       EditorView.updateListener.of((update) => {
         if (update.docChanged) onDoc(update.state.doc.toString());

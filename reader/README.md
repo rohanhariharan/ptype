@@ -19,14 +19,25 @@ npm start
 - The sidebar opens files, toggles source, toggles the theme, and lists recents
 - **⌘O** open · drag a file onto the window · recent files on the empty state
 - **⌘S** save · **⇧⌘S** save as · **saves itself ten seconds after you stop typing**
+- **⌘F** find and replace in the document
 - **⌘E** toggle the raw source
 - **⇧⌘L** light / dark · **⌘+ / ⌘−** text size
+- Images render in place: several on consecutive lines sit in one row, rounded,
+  with a vignette and the filename on hover
+- Right-click a selection for Create Diagram / Explain / Summarise / Rewrite /
+  Translate — answered by a local model through Ollama, never a cloud
+- The reader remembers where you were in each file, and reloads it if it
+  changes on disk while you are only reading
 - Headings, bold and italic, inline code, links, quotes, bullets, task lists,
   tables and fenced code all render in place
 
 Built on CodeMirror 6 with a decorations plugin for the preview and a state
-field for block widgets (tables), bundled with esbuild into
+field for block widgets (tables, image rows), bundled with esbuild into
 `renderer/bundle.js`.
+
+The AI actions call `http://127.0.0.1:11434` from the main process, so no CORS
+and no model key. It uses `llama3.2:3b` unless `READER_MODEL` or
+`localStorage.reader.model` says otherwise.
 
 ```
 main.js        window, menus, dialogs, file IO

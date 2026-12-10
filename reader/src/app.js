@@ -1,4 +1,4 @@
-import { createEditor } from "./editor.js";
+import { createEditor, setBaseDir } from "./editor.js";
 import { mountContextMenu } from "./menu.js";
 
 const api = window.reader;
@@ -126,6 +126,18 @@ function scheduleSave() {
 
 mountContextMenu(editor.view);
 
+let scrollTimer = 0;
+editor.view.scrollDOM.addEventListener(
+  "scroll",
+  () => {
+    clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(savePos, 400);
+  },
+  { passive: true },
+);
+
+window.addEventListener("beforeunload", savePos);
+
 window.__cm = editor;
 
 async function save(forcePicker = false) {
@@ -198,12 +210,46 @@ function paintRecents() {
 
 /* ------------------------------------------------------------------ open -- */
 
-function load(path, text) {
+function positions() {
+  try {
+    return JSON.parse(localStorage.getItem("reader.pos") || "{}");
+  } catch {
+    return {};
+  }
+}
+
+function savePos() {
+  if (!state.path) return;
+  const all = positions();
+  const sel = editor.view.state.selection.main;
+  all[state.path] = {
+    top: editor.view.scrollDOM.scrollTop,
+    anchor: sel.anchor,
+    head: sel.head,
+  };
+  localStorage.setItem("reader.pos", JSON.stringify(all));
+}
+
+function restorePos(path) {
+  const pos = positions()[path];
+  if (!pos) return;
+  requestAnimationFrame(() => {
+    editor.view.dispatch({ selection: { anchor: pos.anchor, head: pos.head } });
+    editor.view.scrollDOM.scrollTop = pos.top;
+  });
+}
+
+function load(path, text, keepScroll) {
+  if (state.path) savePos();
+  setBaseDir(path ? dirName(path) : "");
   state.path = path;
   state.text = text;
   state.saved = text;
   state.dirty = false;
   editor.set(text);
+  api.watch(path);
+  if (typeof keepScroll === "number") editor.view.scrollDOM.scrollTop = keepScroll;
+  else restorePos(path);
   paint();
 }
 
@@ -274,6 +320,13 @@ api.onOpened(({ path, text }) => {
   remember(path);
   paintRecents();
   load(path, text);
+});
+
+api.onChanged(({ path, text }) => {
+  if (path !== state.path || !path) return;
+  if (text === state.text) return;
+  if (state.dirty) return; // never clobber what you are writing
+  load(path, text, editor.view.scrollDOM.scrollTop);
 });
 
 api.onMenu("save", () => save(false));

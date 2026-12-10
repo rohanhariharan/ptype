@@ -41,6 +41,33 @@ function createWindow() {
     }
     if (process.env.READER_SHOT) {
       setTimeout(async () => {
+        if (process.env.READER_AI) {
+          await win.webContents
+            .executeJavaScript(`(() => {
+              const v = window.__cm.view;
+              v.focus();
+              v.dispatch({ selection: { anchor: 40, head: 210 } });
+              const box = v.contentDOM.getBoundingClientRect();
+              v.contentDOM.dispatchEvent(new MouseEvent("contextmenu", {
+                bubbles: true, clientX: box.left + 320, clientY: box.top + 220,
+              }));
+              document.querySelector('.menu-item[data-id="${process.env.READER_AI}"]').click();
+            })()`)
+            .catch(() => {});
+          await new Promise((r) => setTimeout(r, 9000));
+        }
+        if (process.env.READER_FIND) {
+          await win.webContents
+            .executeJavaScript(`(() => {
+              const v = window.__cm.view;
+              v.focus();
+              v.contentDOM.dispatchEvent(new KeyboardEvent("keydown", {
+                key: "f", code: "KeyF", metaKey: true, bubbles: true, cancelable: true,
+              }));
+            })()`)
+            .catch(() => {});
+          await new Promise((r) => setTimeout(r, 400));
+        }
         if (process.env.READER_MENU) {
           await win.webContents
             .executeJavaScript(`(() => {
@@ -98,6 +125,7 @@ async function openPath(filePath) {
   if (win) {
     win.webContents.send("file:opened", { path: filePath, text });
     win.setTitle(path.basename(filePath));
+    watchFile(filePath);
   }
 }
 
@@ -146,6 +174,57 @@ ipcMain.handle("shell:reveal", async (_event, target) => {
   if (typeof target !== "string") return;
   if (/\.[^/]+$/.test(target)) shell.showItemInFolder(target);
   else shell.openPath(target);
+});
+
+ipcMain.handle("ai:run", async (_event, payload) => {
+  const model = payload?.model || process.env.READER_MODEL || "llama3.2:3b";
+  const started = Date.now();
+  try {
+    const res = await fetch("http://127.0.0.1:11434/api/chat", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        model,
+        stream: false,
+        options: { temperature: 0.2 },
+        messages: [
+          { role: "system", content: payload?.system ?? "" },
+          { role: "user", content: payload?.prompt ?? "" },
+        ],
+      }),
+    });
+    if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+    const json = await res.json();
+    return { ok: true, text: (json.message?.content ?? "").trim(), model: json.model || model, ms: Date.now() - started };
+  } catch (err) {
+    return { ok: false, error: String(err?.message || err), model, ms: Date.now() - started };
+  }
+});
+
+let watcher = null;
+
+function watchFile(filePath) {
+  if (watcher) {
+    watcher.close();
+    watcher = null;
+  }
+  if (!filePath) return;
+  try {
+    watcher = require("node:fs").watch(filePath, { persistent: false }, async () => {
+      try {
+        const text = await fs.readFile(filePath, "utf8");
+        win?.webContents.send("file:changed", { path: filePath, text });
+      } catch {
+        /* the file may be mid-write; the next event will carry it */
+      }
+    });
+  } catch {
+    /* watching is best-effort */
+  }
+}
+
+ipcMain.handle("file:watch", (_event, filePath) => {
+  watchFile(filePath);
 });
 
 ipcMain.handle("app:theme", () => (nativeTheme.shouldUseDarkColors ? "dark" : "light"));
