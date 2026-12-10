@@ -51,10 +51,8 @@ body {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: 52px 8px 8px;
-  border-radius: 14px;
-  border: 1px solid var(--hair);
-  background: var(--panel);
+  padding: 46px 4px 6px;
+  background: transparent;
   overflow: hidden;
   -webkit-app-region: drag;
 }
@@ -144,7 +142,7 @@ body {
 .side-files::-webkit-scrollbar-thumb {
   background: var(--hair);
   border-radius: 8px;
-  border: 2px solid var(--panel);
+  border: 2px solid var(--chrome);
 }
 
 /* ----------------------------------------------------------------- main -- */

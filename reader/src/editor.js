@@ -339,7 +339,10 @@ export function createEditor({ parent, doc, onDoc, onSave }) {
     set: (text) => {
       view.dispatch({
         changes: { from: 0, to: view.state.doc.length, insert: text },
+        selection: { anchor: 0 },
+        effects: EditorView.scrollIntoView(0, { y: "start" }),
       });
+      view.scrollDOM.scrollTop = 0;
     },
     focus: () => view.focus(),
     sourceMode(on) {
