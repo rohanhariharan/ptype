@@ -1,0 +1,25 @@
+{
+  "name": "ptype-reader",
+  "productName": "Reader",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A quiet markdown reader with live preview.",
+  "main": "main.js",
+  "scripts": {
+    "build": "esbuild src/app.js --bundle --format=iife --outfile=renderer/bundle.js --log-level=warning",
+    "start": "npm run build && electron .",
+    "shot": "npm run build && electron ."
+  },
+  "dependencies": {
+    "@codemirror/commands": "^6.7.1",
+    "@codemirror/lang-markdown": "^6.3.1",
+    "@codemirror/language": "^6.10.8",
+    "@codemirror/state": "^6.5.0",
+    "@codemirror/view": "^6.36.1",
+    "@lezer/highlight": "^1.2.1"
+  },
+  "devDependencies": {
+    "electron": "^34.0.0",
+    "esbuild": "^0.24.2"
+  }
+}

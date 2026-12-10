@@ -1,0 +1,28 @@
+# Reader
+
+A markdown reader with live preview. One pane: the file is rendered as you
+type, and the syntax appears only on the line the cursor is on.
+
+```sh
+npm install
+npm start
+```
+
+- **⌘O** open · drag a file onto the window · recent files on the empty state
+- **⌘S** save · **⇧⌘S** save as · auto-saves on a 900 ms pause
+- **⌘E** toggle the raw source
+- **⇧⌘L** light / dark · **⌘+ / ⌘−** text size
+- Headings, bold and italic, inline code, links, quotes, bullets, task lists,
+  tables and fenced code all render in place
+
+Built on CodeMirror 6 with a decorations plugin for the preview and a state
+field for block widgets (tables), bundled with esbuild into
+`renderer/bundle.js`.
+
+```
+main.js        window, menus, dialogs, file IO
+preload.js     the only bridge to the renderer
+src/app.js     app wiring (open, save, recents, theme, zoom)
+src/editor.js  CodeMirror setup and the live-preview plugin
+renderer/      index.html, styles.css, bundle.js
+```

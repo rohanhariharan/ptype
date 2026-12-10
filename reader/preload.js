@@ -1,0 +1,19 @@
+const { contextBridge, ipcRenderer, webUtils } = require("electron");
+
+contextBridge.exposeInMainWorld("reader", {
+  open: () => ipcRenderer.invoke("dialog:open"),
+  read: (path) => ipcRenderer.invoke("file:read", path),
+  save: (path, text) => ipcRenderer.invoke("file:save", { path, text }),
+  saveAs: (text, suggested) => ipcRenderer.invoke("file:saveAs", { text, suggested }),
+  external: (url) => ipcRenderer.invoke("shell:external", url),
+  theme: () => ipcRenderer.invoke("app:theme"),
+  pathForFile: (file) => {
+    try {
+      return webUtils.getPathForFile(file);
+    } catch {
+      return null;
+    }
+  },
+  onOpened: (cb) => ipcRenderer.on("file:opened", (_e, payload) => cb(payload)),
+  onMenu: (name, cb) => ipcRenderer.on(`menu:${name}`, (_e, arg) => cb(arg)),
+});

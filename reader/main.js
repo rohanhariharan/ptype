@@ -1,0 +1,176 @@
+const { app, BrowserWindow, Menu, dialog, ipcMain, shell, nativeTheme } = require("electron");
+const fs = require("node:fs/promises");
+const path = require("node:path");
+
+let win = null;
+if (process.env.READER_DEBUG) console.log("argv", JSON.stringify(process.argv));
+let pendingFile = process.argv.find((a) => /\.(md|markdown|mdown|txt)$/i.test(a) && !a.startsWith("-"));
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1120,
+    height: 800,
+    minWidth: 560,
+    minHeight: 420,
+    show: false,
+    titleBarStyle: "hiddenInset",
+    trafficLightPosition: { x: 18, y: 18 },
+    backgroundColor: nativeTheme.shouldUseDarkColors ? "#0e0e0f" : "#faf9f6",
+    webPreferences: {
+      preload: path.join(__dirname, "preload.js"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+
+  win.webContents.on("console-message", (_e, level, message) => console.log("[renderer]", level, message));
+
+  win.loadFile(path.join(__dirname, "renderer", "index.html"));
+
+  win.once("ready-to-show", () => {
+    win.show();
+    if (process.env.READER_SHOT) {
+      setTimeout(async () => {
+        if (process.env.READER_EDIT) {
+          await win.webContents
+            .executeJavaScript('window.__cm.view.focus(); window.__cm.view.dispatch({ selection: { anchor: 6 } });')
+            .catch(() => {});
+          await new Promise((r) => setTimeout(r, 400));
+        }
+        const image = await win.webContents.capturePage();
+        require("node:fs").writeFileSync(process.env.READER_SHOT, image.toPNG());
+        app.quit();
+      }, 1200);
+    }
+  });
+
+  win.webContents.once("did-finish-load", () => {
+    if (pendingFile) {
+      openPath(pendingFile).catch((err) => console.error("open failed", err));
+      pendingFile = null;
+    }
+  });
+
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    shell.openExternal(url);
+    return { action: "deny" };
+  });
+  win.webContents.on("will-navigate", (event, url) => {
+    if (!url.startsWith("file://")) {
+      event.preventDefault();
+      shell.openExternal(url);
+    }
+  });
+}
+
+async function openPath(filePath) {
+  const text = await fs.readFile(filePath, "utf8");
+  if (win) {
+    win.webContents.send("file:opened", { path: filePath, text });
+    win.setTitle(path.basename(filePath));
+  }
+}
+
+async function pickFile() {
+  const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+    properties: ["openFile"],
+    filters: [
+      { name: "Markdown", extensions: ["md", "markdown", "mdown", "txt"] },
+      { name: "All files", extensions: ["*"] },
+    ],
+  });
+  if (canceled || !filePaths[0]) return;
+  await openPath(filePaths[0]);
+}
+
+ipcMain.handle("dialog:open", async () => {
+  await pickFile();
+});
+
+ipcMain.handle("file:read", async (_event, filePath) => {
+  const text = await fs.readFile(filePath, "utf8");
+  return { path: filePath, text };
+});
+
+ipcMain.handle("file:save", async (_event, { path: filePath, text }) => {
+  await fs.writeFile(filePath, text, "utf8");
+  return true;
+});
+
+ipcMain.handle("file:saveAs", async (_event, { text, suggested }) => {
+  const { canceled, filePath } = await dialog.showSaveDialog(win, {
+    defaultPath: suggested || "untitled.md",
+    filters: [{ name: "Markdown", extensions: ["md"] }],
+  });
+  if (canceled || !filePath) return null;
+  await fs.writeFile(filePath, text, "utf8");
+  win.setTitle(path.basename(filePath));
+  return filePath;
+});
+
+ipcMain.handle("shell:external", async (_event, url) => {
+  if (/^https?:\/\//i.test(url)) await shell.openExternal(url);
+});
+
+ipcMain.handle("app:theme", () => (nativeTheme.shouldUseDarkColors ? "dark" : "light"));
+
+app.on("open-file", async (event, filePath) => {
+  event.preventDefault();
+  if (win) await openPath(filePath);
+  else pendingFile = filePath;
+});
+
+function buildMenu() {
+  const template = [
+    ...(process.platform === "darwin" ? [{ role: "appMenu" }] : []),
+    {
+      label: "File",
+      submenu: [
+        { label: "Open…", accelerator: "CmdOrCtrl+O", click: () => pickFile() },
+        { type: "separator" },
+        { label: "Save", accelerator: "CmdOrCtrl+S", click: () => win?.webContents.send("menu:save") },
+        { label: "Save As…", accelerator: "Shift+CmdOrCtrl+S", click: () => win?.webContents.send("menu:save-as") },
+      ],
+    },
+    {
+      label: "Edit",
+      submenu: [
+        { role: "undo" },
+        { role: "redo" },
+        { type: "separator" },
+        { role: "cut" },
+        { role: "copy" },
+        { role: "paste" },
+        { role: "selectAll" },
+      ],
+    },
+    {
+      label: "View",
+      submenu: [
+        { label: "Toggle Editor", accelerator: "CmdOrCtrl+E", click: () => win?.webContents.send("menu:toggle-mode") },
+        { label: "Toggle Theme", accelerator: "Shift+CmdOrCtrl+L", click: () => win?.webContents.send("menu:toggle-theme") },
+        { type: "separator" },
+        { label: "Bigger Text", accelerator: "CmdOrCtrl+Plus", click: () => win?.webContents.send("menu:zoom", 1) },
+        { label: "Smaller Text", accelerator: "CmdOrCtrl+-", click: () => win?.webContents.send("menu:zoom", -1) },
+        { type: "separator" },
+        { role: "reload" },
+        { role: "toggleDevTools" },
+      ],
+    },
+    { role: "windowMenu" },
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+app.whenReady().then(() => {
+  buildMenu();
+  createWindow();
+  app.on("activate", () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") app.quit();
+});
