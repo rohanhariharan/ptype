@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>ptype — the block p</title>
+<style>
+  :root{--paper:#f7f3eb;--ink:#12120f;--muted:#6d675b;--accent:#33568c;--line:rgba(18,18,15,.12)}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Inter",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1120px;margin:0 auto;padding:54px 40px 90px}
+  h1{font-size:34px;letter-spacing:-.02em;font-weight:600;margin:0 0 10px}
+  .sub{color:var(--muted);max-width:68ch;margin:0}
+  .kicker{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:50px 0 20px;border-top:1px solid var(--line);padding-top:18px}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px;display:flex;flex-direction:column}
+  .tag{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin-bottom:8px}
+  .card h2{font-size:17px;margin:0 0 6px}
+  .card p{color:var(--muted);font-size:13.5px;margin:0 0 20px;flex:1}
+  .stage{display:flex;align-items:center;gap:22px;padding:22px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:16px}
+  .strip{display:flex;align-items:flex-end;gap:20px;margin-bottom:20px}
+  .strip span{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:10.5px;color:var(--muted)}
+  .lock{display:flex;align-items:center;gap:11px;font-size:22px;font-weight:650;letter-spacing:-.025em}
+  .ink{color:var(--ink)}
+  .note{font-size:13px;color:var(--muted);margin-top:24px;max-width:72ch}
+  .navdemo{display:flex;align-items:center;justify-content:space-between;height:76px;padding:0 40px;background:var(--paper);border:1px solid var(--line);border-radius:14px;margin-top:14px}
+  .navdemo .l{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:650;letter-spacing:-.02em}
+  .dark{background:#12120f;color:#f7f3eb;border-radius:14px;padding:40px;margin-top:14px;display:flex;align-items:center;gap:40px}
+  .dark .l{display:flex;align-items:center;gap:11px;font-size:22px;font-weight:650;letter-spacing:-.025em}
+</style></head>
+<body><div class="wrap">
+  <h1>ptype — the block p</h1>
+  <p class="sub">One idea, three tunings. A lowercase p built from two rectangles: the em box as the bowl,
+  the stem as a bar, a tail long enough to read as p and not P. No grid, no dots, no container tile.</p>
+
+  <svg width="0" height="0" style="position:absolute"><defs>
+    <!-- hard: square counter, square ends, no softening -->
+    <symbol id="b-hard" viewBox="0 0 100 100">
+      <path fill="currentColor" fill-rule="evenodd"
+        d="M30 24 H76 V70 H30 Z M44 36 H64 V58 H44 Z"/>
+      <rect x="30" y="24" width="14" height="64" fill="currentColor"/>
+    </symbol>
+
+    <!-- soft: outer contour rounded, counter stays square -->
+    <symbol id="b-soft" viewBox="0 0 100 100">
+      <path fill="currentColor" fill-rule="evenodd"
+        d="M40 24 H66 A10 10 0 0 1 76 34 V60 A10 10 0 0 1 66 70 H40 A10 10 0 0 1 30 60 V34 A10 10 0 0 1 40 24 Z
+           M44 36 H62 A4 4 0 0 1 66 40 V54 A4 4 0 0 1 62 58 H44 Z"/>
+      <path fill="currentColor" d="M40 24 H44 V88 H40 A10 10 0 0 1 30 78 V34 A10 10 0 0 1 40 24 Z"/>
+    </symbol>
+
+    <!-- soft with square foot: the pen/machine mix -->
+    <symbol id="b-foot" viewBox="0 0 100 100">
+      <path fill="currentColor" fill-rule="evenodd"
+        d="M40 24 H66 A10 10 0 0 1 76 34 V60 A10 10 0 0 1 66 70 H40 A10 10 0 0 1 30 60 V34 A10 10 0 0 1 40 24 Z
+           M44 36 H62 A4 4 0 0 1 66 40 V54 A4 4 0 0 1 62 58 H44 Z"/>
+      <path fill="currentColor" d="M40 24 H44 V78 H46 A6 6 0 0 1 52 84 V84 A6 6 0 0 1 46 90 H40 A10 10 0 0 1 30 80 V34 A10 10 0 0 1 40 24 Z"/>
+    </symbol>
+  </defs></svg>
+
+  <p class="kicker">three tunings</p>
+  <div class="grid">
+
+    <div class="card">
+      <span class="tag">a</span>
+      <h2>Hard</h2>
+      <p>Every edge a right angle; the bowl is literally the em square with its counter cut out.
+      Holds at 16px because there is nothing smaller than two pixels anywhere in it.</p>
+      <div class="stage">
+        <svg class="ink" width="116" height="116"><use href="#b-hard"/></svg>
+        <svg class="ink" width="62" height="62"><use href="#b-hard"/></svg>
+      </div>
+      <div class="strip">
+        <span><svg class="ink" width="16" height="16"><use href="#b-hard"/></svg>16</span>
+        <span><svg class="ink" width="24" height="24"><use href="#b-hard"/></svg>24</span>
+        <span><svg class="ink" width="40" height="40"><use href="#b-hard"/></svg>40</span>
+      </div>
+      <div class="lock"><svg class="ink" width="30" height="30"><use href="#b-hard"/></svg>ptype</div>
+    </div>
+
+    <div class="card">
+      <span class="tag">b</span>
+      <h2>Soft</h2>
+      <p>The same geometry with the outer contour eased and the counter gently rounded: it stops
+      looking like a stencil and starts looking made by a person, without gaining a single curve
+      the eye has to resolve.</p>
+      <div class="stage">
+        <svg class="ink" width="116" height="116"><use href="#b-soft"/></svg>
+        <svg class="ink" width="62" height="62"><use href="#b-soft"/></svg>
+      </div>
+      <div class="strip">
+        <span><svg class="ink" width="16" height="16"><use href="#b-soft"/></svg>16</span>
+        <span><svg class="ink" width="24" height="24"><use href="#b-soft"/></svg>24</span>
+        <span><svg class="ink" width="40" height="40"><use href="#b-soft"/></svg>40</span>
+      </div>
+      <div class="lock"><svg class="ink" width="30" height="30"><use href="#b-soft"/></svg>ptype</div>
+    </div>
+
+    <div class="card">
+      <span class="tag">c</span>
+      <h2>Soft, square foot</h2>
+      <p>The bowl belongs to the page, the tail belongs to the machine: a rounded bowl lands on a
+      hard-cut stem, the way a typed line ends on a cursor. One detail, visible only above 24px.</p>
+      <div class="stage">
+        <svg class="ink" width="116" height="116"><use href="#b-foot"/></svg>
+        <svg class="ink" width="62" height="62"><use href="#b-foot"/></svg>
+      </div>
+      <div class="strip">
+        <span><svg class="ink" width="16" height="16"><use href="#b-foot"/></svg>16</span>
+        <span><svg class="ink" width="24" height="24"><use href="#b-foot"/></svg>24</span>
+        <span><svg class="ink" width="40" height="40"><use href="#b-foot"/></svg>40</span>
+      </div>
+      <div class="lock"><svg class="ink" width="30" height="30"><use href="#b-foot"/></svg>ptype</div>
+    </div>
+
+  </div>
+
+  <p class="kicker">in the nav, at 26px, with the wordmark</p>
+  <div class="navdemo">
+    <div class="l"><svg class="ink" width="24" height="24"><use href="#b-soft"/></svg>ptype</div>
+    <div class="l"><svg class="ink" width="24" height="24"><use href="#b-hard"/></svg>ptype</div>
+    <div class="l"><svg class="ink" width="24" height="24"><use href="#b-foot"/></svg>ptype</div>
+  </div>
+
+  <div class="dark">
+    <div class="l" style="color:#f7f3eb"><svg width="26" height="26"><use href="#b-soft"/></svg>ptype</div>
+    <div class="l" style="color:#f7f3eb"><svg width="26" height="26"><use href="#b-hard"/></svg>ptype</div>
+  </div>
+
+  <p class="note">The bowl width, the counter and the tail are all on one ratio: tail ≈ 28% of the
+  letter, counter ≈ 45% of the bowl, stroke ≈ 30% of the bowl. Those three numbers are the whole
+  mark; every size is the same drawing.</p>
+</div></body></html>

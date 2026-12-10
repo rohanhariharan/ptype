@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Context — layout example</title>
+<style>
+  @font-face{font-family:Inter;src:url("fonts/inter-variable.woff2") format("woff2");font-weight:100 900;font-display:block}
+  @font-face{font-family:"IBM Plex Mono";src:url("fonts/plex-mono-400.woff2") format("woff2");font-weight:400;font-display:block}
+  @font-face{font-family:"IBM Plex Mono";src:url("fonts/plex-mono-500.woff2") format("woff2");font-weight:500;font-display:block}
+  @font-face{font-family:Switzer;src:url("fonts/switzer-700.woff2") format("woff2");font-weight:700;font-display:block}
+
+  :root{
+    color-scheme:dark;
+    --bg:#1b1c1f;
+    --side:#141518;
+    --card:#222529;
+    --shell:#1e2024;
+    --ink:#eef1f6;
+    --text:#dbe3ee;
+    --strong:#c3cddb;
+    --muted:#9aa4b4;
+    --faint:#616b7c;
+
+    --glass:rgba(255,255,255,.045);
+    --glass-2:rgba(255,255,255,.07);
+    --wash:rgba(255,255,255,.05);
+    --diff-bg:rgba(0,0,0,.18);
+
+    --ok:#8fd8a8;
+    --bad:#e89583;
+    --r4:#a6e8ff;
+
+    --sans:Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+    --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+    --accent:Switzer,Inter,sans-serif;
+  }
+
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:var(--bg);color:var(--ink);
+    font-family:var(--sans);font-size:13px;line-height:1.5;
+    -webkit-font-smoothing:antialiased;font-synthesis-weight:none;
+    overflow:hidden;
+  }
+  button{font:inherit;color:inherit}
+
+  .app{display:flex;height:100vh}
+
+  /* ── sidebar: its own surface, no line against main ─────────────────── */
+  .side{
+    width:212px;flex:none;display:flex;flex-direction:column;
+    padding:14px 8px 10px;background:var(--side);
+  }
+  .nav{display:grid;gap:1px;flex:none}
+  .row{
+    display:flex;align-items:center;gap:9px;height:29px;padding:0 8px;
+    border:0;border-radius:7px;background:none;width:100%;
+    font-size:13px;color:var(--muted);text-align:left;cursor:pointer;
+    transition:color .16s ease,background .16s ease;
+  }
+  .row:hover{color:var(--ink);background:var(--glass)}
+  .row.on{color:var(--ink);background:var(--glass-2)}
+  .row svg{flex:none;color:var(--faint)}
+  .row:hover svg,.row.on svg{color:var(--muted)}
+
+  .recents{margin-top:20px;display:grid;gap:1px;min-width:0}
+  .chat{
+    display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;
+    padding:6px 8px;border:0;border-radius:7px;background:none;width:100%;
+    font-size:12.5px;color:var(--muted);text-align:left;cursor:pointer;
+    transition:color .16s ease,background .16s ease;
+  }
+  .chat:hover{color:var(--ink);background:var(--glass)}
+  .chat .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .chat .age{font-size:11px;color:var(--faint)}
+
+  .brand{
+    margin-top:auto;display:flex;align-items:center;gap:7px;
+    padding:10px 8px 2px;font-size:11.5px;color:var(--faint);
+  }
+
+  /* ── main: graph on the canvas ──────────────────────────────────────── */
+  main{flex:1;min-width:0;display:flex;flex-direction:column;padding:20px 26px 0}
+
+  .head{flex:none;display:flex;align-items:flex-end;justify-content:space-between;gap:24px}
+  h1{
+    font-family:var(--accent);font-size:26px;font-weight:700;
+    letter-spacing:-.03em;color:var(--ink);line-height:1.1;
+  }
+
+  .search{
+    display:flex;align-items:center;gap:9px;width:400px;height:34px;
+    padding:0 11px;border-radius:10px;background:var(--card);
+    border:1px solid transparent;
+  }
+  .search:focus-within{border-color:var(--r4)}
+  .search svg{flex:none;color:var(--faint)}
+  .search input{
+    flex:1;min-width:0;border:0;outline:none;background:none;
+    font-family:var(--sans);font-size:12.5px;color:var(--ink);
+  }
+  .search input::placeholder{color:var(--faint)}
+
+  .stage{flex:1;min-height:0;padding:14px 0 10px}
+  .stage svg{display:block;width:100%;height:100%}
+
+  /* ── inspector: a third surface, set apart by colour alone ──────────── */
+  .insp{
+    width:320px;flex:none;display:flex;flex-direction:column;
+    padding:22px 18px 16px;background:var(--shell);
+    overflow-y:auto;
+  }
+  .insp::-webkit-scrollbar{width:10px}
+  .insp::-webkit-scrollbar-thumb{background:rgba(255,255,255,.09);border-radius:6px;border:3px solid transparent;background-clip:content-box}
+
+  h2{font-size:15px;font-weight:600;letter-spacing:-.01em;color:var(--ink)}
+  .kind{margin-top:4px;font-size:12.5px;color:var(--faint)}
+
+  .meta{margin-top:20px;display:grid;gap:11px}
+  .m{display:grid;gap:2px}
+  .lbl{font-size:11.5px;color:var(--faint)}
+  .val{font-size:12.5px;color:var(--text)}
+
+  .links{margin-top:24px;display:grid;gap:1px}
+  .lk{
+    display:flex;align-items:center;gap:8px;padding:6px 8px;
+    border:0;border-radius:7px;background:none;width:100%;
+    font-size:12.5px;color:var(--muted);text-align:left;cursor:pointer;
+    transition:color .16s ease,background .16s ease;
+  }
+  .lk:hover{color:var(--ink);background:var(--wash)}
+  .lk .ty{margin-left:auto;font-size:11px;color:var(--faint)}
+
+  pre{
+    margin:22px 0 0;padding:11px 12px;border-radius:10px;
+    background:var(--diff-bg);overflow-x:auto;
+  }
+  pre code{
+    font-family:var(--mono);font-size:11.5px;line-height:1.6;color:var(--text);
+  }
+
+  .act{
+    margin-top:16px;align-self:flex-start;padding:7px 10px;
+    border:0;border-radius:7px;background:var(--glass-2);
+    font-size:12.5px;color:var(--ink);cursor:pointer;
+    transition:background .16s ease;
+  }
+  .act:hover{background:var(--wash)}
+
+  .foot{margin-top:auto;padding-top:22px;font-size:11.5px;color:var(--faint)}
+
+  @media (max-width:980px){ .insp{display:none} }
+  @media (max-width:720px){ .side{display:none} .search{width:100%} .head{flex-direction:column;align-items:stretch;gap:12px} }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <aside class="side">
+    <div class="nav">
+      <button class="row on">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M2.2 5.4 8 2.2l5.8 3.2v5.2L8 13.8l-5.8-3.2Z"/><path d="M2.2 5.4 8 8.6l5.8-3.2M8 8.6v5.2"/></svg>
+        Context
+      </button>
+      <button class="row">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M8 2.2 9.4 5.9 13 7.3 9.4 8.7 8 12.4 6.6 8.7 3 7.3 6.6 5.9 8 2.2Z"/></svg>
+        Agents
+      </button>
+      <button class="row">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M5.6 10.4 10.4 5.6"/><path d="M6.9 4.2 8.4 2.7a2.6 2.6 0 0 1 3.7 3.7l-1.5 1.5"/><path d="M9.1 11.8 7.6 13.3a2.6 2.6 0 0 1-3.7-3.7l1.5-1.5"/></svg>
+        Sources
+      </button>
+      <button class="row">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><circle cx="8" cy="8" r="5.6"/><path d="M8 4.8V8l2.2 1.3"/></svg>
+        Audit
+      </button>
+    </div>
+
+    <div class="recents">
+      <button class="chat"><span class="nm">Q4 renewal blockers</span><span class="age">2h</span></button>
+      <button class="chat"><span class="nm">SSO outage follow-up</span><span class="age">5h</span></button>
+      <button class="chat"><span class="nm">Pricing 2027 draft</span><span class="age">1d</span></button>
+      <button class="chat"><span class="nm">Billing import timeout</span><span class="age">2d</span></button>
+    </div>
+
+    <div class="brand">
+      <svg width="13" height="13" viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true">
+        <rect x="4" y="1" width="2" height="2"/><rect x="7" y="1" width="2" height="2"/><rect x="10" y="1" width="2" height="2"/>
+        <rect x="4" y="4" width="2" height="2"/><rect x="10" y="4" width="2" height="2"/>
+        <rect x="4" y="7" width="2" height="2"/><rect x="7" y="7" width="2" height="2"/><rect x="10" y="7" width="2" height="2"/>
+        <rect x="4" y="10" width="2" height="2"/><rect x="4" y="13" width="2" height="2"/>
+      </svg>
+      ptype
+    </div>
+  </aside>
+
+  <main>
+    <header class="head">
+      <h1>Context</h1>
+      <label class="search">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true">
+          <circle cx="7" cy="7" r="4.6"/><path d="M10.4 10.4 14 14"/>
+        </svg>
+        <input type="search" placeholder="Search people, documents, tickets" aria-label="Search context">
+      </label>
+    </header>
+
+    <section class="stage">
+      <svg id="graph" viewBox="0 0 900 620" role="img" aria-label="Context graph"></svg>
+    </section>
+  </main>
+
+  <aside class="insp">
+    <h2 id="i-title">ACME renewal</h2>
+    <p class="kind" id="i-kind">Deal in Salesforce</p>
+
+    <div class="meta">
+      <div class="m"><span class="lbl">Owner</span><span class="val" id="i-owner">Dana Whitfield</span></div>
+      <div class="m"><span class="lbl">Updated</span><span class="val" id="i-updated">2 hours ago</span></div>
+      <div class="m"><span class="lbl">Visible to</span><span class="val" id="i-vis">Sales, Finance</span></div>
+    </div>
+
+    <div class="links" id="i-links"></div>
+
+    <pre><code>lattice.vecsearch({
+  q: "renewal risk",
+  filters: { deal: "ACME" },
+  limit: 5
+})</code></pre>
+
+    <button class="act" id="i-open">Open in Salesforce</button>
+
+    <div class="foot">Indexed 14:00</div>
+  </aside>
+
+</div>
+
+<script>
+  const NODES = [
+    { id:"acme",      label:"ACME renewal",       kind:"Deal in Salesforce",     owner:"Dana Whitfield", when:"2 hours ago",  vis:"Sales, Finance",     group:0, x:470, y:300, r:17 },
+    { id:"northwind", label:"Northwind pilot",    kind:"Deal in Salesforce",     owner:"Marcus Lee",     when:"1 day ago",    vis:"Sales",              group:0, x:600, y:225, r:11 },
+    { id:"pricing",   label:"Pricing 2027",       kind:"Document in Drive",      owner:"Priya Raman",    when:"3 hours ago",  vis:"All staff",          group:3, x:350, y:205, r:13 },
+    { id:"security",  label:"Security review",    kind:"Document in Confluence", owner:"Priya Raman",    when:"6 hours ago",  vis:"Engineering, Sales", group:3, x:250, y:330, r:10 },
+    { id:"runbook",   label:"Renewal runbook",    kind:"Document in Confluence", owner:"Dana Whitfield", when:"2 days ago",   vis:"Sales",              group:3, x:330, y:445, r:9  },
+    { id:"sso",       label:"SSO outage",         kind:"Ticket in Zendesk",      owner:"Marcus Lee",     when:"5 hours ago",  vis:"Support, Eng",       group:5, x:565, y:425, r:12 },
+    { id:"importer",  label:"Import timeout",     kind:"Ticket in Zendesk",      owner:"Marcus Lee",     when:"2 days ago",   vis:"Support, Eng",       group:5, x:665, y:350, r:8  },
+    { id:"dana",      label:"Dana Whitfield",     kind:"Person",                 owner:"—",              when:"active now",   vis:"All staff",          group:2, x:430, y:165, r:10 },
+    { id:"marcus",    label:"Marcus Lee",         kind:"Person",                 owner:"—",              when:"active now",   vis:"All staff",          group:2, x:715, y:275, r:9  },
+    { id:"priya",     label:"Priya Raman",        kind:"Person",                 owner:"—",              when:"1 hour ago",   vis:"All staff",          group:2, x:240, y:195, r:8  },
+    { id:"billing",   label:"billing-service",    kind:"Repository on GitHub",   owner:"Priya Raman",    when:"4 hours ago",  vis:"Engineering",        group:1, x:185, y:470, r:9  },
+    { id:"pr812",     label:"PR 812",             kind:"Pull request on GitHub", owner:"Priya Raman",    when:"4 hours ago",  vis:"Engineering",        group:1, x:125, y:390, r:7  },
+    { id:"renewals",  label:"#renewals",          kind:"Channel in Slack",       owner:"Dana Whitfield", when:"12 minutes ago",vis:"Sales",             group:4, x:520, y:115, r:9  },
+    { id:"thread",    label:"ACME thread",        kind:"Email in Gmail",         owner:"Dana Whitfield", when:"1 hour ago",   vis:"Sales",              group:4, x:765, y:175, r:8  },
+    { id:"contract",  label:"ACME contract",      kind:"Document in Drive",      owner:"Dana Whitfield", when:"3 days ago",   vis:"Sales, Legal",       group:3, x:630, y:505, r:10 },
+    { id:"finance",   label:"Finance",            kind:"Group",                  owner:"—",              when:"—",            vis:"All staff",          group:2, x:785, y:430, r:7  }
+  ];
+
+  const EDGES = [
+    ["acme","dana"],["acme","pricing"],["acme","northwind"],["acme","sso"],
+    ["acme","contract"],["acme","renewals"],
+    ["pricing","dana"],["pricing","priya"],["pricing","security"],
+    ["security","priya"],["security","pr812"],["security","runbook"],
+    ["sso","importer"],["sso","billing"],["sso","marcus"],
+    ["importer","billing"],
+    ["dana","renewals"],["dana","thread"],
+    ["marcus","thread"],["marcus","finance"],["marcus","northwind"],
+    ["contract","finance"],["contract","marcus"],
+    ["runbook","billing"],["pr812","billing"],["northwind","sso"]
+  ];
+
+  const INFERRED = new Set(["runbook|security","renewals|thread","thread|finance"]);
+  const GROUP = ["#6a93d2","#a6e8ff","#c4a7e7","#d9c98a","#8fd8a8","#e89583"];
+
+  const svg = document.getElementById("graph");
+  const byId = Object.fromEntries(NODES.map(n => [n.id, n]));
+  const ns = "http://www.w3.org/2000/svg";
+  const el = (name, attrs) => { const e = document.createElementNS(ns, name); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+
+  const gEdges = el("g", {});
+  const gNodes = el("g", {});
+  svg.append(gEdges, gNodes);
+
+  for (const [a, b] of EDGES) {
+    const A = byId[a], B = byId[b];
+    const key = [a, b].sort().join("|");
+    const line = el("line", {
+      x1: A.x, y1: A.y, x2: B.x, y2: B.y,
+      stroke: "rgba(255,255,255,.10)", "stroke-width": 1
+    });
+    if (INFERRED.has(key)) { line.setAttribute("stroke-dasharray", "3 4"); line.setAttribute("stroke", "rgba(255,255,255,.07)"); }
+    gEdges.append(line);
+  }
+
+  const circles = {};
+  for (const n of NODES) {
+    const c = el("circle", {
+      cx: n.x, cy: n.y, r: n.r,
+      fill: GROUP[n.group],
+      "data-id": n.id,
+      style: "cursor:pointer"
+    });
+    c.addEventListener("click", () => select(n.id));
+    circles[n.id] = c;
+    gNodes.append(c);
+
+    const left = n.x > 700;
+    const t = el("text", {
+      x: left ? n.x - n.r - 7 : n.x + n.r + 7,
+      y: n.y + 4,
+      "text-anchor": left ? "end" : "start",
+      fill: "#9aa4b4",
+      "font-family": "Inter, sans-serif",
+      "font-size": 11.5,
+      style: "cursor:pointer;user-select:none"
+    });
+    t.textContent = n.label;
+    t.addEventListener("click", () => select(n.id));
+    gNodes.append(t);
+  }
+
+  const neighbours = (id) => EDGES
+    .filter(([a,b]) => a === id || b === id)
+    .map(([a,b]) => byId[a === id ? b : a]);
+
+  const title = document.getElementById("i-title");
+  const kind = document.getElementById("i-kind");
+  const owner = document.getElementById("i-owner");
+  const when = document.getElementById("i-updated");
+  const vis = document.getElementById("i-vis");
+  const links = document.getElementById("i-links");
+
+  function select(id) {
+    const n = byId[id];
+    title.textContent = n.label;
+    kind.textContent = n.kind;
+    owner.textContent = n.owner;
+    when.textContent = n.when;
+    vis.textContent = n.vis;
+
+    for (const node of NODES) {
+      circles[node.id].setAttribute("stroke", node.id === id ? "#eef1f6" : "none");
+      circles[node.id].setAttribute("stroke-width", node.id === id ? 1.5 : 0);
+    }
+
+    links.replaceChildren();
+    for (const nb of neighbours(id)) {
+      const b = document.createElement("button");
+      b.className = "lk";
+      b.innerHTML = `<span>${nb.label}</span><span class="ty">${nb.kind.split(" in ")[0]}</span>`;
+      b.addEventListener("click", () => select(nb.id));
+      links.append(b);
+    }
+  }
+
+  select("acme");
+</script>
+</body>
+</html>

@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>ptype — overhaul</title>
+<style>
+  :root{--paper:#f7f3eb;--paper2:#efeade;--ink:#12120f;--muted:#6d675b;--accent:#33568c;--line:rgba(18,18,15,.12)}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Inter",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1120px;margin:0 auto;padding:54px 40px 90px}
+  h1{font-size:34px;letter-spacing:-.02em;font-weight:600;margin:0 0 10px}
+  .sub{color:var(--muted);max-width:68ch;margin:0}
+  .kicker{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:50px 0 20px;border-top:1px solid var(--line);padding-top:18px}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px;display:flex;flex-direction:column}
+  .tag{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin-bottom:8px}
+  .card h2{font-size:17px;margin:0 0 6px}
+  .card p{color:var(--muted);font-size:13.5px;margin:0 0 20px;flex:1}
+  .stage{display:flex;align-items:center;gap:20px;padding:20px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:16px}
+  .strip{display:flex;align-items:flex-end;gap:18px;margin-bottom:20px}
+  .strip span{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:10.5px;color:var(--muted)}
+  .lock{display:flex;align-items:center;gap:10px;font-size:21px;font-weight:600;letter-spacing:-.02em}
+  .ink{color:var(--ink)}
+  .note{font-size:13px;color:var(--muted);margin-top:26px;max-width:70ch}
+  .navdemo{display:flex;align-items:center;justify-content:space-between;height:76px;padding:0 40px;background:var(--paper);border:1px solid var(--line);border-radius:14px;margin-top:14px}
+  .navdemo .l{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:600;letter-spacing:-.01em}
+</style></head>
+<body><div class="wrap">
+  <h1>ptype — a mark that is drawn, not set</h1>
+  <p class="sub">The pixel grid is out. The name is p + type, so the mark is a lowercase p with a hand in it:
+  three ways of building one, all in ink on paper, none of them a bitmap.</p>
+
+  <svg width="0" height="0" style="position:absolute"><defs>
+    <!-- 1. the slant -->
+    <symbol id="m-slant" viewBox="0 0 100 100">
+      <g transform="rotate(-7 50 50)" fill="none" stroke="currentColor" stroke-linecap="butt">
+        <path d="M36 88 V26 A24 24 0 0 1 36 74" stroke-width="11"/>
+      </g>
+      <g transform="rotate(-7 50 50)">
+        <rect x="29.6" y="81.6" width="12.8" height="12.8" fill="currentColor"/>
+      </g>
+    </symbol>
+
+    <!-- 2. the em -->
+    <symbol id="m-em" viewBox="0 0 100 100">
+      <path fill="currentColor" fill-rule="evenodd" d="M30 20 H74 V64 H30 Z M42 32 H62 V52 H42 Z"/>
+      <rect x="30" y="20" width="12" height="68" fill="currentColor"/>
+    </symbol>
+
+    <!-- 3. the round -->
+    <symbol id="m-round" viewBox="0 0 100 100">
+      <path fill="currentColor" fill-rule="evenodd" d="M39 74 A24.5 24.5 0 1 0 39 25.5 A24.5 24.5 0 1 0 39 74 Z M39 64 A14.5 14.5 0 1 1 39 35 A14.5 14.5 0 1 1 39 64 Z"/>
+      <rect x="27" y="25.5" width="12" height="62" fill="currentColor"/>
+    </symbol>
+  </defs></svg>
+
+  <p class="kicker">three overhauls</p>
+  <div class="grid">
+
+    <div class="card">
+      <span class="tag">a</span>
+      <h2>The slant</h2>
+      <p>An italic p, one weight, cut square where the pen lifts — and the tail ends in a block
+      cursor. The hand that writes and the machine that types, in one letter. Reads as p at any
+      size because the counter is round and the stem is straight.</p>
+      <div class="stage">
+        <svg class="ink" width="112" height="112"><use href="#m-slant"/></svg>
+        <svg class="ink" width="64" height="64"><use href="#m-slant"/></svg>
+      </div>
+      <div class="strip">
+        <span><svg class="ink" width="16" height="16"><use href="#m-slant"/></svg>16</span>
+        <span><svg class="ink" width="24" height="24"><use href="#m-slant"/></svg>24</span>
+        <span><svg class="ink" width="40" height="40"><use href="#m-slant"/></svg>40</span>
+      </div>
+      <div class="lock"><svg class="ink" width="28" height="28"><use href="#m-slant"/></svg>ptype</div>
+    </div>
+
+    <div class="card">
+      <span class="tag">b</span>
+      <h2>The em</h2>
+      <p>The bowl is the em square: the box every letter is cut into. Hard geometry, no curves
+      anywhere, so it holds at 16px and reads as a type-foundry mark rather than a tech icon.</p>
+      <div class="stage">
+        <svg class="ink" width="112" height="112"><use href="#m-em"/></svg>
+        <svg class="ink" width="64" height="64"><use href="#m-em"/></svg>
+      </div>
+      <div class="strip">
+        <span><svg class="ink" width="16" height="16"><use href="#m-em"/></svg>16</span>
+        <span><svg class="ink" width="24" height="24"><use href="#m-em"/></svg>24</span>
+        <span><svg class="ink" width="40" height="40"><use href="#m-em"/></svg>40</span>
+      </div>
+      <div class="lock"><svg class="ink" width="28" height="28"><use href="#m-em"/></svg>ptype</div>
+    </div>
+
+    <div class="card">
+      <span class="tag">c</span>
+      <h2>The round</h2>
+      <p>The two primitives the site already uses everywhere: a perfect circle for the bowl, a
+      square-cut bar for the stem. Type's soft half and hard half, held together without a curve
+      where they meet.</p>
+      <div class="stage">
+        <svg class="ink" width="112" height="112"><use href="#m-round"/></svg>
+        <svg class="ink" width="64" height="64"><use href="#m-round"/></svg>
+      </div>
+      <div class="strip">
+        <span><svg class="ink" width="16" height="16"><use href="#m-round"/></svg>16</span>
+        <span><svg class="ink" width="24" height="24"><use href="#m-round"/></svg>24</span>
+        <span><svg class="ink" width="40" height="40"><use href="#m-round"/></svg>40</span>
+      </div>
+      <div class="lock"><svg class="ink" width="28" height="28"><use href="#m-round"/></svg>ptype</div>
+    </div>
+
+  </div>
+
+  <p class="kicker">in place, at nav size, on paper</p>
+  <div class="navdemo">
+    <div class="l"><svg class="ink" width="26" height="26"><use href="#m-slant"/></svg>ptype</div>
+    <div class="l"><svg class="ink" width="26" height="26"><use href="#m-em"/></svg>ptype</div>
+    <div class="l"><svg class="ink" width="26" height="26"><use href="#m-round"/></svg>ptype</div>
+  </div>
+
+  <p class="note">All three are one colour, no gradients, no container tile — a mark has to work as a
+  flat glyph the way Anthropic's A and imp's lattice do, and the wordmark is set to match its
+  stroke weight, not next to it.</p>
+</div></body></html>

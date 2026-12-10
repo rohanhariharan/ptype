@@ -1,23 +1,23 @@
 /**
- * typecode-todo: the per-chat list, written out on boot like the memory CLI.
+ * ptype-todo: the per-chat list, written out on boot like the memory CLI.
  * The agent calls it; the island beside the prompt bar reads the same file.
  */
 import { installCli } from './cliInstall';
 
 const SOURCE = `#!/bin/sh
-# typecode-todo — the short list for this chat.
+# ptype-todo — the short list for this chat.
 #
-#   typecode-todo create "Name" "Description" open     add a todo
-#   typecode-todo update "Name"                        flip it done/open
-#   typecode-todo delete "Name"                        remove it
-#   typecode-todo list                                what is on the list
+#   ptype-todo create "Name" "Description" open     add a todo
+#   ptype-todo update "Name"                        flip it done/open
+#   ptype-todo delete "Name"                        remove it
+#   ptype-todo list                                what is on the list
 #
-# The chat comes from TYPECODE_CHAT, which the engine sets for every command it
+# The chat comes from PTYPE_CHAT, which the engine sets for every command it
 # runs. One line per todo: 1<TAB>name<TAB>description.
 set -eu
 
-DIR="\${TYPECODE_TODOS_DIR:-$HOME/.config/ptype/chat-todos}"
-CHAT="\${TYPECODE_CHAT:-default}"
+DIR="\${PTYPE_TODOS_DIR:-$HOME/.config/ptype/chat-todos}"
+CHAT="\${PTYPE_CHAT:-default}"
 FILE="$DIR/$(printf '%s' "$CHAT" | tr -c 'a-zA-Z0-9._-' '_').tsv"
 
 clean() {
@@ -111,7 +111,7 @@ case "$cmd" in
   path) echo "$FILE" ;;
   help|-h|--help)
     cat <<'EOF'
-typecode-todo — the short list for this chat.
+ptype-todo — the short list for this chat.
 
   create "Name" "Description" [open|done]
   update "Name"        flip done / open
@@ -124,5 +124,5 @@ esac
 `;
 
 export function installTodoCli(): string {
-  return installCli('typecode-todo', SOURCE);
+  return installCli('ptype-todo', SOURCE);
 }

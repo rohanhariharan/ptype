@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>ptype — rounded merged P</title>
+<style>
+  :root{--paper:#f7f3eb;--ink:#12120f;--muted:#6d675b;--line:rgba(18,18,15,.12)}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Inter",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1120px;margin:0 auto;padding:54px 40px 80px}
+  h1{font-size:32px;letter-spacing:-.02em;font-weight:600;margin:0 0 10px}
+  .sub{color:var(--muted);max-width:70ch;margin:0}
+  .kicker{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:46px 0 18px;border-top:1px solid var(--line);padding-top:16px}
+  .row{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px;display:flex;flex-direction:column}
+  .card h2{font-size:15px;margin:0 0 4px}
+  .card .n{font-size:11.5px;color:var(--muted);margin:0 0 16px}
+  .stage{display:flex;align-items:center;gap:16px;padding:18px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:15px}
+  .small{display:flex;align-items:flex-end;gap:16px;margin-bottom:16px}
+  .small span{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:10px;color:var(--muted)}
+  .lock{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:650;letter-spacing:-.025em}
+  svg{display:block}
+  .dark{background:#12120f;border-radius:14px;padding:34px 40px;margin-top:14px;display:flex;gap:44px;align-items:center;flex-wrap:wrap}
+  .dark .lock{color:#f7f3eb}
+  .note{font-size:13px;color:var(--muted);margin-top:22px;max-width:72ch}
+</style></head>
+<body><div class="wrap">
+  <h1>the merged P, every corner eased</h1>
+  <p class="sub">One outline, ten cells fused: outer contour and the counter both filleted, the concave
+  corner where the bowl meets the descender rounded outward. Nothing is a right angle any more.</p>
+
+  <p class="kicker">corner radius, in grid units (the cell is 3)</p>
+  <div class="row" id="row"></div>
+
+  <p class="kicker">on ink, at nav size</p>
+  <div class="dark" id="dark"></div>
+
+  <p class="note">Outer corners take the full radius; the counter takes about three quarters of it, because a
+  hole the same softness as its surround reads as a pill, not a letter. Past r = 1.6 the bowl and the
+  counter start to look like two circles and the p loosens.</p>
+</div>
+
+<script>
+// one outline for the fused 3x5 P, on a 9 x 15 grid
+const OUTER=[[0,0],[9,0],[9,9],[3,9],[3,15],[0,15]];
+const HOLE =[[3,3],[6,3],[6,6],[3,6]];
+
+function roundLoop(pts, r){
+  const n=pts.length, out=[];
+  for(let i=0;i<n;i++){
+    const p=pts[i], a=pts[(i-1+n)%n], b=pts[(i+1)%n];
+    const va=[a[0]-p[0],a[1]-p[1]], vb=[b[0]-p[0],b[1]-p[1]];
+    const la=Math.hypot(...va), lb=Math.hypot(...vb);
+    const d=Math.min(r, la/2, lb/2);
+    const s=[p[0]+va[0]/la*d, p[1]+va[1]/la*d];
+    const e=[p[0]+vb[0]/lb*d, p[1]+vb[1]/lb*d];
+    out.push([s,e,p]);
+  }
+  let d='M'+out[0][0][0].toFixed(3)+' '+out[0][0][1].toFixed(3);
+  for(const [s,e,p] of out){
+    d+=` L${s[0].toFixed(3)} ${s[1].toFixed(3)} Q${p[0]} ${p[1]} ${e[0].toFixed(3)} ${e[1].toFixed(3)}`;
+  }
+  return d+' Z';
+}
+
+function svgPath(r, rHole, px, colour='#12120f'){
+  const d=roundLoop(OUTER,r)+roundLoop(HOLE,rHole);
+  return `<svg viewBox="0 0 16 16" width="${px}" height="${px}" fill="${colour}" fill-rule="evenodd">
+    <g transform="translate(3.5 0.5)"><path d="${d}"/></g></svg>`;
+}
+
+const VARIANTS=[
+  {r:0,    name:'sharp',        note:'r 0 · the merged grid, untouched'},
+  {r:0.7,  name:'barely eased', note:'r 0.7 · outer 0.7, counter 0.5'},
+  {r:1.0,  name:'soft',         note:'r 1.0 · outer 1.0, counter 0.75'},
+  {r:1.4,  name:'very soft',    note:'r 1.4 · outer 1.4, counter 1.05'},
+];
+
+const rowEl=document.getElementById('row');
+VARIANTS.forEach(v=>{
+  const rH=v.r*0.75;
+  const card=document.createElement('div');
+  card.className='card';
+  card.innerHTML=`
+    <h2>${v.name}</h2>
+    <p class="n">${v.note}</p>
+    <div class="stage">${svgPath(v.r,rH,112)}${svgPath(v.r,rH,56)}</div>
+    <div class="small">
+      <span>${svgPath(v.r,rH,16)}16</span>
+      <span>${svgPath(v.r,rH,24)}24</span>
+      <span>${svgPath(v.r,rH,40)}40</span>
+    </div>
+    <div class="lock">${svgPath(v.r,rH,26)}ptype</div>`;
+  rowEl.appendChild(card);
+});
+
+const dark=document.getElementById('dark');
+VARIANTS.forEach(v=>{
+  const d=document.createElement('div');
+  d.className='lock';
+  d.innerHTML=`${svgPath(v.r,v.r*0.75,26,'#f7f3eb')}ptype`;
+  dark.appendChild(d);
+});
+</script>
+</body></html>

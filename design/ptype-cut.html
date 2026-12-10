@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>ptype — the cut</title>
+<style>
+  :root{--paper:#f7f3eb;--ink:#12120f;--muted:#6d675b;--accent:#33568c;--line:rgba(18,18,15,.12)}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Inter",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1120px;margin:0 auto;padding:54px 40px 80px}
+  h1{font-size:32px;letter-spacing:-.02em;font-weight:600;margin:0 0 10px}
+  .sub{color:var(--muted);max-width:70ch;margin:0}
+  .kicker{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:48px 0 18px;border-top:1px solid var(--line);padding-top:16px}
+  .row{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px}
+  .card h2{font-size:16px;margin:2px 0 6px}
+  .card p{color:var(--muted);font-size:13px;margin:0 0 16px;min-height:74px}
+  .stage{display:flex;align-items:center;gap:18px;padding:16px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:14px}
+  .small{display:flex;align-items:flex-end;gap:16px;margin-bottom:16px}
+  .small span{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:10px;color:var(--muted)}
+  .lock{display:flex;align-items:center;gap:10px;font-size:21px;font-weight:650;letter-spacing:-.025em}
+  .note{font-size:13px;color:var(--muted);margin-top:22px;max-width:72ch}
+</style></head>
+<body><div class="wrap">
+  <h1>the block p needs one cut</h1>
+  <p class="sub">A plain geometric p is a typeface sample, not a brand. Anthropic's A survives because of the
+  slant and the second stroke; imp's lattice because of the mask. Here are three single moves that could
+  do the same job for ours — each one detail, not a redesign.</p>
+
+  <svg width="0" height="0" style="position:absolute"><defs>
+    <!-- baseline: soft block p -->
+    <symbol id="p-plain" viewBox="0 0 100 100">
+      <path fill="currentColor" fill-rule="evenodd"
+        d="M40 24 H66 A10 10 0 0 1 76 34 V60 A10 10 0 0 1 66 70 H40 A10 10 0 0 1 30 60 V34 A10 10 0 0 1 40 24 Z
+           M44 36 H62 A4 4 0 0 1 66 40 V54 A4 4 0 0 1 62 58 H44 Z"/>
+      <path fill="currentColor" d="M40 24 H44 V88 H40 A10 10 0 0 1 30 78 V34 A10 10 0 0 1 40 24 Z"/>
+    </symbol>
+
+    <!-- 1: square em box, round counter -->
+    <symbol id="p-roundcounter" viewBox="0 0 100 100">
+      <path fill="currentColor" fill-rule="evenodd"
+        d="M40 24 H66 A10 10 0 0 1 76 34 V60 A10 10 0 0 1 66 70 H40 A10 10 0 0 1 30 60 V34 A10 10 0 0 1 40 24 Z
+           M64 47 A11 11 0 1 0 42 47 A11 11 0 1 0 64 47 Z"/>
+      <path fill="currentColor" d="M40 24 H44 V88 H40 A10 10 0 0 1 30 78 V34 A10 10 0 0 1 40 24 Z"/>
+    </symbol>
+
+    <!-- 2: chamfered bowl, top right -->
+    <symbol id="p-chamfer" viewBox="0 0 100 100">
+      <path fill="currentColor" fill-rule="evenodd"
+        d="M40 24 H62 L76 38 V60 A10 10 0 0 1 66 70 H40 A10 10 0 0 1 30 60 V34 A10 10 0 0 1 40 24 Z
+           M44 36 H58 L66 44 V54 A4 4 0 0 1 62 58 H44 Z"/>
+      <path fill="currentColor" d="M40 24 H44 V88 H40 A10 10 0 0 1 30 78 V34 A10 10 0 0 1 40 24 Z"/>
+    </symbol>
+
+    <!-- 3: tail cut at 45, pointing into the page -->
+    <symbol id="p-cut" viewBox="0 0 100 100">
+      <path fill="currentColor" fill-rule="evenodd"
+        d="M40 24 H66 A10 10 0 0 1 76 34 V60 A10 10 0 0 1 66 70 H40 A10 10 0 0 1 30 60 V34 A10 10 0 0 1 40 24 Z
+           M44 36 H62 A4 4 0 0 1 66 40 V54 A4 4 0 0 1 62 58 H44 Z"/>
+      <path fill="currentColor" d="M40 24 H44 V74 L30 88 V34 A10 10 0 0 1 40 24 Z"/>
+    </symbol>
+  </defs></svg>
+
+  <p class="kicker">one move each</p>
+  <div class="row">
+
+    <div class="card">
+      <h2>Round counter</h2>
+      <p>The bowl is the em square; the hole in it is the letter's voice. Box outside, circle inside —
+      the same two primitives the site already runs on.</p>
+      <div class="stage">
+        <svg width="112" height="112" class="ink"><use href="#p-roundcounter"/></svg>
+        <svg width="56" height="56"><use href="#p-roundcounter"/></svg>
+      </div>
+      <div class="small">
+        <span><svg width="16" height="16"><use href="#p-roundcounter"/></svg>16</span>
+        <span><svg width="24" height="24"><use href="#p-roundcounter"/></svg>24</span>
+        <span><svg width="40" height="40"><use href="#p-roundcounter"/></svg>40</span>
+      </div>
+      <div class="lock"><svg width="28" height="28"><use href="#p-roundcounter"/></svg>ptype</div>
+    </div>
+
+    <div class="card">
+      <h2>Chamfer</h2>
+      <p>One 45° cut across the bowl's far corner, inherited from the way a nib meets paper. The only
+      non-orthogonal line in the whole identity, so it reads as signature.</p>
+      <div class="stage">
+        <svg width="112" height="112"><use href="#p-chamfer"/></svg>
+        <svg width="56" height="56"><use href="#p-chamfer"/></svg>
+      </div>
+      <div class="small">
+        <span><svg width="16" height="16"><use href="#p-chamfer"/></svg>16</span>
+        <span><svg width="24" height="24"><use href="#p-chamfer"/></svg>24</span>
+        <span><svg width="40" height="40"><use href="#p-chamfer"/></svg>40</span>
+      </div>
+      <div class="lock"><svg width="28" height="28"><use href="#p-chamfer"/></svg>ptype</div>
+    </div>
+
+    <div class="card">
+      <h2>Cut tail</h2>
+      <p>The stem is sheared where it leaves the bowl, so the descender is a diagonal rather than a
+      post. It reads as p, and as a line of type being pushed down a page.</p>
+      <div class="stage">
+        <svg width="112" height="112"><use href="#p-cut"/></svg>
+        <svg width="56" height="56"><use href="#p-cut"/></svg>
+      </div>
+      <div class="small">
+        <span><svg width="16" height="16"><use href="#p-cut"/></svg>16</span>
+        <span><svg width="24" height="24"><use href="#p-cut"/></svg>24</span>
+        <span><svg width="40" height="40"><use href="#p-cut"/></svg>40</span>
+      </div>
+      <div class="lock"><svg width="28" height="28"><use href="#p-cut"/></svg>ptype</div>
+    </div>
+
+  </div>
+
+  <p class="note">All three share the same skeleton, so the decision is genuinely one detail: the counter,
+  the far corner, or the tail. Whichever wins becomes a rule the wordmark and every icon follow — that is
+  what makes a mark a system rather than a symbol.</p>
+</div></body></html>

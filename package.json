@@ -3,31 +3,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild emulator/main.ts --bundle --format=esm --outfile=emulator/bundle.js --sourcemap",
-    "build:api": "esbuild server/index.ts --bundle --platform=node --format=esm --banner:js=\"import { createRequire as __typecodeRequire } from 'node:module'; const require = __typecodeRequire(import.meta.url);\" --outfile=server/dist/server.mjs",
-    "build:tui": "esbuild tui/companion.ts --bundle --platform=node --format=esm --outfile=tui/companion.mjs",
-    "typecheck": "tsc --noEmit",
+    "build:api": "esbuild server/index.ts --bundle --platform=node --format=esm --banner:js=\"import { createRequire as __requireCreate } from 'node:module'; const require = __requireCreate(import.meta.url);\" --outfile=server/dist/server.mjs",
     "api": "npm run build:api && node server/dist/server.mjs",
-    "tui": "npm run build:tui && node tui/companion.mjs",
-    "serve": "python3 -m http.server 4173",
-    "emulate": "npm run build && npm run build:api && (node server/dist/server.mjs & python3 -m http.server 4173)",
-    "test": "npm run build && npm run build:api && npm run build:tui && playwright test",
-    "build:engine": "node scripts/build-engine.mjs",
-    "typecode-local": "node scripts/typecode-local.mjs",
-    "build:app": "node scripts/build-app.mjs",
-    "study": "node study/run.mjs",
-    "study:report": "node study/analyze.mjs && node study/report.mjs",
-    "paper": "node study/latex.mjs && cd paper && pdflatex -interaction=nonstopmode main.tex && pdflatex -interaction=nonstopmode main.tex",
-    "study:tables": "node study/tables.mjs"
+    "typecheck": "tsc --noEmit",
+    "tools:check": "node --experimental-strip-types scripts/check-tools.mjs",
+    "app": "cd electron-app && npm start",
+    "app:dist": "cd electron-app && npm run dist"
   },
   "devDependencies": {
-    "@playwright/test": "^1.63.0",
-    "@types/mailparser": "^3.9.0",
     "@types/node": "^26.6.5",
-    "@types/nodemailer": "^8.0.2",
     "esbuild": "^0.28.2",
-    "gifenc": "^1.0.3",
-    "postject": "^1.0.0-alpha.6",
     "typescript": "^7.0.2"
   },
   "dependencies": {

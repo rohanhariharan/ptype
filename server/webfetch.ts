@@ -4,7 +4,7 @@
  * something that only renders after JavaScript runs.
  */
 
-const UA = 'Typecode/2.0 (+https://ptype.app)';
+const UA = 'ptype/2.0 (+https://ptype.app)';
 const CAP = 400_000;
 
 export type FetchFormat = 'markdown' | 'text' | 'html';

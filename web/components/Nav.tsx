@@ -4,18 +4,16 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import PillNav from "./reactbits/PillNav/PillNav";
 import ThemeToggle from "./ThemeToggle";
-import PlatformIcon from "./PlatformIcon";
 import PtypeMark from "./PtypeMark";
 import styles from "./Nav.module.css";
 
 const LINKS: { label: string; href: string }[] = [
-  { label: "Typecode", href: "/typecode" },
-  { label: "Docs", href: "/docs" },
+  { label: "proto Agent", href: "/proto" },
+  { label: "Docs", href: "/foragents" },
 ];
 
 const MINIMAL: { label: string; href: string }[] = [
-  { label: "Docs", href: "/docs" },
-  { label: "For agents", href: "/foragents" },
+  { label: "Docs", href: "/foragents" },
 ];
 
 export default function Nav({ minimal = false }: { minimal?: boolean }) {
@@ -50,14 +48,7 @@ export default function Nav({ minimal = false }: { minimal?: boolean }) {
           highlightColor="#33568c"
           highlightTextColor="#ffffff"
           textColor={theme === "dark" ? "#e7e3d9" : "#2b2b2b"}
-          items={[
-            ...items,
-            {
-              label: "Get for macOS",
-              href: "/docs#install",
-              icon: <PlatformIcon os="macos" size={13} />,
-            },
-          ]}
+          items={items}
           activeHref={path}
           intro
           collapse="auto"

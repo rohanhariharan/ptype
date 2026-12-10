@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Pip the rainbow fire mascot">
+  <title>Pip — idle</title>
+  <defs>
+    <linearGradient id="flame" gradientUnits="userSpaceOnUse" x1="70" y1="205" x2="170" y2="45">
+      <stop offset="0%" stop-color="#FFB59E"/>
+      <stop offset="22%" stop-color="#FFE2A0"/>
+      <stop offset="44%" stop-color="#B7F0C8"/>
+      <stop offset="66%" stop-color="#A6E8FF"/>
+      <stop offset="88%" stop-color="#C3B8FF"/>
+      <stop offset="100%" stop-color="#FFB59E"/>
+    </linearGradient>
+    <linearGradient id="core" gradientUnits="userSpaceOnUse" x1="120" y1="92" x2="120" y2="198">
+      <stop offset="0%" stop-color="#FFE2A0"/>
+      <stop offset="55%" stop-color="#FFB59E"/>
+      <stop offset="100%" stop-color="#FF5B2E"/>
+    </linearGradient>
+  </defs>
+
+  <g stroke="#131316" stroke-width="11" stroke-linecap="round">
+    <line x1="80" y1="166" x2="62" y2="158"/>
+    <line x1="160" y1="166" x2="178" y2="158"/>
+  </g>
+
+  <path d="M120 38 C128 72 152 84 164 110 C177 138 173 174 148 195 C135 206 105 206 92 195 C67 174 63 138 76 110 C88 84 112 72 120 38 Z" fill="url(#flame)"/>
+  <path d="M120 92 C126 112 140 122 147 140 C154 160 151 182 138 192 C130 199 110 199 102 192 C89 182 86 160 93 140 C100 122 114 112 120 92 Z" fill="url(#core)" opacity="0.92"/>
+
+  <g fill="#131316">
+    <rect x="106" y="146" width="11" height="32" rx="5.5"/>
+    <rect x="123" y="146" width="11" height="32" rx="5.5"/>
+  </g>
+
+  <g stroke="#131316" stroke-width="11" stroke-linecap="round">
+    <line x1="106" y1="200" x2="106" y2="218"/>
+    <line x1="134" y1="200" x2="134" y2="218"/>
+  </g>
+</svg>

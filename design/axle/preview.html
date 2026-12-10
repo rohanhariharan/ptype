@@ -1,0 +1,130 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root { --ink:#f2f2f4; --muted:#9a9aa2; --faint:#5f5f68; --hair:rgba(255,255,255,.10); --bg:#0b0b0d; --paper:#f4f2ec; --paper-ink:#141414; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; }
+  .sheet { width: 1400px; padding: 56px 64px 72px; }
+  h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-size: 44px; letter-spacing: -.02em; margin: 0 0 6px; }
+  .sub { color: var(--muted); font-size: 14px; margin-bottom: 40px; }
+  .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 20px; }
+  .card { border: 1px solid var(--hair); border-radius: 16px; padding: 24px; display: grid; gap: 18px; justify-items: center; }
+  .card .name { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--faint); justify-self: start; }
+  .mark { color: var(--ink); }
+  .mark.sm { color: var(--muted); }
+  .sizes { display:flex; align-items:flex-end; gap: 22px; }
+  .icons { display:grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-bottom: 20px; }
+  .tile { aspect-ratio: 1; border-radius: 22%; display:grid; place-items:center; }
+  .tile.dark { background:#111114; color:#f2f2f4; border:1px solid rgba(255,255,255,.08); }
+  .tile.light { background:var(--paper); color:var(--paper-ink); border:1px solid rgba(0,0,0,.08); }
+  .lockups { display:grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .lockup { border:1px solid var(--hair); border-radius:16px; padding: 28px 32px; display:flex; align-items:center; gap:18px; }
+  .lockup .word { font-family: Georgia, "Times New Roman", serif; font-size: 46px; font-weight: 400; letter-spacing:-.02em; }
+  .lockup .word.sans { font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; font-size: 38px; font-weight: 600; letter-spacing:-.03em; }
+  .note { color: var(--muted); font-size: 12.5px; margin-top: 26px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="axle-pip" x1="10" y1="42" x2="70" y2="42" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffb59e"/>
+      <stop offset="25%" stop-color="#ffe2a0"/>
+      <stop offset="50%" stop-color="#b7f0c8"/>
+      <stop offset="75%" stop-color="#a6e8ff"/>
+      <stop offset="100%" stop-color="#c3b8ff"/>
+    </linearGradient>
+    <linearGradient id="axle-pip-v" x1="40" y1="72" x2="40" y2="14" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffb59e"/>
+      <stop offset="25%" stop-color="#ffe2a0"/>
+      <stop offset="50%" stop-color="#b7f0c8"/>
+      <stop offset="75%" stop-color="#a6e8ff"/>
+      <stop offset="100%" stop-color="#c3b8ff"/>
+    </linearGradient>
+  </defs>
+</svg>
+
+<div class="sheet">
+  <h1>Axle — mark studies</h1>
+  <div class="sub">The vertical arrow is the axle; a plain ring turns in the plane perpendicular to it. Ring in Pip's palette, no arrowhead.</div>
+
+  <!-- geometry: ellipse cx40 cy42 rx30 ry15
+       back  M10 42 A30 15 0 0 1 70 42
+       front M70 42 A30 15 0 0 1 10 42
+       shaft 40,14 -> 40,58 ; head 40,72 31,60 49,60 -->
+
+  <div class="row">
+    <div class="card">
+      <span class="name">A · line</span>
+      <svg class="mark" width="150" height="150" viewBox="0 0 80 80" aria-label="Axle mark, line">
+        <path d="M10 42 A30 15 0 0 1 70 42" fill="none" stroke="url(#axle-pip)" stroke-width="3" stroke-linecap="round" opacity=".45"/>
+        <line x1="40" y1="14" x2="40" y2="58" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/>
+        <polygon points="40,72 31,60 49,60" fill="currentColor"/>
+        <path d="M70 42 A30 15 0 0 1 10 42" fill="none" stroke="url(#axle-pip)" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+      <div class="sizes">
+        <svg class="mark sm" width="32" height="32" viewBox="0 0 80 80"><path d="M10 42 A30 15 0 0 1 70 42" fill="none" stroke="url(#axle-pip)" stroke-width="3" stroke-linecap="round" opacity=".45"/><line x1="40" y1="14" x2="40" y2="58" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/><polygon points="40,72 31,60 49,60" fill="currentColor"/><path d="M70 42 A30 15 0 0 1 10 42" fill="none" stroke="url(#axle-pip)" stroke-width="3" stroke-linecap="round"/></svg>
+        <svg class="mark sm" width="16" height="16" viewBox="0 0 80 80"><path d="M10 42 A30 15 0 0 1 70 42" fill="none" stroke="url(#axle-pip)" stroke-width="5" stroke-linecap="round" opacity=".4"/><line x1="40" y1="12" x2="40" y2="59" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><polygon points="40,74 29,60 51,60" fill="currentColor"/><path d="M70 42 A30 15 0 0 1 10 42" fill="none" stroke="url(#axle-pip)" stroke-width="5" stroke-linecap="round"/></svg>
+      </div>
+    </div>
+
+    <div class="card">
+      <span class="name">B · weighted</span>
+      <svg class="mark" width="150" height="150" viewBox="0 0 80 80" aria-label="Axle mark, weighted">
+        <path d="M10 42 A30 15 0 0 1 70 42" fill="none" stroke="url(#axle-pip)" stroke-width="4.6" stroke-linecap="round" opacity=".5"/>
+        <path d="M34 14 h12 v44 h7 L40 72 27 58 h7 z" fill="url(#axle-pip-v)"/>
+        <path d="M70 42 A30 15 0 0 1 10 42" fill="none" stroke="url(#axle-pip)" stroke-width="4.6" stroke-linecap="round"/>
+      </svg>
+      <div class="sizes">
+        <svg class="mark sm" width="32" height="32" viewBox="0 0 80 80"><path d="M10 42 A30 15 0 0 1 70 42" fill="none" stroke="url(#axle-pip)" stroke-width="4.6" stroke-linecap="round" opacity=".5"/><path d="M34 14 h12 v44 h7 L40 72 27 58 h7 z" fill="url(#axle-pip-v)"/><path d="M70 42 A30 15 0 0 1 10 42" fill="none" stroke="url(#axle-pip)" stroke-width="4.6" stroke-linecap="round"/></svg>
+        <svg class="mark sm" width="16" height="16" viewBox="0 0 80 80"><path d="M10 42 A30 15 0 0 1 70 42" fill="none" stroke="url(#axle-pip)" stroke-width="7" stroke-linecap="round" opacity=".45"/><path d="M33 10 h14 v46 h9 L40 76 24 56 h9 z" fill="url(#axle-pip-v)"/><path d="M70 42 A30 15 0 0 1 10 42" fill="none" stroke="url(#axle-pip)" stroke-width="7" stroke-linecap="round"/></svg>
+      </div>
+    </div>
+
+    <div class="card">
+      <span class="name">C · orbit</span>
+      <svg class="mark" width="150" height="150" viewBox="0 0 80 80" aria-label="Axle mark, orbit">
+        <path d="M10 42 A30 15 0 0 1 70 42" fill="none" stroke="url(#axle-pip)" stroke-width="2.4" stroke-linecap="round" opacity=".4" stroke-dasharray="3 4"/>
+        <line x1="40" y1="14" x2="40" y2="58" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+        <polygon points="40,72 31,60 49,60" fill="currentColor"/>
+        <path d="M70 42 A30 15 0 0 1 10 42" fill="none" stroke="url(#axle-pip)" stroke-width="2.4" stroke-linecap="round"/>
+      </svg>
+      <div class="sizes">
+        <svg class="mark sm" width="32" height="32" viewBox="0 0 80 80"><path d="M10 42 A30 15 0 0 1 70 42" fill="none" stroke="url(#axle-pip)" stroke-width="2.4" stroke-linecap="round" opacity=".4" stroke-dasharray="3 4"/><line x1="40" y1="14" x2="40" y2="58" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><polygon points="40,72 31,60 49,60" fill="currentColor"/><path d="M70 42 A30 15 0 0 1 10 42" fill="none" stroke="url(#axle-pip)" stroke-width="2.4" stroke-linecap="round"/></svg>
+        <svg class="mark sm" width="16" height="16" viewBox="0 0 80 80"><path d="M10 42 A30 15 0 0 1 70 42" fill="none" stroke="url(#axle-pip)" stroke-width="4" stroke-linecap="round" opacity=".4"/><line x1="40" y1="12" x2="40" y2="59" stroke="currentColor" stroke-width="4.6" stroke-linecap="round"/><polygon points="40,74 30,60 50,60" fill="currentColor"/><path d="M70 42 A30 15 0 0 1 10 42" fill="none" stroke="url(#axle-pip)" stroke-width="4" stroke-linecap="round"/></svg>
+      </div>
+    </div>
+  </div>
+
+  <div class="icons">
+    <div class="tile dark">
+      <svg width="118" height="118" viewBox="0 0 80 80"><path d="M10 42 A30 15 0 0 1 70 42" fill="none" stroke="url(#axle-pip)" stroke-width="3" stroke-linecap="round" opacity=".45"/><line x1="40" y1="14" x2="40" y2="58" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/><polygon points="40,72 31,60 49,60" fill="currentColor"/><path d="M70 42 A30 15 0 0 1 10 42" fill="none" stroke="url(#axle-pip)" stroke-width="3" stroke-linecap="round"/></svg>
+    </div>
+    <div class="tile light">
+      <svg width="118" height="118" viewBox="0 0 80 80"><path d="M10 42 A30 15 0 0 1 70 42" fill="none" stroke="url(#axle-pip)" stroke-width="3" stroke-linecap="round" opacity=".55"/><line x1="40" y1="14" x2="40" y2="58" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/><polygon points="40,72 31,60 49,60" fill="currentColor"/><path d="M70 42 A30 15 0 0 1 10 42" fill="none" stroke="url(#axle-pip)" stroke-width="3" stroke-linecap="round"/></svg>
+    </div>
+    <div class="tile dark">
+      <svg width="118" height="118" viewBox="0 0 80 80"><path d="M10 42 A30 15 0 0 1 70 42" fill="none" stroke="url(#axle-pip)" stroke-width="4.6" stroke-linecap="round" opacity=".5"/><path d="M34 14 h12 v44 h7 L40 72 27 58 h7 z" fill="url(#axle-pip-v)"/><path d="M70 42 A30 15 0 0 1 10 42" fill="none" stroke="url(#axle-pip)" stroke-width="4.6" stroke-linecap="round"/></svg>
+    </div>
+    <div class="tile light">
+      <svg width="118" height="118" viewBox="0 0 80 80"><path d="M10 42 A30 15 0 0 1 70 42" fill="none" stroke="url(#axle-pip)" stroke-width="4.6" stroke-linecap="round" opacity=".6"/><path d="M34 14 h12 v44 h7 L40 72 27 58 h7 z" fill="url(#axle-pip-v)"/><path d="M70 42 A30 15 0 0 1 10 42" fill="none" stroke="url(#axle-pip)" stroke-width="4.6" stroke-linecap="round"/></svg>
+    </div>
+  </div>
+
+  <div class="lockups">
+    <div class="lockup">
+      <svg width="46" height="46" viewBox="0 0 80 80"><path d="M10 42 A30 15 0 0 1 70 42" fill="none" stroke="url(#axle-pip)" stroke-width="3" stroke-linecap="round" opacity=".45"/><line x1="40" y1="14" x2="40" y2="58" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/><polygon points="40,72 31,60 49,60" fill="currentColor"/><path d="M70 42 A30 15 0 0 1 10 42" fill="none" stroke="url(#axle-pip)" stroke-width="3" stroke-linecap="round"/></svg>
+      <span class="word">Axle</span>
+    </div>
+    <div class="lockup">
+      <svg width="42" height="42" viewBox="0 0 80 80"><path d="M10 42 A30 15 0 0 1 70 42" fill="none" stroke="url(#axle-pip)" stroke-width="3" stroke-linecap="round" opacity=".45"/><line x1="40" y1="14" x2="40" y2="58" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/><polygon points="40,72 31,60 49,60" fill="currentColor"/><path d="M70 42 A30 15 0 0 1 10 42" fill="none" stroke="url(#axle-pip)" stroke-width="3" stroke-linecap="round"/></svg>
+      <span class="word sans">axle</span>
+    </div>
+  </div>
+
+  <div class="note">Mock only — Pip's ember palette (#ffb59e → #ffe2a0 → #b7f0c8 → #a6e8ff → #c3b8ff). Fonts are stand-ins. Nothing in the app has been renamed.</div>
+</div>
+</body>
+</html>

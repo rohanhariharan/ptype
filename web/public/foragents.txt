@@ -1,4 +1,4 @@
-# ptype and Typecode: agent reference
+# ptype and proto Agent: agent reference
 
 Canonical human docs: https://ptype.app/docs
 Full agent page: https://ptype.app/foragents
@@ -91,7 +91,7 @@ Intelligence, files, memory:
 
 ## Workspace rules
 
-- Workspace: ~/ptype/<project-slug>/ for new work, or an isolated git worktree at ~/ptype/repos/<repo>-<hash> on branch typecode/<slug> when a real repo is opened. The original checkout is untouched.
+- Workspace: ~/ptype/<project-slug>/ for new work, or an isolated git worktree at ~/ptype/repos/<repo>-<hash> on branch ptype/<slug> when a real repo is opened. The original checkout is untouched.
 - Commands are detected from the repo (npm/pnpm/yarn/bun, Cargo, Go, Python, Make, just, Gradle/Maven) and stored per project: install, test, build, lint, dev.
 - Request result_path is required and is distinct from the workspace.
 - File tools are confined to the workspace; the shell starts there but is a full shell and can reach the rest of the machine.

@@ -1,7 +1,7 @@
 /**
  * Per-chat todos. A chat has its own short list — what this conversation is
  * doing — separate from the durable Todo tab. The agent writes it through the
- * typecode-todo CLI; the island beside the prompt bar reads the same file.
+ * ptype-todo CLI; the island beside the prompt bar reads the same file.
  *
  * Storage is one TSV per chat so a shell script can append and flip a line
  * without a JSON parser on either side: `done<TAB>name<TAB>description`.
@@ -17,7 +17,7 @@ export interface ChatTodo {
 }
 
 export function todosDir(): string {
-  return process.env.TYPECODE_TODOS_DIR?.trim() || join(homedir(), '.config', 'ptype', 'chat-todos');
+  return process.env.PTYPE_TODOS_DIR?.trim() || join(homedir(), '.config', 'ptype', 'chat-todos');
 }
 
 function safe(id: string): string {

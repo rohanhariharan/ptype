@@ -1,0 +1,11 @@
+import { chromium } from 'playwright';
+const b = await chromium.launch();
+const p = await b.newPage({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 });
+await p.goto('https://ptype.app/', { waitUntil: 'networkidle' });
+await p.waitForTimeout(1200);
+await p.screenshot({ path: '/Users/rohanhariharan/dot/design/axle/home.png' });
+await p.goto('https://ptype.app/downloads/', { waitUntil: 'networkidle' });
+await p.waitForTimeout(800);
+await p.screenshot({ path: '/Users/rohanhariharan/dot/design/axle/downloads2.png' });
+await b.close();
+console.log('ok');

@@ -12,7 +12,7 @@ const RULE_FILES = [
   'CLAUDE.md',
   '.cursorrules',
   '.github/copilot-instructions.md',
-  '.typecode/rules.md',
+  '.ptype/rules.md',
 ];
 
 const PER_FILE = 4_000;

@@ -116,16 +116,54 @@ export interface Thread {
   context_limit: number;
 }
 
+/** One node the model draws for the person: a stack, a panel, a progress bar,
+ *  a line of text or a rule. Written by the model as JSON and normalised by
+ *  server/elements.ts before it ever reaches the surface. */
+export type ElementTone = 'default' | 'accent' | 'ok' | 'warn' | 'err';
+
+export type ElementNode =
+  | {
+      type: 'stack';
+      direction: 'horizontal' | 'vertical';
+      gap?: number;
+      children: ElementNode[];
+    }
+  | {
+      type: 'panel';
+      title?: string;
+      subtitle?: string;
+      body?: string;
+      tone?: ElementTone;
+      children?: ElementNode[];
+    }
+  | {
+      type: 'progress';
+      label?: string;
+      value: number;
+      max: number;
+      note?: string;
+      tone?: ElementTone;
+    }
+  | {
+      type: 'text';
+      text: string;
+      tone?: ElementTone;
+      size?: 'sm' | 'lg';
+    }
+  | { type: 'divider' };
+
 /** A live surface the agent opens for the person: a terminal it is driving,
  *  or a browser pointed at a localhost/workspace page. */
 export interface SurfaceRequest {
   id: string;
-  kind: 'terminal' | 'browser' | 'markdown' | 'code';
+  kind: 'terminal' | 'browser' | 'markdown' | 'code' | 'elements';
   label?: string;
   /** Browser target. May be absolute, or an engine-relative /preview/... URL. */
   url?: string;
   /** Absolute path of the file a markdown or code surface shows. */
   path?: string;
+  /** The drawn nodes, when kind is "elements". */
+  elements?: ElementNode[];
   todo_id?: string;
   project_id?: string;
   ts: number;

@@ -29,6 +29,20 @@ function pieces(text: string): string[] {
  */
 export function isLooping(text: string): boolean {
   const parts = pieces(text);
+  // Anywhere in the reply, not only at its tail: a model that locks onto a
+  // sentence and then recovers with one closing paragraph otherwise passes.
+  for (const period of [1, 2]) {
+    for (let i = 0; i + period * 4 <= parts.length; i++) {
+      let same = true;
+      for (let k = 0; k < period * 4; k++) {
+        if (parts[i + k] !== parts[i + (k % period)]) {
+          same = false;
+          break;
+        }
+      }
+      if (same && parts.slice(i, i + period).join(' ').length >= MIN_UNIT) return true;
+    }
+  }
   for (const period of [1, 2]) {
     if (parts.length < period * 3) continue;
     const tail = parts.slice(-period * 3);

@@ -5,6 +5,9 @@
 export interface Usage {
   prompt: number;
   completion: number;
+  /** Tokens the provider served from its prompt cache — cheaper or free. */
+  cacheRead?: number;
+  cacheWrite?: number;
 }
 
 interface Row {

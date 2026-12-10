@@ -509,6 +509,14 @@ export class Store {
     this.setSetting(key, value);
   }
 
+  /** Every setting, for the shell's UI state (`ui.*`). */
+  allSettings(): Array<{ key: string; value: string }> {
+    return this.db.prepare('SELECT key, value FROM settings').all() as unknown as Array<{
+      key: string;
+      value: string;
+    }>;
+  }
+
   delSetting(key: string): void {
     this.db.prepare('DELETE FROM settings WHERE key = ?').run(key);
   }
@@ -923,6 +931,21 @@ export class Store {
       .run(chatId, role, text, ts);
     this.db.prepare('UPDATE chats SET updated_at = ? WHERE id = ?').run(Date.now(), chatId);
     notify();
+  }
+
+  /** Every saved conversation, newest first, with the project it belongs to.
+   *  The session browser is about finding a chat again, so it cannot be scoped
+   *  to whichever project happens to be open. */
+  recentChats(limit = 60): Array<ChatRecord & { project: string }> {
+    return this.db
+      .prepare(
+        `SELECT c.id, c.project_id, c.title, c.path, c.created_at, c.updated_at,
+                COALESCE(p.title, '') AS project
+           FROM chats c LEFT JOIN projects p ON p.id = c.project_id
+          ORDER BY c.updated_at DESC, c.rowid DESC
+          LIMIT ?`,
+      )
+      .all(Math.max(1, Math.min(200, limit))) as unknown as Array<ChatRecord & { project: string }>;
   }
 
   chat(id: string): ChatRecord | undefined {

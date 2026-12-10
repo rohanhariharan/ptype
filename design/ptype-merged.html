@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>ptype — merged grid</title>
+<style>
+  :root{--paper:#f7f3eb;--ink:#12120f;--muted:#6d675b;--accent:#33568c;--line:rgba(18,18,15,.12)}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Inter",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1120px;margin:0 auto;padding:54px 40px 80px}
+  h1{font-size:32px;letter-spacing:-.02em;font-weight:600;margin:0 0 10px}
+  .sub{color:var(--muted);max-width:70ch;margin:0}
+  .kicker{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:46px 0 18px;border-top:1px solid var(--line);padding-top:16px}
+  .row{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px;display:flex;flex-direction:column}
+  .card h2{font-size:15px;margin:0 0 4px}
+  .card .n{font-size:11.5px;color:var(--muted);margin:0 0 16px}
+  .stage{display:flex;align-items:center;gap:16px;padding:18px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:15px}
+  .small{display:flex;align-items:flex-end;gap:16px;margin-bottom:16px}
+  .small span{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:10px;color:var(--muted)}
+  .lock{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:650;letter-spacing:-.025em}
+  svg{display:block}
+  .dark{background:#12120f;border-radius:14px;padding:34px 40px;margin-top:14px;display:flex;gap:44px;align-items:center;flex-wrap:wrap}
+  .dark .lock{color:#f7f3eb}
+  .note{font-size:13px;color:var(--muted);margin-top:22px;max-width:72ch}
+</style></head>
+<body><div class="wrap">
+  <h1>the same P, gaps closed</h1>
+  <p class="sub">Ten cells on the 3 × 5 grid, but the cells grow until they touch and then keep going.
+  Nothing else about the drawing changes — same rows, same silhouette, same ink.</p>
+
+  <p class="kicker">cell size, in grid units (the cell is 2 today, pitch 3)</p>
+  <div class="row" id="row"></div>
+
+  <p class="kicker">in the nav and on ink</p>
+  <div class="dark" id="dark"></div>
+
+  <p class="note">Past about 3.6 units the counter starts to pinch and the p reads as a solid slab with a
+  notch; before 3.0 you still see the seams. The interesting band is 3.0–3.4: one silhouette, no gaps,
+  and the grid survives as steps in the outline rather than as holes.</p>
+</div>
+
+<script>
+const LIT=[[0,0],[1,0],[2,0],[0,1],[2,1],[0,2],[1,2],[2,2],[0,3],[0,4]];
+const PITCH=3, COLS=3, ROWS=5;
+
+function mark(size, rx, colour){
+  // overall box of the grid at this cell size
+  const w=(COLS-1)*PITCH+size, h=(ROWS-1)*PITCH+size;
+  const ox=(16-w)/2, oy=(16-h)/2;
+  const cells=LIT.map(([c,r])=>{
+    const x=ox+c*PITCH, y=oy+r*PITCH;
+    return rx
+      ? `<rect x="${x.toFixed(3)}" y="${y.toFixed(3)}" width="${size}" height="${size}" rx="${rx}"/>`
+      : `<rect x="${x.toFixed(3)}" y="${y.toFixed(3)}" width="${size}" height="${size}"/>`;
+  }).join('');
+  return `<svg viewBox="0 0 16 16" width="${size*0+arguments[4]||0}" height="0" style="display:none"></svg>`;
+}
+function svg(cell, px, rx=0, colour='#12120f'){
+  const w=(COLS-1)*PITCH+cell, h=(ROWS-1)*PITCH+cell;
+  const ox=(16-w)/2, oy=(16-h)/2;
+  const rects=LIT.map(([c,r])=>{
+    const x=ox+c*PITCH, y=oy+r*PITCH;
+    const attrs=`x="${x.toFixed(3)}" y="${y.toFixed(3)}" width="${cell}" height="${cell}"`;
+    return `<rect ${attrs}${rx?` rx="${rx}"`:''}/>`;
+  }).join('');
+  return `<svg viewBox="0 0 16 16" width="${px}" height="${px}" fill="${colour}">${rects}</svg>`;
+}
+
+const VARIANTS=[
+  {cell:2,   rx:0,   name:'as it is now',      note:'cell 2 · gap 1'},
+  {cell:3,   rx:0,   name:'merged',            note:'cell 3 · cells touch'},
+  {cell:3.4, rx:0,   name:'fatter',            note:'cell 3.4 · slight overlap'},
+  {cell:3.4, rx:0.55,name:'fatter, soft edge', note:'cell 3.4 · corners eased'},
+];
+
+const rowEl=document.getElementById('row');
+VARIANTS.forEach(v=>{
+  const card=document.createElement('div');
+  card.className='card';
+  card.innerHTML=`
+    <h2>${v.name}</h2>
+    <p class="n">${v.note}</p>
+    <div class="stage">${svg(v.cell,112,v.rx)}${svg(v.cell,56,v.rx)}</div>
+    <div class="small">
+      <span>${svg(v.cell,16,v.rx)}16</span>
+      <span>${svg(v.cell,24,v.rx)}24</span>
+      <span>${svg(v.cell,40,v.rx)}40</span>
+    </div>
+    <div class="lock">${svg(v.cell,26,v.rx)}ptype</div>`;
+  rowEl.appendChild(card);
+});
+
+const dark=document.getElementById('dark');
+VARIANTS.forEach(v=>{
+  const d=document.createElement('div');
+  d.className='lock';
+  d.innerHTML=`${svg(v.cell,26,v.rx,'#f7f3eb')}ptype`;
+  dark.appendChild(d);
+});
+</script>
+</body></html>

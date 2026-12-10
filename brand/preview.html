@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dot — mark states</title>
+  <style>
+    :root { --ink:#131316; --ember:#FF5B2E; --paper:#F6F4EF; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; background: var(--paper); color: var(--ink);
+      font: 400 15px/1.5 ui-sans-serif, -apple-system, "Helvetica Neue", sans-serif;
+      display: grid; place-items: center; padding: 48px 24px;
+    }
+    h1 { font-size: 13px; letter-spacing: .18em; text-transform: uppercase; opacity: .55; margin: 0 0 12px; text-align: center; }
+    p.note { text-align: center; font-size: 12px; opacity: .45; margin: 0 0 40px; }
+    .row { display: flex; flex-wrap: wrap; gap: 56px; justify-content: center; align-items: flex-end; }
+    figure { margin: 0; text-align: center; }
+    figure svg { width: 168px; height: 168px; display: block; margin: 0 auto; }
+    figcaption { margin-top: 18px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; opacity: .5; }
+    .live svg, .live img, .live video { width: 240px; height: 240px; }
+    .live figcaption { opacity: .85; border-bottom: 1px solid var(--ember); display: inline-block; padding-bottom: 3px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Dot — mark states</h1>
+    <p class="note">Rainbow stays still; the ring rotates.</p>
+    <div class="row">
+      <figure>
+        <svg viewBox="0 0 240 240" role="img" aria-label="Dot idle">
+          <defs>
+            <linearGradient id="rb0" gradientUnits="userSpaceOnUse" x1="68" y1="68" x2="172" y2="172">
+              <stop offset="0%" stop-color="#FFB59E"/><stop offset="20%" stop-color="#FFE2A0"/>
+              <stop offset="40%" stop-color="#B7F0C8"/><stop offset="60%" stop-color="#A6E8FF"/>
+              <stop offset="80%" stop-color="#C3B8FF"/><stop offset="100%" stop-color="#FFB59E"/>
+            </linearGradient>
+          </defs>
+          <circle cx="120" cy="120" r="52" fill="none" stroke="url(#rb0)" stroke-width="16" stroke-linecap="round" stroke-dasharray="222.2 104.5" transform="rotate(-90 120 120)"/>
+          <circle cx="120" cy="120" r="18" fill="#131316"/>
+        </svg>
+        <figcaption>Idle</figcaption>
+      </figure>
+
+      <figure>
+        <svg viewBox="0 0 240 240" role="img" aria-label="Dot listening">
+          <defs>
+            <linearGradient id="rb1" gradientUnits="userSpaceOnUse" x1="68" y1="68" x2="172" y2="172">
+              <stop offset="0%" stop-color="#FFB59E"/><stop offset="20%" stop-color="#FFE2A0"/>
+              <stop offset="40%" stop-color="#B7F0C8"/><stop offset="60%" stop-color="#A6E8FF"/>
+              <stop offset="80%" stop-color="#C3B8FF"/><stop offset="100%" stop-color="#FFB59E"/>
+            </linearGradient>
+            <mask id="lm1" maskUnits="userSpaceOnUse" x="0" y="0" width="240" height="240">
+              <circle cx="120" cy="120" r="52" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round" stroke-dasharray="222.2 104.5"/>
+              <animateTransform attributeName="transform" type="rotate" from="-90 120 120" to="270 120 120" dur="5.2s" repeatCount="indefinite"/>
+            </mask>
+            <mask id="lm2" maskUnits="userSpaceOnUse" x="0" y="0" width="240" height="240">
+              <circle cx="120" cy="120" r="38" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-dasharray="238.8 0"/>
+              <animateTransform attributeName="transform" type="rotate" from="-90 120 120" to="270 120 120" dur="2.6s" repeatCount="indefinite"/>
+            </mask>
+          </defs>
+          <circle cx="120" cy="120" r="52" fill="none" stroke="url(#rb1)" stroke-width="16" stroke-linecap="round" mask="url(#lm1)"/>
+          <circle cx="120" cy="120" r="38" fill="none" stroke="url(#rb1)" stroke-width="6" stroke-linecap="round" mask="url(#lm2)"/>
+          <circle cx="120" cy="120" r="18" fill="#131316"/>
+        </svg>
+        <figcaption>Listening</figcaption>
+      </figure>
+
+      <figure>
+        <svg viewBox="0 0 240 240" role="img" aria-label="Dot brainstorming">
+          <defs>
+            <linearGradient id="rb2" gradientUnits="userSpaceOnUse" x1="68" y1="68" x2="172" y2="172">
+              <stop offset="0%" stop-color="#FFB59E"/><stop offset="20%" stop-color="#FFE2A0"/>
+              <stop offset="40%" stop-color="#B7F0C8"/><stop offset="60%" stop-color="#A6E8FF"/>
+              <stop offset="80%" stop-color="#C3B8FF"/><stop offset="100%" stop-color="#FFB59E"/>
+            </linearGradient>
+            <mask id="bm1" maskUnits="userSpaceOnUse" x="0" y="0" width="240" height="240">
+              <circle cx="120" cy="120" r="52" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round" stroke-dasharray="306 20.7"/>
+              <animateTransform attributeName="transform" type="rotate" from="-90 120 120" to="270 120 120" dur="1.7s" repeatCount="indefinite"/>
+            </mask>
+          </defs>
+          <circle cx="120" cy="120" r="52" fill="none" stroke="url(#rb2)" stroke-width="16" stroke-linecap="round" mask="url(#bm1)"/>
+          <circle cx="120" cy="120" r="18" fill="#131316"/>
+        </svg>
+        <figcaption>Brainstorming</figcaption>
+      </figure>
+
+      <figure>
+        <svg viewBox="0 0 240 240" role="img" aria-label="Dot working">
+          <defs>
+            <linearGradient id="rb3" gradientUnits="userSpaceOnUse" x1="68" y1="68" x2="172" y2="172">
+              <stop offset="0%" stop-color="#FFB59E"/><stop offset="20%" stop-color="#FFE2A0"/>
+              <stop offset="40%" stop-color="#B7F0C8"/><stop offset="60%" stop-color="#A6E8FF"/>
+              <stop offset="80%" stop-color="#C3B8FF"/><stop offset="100%" stop-color="#FFB59E"/>
+            </linearGradient>
+            <radialGradient id="halo3">
+              <stop offset="0%" stop-color="#FF5B2E" stop-opacity="0.45"/>
+              <stop offset="100%" stop-color="#FF5B2E" stop-opacity="0"/>
+            </radialGradient>
+            <mask id="wm1" maskUnits="userSpaceOnUse" x="0" y="0" width="240" height="240">
+              <circle cx="120" cy="120" r="52" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round" stroke-dasharray="222.2 104.5"/>
+              <animateTransform attributeName="transform" type="rotate" from="-90 120 120" to="270 120 120" dur="5.2s" repeatCount="indefinite"/>
+            </mask>
+          </defs>
+          <circle cx="120" cy="120" r="20" fill="url(#halo3)">
+            <animate attributeName="r" values="20;54;20" dur="1.15s" repeatCount="indefinite"/>
+            <animate attributeName="opacity" values="0.9;0;0.9" dur="1.15s" repeatCount="indefinite"/>
+          </circle>
+          <circle cx="120" cy="120" r="52" fill="none" stroke="url(#rb3)" stroke-width="16" stroke-linecap="round" mask="url(#wm1)"/>
+          <circle cx="120" cy="120" r="18" fill="#FF5B2E">
+            <animate attributeName="r" values="18;24;18" dur="1.15s" repeatCount="indefinite"/>
+          </circle>
+        </svg>
+        <figcaption>Working</figcaption>
+      </figure>
+    </div>
+
+    <div class="row" style="margin-top:72px">
+      <figure class="live">
+        <img src="dot-mark-states.gif" alt="Dot mark state transitions" width="240" height="240">
+        <figcaption>Full sequence (GIF)</figcaption>
+      </figure>
+      <figure class="live">
+        <video src="dot-mark-states.mp4" width="240" height="240" autoplay loop muted playsinline></video>
+        <figcaption>Full sequence (MP4)</figcaption>
+      </figure>
+    </div>
+  </main>
+</body>
+</html>

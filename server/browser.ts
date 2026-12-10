@@ -392,7 +392,7 @@ export interface CheckUiInput {
   path?: string;
   /** Absolute root used to resolve path and store the report. */
   root: string;
-  /** Where the report and screenshots go; defaults to <root>/.typecode/checks. */
+  /** Where the report and screenshots go; defaults to <root>/.ptype/checks. */
   outDir?: string;
   viewports?: UiViewport[];
   timeoutMs?: number;

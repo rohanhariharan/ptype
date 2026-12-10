@@ -5,7 +5,7 @@ import Footer from "@/components/Footer";
 export const metadata: Metadata = {
   title: "ptype For agents",
   description:
-    "The machine reference for the Typecode engine: the local MCP endpoint, the tool table, HTTP routes, workspace rules, research mode, language servers, memory and safety limits.",
+    "The machine reference for the proto Agent engine: the local MCP endpoint, the tool table, HTTP routes, workspace rules, research mode, language servers, memory and safety limits.",
   alternates: { canonical: "/foragents" },
   robots: { index: true, follow: true },
 };
@@ -82,7 +82,7 @@ const HTTP_ROUTES: [string, string][] = [
   ["GET /api/events", "Server sent events, as work happens."],
   ["GET/POST /api/jobs", "Background jobs."],
   ["POST /api/jobs/:id/stop", "Stop one job."],
-  ["GET/POST /api/mcps, PATCH/DELETE /api/mcps/:name", "MCP servers attached to Typecode."],
+  ["GET/POST /api/mcps, PATCH/DELETE /api/mcps/:name", "MCP servers attached to proto Agent."],
   ["POST /api/mcps/reload", "Re-reads the MCP configuration."],
   ["GET/POST /api/lsp", "Language server inventory and ops."],
   ["GET /api/rag/status|graph", "Index state and the graph."],
@@ -162,7 +162,7 @@ Health     GET /api/health
 MCP        POST http://localhost:8787/mcp   (alias /api/mcp)
 Protocol   MCP JSON-RPC 2.0, 2024-11-05
 Projects   ~/ptype/<project-slug>/
-Database   ~/.local/share/typecode/ptype.db
+Database   ~/.local/share/ptype/ptype.db
 Config     ~/.config/ptype/  (settings, skills, MCP servers)
 Auth       none. CORS: *
 `}</code>
@@ -229,7 +229,7 @@ Auth       none. CORS: *
                   A new project lives at <code>~/ptype/&lt;project-slug&gt;/</code>. An opened
                   repository gets an isolated worktree at{" "}
                   <code>~/ptype/repos/&lt;repo&gt;-&lt;hash&gt;</code> on a{" "}
-                  <code>typecode/&lt;slug&gt;</code> branch; the original checkout is untouched.
+                  <code>ptype/&lt;slug&gt;</code> branch; the original checkout is untouched.
                 </li>
                 <li>
                   Commands are detected from the repo itself (npm/pnpm/yarn/bun, Cargo, Go, Python,

@@ -70,7 +70,7 @@ export function startRun(
   const found = store.todo(todoId);
   if (!found) throw new Error('task not found');
   if (!found.todo.result_path?.trim()) throw new Error('result_path required before running this request');
-  if (control.isPaused()) throw new Error('Typecode is paused — resume control to start new work');
+  if (control.isPaused()) throw new Error('proto Agent is paused — resume control to start new work');
 
   const id = `run_${Date.now().toString(36)}_${(seq++).toString(36)}`;
   const now = Date.now();

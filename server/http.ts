@@ -1,17 +1,22 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { spawn } from 'node:child_process';
-import { readFileSync, statSync } from 'node:fs';
-import { extname, join, normalize as normalizePath } from 'node:path';
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { basename, extname, join, normalize as normalizePath, resolve } from 'node:path';
 import type { Store } from './store';
 import type { SeedInput } from './store';
-import { chat, chatStream, llmHealth, getProvider, setProvider, listModels, probeModels, recommendedModels, contextLength, generateTitle, isConfigured, type ChatRequest } from './llm';
+import { chat, chatStream, type ChatTurn, llmHealth, getProvider, setProvider, listModels, probeModels, recommendedModels, contextLength, generateTitle, isConfigured, type ChatRequest } from './llm';
 import { patchSettings, readSettings, seedSettings, settingsPath, settingsState } from './settings';
 import * as todos from './todos';
 import { readChatTodos } from './chatTodos';
 import { BRANDS, MODELS, systemRamGb } from './catalog';
 import { list as listSubagents } from './subagents';
+import { listJobs } from './background';
+import { runShellAsync } from './shell';
+import { availableAdapters, sessionInfo } from './dap';
+import { resolveDbPath } from './index';
 import { toolStream } from './actions';
 import { fetchUrl } from './webfetch';
+import { normalizeElements } from './elements';
 import { answerQuestion } from './questions';
 import { answerPermission, clear as clearPermissions, rules as permissionRules, type Decision } from './permissions';
 import { rootDir, projectDir, tree, reveal, openFile, pathInfo, revealPath, openPath, gitLog, gitBranch } from './workspace';
@@ -199,9 +204,24 @@ export function createHandler(store: Store) {
         url?: string;
         label?: string;
         path?: string;
+        elements?: unknown;
         todo_id?: string;
         project_id?: string;
       };
+      if (body?.kind === 'elements') {
+        const elements = normalizeElements(body.elements);
+        if (!elements.length) return send(400, { error: 'elements required' });
+        store.setSurface({
+          id: `surface-${Date.now().toString(36)}`,
+          kind: 'elements',
+          label: (body.label ?? '').trim() || 'View',
+          elements,
+          todo_id: body.todo_id,
+          project_id: body.project_id,
+          ts: Date.now(),
+        });
+        return send(200, { surface: store.surface() });
+      }
       const kind: 'terminal' | 'browser' | 'markdown' | 'code' =
         body?.kind === 'browser'
           ? 'browser'
@@ -521,7 +541,7 @@ export function createHandler(store: Store) {
         return send(200, { agents: listMeshAgents(), running: listMeshRunning() });
       }
       if (req.method === 'POST' && seg[2] === 'launch') {
-        if (control.isPaused()) return send(423, { error: 'Typecode is paused — resume control to start new work' });
+        if (control.isPaused()) return send(423, { error: 'proto Agent is paused — resume control to start new work' });
         const body = (await readJson(req)) as { project_id?: string; agent?: string };
         try {
           return send(200, { run: launchMeshAgent(store, String(body?.project_id ?? ''), String(body?.agent ?? '')) });
@@ -722,6 +742,19 @@ export function createHandler(store: Store) {
           const result = await connectors.testConnector(store, id);
           return send(result.ok ? 200 : 400, result);
         }
+        // Send one message through a connector (email today, payload elsewhere).
+        if (id && seg[3] === 'send' && req.method === 'POST') {
+          const body = (await readJson(req).catch(() => ({}))) as {
+            to?: string; subject?: string; text?: string;
+          };
+          const connector = connectors.listConnectors(store).find((x) => x.id === id);
+          if (!connector) return send(404, { error: 'no such connector' });
+          const result = await connectors.sendConnector(connector, body?.text ?? '', {
+            to: body?.to, subject: body?.subject,
+          });
+          if (result.ok) store.addEvent({ kind: 'integration', title: `sent mail via ${connector.name}` });
+          return send(result.ok ? 200 : 400, result);
+        }
         // Read-only mailbox access over IMAP.
         if (id && seg[3] === 'inbox' && req.method === 'POST') {
           const body = (await readJson(req).catch(() => ({}))) as { query?: string; limit?: number; mailbox?: string };
@@ -819,6 +852,73 @@ export function createHandler(store: Store) {
         return send(200, { agents: listSubagents() });
       }
 
+      // Background shell jobs, so a surface can show what is still running.
+      if (seg[0] === 'api' && seg[1] === 'background' && req.method === 'GET') {
+        return send(200, {
+          jobs: listJobs()
+            .filter((job) => job.status === 'running')
+            .map((job) => ({
+              id: job.id,
+              command: job.command,
+              url: job.url ?? '',
+              startedAt: job.startedAt,
+            })),
+        });
+      }
+
+      // What the debugger can attach to, and whether it is attached now.
+      if (seg[0] === 'api' && seg[1] === 'dap' && req.method === 'GET') {
+        const adapters = availableAdapters();
+        const probes = await Promise.all(adapters.map((a) => runShellAsync(rootDir(), a.probe, { timeoutMs: 5_000 })));
+        return send(200, {
+          adapters: adapters.map((a, i) => ({ language: a.language, installed: probes[i].ok })),
+          session: sessionInfo(),
+        });
+      }
+
+      // One place to answer "why is it not working": the things a turn has to
+      // discover one failed command at a time.
+      if (seg[0] === 'api' && seg[1] === 'doctor' && req.method === 'GET') {
+        const probe = async (cmd: string, timeoutMs = 4_000) => {
+          const r = await runShellAsync(rootDir(), cmd, { timeoutMs });
+          return { ok: r.ok, output: r.output.trim().split('\n')[0] ?? '' };
+        };
+        const adapters = availableAdapters();
+        const adapterProbes = await Promise.all(adapters.map((a) => probe(a.probe, 6_000)));
+        const usable = adapters.filter((_, i) => adapterProbes[i].ok).map((a) => a.language);
+        const [docker, git, node] = await Promise.all([
+          probe('docker --version && (docker info >/dev/null 2>&1 && echo daemon-up || echo daemon-down)', 6_000),
+          probe('git --version'),
+          probe('node --version'),
+        ]);
+        const provider = getProvider();
+        return send(200, {
+          checks: [
+            { name: 'engine', ok: true, detail: `listening on ${req.headers.host ?? 'localhost'}` },
+            { name: 'provider', ok: Boolean(provider.model), detail: `${provider.kind} · ${provider.model || 'none'}` },
+            { name: 'database', ok: true, detail: resolveDbPath() },
+            { name: 'node', ok: node.ok, detail: node.output || 'not found' },
+            { name: 'git', ok: git.ok, detail: git.output || 'not found' },
+            {
+              name: 'debug',
+              ok: usable.length > 0,
+              detail: usable.length
+                ? usable.join(', ')
+                : `no adapter — ${adapters[0]?.probe ? 'pip install debugpy for python' : 'none configured'}`,
+            },
+            {
+              name: 'docker',
+              ok: docker.ok && !/daemon-down/.test(docker.output),
+              detail: docker.ok
+                ? /daemon-up/.test(docker.output)
+                  ? `${docker.output.replace(/daemon-up.*/, '').trim()} · daemon up`
+                  : `${docker.output.replace(/daemon-down.*/, '').trim()} · daemon down`
+                : docker.output || 'not installed',
+            },
+          ],
+        });
+      }
+
       if (seg[0] === 'api' && seg[1] === 'chat-todos' && req.method === 'GET') {
         const chat = url.searchParams.get('chat') ?? '';
         if (!chat) return send(400, { error: 'chat required' });
@@ -860,6 +960,38 @@ export function createHandler(store: Store) {
         return send(405, { error: 'method not allowed' });
       }
 
+      // Per-person UI state the shell keeps (theme, mode, folders). Stored in
+      // the same SQLite file as everything else, under a `ui.` prefix so it can
+      // never collide with engine settings such as llm_provider.
+      if (seg[0] === 'api' && seg[1] === 'ui') {
+        if (req.method === 'GET' && seg.length === 2) {
+          const ui: Record<string, unknown> = {};
+          for (const row of store.allSettings()) {
+            if (!row.key.startsWith('ui.')) continue;
+            const name = row.key.slice(3);
+            try {
+              ui[name] = JSON.parse(row.value);
+            } catch {
+              ui[name] = row.value;
+            }
+          }
+          return send(200, { ui });
+        }
+        if (req.method === 'PUT' && seg[2]) {
+          const name = decodeURIComponent(seg[2]);
+          if (!/^[a-z][a-z0-9_-]{0,31}$/i.test(name)) return send(400, { error: 'bad key' });
+          const body = (await readJson(req)) as { value?: unknown };
+          if (body?.value === undefined) return send(400, { error: 'value required' });
+          store.putSetting(`ui.${name}`, JSON.stringify(body.value));
+          return send(200, { ok: true, key: name });
+        }
+        if (req.method === 'DELETE' && seg[2]) {
+          store.delSetting(`ui.${decodeURIComponent(seg[2])}`);
+          return send(200, { ok: true });
+        }
+        return send(405, { error: 'method not allowed' });
+      }
+
       if (seg[0] === 'api' && seg[1] === 'settings') {
         if (req.method === 'GET' && seg.length === 2) {
           return send(200, { ...settingsState(), settings: readSettings() });
@@ -877,7 +1009,7 @@ export function createHandler(store: Store) {
           seedSettings({
             engine: { base: `http://${req.headers.host ?? '127.0.0.1:8787'}` },
             model: { kind: p.kind, url: p.url, model: p.model, apiKey: p.apiKey ?? '' },
-            chat: { systemPrompt: '', startPlaceholder: 'Ask Typecode to build something…' },
+            chat: { systemPrompt: '', startPlaceholder: 'Ask proto Agent to build something…' },
             auth: { google: { clientId: g.clientId ?? '', clientSecret: g.clientSecret ?? '' } },
           });
           openInEditor(settingsPath());
@@ -1233,6 +1365,31 @@ export function createHandler(store: Store) {
         return send(405, { error: 'method not allowed' });
       }
 
+      // CHATCONTEXT.md: what every agent in a chat should know, on disk beside
+      // the chat's own log so it survives the app and can be read by hand.
+      if (seg[0] === 'api' && seg[1] === 'chats' && seg[2] && seg[3] === 'context') {
+        const chat = store.chat(seg[2]);
+        if (!chat) return send(404, { error: 'chat not found' });
+        const project = store.project(chat.project_id);
+        if (!project) return send(404, { error: 'project not found' });
+        const dir = join(projectDir(project), 'chats');
+        const file = join(dir, `${chat.id.replace(/[^a-z0-9_-]+/gi, '-')}.context.md`);
+        if (req.method === 'GET') {
+          try {
+            return send(200, { text: readFileSync(file, 'utf8'), path: file });
+          } catch {
+            return send(200, { text: '', path: file });
+          }
+        }
+        if (req.method === 'POST') {
+          const body = (await readJson(req)) as { text?: string };
+          const text = String(body?.text ?? '').slice(0, 200_000);
+          mkdirSync(dir, { recursive: true });
+          writeFileSync(file, text, 'utf8');
+          return send(200, { ok: true, path: file });
+        }
+      }
+
       // Chat logs: one markdown file per conversation in the project's chats/.
       if (seg[0] === 'api' && seg[1] === 'chats' && seg[2] === 'log' && req.method === 'POST') {
         const body = (await readJson(req)) as {
@@ -1242,7 +1399,14 @@ export function createHandler(store: Store) {
           user?: string;
           assistant?: string;
           userTs?: number;
-          work?: Array<{ tool?: string; label?: string; result?: string }>;
+          work?: Array<{
+            tool?: string;
+            label?: string;
+            result?: string;
+            kind?: string;
+            diff?: { path?: string; before?: string; after?: string };
+            cards?: Array<{ image?: string; title?: string; description?: string; source?: string }>;
+          }>;
         };
         const project = body?.projectId ? store.project(body.projectId) : undefined;
         if (!project) return send(404, { error: 'project not found' });
@@ -1254,15 +1418,37 @@ export function createHandler(store: Store) {
             title: body.title,
             user: body.user ?? '',
             assistant: body.assistant ?? '',
+            // A turn's record is the whole turn: the step, the diff it wrote
+            // and the pictures it showed. Kept as JSON so a reopened chat can
+            // draw exactly what the live one drew.
             work: Array.isArray(body.work)
               ? body.work
                   .filter((step) => step && (step.label || step.tool))
-                  .slice(-40)
-                  .map((step) => ({
-                    tool: typeof step.tool === 'string' ? step.tool : undefined,
-                    label: String(step.label ?? step.tool ?? '').slice(0, 400),
-                    result: typeof step.result === 'string' ? step.result.slice(0, 600) : undefined,
-                  }))
+                  .slice(-60)
+                  .map((step) => {
+                    const out: Record<string, unknown> = {
+                      tool: typeof step.tool === 'string' ? step.tool : undefined,
+                      label: String(step.label ?? step.tool ?? '').slice(0, 400),
+                      result: typeof step.result === 'string' ? step.result.slice(0, 2000) : undefined,
+                    };
+                    if (step.kind) out.kind = String(step.kind).slice(0, 24);
+                    if (step.diff && typeof step.diff === 'object') {
+                      out.diff = {
+                        path: String(step.diff.path ?? '').slice(0, 400),
+                        before: String(step.diff.before ?? '').slice(0, 40_000),
+                        after: String(step.diff.after ?? '').slice(0, 40_000),
+                      };
+                    }
+                    if (Array.isArray(step.cards) && step.cards.length) {
+                      out.cards = step.cards.slice(0, 8).map((c) => ({
+                        image: String(c?.image ?? '').slice(0, 2_000),
+                        title: String(c?.title ?? '').slice(0, 200),
+                        description: String(c?.description ?? '').slice(0, 400),
+                        source: String(c?.source ?? '').slice(0, 2_000),
+                      }));
+                    }
+                    return out;
+                  })
               : undefined,
             userTs: Number.isFinite(Number(body.userTs)) ? Number(body.userTs) : undefined,
           });
@@ -1293,6 +1479,11 @@ export function createHandler(store: Store) {
       }
 
       // Search every saved conversation, not just the open one.
+      if (seg[0] === 'api' && seg[1] === 'chats' && seg.length === 2 && req.method === 'GET') {
+        const limit = Number(url.searchParams.get('limit') ?? 60);
+        return send(200, { chats: store.recentChats(Number.isFinite(limit) ? limit : 60) });
+      }
+
       if (seg[0] === 'api' && seg[1] === 'chats' && seg[2] === 'search' && req.method === 'GET') {
         const q = url.searchParams.get('q') ?? '';
         if (q.trim().length < 2) return send(200, { results: [] });
@@ -1359,7 +1550,7 @@ export function createHandler(store: Store) {
 
       // Open a real repository in an isolated worktree and attach it to a
       // project. The original checkout is never touched; the worktree lives
-      // under ~/ptype/repos/<slug>-<hash> on a typecode/<slug> branch.
+      // under ~/ptype/repos/<slug>-<hash> on a ptype/<slug> branch.
       if (seg[0] === 'api' && seg[1] === 'projects' && seg[2] === 'open' && req.method === 'POST') {
         const body = (await readJson(req)) as {
           path?: string;
@@ -1392,7 +1583,31 @@ export function createHandler(store: Store) {
           });
           return send(201, { project: store.project(project.id), opened, reused: false });
         } catch (err) {
-          return send(400, { error: (err as Error).message });
+          const message = (err as Error).message;
+          // Not every workspace is a repository. A plain folder still deserves
+          // a project: without one the agent has no root to work in, tools fall
+          // back to whatever directory the engine started in, and turns are not
+          // saved at all.
+          if (/not a git repository/i.test(message)) {
+            const root = resolve(input);
+            const existing = store.projectByRepo(root);
+            if (existing) {
+              store.setProjectRoot(existing.id, { root, repo: root, branch: '' });
+              return send(200, { project: store.project(existing.id), reused: true, plain: true });
+            }
+            const title = (body?.title ?? '').trim() || basename(root);
+            const project = store.createProject(
+              title,
+              (body?.description ?? '').trim() || `Folder: ${root}`,
+              undefined,
+              undefined,
+              'dev-demo',
+            );
+            store.setProjectRoot(project.id, { root, repo: root, branch: '' });
+            store.addEvent({ kind: 'project', title: `opened “${title}”`, detail: root, project_id: project.id });
+            return send(201, { project: store.project(project.id), reused: false, plain: true });
+          }
+          return send(400, { error: message });
         }
       }
 
@@ -1604,6 +1819,26 @@ export function createHandler(store: Store) {
             return send(502, { ok: false, error: (err as Error).message });
           }
         }
+        // Fold the conversation into a brief. A long chat only grows; this is
+        // the one operation that makes it smaller without losing the thread.
+        if (seg[2] === 'compact' && req.method === 'POST') {
+          const body = (await readJson(req)) as { messages?: ChatTurn[] };
+          const messages = Array.isArray(body?.messages) ? body.messages : [];
+          if (!messages.length) return send(400, { error: 'messages required' });
+          const transcript = messages
+            .map((m) => `${m.role === 'user' ? 'Person' : 'Agent'}: ${String(m.content ?? '').slice(0, 4000)}`)
+            .join('\n\n');
+          try {
+            const summary = await chat({
+              prompt: `${transcript}\n\n---\n\nSummarise this conversation so it can replace the transcript. Keep, in this order: what the person is building and why; every decision made and the reason; exact file paths, commands and API names that matter; what is verified versus assumed; what is still open. At most 20 short bullet points. No preamble, no closing line.`,
+              system: 'You compress a working conversation into a brief that another instance of you could continue from. Facts and identifiers exactly as written; drop pleasantries and restatement.',
+            });
+            return send(200, { summary: String(summary ?? '').trim() });
+          } catch (err) {
+            return send(502, { error: (err as Error).message });
+          }
+        }
+
         if (seg[2] === 'answer' && req.method === 'POST') {
           const body = (await readJson(req)) as { id?: string; answers?: Record<string, string> };
           if (!body?.id || !body.answers) return send(400, { error: 'id and answers required' });
@@ -1626,6 +1861,7 @@ export function createHandler(store: Store) {
             tools?: boolean;
             automode?: boolean;
             conversation?: { id?: string; title?: string };
+            surface?: 'chat' | 'agent';
           };
           if (!input?.prompt && !(input?.messages && input.messages.length)) return send(400, { error: 'prompt or messages required' });
           res.writeHead(200, {

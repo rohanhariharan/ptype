@@ -8,6 +8,8 @@ import { resolvePath } from './files';
 import * as lsp from './lsp';
 import { webSearch } from './websearch';
 import { academicSearch } from './academic';
+import { imageSearch, imagesFromPage } from './imagesearch';
+import { describeElements, normalizeElements } from './elements';
 import * as memory from './memory';
 import type { Store } from './store';
 
@@ -98,6 +100,21 @@ const TOOLS = [
     annotations: { title: 'Web search', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
   {
+    name: 'find_images',
+    description:
+      'Find pictures on the public web. Pass a query to search, or a page URL to pull images out of that page. Returns image URLs, each with a title, a one-line description and the page it came from — cite the source page, not the image URL.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'What to search for, e.g. "kyoto golden pavilion".' },
+        url: { type: 'string', description: 'A page to take images from instead of searching.' },
+        limit: { type: 'number', description: '1-8 images (default 6).' },
+      },
+      required: [],
+    },
+    annotations: { title: 'Find images', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  },
+  {
     name: 'academic_search',
     description: 'Search OpenAlex (Crossref fallback) for scholarly papers. Returns title, authors, year, DOI/URL and an abstract. Metadata only; cite the DOI or URL.',
     inputSchema: {
@@ -119,7 +136,7 @@ const TOOLS = [
   {
     name: 'open_surface',
     description:
-      'Open a tab in the Typecode app for the person to watch: a terminal mirroring this run, a browser showing a localhost/workspace page, a markdown file they can edit with you, or a source file to read. It does not run anything itself.',
+      'Open a tab in the proto Agent app for the person to watch: a terminal mirroring this run, a browser showing a localhost/workspace page, a markdown file they can edit with you, or a source file to read. It does not run anything itself.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -133,6 +150,27 @@ const TOOLS = [
       required: ['kind'],
     },
     annotations: { title: 'Open surface', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+  },
+  {
+    name: 'render',
+    description:
+      'Draw boxes and bars in the proto Agent app instead of a wall of text: panels, progress bars, and stacks of them. Prose belongs in a message; this is for the shape of the answer.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        label: { type: 'string', description: 'Tab title.' },
+        elements: {
+          type: 'array',
+          description:
+            'What to draw, in order. Each item: {"type":"stack","direction":"vertical|horizontal","gap":12,"children":[...]}, {"type":"panel","title":"...","subtitle":"...","body":"...","tone":"default|accent|ok|warn|err","children":[...]}, {"type":"progress","label":"...","value":3,"max":5,"note":"..."}, {"type":"text","text":"...","tone":"...","size":"sm|md|lg"}, or {"type":"divider"}.',
+          items: { type: 'object', additionalProperties: true },
+        },
+        todo_id: { type: 'string', description: 'Run this belongs to.' },
+        project_id: { type: 'string', description: 'Project this belongs to.' },
+      },
+      required: ['elements'],
+    },
+    annotations: { title: 'Render elements', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
   {
     name: 'task_create',
@@ -450,6 +488,22 @@ async function callTool(store: Store, name: string | undefined, args: Record<str
       const r = await academicSearch(q, Number(args.limit ?? 5));
       return r.output;
     }
+    case 'find_images': {
+      const limit = Number(args.limit ?? 6);
+      const page = String(args.url ?? '').trim();
+      if (page) {
+        const images = await imagesFromPage(page, limit);
+        return images.length
+          ? images.map((c) => `${c.title} — ${c.image} (from ${c.source})`).join('\n')
+          : `no usable images on ${page}`;
+      }
+      const q = String(args.query ?? '').trim();
+      if (!q) return 'query or url required';
+      const r = await imageSearch(q, limit);
+      return r.images.length
+        ? r.images.map((c) => `${c.title} — ${c.image} (from ${c.source})`).join('\n')
+        : r.output;
+    }
     case 'get_provider': {
       const p = getProvider();
       return `${p.kind} · ${p.model} · ${p.url}`;
@@ -504,6 +558,21 @@ async function callTool(store: Store, name: string | undefined, args: Record<str
         ts: Date.now(),
       });
       return `opened ${kind}${absPath || url ? ` at ${absPath || url}` : ''}`;
+    }
+    case 'render': {
+      const elements = normalizeElements(args.elements);
+      if (!elements.length) return 'nothing drawable: send at least one of stack, panel, progress, text or divider';
+      const project = args.project_id ? store.resolveProject(String(args.project_id)) : store.projects()[0];
+      store.setSurface({
+        id: `surface-${Date.now().toString(36)}`,
+        kind: 'elements',
+        label: String(args.label ?? '').trim().slice(0, 60) || 'View',
+        elements,
+        todo_id: args.todo_id ? String(args.todo_id) : undefined,
+        project_id: project?.id,
+        ts: Date.now(),
+      });
+      return describeElements(elements);
     }
     case 'task_create': {
       const title = String(args.title ?? '').trim();

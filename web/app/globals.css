@@ -95,6 +95,44 @@
   src: url("/fonts/switzer-700i.woff2") format("woff2");
 }
 
+/* Instrument Serif — the display voice, by Rodrigo Fuenzalida (Google, OFL).
+   Used on exactly one thing: the hero line on the front page. Never body,
+   UI, labels, navigation, buttons, section headings or the lockup. */
+@font-face {
+  font-family: "Instrument Serif";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/instrument-serif-normal-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Instrument Serif";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/instrument-serif-normal-latin-ext.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Instrument Serif";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/instrument-serif-italic-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Instrument Serif";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/instrument-serif-italic-latin-ext.woff2") format("woff2");
+}
+
 @font-face {
   font-family: "IBM Plex Mono";
   font-style: normal;
@@ -158,6 +196,8 @@
   --font-accent: "Switzer", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --font-sans: "Switzer", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  /* The one display voice: the front-page hero line, and nothing else. */
+  --font-display: "Instrument Serif", Georgia, "Times New Roman", serif;
 }
 
 /* dark theme — same paper-and-ink system, inverted */
@@ -2129,8 +2169,8 @@ em {
   }
 }
 
-/* the wide 96 x 48 panel used on the Typecode page */
-.pixel-panel.typecode-panel {
+/* the wide 96 x 48 panel used on the proto Agent page */
+.pixel-panel.ptype-panel {
   max-width: 100%;
   margin: 0;
 }
@@ -2141,7 +2181,7 @@ em {
   margin: 0;
 }
 
-/* the 96 x 48 mesh panel on the Typecode page */
+/* the 96 x 48 mesh panel on the proto Agent page */
 .pixel-panel.tachyon-panel {
   max-width: 880px;
   margin: 0 auto;

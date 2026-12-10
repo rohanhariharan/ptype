@@ -16,12 +16,9 @@ import {
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, extname, isAbsolute, join, normalize, relative, sep } from 'node:path';
-import { runShell } from './shell';
+import { runShell, runShellAsync } from './shell';
 
 const HOME = homedir();
-const MAX_ENTRIES = 200;
-const MAX_READ = 240_000;
-const MAX_WRITE = 4_000_000;
 const DENY_WRITE = ['.ssh', '.gnupg', '.aws', '.password-store', 'Library/Keychains'];
 
 function expand(input: string): string {
@@ -99,7 +96,7 @@ export function listDir(input: string, base?: string): FileResult {
     const entries = readdirSync(path, { withFileTypes: true })
       .filter((e) => e.name !== '.git')
       .sort((a, b) => Number(b.isDirectory()) - Number(a.isDirectory()) || a.name.localeCompare(b.name));
-    const shown = entries.slice(0, MAX_ENTRIES).map((e) => {
+    const shown = entries.map((e) => {
       const full = join(path, e.name);
       if (e.isDirectory()) return `${e.name}/`;
       try {
@@ -152,18 +149,16 @@ export async function readFile(input: string, base?: string, offset?: unknown, l
       } else {
         const buf = readFileSync(path);
         if (buf.subarray(0, 8192).includes(0)) return { ok: false, output: `binary file: ${path}`, path };
-        text = buf.subarray(0, MAX_READ).toString('utf8');
+        text = buf.toString('utf8');
       }
       const lines = text.split('\n');
       const start = Math.max(1, Number(offset ?? 1) || 1);
-      const count = Math.max(1, Math.min(2000, Number(limit ?? 400) || 400));
+      const count = Number(limit) > 0 ? Number(limit) : Math.max(1, lines.length);
       const end = Math.min(lines.length, start + count - 1);
       const body = lines.slice(start - 1, end).join('\n');
-      const clipped =
-        !isPdf && Buffer.byteLength(text, 'utf8') >= MAX_READ ? '\n… (file truncated at 240 KB)' : '';
       return {
         ok: true,
-        output: `${path}${isPdf ? ' (PDF text)' : ''} (lines ${start}-${end} of ${lines.length})\n${body}${clipped}`,
+        output: `${path}${isPdf ? ' (PDF text)' : ''} (lines ${start}-${end} of ${lines.length})\n${body}`,
         path,
       };
     }
@@ -188,9 +183,6 @@ export function readText(input: string, base?: string): FileText {
     const { path } = resolvePath(input, base);
     const st = statSync(path);
     if (st.isDirectory()) return { ok: false, text: '', path, output: `is a directory: ${path}` };
-    if (st.size > MAX_WRITE) {
-      return { ok: false, text: '', path, output: `file is larger than 4 MB: ${path}` };
-    }
     const buf = readFileSync(path);
     if (buf.subarray(0, 8192).includes(0)) {
       return { ok: false, text: '', path, output: `binary file: ${path}` };
@@ -206,9 +198,6 @@ export function writeFile(input: string, content: unknown, base?: string): FileR
     const { path, root } = resolvePath(input, base);
     denyWrite(path, root);
     const text = String(content ?? '');
-    if (Buffer.byteLength(text, 'utf8') > MAX_WRITE) {
-      return { ok: false, output: 'content is larger than 4 MB', path };
-    }
     let before = '';
     let beforeExists = false;
     try {
@@ -277,9 +266,6 @@ export function editFile(
       };
     }
     const after = replaceAll ? before.split(target).join(String(newText ?? '')) : before.replace(target, String(newText ?? ''));
-    if (Buffer.byteLength(after, 'utf8') > MAX_WRITE) {
-      return { ok: false, output: 'the result is larger than 4 MB', path };
-    }
     writeFileSync(path, after, 'utf8');
     return {
       ok: true,
@@ -339,6 +325,36 @@ export function restoreFile(input: string, text: string, exists: boolean, base?:
   }
 }
 
+/** runCommand without blocking the engine: same contract, streamed output,
+ *  and it stops when the turn is aborted. */
+export async function runCommandAsync(
+  cmd: unknown,
+  inputPath?: string,
+  base?: string,
+  timeoutMs = 120_000,
+  extraEnv: Record<string, string> = {},
+  signal?: AbortSignal,
+  onChunk?: (text: string) => void,
+): Promise<FileResult> {
+  try {
+    const command = String(cmd ?? '').trim();
+    if (!command) return { ok: false, output: 'empty command' };
+    let cwd = base ?? HOME;
+    if (inputPath && inputPath.trim()) {
+      const { path } = resolvePath(inputPath, base);
+      cwd = path;
+    }
+    const result = await runShellAsync(cwd, command, { timeoutMs, env: extraEnv, signal, onChunk });
+    return {
+      ok: result.ok,
+      output: `${cwd}\n$ ${command}\n${result.output}`,
+      path: cwd,
+    };
+  } catch (err) {
+    return { ok: false, output: (err as Error).message };
+  }
+}
+
 export interface BrowseEntry {
   name: string;
   path: string;
@@ -369,7 +385,7 @@ export function browse(
     });
     all.sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name));
     const parent = path === HOME ? null : dirname(path);
-    return { ok: true, path, parent, entries: all.slice(0, 300) };
+    return { ok: true, path, parent, entries: all };
   } catch (err) {
     return { ok: false, error: (err as Error).message };
   }

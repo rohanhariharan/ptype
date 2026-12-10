@@ -1,5 +1,5 @@
 /**
- * The typecode-memory CLI. The engine writes it out on boot so the agent has
+ * The ptype-memory CLI. The engine writes it out on boot so the agent has
  * one file to read from and append to, in every project, without a PATH setup
  * and without a dependency.
  */
@@ -8,32 +8,32 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { installCli } from './cliInstall';
 
-const HEADER = `# Typecode memory
+const HEADER = `# proto Agent memory
 
 One line per thing worth remembering: decisions, not transcripts.
-\`typecode-memory log "..."\` adds one, newest first.
+\`ptype-memory log "..."\` adds one, newest first.
 
 ## Log
 `;
 
 const SOURCE = `#!/bin/sh
-# typecode-memory — one file, one line per thing worth remembering.
+# ptype-memory — one file, one line per thing worth remembering.
 #
-#   typecode-memory log "what happened"     add an entry (date stamped)
-#   typecode-memory list [n]                newest first, numbered
-#   typecode-memory search <term>           find entries
-#   typecode-memory show <n|term>           print one entry in full
-#   typecode-memory path                    print the file it uses
-#   typecode-memory edit                    open it in $EDITOR
+#   ptype-memory log "what happened"     add an entry (date stamped)
+#   ptype-memory list [n]                newest first, numbered
+#   ptype-memory search <term>           find entries
+#   ptype-memory show <n|term>           print one entry in full
+#   ptype-memory path                    print the file it uses
+#   ptype-memory edit                    open it in $EDITOR
 #
-# The file is TYPECODE_MEMORY if set, else ~/.config/ptype/typecode-memory.md.
+# The file is PTYPE_MEMORY if set, else ~/.config/ptype/ptype-memory.md.
 set -eu
 
-MEM="\${TYPECODE_MEMORY:-$HOME/.config/ptype/typecode-memory.md}"
-HEADER='# Typecode memory
+MEM="\${PTYPE_MEMORY:-$HOME/.config/ptype/ptype-memory.md}"
+HEADER='# proto Agent memory
 
 One line per thing worth remembering: decisions, not transcripts.
-\`typecode-memory log "..."\` adds one, newest first.
+\`ptype-memory log "..."\` adds one, newest first.
 
 ## Log
 '
@@ -48,7 +48,7 @@ ensure() {
 
 usage() {
   cat <<'EOF'
-typecode-memory — what is worth remembering, in one file.
+ptype-memory — what is worth remembering, in one file.
 
   log "text"        add an entry, dated today, newest first
   list [n]          the newest n entries (default 20), numbered
@@ -120,15 +120,15 @@ export function memoryPaths(): { dir: string; bin: string; file: string } {
   const dir = join(homedir(), '.config', 'ptype', 'bin');
   return {
     dir,
-    bin: join(dir, 'typecode-memory'),
-    file: process.env.TYPECODE_MEMORY?.trim() || join(homedir(), '.config', 'ptype', 'typecode-memory.md'),
+    bin: join(dir, 'ptype-memory'),
+    file: process.env.PTYPE_MEMORY?.trim() || join(homedir(), '.config', 'ptype', 'ptype-memory.md'),
   };
 }
 
 /** Write the CLI and make sure the memory file exists. Safe to call on every boot. */
 export function installMemoryCli(): { bin: string; file: string } {
   const { file } = memoryPaths();
-  const bin = installCli('typecode-memory', SOURCE);
+  const bin = installCli('ptype-memory', SOURCE);
   try {
     if (!existsSync(file)) {
       mkdirSync(join(file, '..'), { recursive: true });

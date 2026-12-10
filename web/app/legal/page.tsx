@@ -29,7 +29,7 @@ export default function LegalPage() {
           <div className="wrap">
             <h1 className="doctitle">Legal</h1>
             <p className="doclede">
-              The licence Typecode ships under, what that means if you use it at work, and what the
+              The licence proto Agent ships under, what that means if you use it at work, and what the
               software does with your data.
             </p>
 
@@ -70,7 +70,7 @@ export default function LegalPage() {
 
               <h2 id="commercial">Commercial use</h2>
               <p>
-                Using Typecode at work needs a separate licence. There is no checkout for one yet, so
+                Using proto Agent at work needs a separate licence. There is no checkout for one yet, so
                 commercial licences are issued by hand: write to us and describe what you want to do
                 with it. A key is checked on your machine, with no account and no phone home.
               </p>
@@ -82,7 +82,7 @@ export default function LegalPage() {
 
               <h2 id="privacy">Privacy</h2>
               <p>
-                Typecode runs on your computer. There is no account, no sign in, and no telemetry: it
+                proto Agent runs on your computer. There is no account, no sign in, and no telemetry: it
                 does not report what you do, what you build or how often you open it.
               </p>
               <p>Four things can leave the machine, and only when you ask for them:</p>
@@ -109,7 +109,7 @@ export default function LegalPage() {
                 The desktop application is withdrawn while the terminal version becomes the product.
                 If you installed it, nothing on your disk was deleted with it: projects stay in{" "}
                 <code>~/ptype</code>, the record stays in{" "}
-                <code>~/.local/share/typecode/ptype.db</code>, and the terminal version reads the same
+                <code>~/.local/share/ptype/ptype.db</code>, and the terminal version reads the same
                 ones.
               </p>
 
@@ -117,7 +117,7 @@ export default function LegalPage() {
               <p>
                 The software is provided as is, without warranty of any kind. The author is not
                 liable for any claim, damage or other liability arising from it or from its use.
-                Keep your own backups. Typecode writes real files, so treat a new project as untrusted
+                Keep your own backups. proto Agent writes real files, so treat a new project as untrusted
                 until you have checked the result.
               </p>
 

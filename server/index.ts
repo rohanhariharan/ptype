@@ -1,3 +1,6 @@
+import { existsSync, mkdirSync, renameSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { createServer } from 'node:http';
 import { createHandler } from './http';
 import { openStore } from './store';
@@ -20,7 +23,30 @@ process.on('unhandledRejection', (reason) => {
 
 const port = Number(process.env.PORT ?? 8787);
 const bind = process.env.PTYPE_HOST ?? '127.0.0.1';
-const dbPath = process.env.PTYPE_DB ?? 'ptype.db';
+/**
+ * One store per machine, not one per directory. The old default was a relative
+ * `ptype.db`, so launching the engine from a different folder quietly started a
+ * second history — chats, projects and memory scattered across checkouts.
+ *
+ * A `ptype.db` sitting in the working directory is adopted on first run, so an
+ * existing history is not orphaned.
+ */
+export function resolveDbPath(): string {
+  if (process.env.PTYPE_DB) return process.env.PTYPE_DB;
+  const base = process.env.XDG_DATA_HOME || join(homedir(), '.local', 'share');
+  const dir = join(base, 'ptype');
+  mkdirSync(dir, { recursive: true });
+  const next = join(dir, 'ptype.db');
+  const legacy = join(process.cwd(), 'ptype.db');
+  if (!existsSync(next) && existsSync(legacy)) {
+    for (const suffix of ['', '-wal', '-shm']) {
+      if (existsSync(legacy + suffix)) renameSync(legacy + suffix, next + suffix);
+    }
+  }
+  return next;
+}
+
+const dbPath = resolveDbPath();
 const store = openStore(dbPath);
 
 // The model endpoint is the person's choice — remember it across restarts.
@@ -58,7 +84,7 @@ seedSettings({
     model: getProvider().model,
     apiKey: getProvider().apiKey ?? '',
   },
-  chat: { systemPrompt: '', startPlaceholder: 'Ask Typecode to build something…' },
+  chat: { systemPrompt: '', startPlaceholder: 'Ask proto Agent to build something…' },
   auth: { google: { clientId: '', clientSecret: '' } },
 });
 

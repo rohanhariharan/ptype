@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>ptype — Instrument vs Baskerville</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  @font-face{font-family:Switzer;src:url("/fonts/switzer-400.woff2") format("woff2");font-weight:400;font-display:swap}
+  @font-face{font-family:Switzer;src:url("/fonts/switzer-600.woff2") format("woff2");font-weight:600;font-display:swap}
+  :root{--paper:#f7f3eb;--ink:#12120f;--muted:#6d675b;--line:rgba(18,18,15,.13)}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 Switzer,-apple-system,system-ui,sans-serif}
+  .wrap{max-width:1240px;margin:0 auto;padding:44px 40px 70px}
+  h1{font-size:24px;letter-spacing:-.02em;margin:0 0 6px}
+  .sub{color:var(--muted);margin:0 0 30px;max-width:70ch}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:56px}
+  .col > h2{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);
+    margin:0 0 18px;padding-bottom:10px;border-bottom:1px solid var(--line);font-weight:600}
+  .hero{font-size:60px;line-height:1.05;letter-spacing:-.025em;margin:0 0 24px}
+  .claim{font-size:40px;line-height:1.1;letter-spacing:-.015em;margin:0 0 24px}
+  .claim span{color:var(--muted)}
+  .subhead{font-size:24px;line-height:1.3;margin:0 0 12px}
+  .lede{font-size:16px;line-height:1.62;color:#454138;margin:0 0 24px;max-width:46ch}
+  .lock{display:flex;align-items:center;gap:11px;font-size:22px;letter-spacing:-.02em;margin-bottom:6px}
+  .lock svg{flex:none}
+  .cap{font-size:11.5px;color:var(--muted);margin-top:6px}
+  .i .hero,.i .claim,.i .subhead,.i .lock{font-family:"Instrument Serif";font-weight:400}
+  .b .hero,.b .claim,.b .subhead,.b .lock{font-family:"Libre Baskerville";font-weight:400}
+  .rule{border-top:1px solid var(--line);margin:40px 0 26px}
+  .small{display:grid;grid-template-columns:1fr 1fr;gap:56px}
+  .small .lede{color:var(--muted)}
+  .small b{font-weight:600}
+</style></head>
+<body><div class="wrap">
+  <h1>Instrument Serif vs Libre Baskerville, in ptype’s own words</h1>
+  <p class="sub">Same copy, same measure, same ink. Left column is Instrument; right is Baskerville. Watch the hero,
+  then the claim, then the 26px subhead, then the 17px lede — the last two are where they part company.</p>
+
+  <div class="cols">
+    <div class="col i">
+      <h2>Instrument Serif</h2>
+
+      <h3 class="hero">AI that runs on<br>your machine</h3>
+
+      <p class="claim">completely free, <span>forever</span>.</p>
+
+      <h3 class="subhead">One turn, three parts.</h3>
+      <p class="lede">You describe the work in one sentence, the way you would ask someone sitting next to you.
+      It reads the project, makes the change, and says what it could not verify.</p>
+
+      <div class="lock">
+        <svg width="26" height="26" viewBox="0 0 16 16" aria-hidden="true"><g transform="translate(3.5 0.5)">
+          <path fill="#12120f" fill-rule="evenodd" d="M0 1 Q0 0 1 0 L8 0 Q9 0 9 1 L9 8 Q9 9 8 9 L4 9 Q3 9 3 10 L3 14 Q3 15 2 15 L1 15 Q0 15 0 14 Z M3 3.75 Q3 3 3.75 3 L5.25 3 Q6 3 6 3.75 L6 5.25 Q6 6 5.25 6 L3.75 6 Q3 6 3 5.25 Z"/>
+        </g></svg>ptype
+      </div>
+      <p class="cap">lockup, 22px</p>
+    </div>
+
+    <div class="col b">
+      <h2>Libre Baskerville</h2>
+
+      <h3 class="hero">AI that runs on<br>your machine</h3>
+
+      <p class="claim">completely free, <span>forever</span>.</p>
+
+      <h3 class="subhead">One turn, three parts.</h3>
+      <p class="lede">You describe the work in one sentence, the way you would ask someone sitting next to you.
+      It reads the project, makes the change, and says what it could not verify.</p>
+
+      <div class="lock">
+        <svg width="26" height="26" viewBox="0 0 16 16" aria-hidden="true"><g transform="translate(3.5 0.5)">
+          <path fill="#12120f" fill-rule="evenodd" d="M0 1 Q0 0 1 0 L8 0 Q9 0 9 1 L9 8 Q9 9 8 9 L4 9 Q3 9 3 10 L3 14 Q3 15 2 15 L1 15 Q0 15 0 14 Z M3 3.75 Q3 3 3.75 3 L5.25 3 Q6 3 6 3.75 L6 5.25 Q6 6 5.25 6 L3.75 6 Q3 6 3 5.25 Z"/>
+        </g></svg>ptype
+      </div>
+      <p class="cap">lockup, 22px</p>
+    </div>
+  </div>
+
+  <div class="rule"></div>
+
+  <div class="small">
+    <div class="i" style="font-family:'Instrument Serif';font-size:19px;line-height:1.5;color:#454138">
+      Italic, 19px: <i>Nothing leaves unless you point it there.</i> Below about 20px the hairlines start
+      to break up on plain backgrounds, and on a dark theme they get thinner still.
+    </div>
+    <div class="b" style="font-family:'Libre Baskerville';font-size:15px;line-height:1.65;color:#454138">
+      Text, 15px: <i>Nothing leaves unless you point it there.</i> Baskerville is drawn to be read at this size;
+      it keeps its weight in paragraphs, in tables and in long captions.
+    </div>
+  </div>
+</div></body></html>

@@ -24,7 +24,6 @@ export interface Job {
   url?: string;
 }
 
-const MAX_LOG = 40_000;
 const jobs = new Map<string, { job: Job; log: string; proc?: ChildProcess }>();
 
 function logDir(): string {
@@ -90,7 +89,7 @@ export function startJob(command: string, cwd: string): Job {
     job.pid = proc.pid ?? null;
 
     const append = (chunk: Buffer) => {
-      entry.log = `${entry.log}${chunk.toString('utf8')}`.slice(-MAX_LOG);
+      entry.log = `${entry.log}${chunk.toString('utf8')}`;
       if (!job.url) job.url = findUrl(entry.log);
       try {
         writeFileSync(logPath, `${entry.log}`, 'utf8');

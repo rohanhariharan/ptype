@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Dot mark">
+  <title>Dot</title>
+  <!-- idle state. The rainbow is fixed in space; only a mask rotates.
+       States: idle (this) · listening · brainstorming · working -->
+  <defs>
+    <linearGradient id="rainbow" gradientUnits="userSpaceOnUse" x1="68" y1="68" x2="172" y2="172">
+      <stop offset="0%" stop-color="#FFB59E"/>
+      <stop offset="20%" stop-color="#FFE2A0"/>
+      <stop offset="40%" stop-color="#B7F0C8"/>
+      <stop offset="60%" stop-color="#A6E8FF"/>
+      <stop offset="80%" stop-color="#C3B8FF"/>
+      <stop offset="100%" stop-color="#FFB59E"/>
+    </linearGradient>
+  </defs>
+  <circle cx="120" cy="120" r="52" fill="none" stroke="url(#rainbow)" stroke-width="16"
+          stroke-linecap="round" stroke-dasharray="222.2 104.5"
+          transform="rotate(-90 120 120)"/>
+  <circle cx="120" cy="120" r="18" fill="#131316"/>
+</svg>

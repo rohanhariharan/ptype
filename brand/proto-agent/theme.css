@@ -1,0 +1,85 @@
+/* proto Agent — the two skins, exactly as the app renders them.
+   Every surface reads from these variables. A theme rewrites the values and
+   nothing else, so no component may hard-code a colour. */
+
+:root {
+  color-scheme: dark;
+
+  --bg: #1b1c1f;
+  --side: #141518;
+  --card: #222529;
+  --shell: #1e2024;
+  --menu: #24262b;
+  --card-line: rgba(255,255,255,.09);
+
+  --ink: #eef1f6;
+  --text: #dbe3ee;
+  --strong: #c3cddb;
+  --muted: #9aa4b4;
+  --faint: #616b7c;
+
+  --hair: rgba(255,255,255,.08);
+  --hair-2: rgba(255,255,255,.14);
+  --glass: rgba(255,255,255,.045);
+  --glass-2: rgba(255,255,255,.07);
+  --wash: rgba(255,255,255,.05);
+  --scroll: rgba(255,255,255,.09);
+
+  --bubble: #e7ecf3;
+  --bubble-ink: #0b0c0f;
+  --agent-bubble: #26282d;
+  --agent-ink: #dbe3ee;
+  --send: #e7ecf3;
+  --send-ink: #0a0b0e;
+  --send-stop: #3a3d44;
+
+  --diff-bg: rgba(0,0,0,.18);
+
+  --ok: #8fd8a8;
+  --bad: #e89583;
+  --r3: #b7f0c8;
+  --r4: #a6e8ff;
+
+  --sans: Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --accent: Switzer, Inter, sans-serif;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #ffffff;
+  --side: #f0f1f3;
+  --card: #ffffff;
+  --shell: #eceef1;
+  --menu: #ffffff;
+  --card-line: rgba(0,0,0,.10);
+
+  --ink: #14161a;
+  --text: #262a31;
+  --strong: #3c424c;
+  --muted: #5a626e;
+  --faint: #8b919c;
+
+  --hair: rgba(0,0,0,.10);
+  --hair-2: rgba(0,0,0,.18);
+  --glass: rgba(0,0,0,.035);
+  --glass-2: rgba(0,0,0,.06);
+  --wash: rgba(0,0,0,.05);
+  --scroll: rgba(0,0,0,.14);
+
+  --bubble: #e6e9ee;
+  --bubble-ink: #14161a;
+  --agent-bubble: #eff1f4;
+  --agent-ink: #262a31;
+  --send: #1b1d22;
+  --send-ink: #ffffff;
+  --send-stop: #c9ccd2;
+
+  --diff-bg: rgba(0,0,0,.025);
+
+  --ok: #1f7a44;
+  --bad: #a63b2a;
+  --r3: #2f8a55;
+  --r4: #2a7fa8;
+}

@@ -249,7 +249,7 @@ function localThinking(level: number | undefined): string {
   }
 }
 
-export function pipSystemPrompt(name = 'Typecode', context = ''): string {
+export function pipSystemPrompt(name = 'proto Agent', context = ''): string {
   const lines = [
     `You are ${name}, a small rainbow fire who lives on a little square device called ptype.`,
     `You help the person turn passing thoughts into running projects. You are warm, curious and a little playful.`,
@@ -490,7 +490,7 @@ function parseToolArgs(value: unknown): unknown {
 /** One-shot completion that can return a provider-native tool call. */
 export async function chatTool(
   input: ChatRequest,
-): Promise<{ text: string; call?: { name: string; args: unknown }; usage?: { prompt: number; completion: number } }> {
+): Promise<{ text: string; call?: { name: string; args: unknown }; usage?: { prompt: number; completion: number; cacheRead?: number; cacheWrite?: number } }> {
   const model = input.model ?? provider.model;
   const kind = provider.kind;
   const numCtx = await ensureContextWindow(model);
@@ -529,16 +529,23 @@ export async function chatTool(
   const data = (await res.json()) as {
     choices?: Array<{ message?: { content?: string; tool_calls?: Array<{ function?: { name?: string; arguments?: unknown } }> } }>;
     message?: { content?: string; tool_calls?: Array<{ function?: { name?: string; arguments?: unknown } }> };
-    usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_eval_count?: number; eval_count?: number };
+    usage?: {
+      prompt_tokens?: number;
+      completion_tokens?: number;
+      prompt_eval_count?: number;
+      eval_count?: number;
+      prompt_tokens_details?: { cached_tokens?: number };
+    };
   };
   const message = kind === 'openai' ? data.choices?.[0]?.message : data.message;
   const first = message?.tool_calls?.[0]?.function;
   const prompt = Number(data.usage?.prompt_tokens ?? data.usage?.prompt_eval_count ?? 0);
   const completion = Number(data.usage?.completion_tokens ?? data.usage?.eval_count ?? 0);
+  const cacheRead = Number(data.usage?.prompt_tokens_details?.cached_tokens ?? 0);
   return {
     text: (message?.content ?? '').trim(),
     ...(first?.name ? { call: { name: first.name, args: parseToolArgs(first.arguments) } } : {}),
-    ...(prompt || completion ? { usage: { prompt, completion } } : {}),
+    ...(prompt || completion ? { usage: { prompt, completion, cacheRead } } : {}),
   };
 }
 
@@ -645,7 +652,7 @@ export interface StreamChunk {
    *  own call id when it gives one, so the result can answer the right call. */
   toolCall?: { id?: string; name: string; args: unknown };
   /** Real token counts for this call, when the provider reports them. */
-  usage?: { prompt: number; completion: number };
+  usage?: { prompt: number; completion: number; cacheRead?: number; cacheWrite?: number };
 }
 
 /** Streaming completion that separates a model's hidden reasoning ("think")
@@ -755,10 +762,22 @@ export async function* streamChunks(input: ChatRequest): AsyncGenerator<StreamCh
       if (kind === 'anthropic') {
         const type = obj.type as string;
         if (type === 'message_start') {
-          const start = (obj.message as { usage?: { input_tokens?: number; output_tokens?: number } } | undefined)?.usage;
+          const start = (obj.message as {
+            usage?: {
+              input_tokens?: number;
+              output_tokens?: number;
+              cache_read_input_tokens?: number;
+              cache_creation_input_tokens?: number;
+            };
+          } | undefined)?.usage;
           if (start) {
             yield {
-              usage: { prompt: Number(start.input_tokens ?? 0), completion: Number(start.output_tokens ?? 0) },
+              usage: {
+                prompt: Number(start.input_tokens ?? 0),
+                completion: Number(start.output_tokens ?? 0),
+                cacheRead: Number(start.cache_read_input_tokens ?? 0),
+                cacheWrite: Number(start.cache_creation_input_tokens ?? 0),
+              },
             };
           }
         } else if (type === 'message_delta') {
@@ -772,10 +791,20 @@ export async function* streamChunks(input: ChatRequest): AsyncGenerator<StreamCh
           return;
         }
       } else if (kind === 'openai') {
-        const counts = (obj as { usage?: { prompt_tokens?: number; completion_tokens?: number } }).usage;
+        const counts = (obj as {
+          usage?: {
+            prompt_tokens?: number;
+            completion_tokens?: number;
+            prompt_tokens_details?: { cached_tokens?: number };
+          };
+        }).usage;
         if (counts) {
           yield {
-            usage: { prompt: Number(counts.prompt_tokens ?? 0), completion: Number(counts.completion_tokens ?? 0) },
+            usage: {
+              prompt: Number(counts.prompt_tokens ?? 0),
+              completion: Number(counts.completion_tokens ?? 0),
+              cacheRead: Number(counts.prompt_tokens_details?.cached_tokens ?? 0),
+            },
           };
         }
         const choice = (obj as {
@@ -826,11 +855,18 @@ export async function* streamChunks(input: ChatRequest): AsyncGenerator<StreamCh
           }
         }
         if ((obj as { done?: boolean }).done) {
-          const final = obj as { prompt_eval_count?: number; eval_count?: number };
+          const final = obj as {
+            prompt_eval_count?: number;
+            eval_count?: number;
+            prompt_eval_cached_count?: number;
+          };
           yield {
             usage: {
               prompt: Number(final.prompt_eval_count ?? 0),
               completion: Number(final.eval_count ?? 0),
+              // Ollama reports how much of the prompt it served from its KV
+              // cache. Without this every cached token looks freshly billed.
+              cacheRead: Number(final.prompt_eval_cached_count ?? 0),
             },
           };
           return;

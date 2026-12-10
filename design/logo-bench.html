@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>proto Agent — mark bench</title>
+<style>
+  :root{
+    --paper:#f7f3eb; --paper2:#efeade; --ink:#12120f; --muted:#6d675b;
+    --accent:#33568c; --line:rgba(18,18,15,.12);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+       font:15px/1.55 -apple-system,BlinkMacSystemFont,"Inter",system-ui,sans-serif;
+       -webkit-font-smoothing:antialiased}
+  .wrap{max-width:1160px;margin:0 auto;padding:56px 40px 96px}
+  h1{font-size:38px;letter-spacing:-.02em;font-weight:600;margin:0 0 10px}
+  .sub{color:var(--muted);max-width:62ch;margin:0 0 8px}
+  .kicker{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);
+          margin:56px 0 18px;border-top:1px solid var(--line);padding-top:18px}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px}
+  .card h2{font-size:17px;margin:0 0 4px;font-weight:600;letter-spacing:-.01em}
+  .card p{color:var(--muted);font-size:13.5px;margin:0 0 18px}
+  .stage{display:flex;align-items:center;gap:18px;margin-bottom:18px}
+  .tile{display:block;border-radius:22.5%;overflow:hidden}
+  .strip{display:flex;align-items:flex-end;gap:16px;padding:14px 0;border-top:1px solid var(--line);
+         border-bottom:1px solid var(--line);margin-bottom:16px;color:var(--ink)}
+  .strip span{font-size:10.5px;color:var(--muted);display:flex;flex-direction:column;gap:6px;align-items:center}
+  .pill{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 13px 0 12px;
+        border:1px solid rgba(18,18,15,.09);border-radius:999px;background:var(--paper2);
+        font-size:15px;font-weight:500;line-height:1;white-space:nowrap}
+  .pill svg.arrow{opacity:.72}
+  .today{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;align-items:start}
+  .today figure{margin:0;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+  .today figcaption{font-size:12.5px;color:var(--muted)}
+  .note{font-size:13px;color:var(--muted)}
+  .tag{display:inline-block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;
+       color:var(--accent);margin-bottom:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>proto Agent — three ways to draw it</h1>
+  <p class="sub">Every mark below keeps the ptype skeleton: the 3 × 5 pixel P on the 16-unit grid,
+  ink #12120f, paper #f7f3eb, one blue. The question each one answers is the same — how does a
+  letter become a group that stays inside your machine?</p>
+
+  <p class="kicker">today — three marks, no shared idea</p>
+  <div class="today">
+    <figure>
+      <svg width="88" height="88" viewBox="0 0 16 16" shape-rendering="crispEdges">
+        <rect width="16" height="16" fill="#fff"/>
+        <g fill="#12120f">
+          <rect x="4" y="1" width="2" height="2"/><rect x="7" y="1" width="2" height="2"/><rect x="10" y="1" width="2" height="2"/>
+          <rect x="4" y="4" width="2" height="2"/><rect x="10" y="4" width="2" height="2"/>
+          <rect x="4" y="7" width="2" height="2"/><rect x="7" y="7" width="2" height="2"/><rect x="10" y="7" width="2" height="2"/>
+          <rect x="4" y="10" width="2" height="2"/><rect x="4" y="13" width="2" height="2"/>
+        </g>
+      </svg>
+      <figcaption>ptype — pixel P, the site mark</figcaption>
+    </figure>
+    <figure>
+      <img src="/brand/proto-agent.svg" width="88" height="88" alt="">
+      <figcaption>proto Agent — goo blobs, the app tile</figcaption>
+    </figure>
+    <figure>
+      <img src="/brand/proto-agent.svg" width="40" height="40" alt="">
+      <figcaption>proto Agent at nav size — still a shape, no longer a meaning</figcaption>
+    </figure>
+  </div>
+
+  <p class="kicker">candidates</p>
+  <div class="grid">
+
+    <!-- A -->
+    <div class="card">
+      <span class="tag">a</span>
+      <h2>The nodes</h2>
+      <p>The same ten cells, rounded. At 160px it is a team of separate nodes; at 16px the gaps
+      close and it is one letter. P = ptype = proto = people.</p>
+
+      <div class="stage">
+        <svg class="tile" width="96" height="96" viewBox="0 0 32 32">
+          <rect width="32" height="32" rx="7.2" fill="#12120f"/>
+          <g fill="#fff" transform="translate(8 8)">
+            <circle cx="1" cy="1" r="1"/><circle cx="4" cy="1" r="1"/><circle cx="7" cy="1" r="1"/>
+            <circle cx="1" cy="4" r="1"/><circle cx="7" cy="4" r="1"/>
+            <circle cx="1" cy="7" r="1"/><circle cx="4" cy="7" r="1"/><circle cx="7" cy="7" r="1"/>
+            <circle cx="1" cy="10" r="1"/><circle cx="1" cy="13" r="1"/>
+          </g>
+        </svg>
+        <svg width="56" height="56" viewBox="0 0 16 16" fill="#12120f">
+          <circle cx="5" cy="2" r="1"/><circle cx="8" cy="2" r="1"/><circle cx="11" cy="2" r="1"/>
+          <circle cx="5" cy="5" r="1"/><circle cx="11" cy="5" r="1"/>
+          <circle cx="5" cy="8" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="11" cy="8" r="1"/>
+          <circle cx="5" cy="11" r="1"/><circle cx="5" cy="14" r="1"/>
+        </svg>
+      </div>
+
+      <div class="strip">
+        <span><svg width="16" height="16" viewBox="0 0 16 16" fill="#12120f"><circle cx="5" cy="2" r="1"/><circle cx="8" cy="2" r="1"/><circle cx="11" cy="2" r="1"/><circle cx="5" cy="5" r="1"/><circle cx="11" cy="5" r="1"/><circle cx="5" cy="8" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="11" cy="8" r="1"/><circle cx="5" cy="11" r="1"/><circle cx="5" cy="14" r="1"/></svg>16</span>
+        <span><svg width="24" height="24" viewBox="0 0 16 16" fill="#12120f"><circle cx="5" cy="2" r="1"/><circle cx="8" cy="2" r="1"/><circle cx="11" cy="2" r="1"/><circle cx="5" cy="5" r="1"/><circle cx="11" cy="5" r="1"/><circle cx="5" cy="8" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="11" cy="8" r="1"/><circle cx="5" cy="11" r="1"/><circle cx="5" cy="14" r="1"/></svg>24</span>
+        <span><svg width="40" height="40" viewBox="0 0 16 16" fill="#12120f"><circle cx="5" cy="2" r="1"/><circle cx="8" cy="2" r="1"/><circle cx="11" cy="2" r="1"/><circle cx="5" cy="5" r="1"/><circle cx="11" cy="5" r="1"/><circle cx="5" cy="8" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="11" cy="8" r="1"/><circle cx="5" cy="11" r="1"/><circle cx="5" cy="14" r="1"/></svg>40</span>
+      </div>
+
+      <span class="pill"><svg width="10" height="10" viewBox="0 0 16 16" fill="#12120f"><circle cx="5" cy="2" r="1"/><circle cx="8" cy="2" r="1"/><circle cx="11" cy="2" r="1"/><circle cx="5" cy="5" r="1"/><circle cx="11" cy="5" r="1"/><circle cx="5" cy="8" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="11" cy="8" r="1"/><circle cx="5" cy="11" r="1"/><circle cx="5" cy="14" r="1"/></svg>proto Agent <svg class="arrow" viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 10.4 L10.4 3.6"/><path d="M5.1 3.6 H10.4 V8.9"/></svg></span>
+    </div>
+
+    <!-- B -->
+    <div class="card">
+      <span class="tag">b</span>
+      <h2>The loop</h2>
+      <p>One stroke, no corners: the stem rises, the bowl closes it, the round cap is the dot.
+      A p that never lifts the pen — the mark for work that stays on one machine.</p>
+
+      <div class="stage">
+        <svg class="tile" width="96" height="96" viewBox="0 0 32 32">
+          <rect width="32" height="32" rx="7.2" fill="#12120f"/>
+          <g fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M13 26 V10 A5 5 0 0 1 13 20"/>
+          </g>
+          <rect x="11.4" y="24.4" width="3.2" height="3.2" rx="0.45" fill="#fff"/>
+        </svg>
+        <svg width="56" height="56" viewBox="0 0 32 32" fill="none" stroke="#12120f" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M13 26 V10 A5 5 0 0 1 13 20"/>
+          <rect x="11.4" y="24.4" width="3.2" height="3.2" rx="0.45" fill="#12120f" stroke="none"/>
+        </svg>
+      </div>
+
+      <div class="strip">
+        <span><svg width="16" height="16" viewBox="0 0 32 32" fill="none" stroke="#12120f" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 26 V10 A5 5 0 0 1 13 20"/><rect x="11.4" y="24.4" width="3.2" height="3.2" rx="0.45" fill="#12120f" stroke="none"/></svg>16</span>
+        <span><svg width="24" height="24" viewBox="0 0 32 32" fill="none" stroke="#12120f" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 26 V10 A5 5 0 0 1 13 20"/><rect x="11.4" y="24.4" width="3.2" height="3.2" rx="0.45" fill="#12120f" stroke="none"/></svg>24</span>
+        <span><svg width="40" height="40" viewBox="0 0 32 32" fill="none" stroke="#12120f" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 26 V10 A5 5 0 0 1 13 20"/><rect x="11.4" y="24.4" width="3.2" height="3.2" rx="0.45" fill="#12120f" stroke="none"/></svg>40</span>
+      </div>
+
+      <span class="pill"><svg width="10" height="10" viewBox="0 0 32 32" fill="none" stroke="#12120f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M13 26 V10 A5 5 0 0 1 13 20"/><rect x="11.4" y="24.4" width="3.2" height="3.2" rx="0.45" fill="#12120f" stroke="none"/></svg>proto Agent <svg class="arrow" viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 10.4 L10.4 3.6"/><path d="M5.1 3.6 H10.4 V8.9"/></svg></span>
+    </div>
+
+    <!-- C -->
+    <div class="card">
+      <span class="tag">c</span>
+      <h2>The occupant</h2>
+      <p>The ptype P untouched, except its counter is filled: one soft node sitting inside the
+      letter. The product is the agent that lives in the mark.</p>
+
+      <div class="stage">
+        <svg class="tile" width="96" height="96" viewBox="0 0 32 32">
+          <rect width="32" height="32" rx="7.2" fill="#12120f"/>
+          <g fill="#fff" transform="translate(8 8)">
+            <rect x="0" y="-1" width="2" height="2"/><rect x="3" y="-1" width="2" height="2"/><rect x="6" y="-1" width="2" height="2"/>
+            <rect x="0" y="2" width="2" height="2"/><rect x="6" y="2" width="2" height="2"/>
+            <rect x="0" y="5" width="2" height="2"/><rect x="3" y="5" width="2" height="2"/><rect x="6" y="5" width="2" height="2"/>
+            <rect x="0" y="8" width="2" height="2"/><rect x="0" y="11" width="2" height="2"/>
+            <circle cx="4" cy="3" r="1" fill="#6a93d2"/>
+          </g>
+        </svg>
+        <svg width="56" height="56" viewBox="0 0 16 16">
+          <g fill="#12120f">
+            <rect x="4" y="1" width="2" height="2"/><rect x="7" y="1" width="2" height="2"/><rect x="10" y="1" width="2" height="2"/>
+            <rect x="4" y="4" width="2" height="2"/><rect x="10" y="4" width="2" height="2"/>
+            <rect x="4" y="7" width="2" height="2"/><rect x="7" y="7" width="2" height="2"/><rect x="10" y="7" width="2" height="2"/>
+            <rect x="4" y="10" width="2" height="2"/><rect x="4" y="13" width="2" height="2"/>
+          </g>
+          <circle cx="8" cy="5" r="1" fill="#33568c"/>
+        </svg>
+      </div>
+
+      <div class="strip">
+        <span><svg width="16" height="16" viewBox="0 0 16 16"><g fill="#12120f"><rect x="4" y="1" width="2" height="2"/><rect x="7" y="1" width="2" height="2"/><rect x="10" y="1" width="2" height="2"/><rect x="4" y="4" width="2" height="2"/><rect x="10" y="4" width="2" height="2"/><rect x="4" y="7" width="2" height="2"/><rect x="7" y="7" width="2" height="2"/><rect x="10" y="7" width="2" height="2"/><rect x="4" y="10" width="2" height="2"/><rect x="4" y="13" width="2" height="2"/></g><circle cx="8" cy="5" r="1" fill="#33568c"/></svg>16</span>
+        <span><svg width="24" height="24" viewBox="0 0 16 16"><g fill="#12120f"><rect x="4" y="1" width="2" height="2"/><rect x="7" y="1" width="2" height="2"/><rect x="10" y="1" width="2" height="2"/><rect x="4" y="4" width="2" height="2"/><rect x="10" y="4" width="2" height="2"/><rect x="4" y="7" width="2" height="2"/><rect x="7" y="7" width="2" height="2"/><rect x="10" y="7" width="2" height="2"/><rect x="4" y="10" width="2" height="2"/><rect x="4" y="13" width="2" height="2"/></g><circle cx="8" cy="5" r="1" fill="#33568c"/></svg>24</span>
+        <span><svg width="40" height="40" viewBox="0 0 16 16"><g fill="#12120f"><rect x="4" y="1" width="2" height="2"/><rect x="7" y="1" width="2" height="2"/><rect x="10" y="1" width="2" height="2"/><rect x="4" y="4" width="2" height="2"/><rect x="10" y="4" width="2" height="2"/><rect x="4" y="7" width="2" height="2"/><rect x="7" y="7" width="2" height="2"/><rect x="10" y="7" width="2" height="2"/><rect x="4" y="10" width="2" height="2"/><rect x="4" y="13" width="2" height="2"/></g><circle cx="8" cy="5" r="1" fill="#33568c"/></svg>40</span>
+      </div>
+
+      <span class="pill"><svg width="10" height="10" viewBox="0 0 16 16"><g fill="#12120f"><rect x="4" y="1" width="2" height="2"/><rect x="7" y="1" width="2" height="2"/><rect x="10" y="1" width="2" height="2"/><rect x="4" y="4" width="2" height="2"/><rect x="10" y="4" width="2" height="2"/><rect x="4" y="7" width="2" height="2"/><rect x="7" y="7" width="2" height="2"/><rect x="10" y="7" width="2" height="2"/><rect x="4" y="10" width="2" height="2"/><rect x="4" y="13" width="2" height="2"/></g><circle cx="8" cy="5" r="1" fill="#33568c"/></svg>proto Agent <svg class="arrow" viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 10.4 L10.4 3.6"/><path d="M5.1 3.6 H10.4 V8.9"/></svg></span>
+    </div>
+
+  </div>
+
+  <p class="note" style="margin-top:26px">All three survive the same tests: 16px favicon, the nav pill at 10px,
+  the 96px app tile, and one ink colour on paper.</p>
+
+</div>
+</body>
+</html>

@@ -8,7 +8,7 @@ import { detectCommands, type ProjectCommands } from './toolchain';
 /**
  * Open a real repository without touching the person's checkout.
  *
- * The default is a git worktree on a fresh `typecode/<slug>` branch. The
+ * The default is a git worktree on a fresh `ptype/<slug>` branch. The
  * original repository keeps its branch and its uncommitted changes; the agent
  * gets an isolated tree it can edit, test and commit. `direct` mode is an
  * explicit opt-out for people who want the agent in their own checkout.
@@ -163,7 +163,7 @@ function addWorktree(repo: string, dir: string, branch: string): string {
       copyTree(repo, dir);
       if (!existsSync(join(dir, '.git'))) git(['init', '-q'], dir);
       git(['add', '-A'], dir, true);
-      git(['-c', 'user.email=typecode@local', '-c', 'user.name=typecode', 'commit', '-q', '-m', 'typecode: initial workspace', '--allow-empty'], dir, true);
+      git(['-c', 'user.email=ptype@local', '-c', 'user.name=ptype', 'commit', '-q', '-m', 'ptype: initial workspace', '--allow-empty'], dir, true);
       git(['checkout', '-q', '-b', branch], dir, true);
       return dir;
     }
@@ -244,7 +244,7 @@ export function openRepo(input: string, opts: OpenRepoOptions = {}): OpenRepoRes
     };
   }
 
-  const baseBranch = (opts.branch?.trim() || `typecode/${projectSlug(info.name)}`).replace(/[^A-Za-z0-9._/-]+/g, '-');
+  const baseBranch = (opts.branch?.trim() || `ptype/${projectSlug(info.name)}`).replace(/[^A-Za-z0-9._/-]+/g, '-');
   const root = addWorktree(info.repo, dir, baseBranch);
   const branch = git(['-C', root, 'branch', '--show-current'], root, true) || baseBranch;
 

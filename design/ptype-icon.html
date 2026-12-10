@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>ptype — app icon</title>
+<style>
+  :root{--paper:#f7f3eb;--ink:#12120f;--muted:#6d675b;--line:rgba(18,18,15,.12)}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Inter",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1060px;margin:0 auto;padding:52px 40px 80px}
+  h1{font-size:30px;letter-spacing:-.02em;font-weight:600;margin:0 0 10px}
+  .sub{color:var(--muted);max-width:66ch;margin:0}
+  .kicker{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:44px 0 18px;border-top:1px solid var(--line);padding-top:16px}
+  img{display:block}
+  .dock{display:flex;align-items:flex-end;flex-wrap:wrap;gap:34px;padding:30px 0;width:100%}
+  .dock span{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:10.5px;color:var(--muted)}
+  .hero{display:flex;gap:44px;align-items:flex-start;flex-wrap:wrap}
+  .hero figure{margin:0;display:flex;flex-direction:column;gap:10px}
+  .hero figcaption{font-size:11.5px;color:var(--muted)}
+  .bar{background:#e9e8e2;border-radius:14px;padding:18px 26px;display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end}
+  .note{font-size:13px;color:var(--muted);margin-top:24px;max-width:72ch}
+  code{font:12px/1.5 ui-monospace,Menlo,monospace;background:rgba(18,18,15,.06);padding:1px 5px;border-radius:5px}
+</style></head>
+<body><div class="wrap">
+  <h1>ptype — the app icon</h1>
+  <p class="sub">The soft P, white on the ink squircle, at the macOS canvas: 1024 × 1024 with the artwork
+  in Apple's 824 square, corner radius 185.</p>
+
+  <div class="kicker">the master</div>
+  <div class="hero">
+    <figure><img src="/ptype-icon.svg" width="256" height="256" alt="ptype icon"><figcaption>256 px</figcaption></figure>
+    <figure><img src="/ptype-icon.svg" width="128" height="128" alt=""><figcaption>128 px</figcaption></figure>
+    <figure><img src="/ptype-icon.svg" width="64" height="64" alt=""><figcaption>64 px</figcaption></figure>
+  </div>
+
+  <div class="kicker">dock sizes</div>
+  <div class="bar">
+    <div class="dock">
+      <span><img src="/ptype-icon.svg" width="16" height="16" alt="">16</span>
+      <span><img src="/ptype-icon.svg" width="32" height="32" alt="">32</span>
+      <span><img src="/ptype-icon.svg" width="64" height="64" alt="">64</span>
+      <span><img src="/ptype-icon.svg" width="128" height="128" alt="">128</span>
+      <span><img src="/ptype-icon.svg" width="256" height="256" alt="">256</span>
+    </div>
+  </div>
+
+  <div class="kicker">512 px — the size macOS asks for in a Finder export</div>
+  <img src="/ptype-icon.svg" width="512" height="512" alt="">
+
+  <p class="note">Files: <code>brand/ptype/ptype-icon.svg</code> (master, 1024) and
+  <code>ptype-icon-16 … 512.png</code> beside it. Ink is <code>#12120f</code>, the mark is pure white,
+  artwork 57% of the squircle.</p>
+</div></body></html>

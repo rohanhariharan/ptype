@@ -1,0 +1,292 @@
+/* proto Agent — an info page in the same paper-and-ink system. */
+
+.hero {
+  padding: clamp(64px, 9vw, 132px) 0 clamp(44px, 5vw, 72px);
+}
+
+.h1 {
+  margin: 0;
+  max-width: 12ch;
+  font-size: clamp(3.1rem, 8.6vw, 8.6rem);
+  font-weight: 500;
+  line-height: 0.95;
+  letter-spacing: -0.035em;
+}
+
+.heroFoot {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(220px, 0.5fr);
+  gap: clamp(24px, 4vw, 64px);
+  align-items: end;
+  margin-top: clamp(30px, 4vw, 54px);
+}
+
+.lede {
+  margin: 0;
+  max-width: 56ch;
+  font-size: clamp(1.02rem, 1.25vw, 1.16rem);
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+.meta {
+  margin: 0;
+  max-width: 30ch;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* ---------------------------------------------------------------- sections -- */
+
+.demoHead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
+  gap: clamp(24px, 5vw, 72px);
+  align-items: end;
+  margin-bottom: clamp(26px, 3.4vw, 46px);
+}
+
+@media (max-width: 860px) {
+  .demoHead {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+}
+
+.section {
+  padding: clamp(64px, 9vw, 124px) 0;
+}
+
+.grey {
+  background: var(--grey);
+}
+
+.ink {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.paper {
+  background: var(--paper);
+}
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: clamp(32px, 6vw, 80px);
+  align-items: start;
+}
+
+.h2 {
+  margin: 0;
+  max-width: 16ch;
+  font-size: clamp(2.2rem, 4.4vw, 4.2rem);
+  font-weight: 500;
+  line-height: 1.04;
+  letter-spacing: -0.028em;
+}
+
+.h2Light {
+  color: var(--paper);
+}
+
+/* the work-in-progress marker rides the word rather than becoming a badge */
+.wip {
+  font-size: 0.34em;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  vertical-align: 0.55em;
+  margin-left: 0.12em;
+  white-space: nowrap;
+}
+
+.body {
+  margin: 22px 0 0;
+  max-width: 54ch;
+  font-size: clamp(1rem, 1.1vw, 1.08rem);
+  line-height: 1.65;
+  color: var(--ink-2);
+}
+
+.bodyInk {
+  color: #b9b4a6;
+}
+
+/* --------------------------------------------------------------- artifacts -- */
+
+.message {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #ffffff;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 7px;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.messageText {
+  color: var(--ink-2);
+}
+
+.chips {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.chips .chip {
+  justify-content: center;
+}
+
+@media (max-width: 520px) {
+  .chips {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.card {
+  padding: clamp(20px, 2.4vw, 30px);
+  border-radius: 16px;
+  background: #ffffff;
+}
+
+.fileName {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.cardText {
+  margin: 14px 0 0;
+  font-size: 15px;
+  line-height: 1.62;
+  color: var(--ink-2);
+}
+
+.tally {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 16px 0 0;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+.tally span {
+  color: var(--muted);
+}
+
+.rows {
+  display: grid;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.row b {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* ---------------------------------------------------------------- local -- */
+
+.localGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: clamp(36px, 4vw, 56px);
+}
+
+.localCard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: clamp(22px, 2.4vw, 32px);
+  border-radius: 16px;
+  background: #ffffff;
+}
+
+.localTitle {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.localText {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.62;
+  color: var(--ink-2);
+}
+
+.localLine {
+  margin: clamp(40px, 5vw, 64px) 0 0;
+  max-width: 34ch;
+  font-size: clamp(1.25rem, 2.2vw, 1.9rem);
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+
+@media (max-width: 900px) {
+  .localGrid {
+    grid-template-columns: 1fr;
+  }
+  .localCard {
+    min-height: 0;
+  }
+}
+
+/* ------------------------------------------------------------------ close -- */
+
+.close {
+  padding: clamp(72px, 10vw, 150px) 0 clamp(72px, 10vw, 140px);
+  background: var(--paper);
+}
+
+.closeTitle {
+  margin: 0;
+  max-width: 16ch;
+  font-size: clamp(2.4rem, 5.4vw, 5.2rem);
+  font-weight: 500;
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+}
+
+@media (max-width: 900px) {
+  .heroFoot {
+    grid-template-columns: 1fr;
+  }
+  .h1 {
+    max-width: 16ch;
+  }
+}
+
+@media (max-width: 860px) {
+  .split {
+    grid-template-columns: 1fr;
+  }
+}

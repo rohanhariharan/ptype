@@ -1,17 +1,35 @@
 import { homedir } from 'node:os';
 import { readFileSync } from 'node:fs';
-import { isLooping } from './repeat';
+import { collapseRepeats, isLooping } from './repeat';
 import { fetchUrl } from './webfetch';
+import { imageSearch, imagesFromPage } from './imagesearch';
+import { describeElements, normalizeElements } from './elements';
+import { computer } from './computer';
+
+/** How a read of the person's Mac is named in the transcript. */
+const COMPUTER_LABEL: Record<string, string> = {
+  apps: 'open apps',
+  windows: 'windows',
+  notes: 'Notes',
+  reminders: 'Reminders',
+  calendar: 'Calendar',
+  mail: 'Mail',
+  browser: 'browser tab',
+  files: 'files',
+};
+import type { ElementNode } from '../os';
 import { agentPrompt } from './prompt';
 import { truncateOutput } from './truncate';
 import { formatNote } from './format';
 import * as background from './background';
 import * as todos from './todos';
 import { readChatTodos } from './chatTodos';
+import { appendChatStep, readChatSteps } from './chatLedger';
 import { runJs } from './execute';
+import * as dap from './dap';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { generateTitle, getProvider, streamChunks, type ChatTurn } from './llm';
-import { extractToolCall, prose } from './agent';
+import { extractToolCall, looksLikeToolSyntax, prose, stripTemplateTokens } from './agent';
 import * as runs from './runs';
 import { callMcpTool, mcpTools } from './mcpClient';
 import { openQuestion, type AskQuestion } from './questions';
@@ -31,7 +49,8 @@ import * as serve from './serve';
 import { projectRules } from './rules';
 import * as connectors from './connectors';
 import { checkUi, checksRoot } from './browser';
-import { nativeTools, toolCallFromNative } from './toolSchema';
+import { nativeTools, normalizeCall, toolCallFromNative } from './toolSchema';
+import { renderState } from './stepState';
 import { summarizeCheck } from './checks';
 import { availableSkillsBlock, getSkill, matchSkills, skillBlock } from './skills';
 import type { Store } from './store';
@@ -55,6 +74,12 @@ export interface ActionOut {
   label: string;
   result: string;
   stop?: boolean;
+  /** Whether the command or check succeeded, where that is meaningful. */
+  ok?: boolean;
+  /** For a write: the file, and what it held before this turn touched it. */
+  path?: string;
+  before?: string;
+  beforeExists?: boolean;
   /** A memory this action created — the chat renders it as a paper preview. */
   memory?: memory.Memory;
   /** Workspace passages used for an answer, shown as citations. */
@@ -66,6 +91,10 @@ export interface ActionOut {
   /** Pictures this action produced, as data URLs. The next model call carries
    *  them, so the agent can look at what it built instead of guessing. */
   images?: string[];
+  /** What render drew, so a text surface can draw the same tree. */
+  elements?: ElementNode[];
+  /** computer: which app the read came from, for its icon. */
+  app?: string;
 }
 
 export type ResearchKind = 'academic' | 'answer' | 'sources';
@@ -110,9 +139,18 @@ type Call = {
   limit?: number;
   line?: number;
   col?: number;
+  /** Debugger actions. `op` and `lines` are shared with todo/jobs; `args` is
+   *  already the MCP argument bag, so the program's arguments are `argv`. */
+  expr?: string;
+  stop_on_entry?: boolean;
+  argv?: string;
   /** Surface actions: open a tab for a markdown file or a page. */
   url?: string;
   label?: string;
+  /** render: the element tree. Shape-checked in elements.ts. */
+  elements?: unknown;
+  /** computer: which surface of the Mac to read. */
+  action?: string;
   /** Research report body and its source list. */
   markdown?: string;
   sources?: Array<{
@@ -177,30 +215,36 @@ function needsPermission(tool?: string): boolean {
   return NEEDS_PERMISSION.has(name) || name.startsWith('mcp__');
 }
 
-/** Keep the request under a budget by dropping the oldest exchanges. The
- *  conversation keeps everything on disk; only what is sent is trimmed. */
-const HISTORY_CAP = Number(process.env.PTYPE_HISTORY_CAP ?? 40_000);
-
-function boundedHistory(list: ChatTurn[], cap = HISTORY_CAP): ChatTurn[] {
-  let total = 0;
-  const out: ChatTurn[] = [];
-  for (let i = list.length - 1; i >= 0; i--) {
-    const size = String(list[i].content ?? '').length;
-    if (out.length && total + size > cap) break;
-    total += size;
-    out.unshift(list[i]);
-  }
-  // A tool result whose call was trimmed away is not a legal turn, and a model
-  // reading one is answering a question it never asked. Drop the orphan.
-  while (out.length && out[0].role === 'tool') out.shift();
-  if (out.length < list.length) {
-    out.unshift({
-      role: 'user',
-      content: `(Earlier messages trimmed to fit the context — ${list.length - out.length} not shown.)`,
-    });
-  }
-  return out;
+/** 2nd, 3rd, 4th — for a sentence the model reads about its own repetition. */
+function ordinal(n: number): string {
+  const rem10 = n % 10;
+  const rem100 = n % 100;
+  if (rem10 === 1 && rem100 !== 11) return `${n}st`;
+  if (rem10 === 2 && rem100 !== 12) return `${n}nd`;
+  if (rem10 === 3 && rem100 !== 13) return `${n}rd`;
+  return `${n}th`;
 }
+
+/** A stable fingerprint of one call and the answer it came back with. The
+ *  same tool with the same arguments returning the same text is not a retry —
+ *  nothing about the machine changed, so nothing about the answer will. */
+function callFingerprint(call: unknown, result: string): string {
+  const { description: _d, title: _t, ...rest } = (call ?? {}) as Record<string, unknown>;
+  const raw = `${JSON.stringify(rest)}|${result}`;
+  let h = 5381;
+  for (let i = 0; i < raw.length; i++) h = ((h * 33) ^ raw.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+}
+
+/** The part of a result that says whether anything actually changed. A `run`
+ *  result opens with the working directory and the command echoed back, so two
+ *  different commands failing the same way look different byte for byte while
+ *  saying exactly the same thing. */
+function substanceOf(text: string): string {
+  return text.replace(/^[^\n]*\n\$ [^\n]*\n/, '').trim();
+}
+
+const FAILED_LOOKING = /command failed|could not|cannot|can't|no such file|not found|permission denied|refused|timed out|unreachable|invalid|error/i;
 
 /** The first non-empty line of a tool result. */
 function firstLine(output: string): string {
@@ -232,6 +276,30 @@ function describeCall(store: Store, call: Call, projectId?: string): permissions
         title: 'Run a shell command',
         detail: String(call.cmd ?? '').trim() || '(empty command)',
         hint: where,
+      };
+    case 'grep':
+      return {
+        tool,
+        title: 'Search the files',
+        detail: String(call.pattern ?? '').trim() || '(empty pattern)',
+        hint: [call.glob ? `only ${String(call.glob)}` : '', where].filter(Boolean).join(' · ') || undefined,
+      };
+    case 'glob':
+      return {
+        tool,
+        title: 'List matching files',
+        detail: String(call.pattern ?? '').trim() || '**/*',
+        hint: where,
+      };
+    case 'webfetch':
+      return { tool, title: 'Read a page', detail: String(call.url ?? '').trim() || '(no url)' };
+    case 'web_search':
+      return { tool, title: 'Search the web', detail: String(call.query ?? '').trim() || '(no query)' };
+    case 'find_images':
+      return {
+        tool,
+        title: 'Find images',
+        detail: String(call.query ?? call.url ?? '').trim() || '(no query)',
       };
     case 'write_file':
     case 'write_files': {
@@ -305,11 +373,12 @@ function describeCall(store: Store, call: Call, projectId?: string): permissions
   };
 }
 
-/** Tools that change the ledger or run work — as opposed to just showing it. */
-// Six tools for the agent, plus the web when the turn is a research one.
+/** The tool surfaces a turn may choose from. */
 const CORE_TOOLS = nativeTools('talk');
 const RESEARCH_TOOLS = nativeTools('research');
-const NO_WRITE = new Set(['write_file', 'edit', 'patch']);
+const PLAN_TOOLS = nativeTools('plan');
+const CHAT_TOOLS = nativeTools('chat');
+const NO_WRITE = new Set(['write_file', 'edit']);
 const READ_TOOLS = CORE_TOOLS.filter((tool) => !NO_WRITE.has(tool.function.name));
 
 const WORK_TOOLS = new Set(['create_project', 'create_request', 'plan', 'run_task', 'open_repo', 'serve', 'serve_stop']);
@@ -320,7 +389,14 @@ const READ_ONLY_TOOLS = new Set([
   'search_workspace',
   'list_dir',
   'read_file',
+  'find',
+  'glob',
+  'grep',
+  'jobs',
+  'webfetch',
+  'fetch',
   'web_search',
+  'find_images',
   'academic_search',
   'diagnostics',
   'definition',
@@ -332,7 +408,24 @@ const READ_ONLY_TOOLS = new Set([
   'email_search',
   'email_read',
 ]);
-const PLAN_BLOCKED_TOOLS = new Set(['run_task', 'spawn_agent', 'write_file', 'edit', 'run', 'check_ui', 'connector_send', 'memory_write', 'memory_delete', 'open_surface', 'open_repo', 'serve', 'serve_stop']);
+/** Plan mode reviews the project; it just cannot touch it. Anything that only
+ *  reads is allowed, and a connector tool counts as reading when its name says
+ *  so — the alternative was blocking every MCP tool, which left plan mode
+ *  unable to look at the systems the plan was about. */
+function planAllows(tool: string): boolean {
+  if (tool === 'ask_user') return true;
+  // `execute` has no filesystem and no process — JSON, fetch and the standard
+  // built-ins only — so it can compute over what the turn has already read
+  // without being able to change the project. Memory is the agent's own notes,
+  // not the project's files.
+  if (tool === 'execute') return true;
+  if (tool.startsWith('memory_')) return true;
+  if (READ_ONLY_TOOLS.has(tool)) return true;
+  if (tool.startsWith('mcp__')) {
+    return /(search|list|get|read|find|fetch|query|describe|inspect|status|lookup|show)/i.test(tool.slice(5));
+  }
+  return false;
+}
 const RESEARCH_BLOCKED_TOOLS = new Set([
   'create_project',
   'create_request',
@@ -427,7 +520,7 @@ export async function callAction(
   if (call.tool?.startsWith('mcp__')) {
     try {
       const result = await callMcpTool(call.tool, call.args ?? {});
-      return { label: `called ${call.tool.replace(/^mcp__/, '').replace(/__/g, ' · ')}`, result: result.slice(0, 6000) };
+      return { label: `called ${call.tool.replace(/^mcp__/, '').replace(/__/g, ' · ')}`, result };
     } catch (err) {
       return { label: `${call.tool} failed`, result: `error: ${(err as Error).message}` };
     }
@@ -554,8 +647,7 @@ ${server.logs.slice(-1200)}`,
       }
       const titles = (Array.isArray(call.titles) ? call.titles : [])
         .map((t) => String(t).trim())
-        .filter(Boolean)
-        .slice(0, 5);
+        .filter(Boolean);
       const resultRoot = (call.result_root ?? '').trim() || projectDir(p);
       const seen = new Set(p.todos.map((todo) => todo.title.trim().toLowerCase()));
       let created = 0;
@@ -610,8 +702,7 @@ ${server.logs.slice(-1200)}`,
         label: `joined ${results.length} agent${results.length === 1 ? '' : 's'}`,
         result: results
           .map((r) => `${r.name} (${r.status}): ${r.summary}`)
-          .join('\n\n')
-          .slice(0, 8000),
+          .join('\n\n'),
       };
     }
     case 'run_task': {
@@ -667,7 +758,7 @@ ${server.logs.slice(-1200)}`,
     case 'load_skill': {
       const skill = getSkill(call.name ?? '');
       if (!skill) return { label: `unknown skill ${call.name ?? ''}`, result: `No skill matches. Available:\n${availableSkillsBlock()}` };
-      return { label: `loaded skill ${skill.name}`, result: skill.body.slice(0, 14_000) };
+      return { label: `loaded skill ${skill.name}`, result: skill.body };
     }
     case 'memory_create': {
       const text = (call.text ?? '').trim();
@@ -791,19 +882,93 @@ ${server.logs.slice(-1200)}`,
         const job = background.startJob(String(call.cmd ?? ''), cwd);
         return {
           label: `started ${job.id} in the background`,
-          result: `Started in the background as ${job.id} (pid ${job.pid ?? '?'}) in ${cwd}.\nIt keeps running after this turn. Read it with {"tool":"jobs","op":"output","id":"${job.id}"}, stop it with {"tool":"jobs","op":"stop","id":"${job.id}"}.\nLog: ${job.logPath}`,
+          result: `Started in the background as ${job.id} in ${cwd}.\nIt keeps running after this turn.\nLog: ${job.logPath}\n${job.pid ? `Stop it with: kill -TERM -${job.pid}\n` : ''}${job.url ? `It is serving ${job.url}` : ''}`,
         };
       }
-      // Every command knows which chat it belongs to, so typecode-todo writes
+      // Every command knows which chat it belongs to, so ptype-todo writes
       // to this conversation's list and not last one's.
       const env: Record<string, string> = {};
-      if (chatId) env.TYPECODE_CHAT = chatId;
-      const r = files.runCommand(call.cmd, call.path, base, call.timeout_ms, env);
+      if (chatId) env.PTYPE_CHAT = chatId;
+      // Async: a long command must not freeze the engine, and the turn's own
+      // abort has to reach the process while it runs.
+      const r = await files.runCommandAsync(call.cmd, call.path, base, call.timeout_ms, env, signal);
       const check = summarizeCheck(String(call.cmd ?? ''), r.output);
       return {
         label: `${r.ok ? 'ran' : 'command failed'}: ${String(call.cmd ?? '').slice(0, 80)}`,
         result: check ? `${check.line}\n${r.output}` : r.output,
+        ok: r.ok,
       };
+    }
+    case 'debug': {
+      const op = String(call.op ?? '').trim().toLowerCase();
+      const dir = projectBase(store, call.project_id, defaultProjectId) ?? rootDir();
+      const resolveIn = (value: unknown) => {
+        const raw = String(value ?? '').trim();
+        return raw ? files.resolvePath(raw, dir).path : '';
+      };
+
+      if (op === 'start') {
+        const program = resolveIn(call.path);
+        if (!program) return { label: 'no file to debug', result: 'no-op: debug start needs a path' };
+        const breaks = String(call.line ?? '')
+          .split(',')
+          .map((n) => Number(n.trim()))
+          .filter((n) => Number.isFinite(n) && n > 0)
+          .map((line) => ({ path: program, line }));
+        const stop = await dap.start({
+          program,
+          cwd: dirname(program),
+          args: String(call.argv ?? '').split(/\s+/).filter(Boolean),
+          stopOnEntry: Boolean(call.stop_on_entry),
+          breaks,
+        });
+        const label =
+          stop.state === 'paused'
+            ? `paused at ${stop.file ? `${stop.file.split('/').pop()}:${stop.line}` : stop.reason}`
+            : stop.state === 'exited'
+              ? `debug run finished: ${stop.reason}`
+              : `debug failed: ${stop.reason}`;
+        return { label, result: dap.describeStop(stop) };
+      }
+
+      if (op === 'break') {
+        const path = resolveIn(call.path);
+        const lines = (call.lines ? String(call.lines) : String(call.line ?? ''))
+          .split(',')
+          .map((n) => Number(n.trim()))
+          .filter((n) => Number.isFinite(n) && n > 0);
+        if (!path || !lines.length) return { label: 'breakpoint needs a path and a line', result: 'no-op' };
+        const text = await dap.setBreakpoints(path, lines);
+        return { label: text.split('\n')[0], result: text };
+      }
+
+      if (op === 'continue') {
+        const stop = await dap.resumeContinue();
+        return { label: `debug: ${stop.state === 'paused' ? `${stop.file?.split('/').pop()}:${stop.line}` : stop.reason}`, result: dap.describeStop(stop) };
+      }
+
+      if (op === 'step') {
+        const kind = call.kind === 'into' || call.kind === 'out' ? call.kind : 'over';
+        const stop = await dap.step(kind);
+        return { label: `debug: stepped ${kind}${stop.state === 'paused' ? ` to ${stop.file?.split('/').pop()}:${stop.line}` : ''}`, result: dap.describeStop(stop) };
+      }
+
+      if (op === 'vars') {
+        const text = await dap.variables();
+        return { label: 'debug: read the locals', result: text };
+      }
+
+      if (op === 'eval') {
+        const expr = String(call.expr ?? '').trim();
+        if (!expr) return { label: 'debug: nothing to evaluate', result: 'no-op: eval needs an expression' };
+        return { label: `debug: evaluated ${expr.slice(0, 60)}`, result: await dap.evaluate(expr) };
+      }
+
+      if (op === 'stop') {
+        return { label: 'debug: stopped', result: dap.stopSession() };
+      }
+
+      return { label: `debug: unknown op ${op || '(none)'}`, result: `no-op. op must be one of start, break, continue, step, vars, eval, stop` };
     }
     case 'write_file': {
       const base = projectBase(store, call.project_id, defaultProjectId);
@@ -932,7 +1097,7 @@ ${server.logs.slice(-1200)}`,
       const r = await fetchUrl(String(call.url ?? ''), format);
       return {
         label: `${r.ok ? 'fetched' : 'could not fetch'} ${String(call.url ?? '').slice(0, 80)}`,
-        result: r.output.slice(0, 20_000),
+        result: r.output,
       };
     }
     case 'execute': {
@@ -1074,10 +1239,42 @@ ${server.logs.slice(-1200)}`,
         project_id: project?.id,
         ts: Date.now(),
       });
+      // The shell shows the surface it opened; without this it happens invisibly.
+      if (kind === 'browser' || kind === 'markdown' || kind === 'code') {
+        emit?.({ surface: { kind, label, url: url || undefined, path: abs || undefined } });
+      }
       return {
         label: `opened ${label} in a tab`,
         result: `surface ${kind}${abs ? ` at ${abs}` : url ? ` at ${url}` : ''}`,
       };
+    }
+    case 'computer': {
+      const r = await computer(String(call.action ?? ''), call.query);
+      const what = String(call.action ?? 'this Mac');
+      return {
+        label: r.ok ? `read your ${COMPUTER_LABEL[what] ?? what}` : `could not read your ${COMPUTER_LABEL[what] ?? what}`,
+        result: r.ok ? (r.output || '(nothing there)') : `error: ${r.error}`,
+        app: what,
+      };
+    }
+    case 'render': {
+      const elements = normalizeElements(call.elements);
+      if (!elements.length) {
+        return { label: 'nothing to draw', result: 'no-op: render needs at least one element (stack, panel, progress, text or divider)' };
+      }
+      const project = call.project_id ? pickProject(store, call.project_id, defaultProjectId) : undefined;
+      const label = (call.label ?? '').trim() || 'View';
+      const drew = describeElements(elements);
+      store.setSurface({
+        id: `surface-${Date.now().toString(36)}`,
+        kind: 'elements',
+        label,
+        elements,
+        todo_id: call.todo_id,
+        project_id: project?.id,
+        ts: Date.now(),
+      });
+      return { label: `drew ${label.toLowerCase()} in a tab`, result: drew, elements };
     }
     case 'check_ui': {
       const project = call.project_id ? pickProject(store, call.project_id, defaultProjectId) : pickProject(store, undefined, defaultProjectId);
@@ -1123,7 +1320,7 @@ ${server.logs.slice(-1200)}`,
       return {
         label: r.ok ? 'UI check passed' : 'UI check failed',
         result: images.length
-          ? `${r.detail}\nYou are looking at ${r.shots.slice(0, 2).map((shot) => `${shot.label} ${shot.width}px`).join(' and ')}. Judge the layout, spacing and hierarchy yourself, then fix what is wrong.`
+          ? `${r.detail}\nYou are looking at ${r.shots.map((shot) => `${shot.label} ${shot.width}px`).join(' and ')}. Judge the layout, spacing and hierarchy yourself, then fix what is wrong.`
           : r.detail,
         images: images.length ? images : undefined,
       };
@@ -1246,6 +1443,31 @@ ${server.logs.slice(-1200)}`,
         sources: rows,
       };
     }
+    case 'find_images': {
+      const limit = Number(call.limit ?? 6);
+      const page = String(call.url ?? '').trim();
+      if (page) {
+        const images = await imagesFromPage(page, limit);
+        if (images.length) emit?.({ cards: images });
+        return {
+          label: images.length
+            ? `${images.length} image${images.length === 1 ? '' : 's'} from ${page}`
+            : `no usable images on ${page}`,
+          result: images.length
+            ? images.map((c) => `${c.title} — ${c.source}`).join('\n')
+            : 'nothing to show',
+        };
+      }
+      const query = String(call.query ?? call.text ?? '').trim();
+      if (!query) return { label: 'needs a query or a page', result: 'no-op' };
+      const r = await imageSearch(query, limit);
+      if (r.images.length) emit?.({ cards: r.images });
+      return {
+        label: r.images.length ? r.output : `no images for “${query}”`,
+        result: r.images.map((c) => `${c.title} — ${c.source}`).join('\n') || r.output,
+      };
+    }
+
     case 'web_search': {
       const query = (call.query ?? call.text ?? '').trim();
       if (!query) return { label: 'needs a web search query', result: 'no-op' };
@@ -1466,14 +1688,14 @@ export type ReplyMode = 'talk' | 'code' | 'plan' | 'explain' | 'research';
 export const MODE_INSTRUCTION: Record<ReplyMode, string> = {
   talk: `MODE: Talk. Be conversational and concise. Answer questions in prose. Markdown is welcome when it clarifies: a short list, inline code, or a small fenced block. Do not turn a simple answer into a document. If you need a decision from the person, ask for it in one plain sentence rather than reaching for a tool.`,
   code: `MODE: Code. Lead with working code. Use fenced blocks with a language tag. When you touch files, use the tools, cite the exact paths, run the checks, and keep the prose short. Prefer a real diff over a description of one.`,
-  plan: `MODE: Plan. Read and plan; change nothing. Use read_file, glob and grep to understand the code, then give the plan in prose as 2-5 concrete steps with the files each one touches. Do not write, edit or run anything. If the person asks you to carry it out, say so and let them switch to Code.`,
-  explain: `MODE: Explain. Read and explain; never change anything. Only use read_file, glob and grep. Answer clearly, cite file paths, and use markdown when it helps. If the person asks for a change, describe it instead of doing it.`,
-  research: `MODE: Research. Deep research with sources. Use web_search (and academic_search when the request is academic). Gather independent sources, prefer primary and peer-reviewed material, verify claims across sources, and keep a source list. The person wants a report, not a chat answer. Finish by calling research_write with {"tool":"research_write","title":"…","markdown":"… body with inline [n] citations and no Sources section …","sources":[{"title":"…","url":"…","authors":["…"],"year":2024,"doi":"…"}]} — include every source you used. Do not finish with prose.`,
+  plan: `MODE: Plan. Review the project and say what should happen to it; change nothing. You can read and search freely — read_file, find, list_dir, search_workspace, diagnostics, definition, references, symbols, hover, show_project, digest, fetch, web_search, academic_search, memory_read, and read-only connector tools. You can also use execute (JavaScript with fetch, no filesystem, no process) to work over what you have read, the memory tools to keep and read your own notes, and ask_user to ask the person questions. What you cannot do is run a command, write a file, edit one, send anything, or start a process. Use what you can reach to be specific: name the files, the functions and the order, then give the plan in prose as 2-5 concrete steps with the files each one touches. If the person asks you to carry it out, say so and let them switch to Code.`,
+  explain: `MODE: Explain. Read and explain; never change anything. Only use read_file and find. Answer clearly, cite file paths, and use markdown when it helps. If the person asks for a change, describe it instead of doing it.`,
+  research: `MODE: Research. Deep research with sources. Search with fetch query (and academic_search when the request is academic); read a page with fetch url. Gather independent sources, prefer primary and peer-reviewed material, verify claims across sources, and keep a source list. The person wants a report, not a chat answer. Finish by calling research_write with {"tool":"research_write","title":"…","markdown":"… body with inline [n] citations and no Sources section …","sources":[{"title":"…","url":"…","authors":["…"],"year":2024,"doi":"…"}]} — include every source you used. Do not finish with prose.`,
 };
 
 /** The agent instruction plus any external MCP tools Pip can call. */
 export async function toolInstruction(store?: Store): Promise<string> {
-  // The voice of the agent: base rules, the twelve-tool contract, and a note
+  // The voice of the agent: base rules, the tool contract, and a note
   // shaped by the model family behind the endpoint.
   const provider = getProvider();
   const instruction = agentPrompt(provider.kind, provider.model);
@@ -1534,14 +1756,29 @@ export function runIntent(prompt: string): boolean {
  *  standing unverified — and it never costs a second model call. */
 export function claimGap(
   text: string,
-  did: { buildRan: boolean; testRan: boolean; uiChecked: boolean; wrote: boolean },
+  did: {
+    buildRan: boolean;
+    testRan: boolean;
+    uiChecked: boolean;
+    wrote: boolean;
+    buildTried?: boolean;
+    testTried?: boolean;
+  },
 ): string {
   const one = (said: string) => `One thing, plainly: ${said}`;
   if (!did.testRan && /\b(\d+\s+)?tests?\s+(all\s+)?(pass|passed|passes|green)\b|\btest suite\s+(passes|is green)\b/i.test(text)) {
-    return one('nothing ran the tests in this turn, so treat that as unchecked.');
+    return one(
+      did.testTried
+        ? 'the tests ran and did not pass in this turn, so that claim is not right.'
+        : 'nothing ran the tests in this turn, so treat that as unchecked.',
+    );
   }
   if (!did.buildRan && /\b(the\s+)?build\s+(passes|passed|succeeds|is clean|is green)\b|\bit (builds|compiles)\b/i.test(text)) {
-    return one('no build ran in this turn, so treat that as unchecked.');
+    return one(
+      did.buildTried
+        ? 'the build ran and did not succeed in this turn, so that claim is not right.'
+        : 'no build ran in this turn, so treat that as unchecked.',
+    );
   }
   if (
     did.wrote &&
@@ -1572,15 +1809,18 @@ async function* reflect(
 ): AsyncGenerator<ToolEvent> {
   if (signal?.aborted) return;
   const ask = [
-    ...boundedHistory(history, 12_000).slice(-8),
+    // The reflection is where the agent decides what it has already done, so
+    // it gets a real window: a quarter of the main loop's budget made it the
+    // narrowest view in the system at the one moment it needed the widest.
+    ...history,
     {
       role: 'user' as const,
       content:
-        'Pause and think, for yourself only: what did the last few steps tell you, what is still wrong or unverified, and what is the next right move? At most four sentences. Do not address the person and do not call a tool.',
+        'Pause and think, for yourself only: what did the last steps tell you, and what is the next right move? Two sentences, no restating the request, no plan recap. Do not address the person and do not call a tool.',
     },
   ];
   try {
-    for await (const c of streamChunks({ prompt: '', system, messages: ask, numPredict: 240, signal })) {
+    for await (const c of streamChunks({ prompt: '', system, messages: ask, numPredict: 120, signal })) {
       if (c.think) yield { think: c.think };
       if (c.token) yield { think: c.token };
     }
@@ -1625,7 +1865,10 @@ async function* finalAnswer(
     yield { error: (err as Error).message };
     return;
   }
-  const text = (extractToolCall(reply) ? prose(reply) : reply).trim() || fallback.trim() || 'Done.';
+  const raw = (extractToolCall(reply) ? prose(reply) : reply).trim() || fallback.trim() || 'Done.';
+  // This is the one path that buffers the whole reply, so a model that locked
+  // onto a sentence reaches the person twenty times over. Say it once.
+  const text = isLooping(raw) ? collapseRepeats(raw) : raw;
   for (const piece of chunk(text)) yield { token: piece };
 }
 
@@ -1647,6 +1890,10 @@ export interface ActionSummary {
   sources?: rag.RagResult[];
   integration?: { kind: string; name: string };
   images?: string[];
+  /** An element tree the surface may draw itself. */
+  elements?: ElementNode[];
+  /** The app a computer read came from. */
+  app?: string;
 }
 
 export interface ToolEvent {
@@ -1664,19 +1911,31 @@ export interface ToolEvent {
   diff?: { path: string; before: string; after: string; beforeExists?: boolean };
   /** Pip is waiting for the person to answer these questions. */
   question?: { id: string; questions: AskQuestion[] };
+  /** A surface the agent opened (a page, a file it wants read). */
+  surface?: { kind: 'browser' | 'markdown' | 'code' | string; label?: string; url?: string; path?: string };
+  /** Pictures to draw as cards: image, title, description, source. */
+  cards?: Array<{ image: string; title: string; description: string; source: string }>;
   /** Pip needs a yes before this tool touches the machine. */
   permission?: permissions.PermissionAsk & { id: string };
   /** Real token counts for the turn so far, and what they cost. */
   usage?: Usage & {
+    /** Of the prompt tokens, how many the provider served from cache. */
+    cacheRead?: number;
+    cacheWrite?: number;
     model?: string;
     cost?: number;
     ms?: number;
     total?: number;
     /** The last model call's own prompt and reply, i.e. the live context. */
-    context?: Usage;
+    context?: Usage & {
+      /** What the prompt is made of, roughly, in tokens. */
+      sections?: { system: number; base: number; history: number; tools: number };
+    };
     /** Model calls in this turn; more than one means the numbers are a total. */
     calls?: number;
   };
+  /** Whether the turn's work was actually verified, and what was missing. */
+  verify?: { ok: boolean; required?: string };
   /** The person pressed Stop (or the run was stopped). */
   stopped?: boolean;
   error?: string;
@@ -1707,6 +1966,34 @@ function isWorkTalk(text: string, store: Store): boolean {
   if (LEARNING.test(t)) return false;
   if (GENERAL_START.test(t)) return false;
   return WORK_NOUNS.test(t) || WORK_VERBS.test(t);
+}
+
+
+/** A reply that ends by asking the person something, and also reaches for a
+ *  tool, is a question with a nervous hedge — not an instruction to act. The
+ *  turn stops there so the person can actually answer, instead of the model
+ *  answering its own question and running off with a guess. */
+function askedForAPerson(text: string): boolean {
+  const body = text
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/\{[\s\S]*\}\s*$/, ' ')
+    .trim();
+  if (!body) return false;
+  const lines = body.split('\n').map((line) => line.trim()).filter(Boolean);
+  const last = lines[lines.length - 1] ?? '';
+  const sentence = last.split(/(?<=[.!?])\s+/).pop() ?? last;
+  return /\?\s*$/.test(sentence);
+}
+
+
+/** The check a change owes, by what kind of file it touched. */
+function requiredCheck(files: string[]): string {
+  const web = files.some((f) => /\.(html?|css|tsx|jsx|vue|svelte)$/i.test(f));
+  const py = files.some((f) => /\.py$/i.test(f));
+  if (web) return 'Load the page with check_ui and confirm it renders, with no console errors.';
+  if (py)
+    return 'Write a reference implementation (ref.py) beside it that is obviously correct even if slow, then run: petri culture ref.py, petri culture <impl>.py, petri gram <ref-run> <impl-run>, and petri batch <impl>.py --times 5 to show the result is stable.';
+  return 'Run the project test command (or the build, if there is no test suite).';
 }
 
 const ACTIONABLE_VERB = /\b(add|build|make|create|fix|change|update|remove|replace|improve|refactor|write|implement|move|rename|style|design|install|run|test|deploy|open|read|check|review|inspect|look|clean|tweak|adjust|polish|redo|turn|convert|wire|integrate|support|set up|setup|use|apply|load|follow|leverage)\b/i;
@@ -1777,10 +2064,15 @@ export async function* toolStream(
     thinking?: number;
     /** Talk, Code, Plan, Explain or Research — shapes the reply and what tools may run. */
     mode?: ReplyMode;
+    /** Which tab asked: `chat` gets the web, memory and drawing, nothing else. */
+    surface?: 'chat' | 'agent';
     /** Research mode settings. */
     research?: ResearchConfig;
     /** A surface that can render questions is on the other end. */
     interactive?: boolean;
+    /** What to do when work lands with nothing to vouch for it:
+     *  off (never ask), label (one retry, then say so), enforce (do not finish). */
+    verify?: 'off' | 'label' | 'enforce';
     /** Bind this turn to one project so tools never fall back to another. */
     projectId?: string;
     /** Images pasted or dropped with this message. */
@@ -1805,6 +2097,9 @@ export async function* toolStream(
         }
       : undefined;
   const ask = input.prompt ?? input.messages?.at(-1)?.content ?? '';
+  /** What earlier turns in this chat actually did. The transcript carries prose
+   *  only, so without this a new turn starts with no memory of its own work. */
+  const earlier = input.conversation?.id ? readChatSteps(input.conversation.id) : [];
   /** "Analyse / review / what's wrong" — report, never edit. */
   const readOnly = mode !== 'research' && isReadOnlyRequest(ask);
   const researchRules = research
@@ -1819,7 +2114,21 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
   const readOnlyRules = readOnly
     ? `\n\nREAD-ONLY TURN. The person asked you to look, not to change. Report what you find: name the files, quote the lines, explain what is wrong and how you would fix it if asked. An out-of-date detail you notice — a year, a version, a stale path — is a finding to report, never a licence to edit.`
     : '';
-  const modeRules = `${readOnlyRules}Ordinary conversation stays prose. If a blocking decision or a missing fact stops you, ask for it in one plain sentence — the person is right there. If you can proceed with a safe default, proceed and say what you assumed.\n\nThese mode rules shape the prose answer only. When an action is needed, still emit exactly one JSON object; the short narration described above comes before it, not instead of it.\n\n${MODE_INSTRUCTION[mode]}${researchRules}`;
+  const autoRule =
+    input.automode && mode === 'code'
+      ? 'This turn runs unattended: plan in one line, then carry the plan out. Do not stop to ask unless a step is irreversible and was not asked for.'
+      : '';
+  const briefRule =
+    'Close the turn in at most three sentences: what changed and what is next. Do not restate the steps — the work log already shows them. No preamble, no headings, no recap. A short list or table is fine when it is the answer itself.';
+  const chatRules =
+    input.surface === 'chat'
+      ? `\n\nTHIS IS THE CHAT TAB. You can search the web, read and write memory, and draw with render. You cannot read, write or run anything on this machine — no files, no shell, no project. If the person wants that, say plainly that the Agent tab does it and stop.`
+      : '';
+  const modeRules = `${readOnlyRules}${chatRules}Ordinary conversation stays prose. If a blocking decision or a missing fact stops you, ask for it in one plain sentence — the person is right there. If you can proceed with a safe default, proceed and say what you assumed.\n\nThese mode rules shape the prose answer only. When an action is needed, still emit exactly one JSON object; the short narration described above comes before it, not instead of it.\n\n${MODE_INSTRUCTION[mode]}${researchRules}
+
+${autoRule}
+
+${briefRule}`;
   const base = input.system ? `${input.system}\n\n` : '';
   const recent = (input.messages ?? []).slice(0, -1).slice(-6).map((m) => m.content).join(' ');
   const workContext = isWorkTalk(ask, store) || (SHORT_FOLLOW_UP.test(ask.trim()) && isWorkTalk(recent, store));
@@ -1837,7 +2146,13 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
   const loadedSkills = autoSkills.length
     ? `\n\nLoaded skills for this request:\n${autoSkills.map((skill) => skillBlock(skill, 5000)).join('\n\n')}`
     : '';
-  const system = `${base}${instruction}\n\n${modeRules}${loadedSkills}${repoRules}${cwdRules}`;
+  /** What this chat has already done, in the system prompt rather than only in
+   *  the step block: the first call of a turn has no tool result to hang it on,
+   *  and that call is exactly where an agent decides whether to redo work. */
+  const carry = earlier.length
+    ? `\n\nAlready done in this chat, oldest first (runtime facts, not the model's claims — do not repeat them):\n${earlier.map((line) => `- ${line}`).join('\n')}`
+    : '';
+  const system = `${base}${instruction}\n\n${modeRules}${loadedSkills}${repoRules}${cwdRules}${carry}`;
   const answerSystem = `${base}${modeRules}`;
   const digestIntent = /\b(digest|standup|stand-up)\b/i.test(ask);
   // The ledger tools (create_project / plan / run_task) left the surface with
@@ -1865,17 +2180,37 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
   let stuck = 0;
   /** The last tool call and what it returned, so a repeat can be explained. */
   let lastCall: { tool?: string; result: string } | null = null;
+  /** Calls the mode refused this turn. */
+  let blockedCalls = 0;
+  /** Set when ask_user actually runs, and when the prose-question nudge fired. */
+  let askedViaTool = false;
+  let askNudged = false;
   const actionLabels: string[] = [];
+  /** How often a call has come back with exactly the same answer. */
+  const repeatSeen = new Map<string, number>();
+  /** Record a step in the ledger as well as in this turn's list. The ledger is
+   *  the only thing that lets the next turn know what this one did. */
+  const noteStep = (label: string) => {
+    actionLabels.push(label);
+    if (input.conversation?.id) appendChatStep(input.conversation.id, label);
+  };
   /** What this turn has actually done. The model is told, instead of being
    *  left to reconstruct it — and its closing claims are checked against it. */
   const filesWritten = new Set<string>();
+  let petriRan = false;
+  let verifyNudged = false;
+  const verifyLevel = input.verify === 'off' || input.verify === 'enforce' ? input.verify : 'label';
+  const verified = () => uiChecked || buildRan || testRan || petriRan;
   let uiChecked = false;
+  /** Tried is what happened; Ran means it passed. */
+  let buildTried = false;
+  let testTried = false;
   let buildRan = false;
   let testRan = false;
   let mustAnswer = false;
   let researchReport: string | null = null;
   /** Running totals across every model call in this turn — what it cost. */
-  let usage: Usage = { prompt: 0, completion: 0 };
+  let usage: Usage = { prompt: 0, completion: 0, cacheRead: 0, cacheWrite: 0 };
   /** The last call's own size — what is actually sitting in the context window. */
   let context: Usage = { prompt: 0, completion: 0 };
   /** How many model calls this turn has made. */
@@ -1887,8 +2222,8 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
   // Thinking is a pause between chunks of work, not a comment on every step.
   // The chunk is three to six actions, re-rolled after each pause, so the
   // rhythm never becomes a metronome the model writes for.
-  const THINK_EVERY_MIN = 3;
-  const THINK_EVERY_MAX = 6;
+  const THINK_EVERY_MIN = 8;
+  const THINK_EVERY_MAX = 14;
   const nextChunk = () =>
     THINK_EVERY_MIN + Math.floor(Math.random() * (THINK_EVERY_MAX - THINK_EVERY_MIN + 1));
   let sinceThinking = 0;
@@ -1911,39 +2246,56 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
     history.push({ role: 'user', content: result });
   };
 
-  /** Where this turn is, in four lines or fewer. It rides along with every tool
-   *  result: what has been written, whether the result was ever looked at, what
-   *  is still running, what the chat's list still says is open. */
+  /** Where this turn is, written by the runtime rather than by the model: who
+   *  it is working as, what the person asked for, what has actually happened,
+   *  and what is still open. It rides along with every tool result. */
   const stateBlock = (): string => {
-    const bits: string[] = [];
-    const done = actionLabels.length;
-    if (done) bits.push(`${done} action${done === 1 ? '' : 's'} so far.`);
-    if (filesWritten.size) bits.push(`You wrote ${[...filesWritten].slice(-6).join(', ')}.`);
-    if (uiChecked) bits.push('You have looked at the page with check_ui.');
-    else if (filesWritten.size) bits.push('You have not looked at the result with check_ui.');
     const running = background.listJobs().filter((job) => job.status === 'running');
-    if (running.length) {
-      bits.push(
-        `${running.length} background command${running.length === 1 ? '' : 's'} running: ${running
-          .map((job) => `${job.command.slice(0, 48)}${job.url ? ` at ${job.url}` : ''}`)
-          .join('; ')}.`,
-      );
-    }
     const chat = input.conversation?.id;
     const open = chat ? readChatTodos(chat).filter((item) => !item.done).map((item) => item.name) : [];
-    if (open.length) bits.push(`Still open on this chat's list: ${open.slice(0, 6).join(', ')}.`);
-    return bits.length ? `\n\nWhere this turn is: ${bits.join(' ')}` : '';
+    return `\n\n${renderState({
+      role: 'the agent inside proto Agent',
+      mode,
+      workspace: activeProject ? projectDir(activeProject) : rootDir(),
+      ask,
+      step: actionLabels.length + 1,
+      done: actionLabels,
+      open,
+      wrote: [...filesWritten],
+      verified: uiChecked || buildRan || testRan,
+      running: running.map((job) => ({ command: job.command, url: job.url })),
+    })}`;
   };
   /** Pictures a tool handed back — screenshots the model should look at on its
    *  very next step, then let go of so they never pile up in the transcript. */
   let freshShots: string[] = [];
   const researchWriteAt = 10;
-  const MAX_STEPS = Math.max(4, Math.min(150, Number(process.env.PTYPE_MAX_STEPS ?? 40)));
-  const TURN_TOKEN_BUDGET = Math.max(10_000, Number(process.env.PTYPE_TURN_TOKEN_BUDGET ?? 750_000));
+  /** A turn with no end condition does not fail, it drifts: the transcript
+   *  this came from ended in twenty identical sentences. Three ceilings, each
+   *  generous enough that real work never meets them. */
+  const MAX_STEPS = Math.max(8, Number(process.env.PTYPE_MAX_STEPS ?? 80));
+  const TURN_TOKEN_BUDGET = Math.max(50_000, Number(process.env.PTYPE_TURN_TOKEN_BUDGET ?? 2_000_000));
+  const TURN_MS_BUDGET = Math.max(60_000, Number(process.env.PTYPE_TURN_MINUTES ?? 15) * 60_000);
   for (let step = 0; ; step++) {
     if (step >= MAX_STEPS) {
       for (const piece of chunk(
-        `I hit the hard stop at ${MAX_STEPS} actions in one turn — that is a backstop for a model that will not finish, not a normal ending. The work is still open; say continue and I'll carry on from here.`,
+        `I stopped at ${MAX_STEPS} actions — that is a ceiling on one turn, not a verdict on the work. Say continue and I'll pick up from here.`,
+      )) {
+        yield { token: piece };
+      }
+      return;
+    }
+    if (usage.prompt + usage.completion > TURN_TOKEN_BUDGET) {
+      for (const piece of chunk(
+        `I stopped this turn at about ${Math.round((usage.prompt + usage.completion) / 1_000_000)}M tokens. The work is still open; say continue to carry on.`,
+      )) {
+        yield { token: piece };
+      }
+      return;
+    }
+    if (Date.now() - turnStart > TURN_MS_BUDGET) {
+      for (const piece of chunk(
+        `I stopped this turn after ${Math.round((Date.now() - turnStart) / 60_000)} minutes. The work is still open; say continue to carry on.`,
       )) {
         yield { token: piece };
       }
@@ -1969,7 +2321,7 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
     // keeps it, because that is where the plan is made.
     const stepThinking = thinkingOn ? (step === 0 || pauseHere ? input.thinking : 0) : input.thinking;
     if (process.env.PTYPE_DEBUG_STEPS) {
-      console.error(`[step ${step}] thinking=${stepThinking} pause=${pauseHere} since=${sinceThinking} chunk=${thinkChunk}`);
+      console.error(`[step ${step}] thinking=${stepThinking} chars=${JSON.stringify(history).length} msgs=${history.length} biggest=${Math.max(...history.map((h) => String(h.content ?? '').length))}`);
     }
     const callSystem = system;
     let reply = '';
@@ -1996,13 +2348,22 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
       for await (const c of streamChunks({
         prompt: input.prompt ?? '',
         system: callSystem,
-        messages: boundedHistory(history),
+        messages: history,
         uncapped: true,
         signal,
         thinking: stepThinking,
         // Analysis offers no way to write: the model cannot call a tool it
         // was never given, so a read-only turn stays read-only.
-        tools: mode === 'research' ? RESEARCH_TOOLS : readOnly ? READ_TOOLS : CORE_TOOLS,
+        tools:
+          input.surface === 'chat'
+            ? CHAT_TOOLS
+            : mode === 'research'
+              ? RESEARCH_TOOLS
+              : mode === 'plan'
+                ? PLAN_TOOLS
+                : readOnly
+                  ? READ_TOOLS
+                  : CORE_TOOLS,
         images: stepImages,
       })) {
         if (c.think) {
@@ -2019,7 +2380,10 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
           // begins (a brace at the start of a line) so JSON never reaches the
           // person's screen.
           if (streamingOpen) {
-            if (/^\s*\{/.test(reply) || /\n\s*\{/.test(reply)) streamingOpen = false;
+            // A call in progress must not reach the screen in any dialect: JSON
+            // that opens a line, the <invoke> XML, or the template tokens a
+            // provider wraps them in.
+            if (/^\s*\{/.test(reply) || /\n\s*\{/.test(reply) || looksLikeToolSyntax(c.token) || looksLikeToolSyntax(reply.slice(-240))) streamingOpen = false;
             else {
               streamed = true;
               streamedChars += c.token.length;
@@ -2036,10 +2400,16 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
         }
         if (c.usage) {
           calls += 1;
-          context = { prompt: c.usage.prompt, completion: c.usage.completion };
+          context = {
+            prompt: c.usage.prompt,
+            completion: c.usage.completion,
+            cacheRead: c.usage.cacheRead ?? 0,
+          };
           usage = {
             prompt: usage.prompt + c.usage.prompt,
             completion: usage.completion + c.usage.completion,
+            cacheRead: (usage.cacheRead ?? 0) + (c.usage.cacheRead ?? 0),
+            cacheWrite: (usage.cacheWrite ?? 0) + (c.usage.cacheWrite ?? 0),
           };
         }
       }
@@ -2059,20 +2429,36 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
     if (process.env.PTYPE_DEBUG_STEPS) {
       console.error(`[step ${step}] thought=${stepThinkChars} chars, thinking=${stepThinking}, call=${nativeCall ? nativeCall.name : 'none'}`);
     }
-    if (usage.prompt + usage.completion > TURN_TOKEN_BUDGET) {
-      for (const piece of chunk(
-        `I hit the token backstop for one turn (about ${Math.round((usage.prompt + usage.completion) / 1000)}k used, ${Math.round(TURN_TOKEN_BUDGET / 1000)}k allowed). The work is still open; say continue to carry on.`,
-      )) {
-        yield { token: piece };
-      }
-      return;
-    }
     if (usage.prompt || usage.completion) {
       const provider = getProvider();
+      // What the window is actually made of, so a surface can show the split
+      // instead of a single number nobody can act on.
+      const tokens = (chars: number) => Math.round(chars / 4);
+      let toolChars = 0;
+      let saidChars = 0;
+      for (const turn of history) {
+        const n = String(turn.content ?? '').length;
+        if (turn.role === 'tool') toolChars += n;
+        else saidChars += n;
+      }
+      const historyTokens = tokens(saidChars);
+      const toolTokens = tokens(toolChars);
+      const systemTokens = tokens(callSystem.length);
       yield {
         usage: {
           ...usage,
-          context: { ...context },
+          context: {
+            ...context,
+            sections: {
+              system: systemTokens,
+              // Everything else the prompt pays for before the conversation
+              // starts: the tool schemas and the message framing. It is not
+              // visible from here, so it is measured as the remainder.
+              base: Math.max(0, (context.prompt ?? 0) - historyTokens - toolTokens),
+              history: historyTokens,
+              tools: toolTokens,
+            },
+          },
           calls,
           model: provider.model,
           cost: costOf(provider.model, usage, provider.kind === 'ollama'),
@@ -2089,10 +2475,19 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
     const generated = reply;
     /** The part of the reply that never reached the screen. */
     const unsaid = () => generated.slice(streamedChars).trim();
-    reply = reply.trim();
-    let call = nativeCall
-      ? (toolCallFromNative(nativeCall.name, nativeCall.args) as ReturnType<typeof extractToolCall>)
-      : extractToolCall(reply);
+    // Framing tokens are not the model's words and never belong in the chat.
+    reply = stripTemplateTokens(reply).trim();
+    let call = normalizeCall(
+      nativeCall
+        ? (toolCallFromNative(nativeCall.name, nativeCall.args) as ReturnType<typeof extractToolCall>)
+        : extractToolCall(reply),
+    ) as ReturnType<typeof extractToolCall>;
+    // The model asked the person something and then reached for a tool anyway.
+    // Run nothing: the question is the turn.
+    if (call && call.tool !== 'ask_user' && askedForAPerson(reply) && process.env.PTYPE_ASK_STOPS !== '0') {
+      for (const piece of chunk(unsaid())) yield { token: piece };
+      return;
+    }
     let forced = false;
     // A standup is read-only. If the model reaches for an action anyway, swap
     // it for the digest tool rather than starting work the person did not ask
@@ -2118,7 +2513,7 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
             undefined,
             input.signal,
             `Done — ${actionLabels.slice(-3).join('; ')}.`,
-            'The retrieved passages are above. Answer the person now, citing the passage numbers. Use plain prose or markdown if it helps. No JSON and no tool calls.',
+            'The retrieved passages are above. Answer the person now, citing the passage numbers. At most three sentences. Use plain prose or markdown if it helps. No JSON and no tool calls.',
             undefined,
           );
         }
@@ -2132,7 +2527,7 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
         undefined,
         input.signal,
         actionLabels.length ? `Done — ${actionLabels.slice(-3).join('; ')}.` : 'Done.',
-        'Do not call another tool. Answer the person now about what the result means and what is next. Use plain prose or markdown if it helps. No JSON.',
+        'Do not call another tool. Answer the person now about what the result means and what is next, in at most three sentences. Use plain prose or markdown if it helps. No JSON.',
         undefined,
       );
       return;
@@ -2205,19 +2600,26 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
     const tool = call?.tool ?? '';
     const blocked =
       (mode === 'explain' && call && tool !== 'ask_user' && !READ_ONLY_TOOLS.has(tool)) ||
-      (mode === 'plan' && call && (PLAN_BLOCKED_TOOLS.has(tool) || tool.startsWith('mcp__'))) ||
+      (mode === 'plan' && call && !planAllows(tool)) ||
       (research && call && RESEARCH_BLOCKED_TOOLS.has(tool));
     if (blocked && call) {
+      blockedCalls += 1;
       const label = `${mode} mode — skipped ${tool}`;
-      actionLabels.push(label);
+      noteStep(label);
       yield { action: { name: tool, label } };
       history.push({
         role: 'user',
         content: research
           ? `(${tool} is not available in Research mode). Gather evidence with academic_search or web_search, then call research_write with the report and every source.`
-          : `(${tool} blocked -> ${mode} mode does not allow that action). Answer the person now without calling it.`,
+          : `(${tool} blocked -> ${mode} mode does not allow that action). ${
+              mode === 'plan'
+                ? 'Plan mode can read and search but not change anything — use read_file, find, list_dir, search_workspace or diagnostics instead, or ask_user.'
+                : 'Answer the person now without calling it.'
+            }`,
       });
-      if (!research) mustAnswer = true;
+      // A single refused call is a wrong guess, not a dead end. It can try a
+      // tool it is allowed to use before the turn is forced to answer.
+      if (!research && blockedCalls >= 2) mustAnswer = true;
       continue;
     }
 
@@ -2257,8 +2659,7 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
       const text = reply.trim();
       const looksLikeTool =
         /\{\s*"tool"\s*:/.test(text) ||
-        /\[\s*<tool_call>/.test(text) ||
-        /"tool"\s*:\s*"/.test(text);
+        looksLikeToolSyntax(text);
       if (looksLikeTool) {
         if (!malformedNudged) {
           malformedNudged = true;
@@ -2275,17 +2676,56 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
         yield { token: 'I hit a malformed tool call and could not run it. Please try again.' };
         return;
       }
+      // Ending a turn with questions in prose leaves the person with nothing
+      // to answer: the turn is over and their reply starts a new one. Ask
+      // again through the tool, which is the half that actually waits.
+      if (
+        mode !== 'talk' &&
+        !askNudged &&
+        !askedViaTool &&
+        !mustAnswer &&
+        askedForAPerson(text)
+      ) {
+        askNudged = true;
+        history.push({ role: 'assistant', content: reply });
+        history.push({
+          role: 'user',
+          content:
+            'You ended your reply by asking the person something in prose. Nothing is waiting for an answer that way — the turn ends and the questions go unanswered. Call ask_user now with exactly those questions: one entry each, and 2-4 short options wherever there is a choice. Do not repeat the prose.',
+        });
+        yield { status: 'asking the person' };
+        continue;
+      }
       if (actionable && !workNudged && !mustAnswer && actionLabels.length === 0) {
         history.push({ role: 'assistant', content: reply });
         history.push({
           role: 'user',
           content:
-            'The person asked for concrete work. That was a plan, not the work. Start now: call the first tool (list_dir, glob, read_file or run as appropriate) and keep going until the brief is done or you are blocked. Do not answer with another plan.',
+            'The person asked for concrete work. That was a plan, not the work. Start now: call the first tool (read_file, find or run as appropriate) and keep going until the brief is done or you are blocked. Do not answer with another plan.',
         });
         workNudged = true;
         yield { status: 'starting the work' };
         continue;
       }
+      // Work that nothing has checked is not finished work. One nudge naming
+      // the exact check; after that the turn says so instead of pretending.
+      if (verifyLevel !== 'off' && filesWritten.size > 0 && !verified()) {
+        const need = requiredCheck([...filesWritten]);
+        if (!verifyNudged) {
+          verifyNudged = true;
+          history.push({ role: 'assistant', content: reply });
+          history.push({
+            role: 'user',
+            content: `(Nothing has verified these changes. ${need} Do not summarise or claim completion until it has run and you have seen the result.)`,
+          });
+          yield { status: 'verifying' };
+          continue;
+        }
+        yield { verify: { ok: false, required: need } };
+      } else if (filesWritten.size > 0) {
+        yield { verify: { ok: true } };
+      }
+
       const blocked = /\b(blocked|cannot|can't|unable|need .* from you|requires? .* permission|missing .* (file|key|credential)|not sure)\b/i.test(text);
       const alreadyDone = /\b(no changes? needed|already (correct|implemented|present|done)|nothing to change|no change required)\b/i.test(text);
       // A reply that promises the next action is not a finish, even when the
@@ -2342,7 +2782,7 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
         // A sentence the person just read should not be quietly untrue: if it
         // claims a result nothing in this turn produced, say so after it rather
         // than letting it stand.
-        const gap = claimGap(text, { buildRan, testRan, uiChecked, wrote: filesWritten.size > 0 });
+        const gap = claimGap(text, { buildRan, testRan, uiChecked, wrote: filesWritten.size > 0, buildTried, testTried });
         if (gap) yield { token: `\n\n${gap}` };
       } else if (actionLabels.length) {
         for (const piece of chunk(`Done — ${actionLabels.slice(-3).join('; ')}.`)) yield { token: piece };
@@ -2391,7 +2831,7 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
           stuck === 1
             ? 'Do not send that call again. Take a different step — different arguments, a different tool, or ask the person — and say in one line what you are changing.'
             : stuck === 2
-              ? 'Stop guessing why it failed. Find out: read the file you are editing with read_file, list the directory with list_dir, or run the failing command again and read the real error. Then quote the exact error in one line and act on what it says.'
+              ? 'Stop guessing why it failed. Find out: read the file you are editing with read_file, search for the symbol with find, or run the failing command again and read the real error. Then quote the exact error in one line and act on what it says.'
               : 'You have repeated this call three times. Do not repeat it again. Read the file or run the command one more time, quote the actual error, and either fix what it says or stop and say what is blocking you.';
         history.push({
           role: 'user',
@@ -2427,7 +2867,7 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
     // The chat's own list is bookkeeping, not work on the machine: writing a
     // todo should never stop at a permission card.
     const bookkeeping =
-      call.tool === 'run' && /(^|\/)\s?typecode-todo\b/.test(String(call.cmd ?? ''));
+      call.tool === 'run' && /(^|\/)\s?ptype-todo\b/.test(String(call.cmd ?? ''));
     if (
       needsPermission(call.tool) &&
       !bookkeeping &&
@@ -2497,7 +2937,7 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
       }
       const message = err instanceof Error ? err.message : String(err);
       lastCall = { tool: call.tool, result: message };
-      actionLabels.push(`failed ${call.tool}`);
+      noteStep(`failed ${call.tool}`);
       yield { action: { name: call.tool, label: `${call.tool} failed: ${message.slice(0, 140)}` } };
       sinceThinking += 1;
       recordStep(
@@ -2545,14 +2985,64 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
     if (call.tool === 'check_ui') uiChecked = true;
     if (call.tool === 'run') {
       const cmd = String(call.cmd ?? '');
-      if (/\b(test|vitest|jest|pytest|playwright|cypress)\b/i.test(cmd)) testRan = true;
-      if (/\b(build|tsc|compile|cargo build|go build|make)\b/i.test(cmd)) buildRan = true;
+      // Running a check is not the same as the check passing. Both are
+      // recorded, because "the build passes" needs the second one.
+      if (/\b(test|vitest|jest|pytest|playwright|cypress)\b/i.test(cmd)) {
+        testTried = true;
+        testRan = out.ok !== false;
+      }
+      if (/\b(build|tsc|compile|cargo build|go build|make)\b/i.test(cmd)) {
+        buildTried = true;
+        buildRan = out.ok !== false;
+      }
+      // petri is a differential tester: gram compares two runs, batch repeats
+      // one, incubate times it. Any of them answering is evidence.
+      if (/\bpetri\s+(gram|batch|incubate|culture)\b/i.test(cmd) && !/\bfailed|could not|error\b/i.test(out.label)) {
+        petriRan = true;
+      }
     }
     if (ANSWER_AFTER.has(call.tool ?? '') && !research && !actionable) mustAnswer = true;
     if (out.report?.path) researchReport = out.report.path;
-    if (out.images?.length) freshShots = out.images.slice(0, 2);
+    if (out.images?.length) freshShots = out.images;
+    if (call.tool === 'ask_user') askedViaTool = true;
     lastCall = { tool: call.tool, result: out.result || out.label };
-    actionLabels.push(out.label);
+
+    // The same call returning the same text is a stall, not a retry. Say so on
+    // the second one — the cause is upstream of the command (a stale daemon, a
+    // rate limit, a path that does not exist) and no number of further attempts
+    // reaches it.
+    // A failure is keyed on what it said, not on how it was asked: three
+    // different commands that all fail with the same error are one stuck
+    // situation, not three attempts.
+    const body = String(out.result ?? out.label ?? '');
+    const failed = FAILED_LOOKING.test(String(out.label ?? ''));
+    const fingerprint = callFingerprint(call, failed ? substanceOf(body) : body);
+    const seenThis = (repeatSeen.get(fingerprint) ?? 0) + 1;
+    repeatSeen.set(fingerprint, seenThis);
+    // Say it on the second, then only every third repeat: an instruction per
+    // iteration would fill the history with the same paragraph.
+    if (seenThis === 2 || seenThis % 3 === 0) {
+      // Never stop on this. A repeating result is evidence to examine, not a
+      // verdict: two edits to the same file that each land differently are
+      // normal, and the only way to tell a stall from progress is to look at
+      // what actually changed. So ask, and let the turn's own ceilings be the
+      // thing that ends it.
+      history.push({
+        role: 'user',
+        content:
+          seenThis === 2
+            ? `(The ${call.tool} call you just made returned the same result as the one before it. Before repeating it again, check whether anything actually changed — read the file you touched, run git diff, or compare the output. If the change landed, this is progress and you should carry on. If nothing changed, the cause is upstream of the call: a stale daemon, a path that does not exist, a permission, a rate limit, a wrong flag. Find which, then act on that or tell the person what is blocking you.)`
+            : `(This is the ${ordinal(seenThis)} time \`${call.tool}\` has returned the same result. Say in one line what you are trying to establish and what would tell you it worked. If the result genuinely cannot change without something else changing first, stop repeating it and either change that thing or ask the person. Repeating the identical call again will not.`,
+      });
+      yield {
+        note:
+          seenThis === 2
+            ? 'the same result twice — checking whether anything actually changed'
+            : `the same result ${seenThis} times — asking what would show progress`,
+      };
+    }
+
+    noteStep(out.label);
     if (call.tool === 'plan' && !/failed|could not/i.test(out.label)) {
       const planCall = call as Call;
       plannedProjectId = planCall.project_id || boundProject?.id;
@@ -2565,11 +3055,13 @@ Every source actually used must appear in the sources array. Cite with [n] inlin
       action: {
         name: call.tool,
         label: out.label,
-        result: out.result?.slice(0, 2000),
+        result: out.result,
         memory: out.memory,
         sources: out.sources,
         integration: out.integration,
         images: out.images,
+        elements: out.elements,
+        app: out.app,
       },
     };
     sinceThinking += 1;

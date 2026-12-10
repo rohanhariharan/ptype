@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-label="ptype — a local-first AI that ships your projects">
   <defs>
     <style>
-      .h { font-family: "Cormorant", Georgia, "Times New Roman", serif; font-weight: 300; fill: #000; }
+      .h { font-family: "Cormorant Light", "Cormorant", Georgia, serif; font-weight: 300; fill: #000; }
       .t { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; fill: #4a4a4a; }
       .u { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; fill: #8b8b86; letter-spacing: 0.14em; }
     </style>
@@ -9,18 +9,11 @@
 
   <rect width="1200" height="630" fill="#f7f5ef" />
 
-  <!-- the mark: the same 3 x 5 pixel P as the favicon, 8px cells with 5px gaps -->
-  <g fill="#000">
-    <rect x="96" y="64" width="8" height="8"/>
-    <rect x="109" y="64" width="8" height="8"/>
-    <rect x="122" y="64" width="8" height="8"/>
-    <rect x="96" y="77" width="8" height="8"/>
-    <rect x="122" y="77" width="8" height="8"/>
-    <rect x="96" y="90" width="8" height="8"/>
-    <rect x="109" y="90" width="8" height="8"/>
-    <rect x="122" y="90" width="8" height="8"/>
-    <rect x="96" y="103" width="8" height="8"/>
-    <rect x="96" y="116" width="8" height="8"/>
+  <!-- the mark: one fused p, every corner eased, 4 units to the pixel -->
+  <g transform="translate(96 61) scale(4)">
+    <path fill="#000" fill-rule="evenodd"
+      d="M0 1 Q0 0 1 0 L8 0 Q9 0 9 1 L9 8 Q9 9 8 9 L4 9 Q3 9 3 10 L3 14 Q3 15 2 15 L1 15 Q0 15 0 14 Z
+         M3 3.75 Q3 3 3.75 3 L5.25 3 Q6 3 6 3.75 L6 5.25 Q6 6 5.25 6 L3.75 6 Q3 6 3 5.25 Z"/>
   </g>
   <text class="h" x="146" y="112" font-size="54">ptype</text>
 

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>ptype mark — audit</title>
+<style>
+  :root{--paper:#f7f3eb;--ink:#12120f;--muted:#6d675b;--line:rgba(18,18,15,.12)}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.6 -apple-system,"Inter",system-ui,sans-serif}
+  .wrap{max-width:1080px;margin:0 auto;padding:48px 40px 80px}
+  h1{font-size:13px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0 0 26px}
+  .row{display:flex;align-items:flex-end;gap:30px;padding:26px 0;border-top:1px solid var(--line)}
+  .row span{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:10.5px;color:var(--muted)}
+  .zoom{padding:26px 0;border-top:1px solid var(--line);display:flex;gap:34px;align-items:flex-start}
+  .zoom figure{margin:0;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+  .zoom figcaption{font-size:11px;color:var(--muted)}
+  canvas{display:block;border:1px solid var(--line);background:#fff}
+  table{border-collapse:collapse;margin-top:26px;font-size:12.5px}
+  th,td{text-align:left;padding:6px 18px 6px 0;border-bottom:1px solid var(--line)}
+  th{font-weight:500;color:var(--muted)}
+  .nav{display:flex;align-items:center;gap:10px;height:76px;padding:0 24px;background:var(--paper)}
+  .nav b{font-size:20px;font-weight:600;letter-spacing:-.01em}
+</style></head><body><div class="wrap">
+<h1>ptype mark — what the shipped sizes actually look like</h1>
+
+<div class="row" id="sizes"></div>
+
+<div class="zoom">
+  <figure><div id="z22"></div><figcaption>drawn at 22px (nav size), nearest 6×</figcaption></figure>
+  <figure><div id="z16"></div><figcaption>drawn at 16px (favicon), nearest 6×</figcaption></figure>
+  <figure><div id="z32"></div><figcaption>drawn at 32px, nearest 3×</figcaption></figure>
+</div>
+
+<div class="row">
+  <div class="nav" id="nav"></div>
+</div>
+
+<table id="stats"><thead><tr><th>drawn at</th><th>fraction of edge pixels that are neither solid nor empty</th></tr></thead><tbody></tbody></table>
+
+<script>
+const LIT=[[0,0],[1,0],[2,0],[0,1],[2,1],[0,2],[1,2],[2,2],[0,3],[0,4]];
+function markSVG(){return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">${LIT.map(([c,r])=>`<rect x="${4+3*c}" y="${1+3*r}" width="2" height="2" fill="#12120f"/>`).join('')}</svg>`;}
+const SRC='data:image/svg+xml;base64,'+btoa(markSVG());
+
+function load(size){
+  return new Promise(res=>{
+    const i=new Image();
+    i.onload=()=>res(i);
+    i.src=SRC;
+    i.width=size;i.height=size;
+  });
+}
+async function raster(size){
+  const img=await load(size);
+  const c=document.createElement('canvas');c.width=size;c.height=size;
+  const x=c.getContext('2d');x.drawImage(img,0,0,size,size);
+  return c;
+}
+async function zoom(id,size,scale){
+  const src=await raster(size);
+  const out=document.createElement('canvas');
+  out.width=size*scale;out.height=size*scale;
+  const x=out.getContext('2d');x.imageSmoothingEnabled=false;
+  x.drawImage(src,0,0,out.width,out.height);
+  document.getElementById(id).appendChild(out);
+}
+
+(async()=>{
+  const sizesEl=document.getElementById('sizes');
+  for(const s of [256,104,48,32,22,16]){
+    const wrap=document.createElement('span');
+    wrap.appendChild(await load(s));
+    wrap.insertAdjacentHTML('beforeend', s+'px');
+    sizesEl.appendChild(wrap);
+  }
+  const nav=document.getElementById('nav');
+  nav.appendChild(await load(22));
+  nav.insertAdjacentHTML('beforeend','<b>ptype</b>');
+
+  await zoom('z22',22,6);
+  await zoom('z16',16,6);
+  await zoom('z32',32,3);
+
+  const tbody=document.querySelector('#stats tbody');
+  for(const size of [16,22,24,32,48,104]){
+    const c=await raster(size);
+    const d=c.getContext('2d').getImageData(0,0,size,size).data;
+    let partial=0,total=size*size;
+    for(let i=0;i<d.length;i+=4){const a=d[i+3];if(a>8&&a<247)partial++;}
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${size}px</td><td>${(100*partial/total).toFixed(1)}% of the square is soft edge (${partial} px)</td>`;
+    tbody.appendChild(tr);
+  }
+})();
+</script>
+</div></body></html>

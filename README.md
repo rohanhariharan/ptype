@@ -1,67 +1,44 @@
 # ptype
 
-**A pocket AI you can talk to, and a console to run it.**
+**AI that runs on your machine.**
 
-ptype is three things that fit together:
+ptype builds local-first AI software. The product is **proto Agent**, a desktop
+console for a group of agents: you name one with an `@mention` and it takes the
+turn — reads the project, runs the tools, writes the files, and leaves the
+record where you can read it.
 
-- **A device OS** — a tiny, state-driven screen experience (rainbow mark, a little
-  fire mascot named Pip, glanceable project cards) meant for a cheap ESP32-S3
-  handheld. Runs in a browser emulator today; ports to firmware tomorrow.
-- **A box** — a local Node server that does the real work: a project ledger in
-  SQLite, an LLM-backed agent with real tools, real git history, and an **MCP
-  server** so other agents can drive it.
-- **A console** — a full-screen Go TUI (Bubble Tea) to manage the whole thing:
-  projects, tasks, providers, models, MCPs, filesystems, agents, and a change
-  timeline.
+There are three pieces:
 
-Everything is local. The only network dependency is whichever model provider you
-choose (Ollama by default).
+- **The engine** (`server/`) — a local Node server. A project ledger in SQLite,
+  an LLM-backed agent with real tools, real git history, and an **MCP server**
+  so other agents can drive it.
+- **The app** (`electron-app/`) — the desktop window over that engine. One
+  process, one database, nothing in the middle.
+- **The site** (`web/`) — the website, built as a static export.
+
+Everything is local. The only network dependency is whichever model provider
+you choose (Ollama by default).
 
 ---
 
 ## Quick start
 
-Prerequisites: **Node 20+**, **Go 1.24+**, and **[Ollama](https://ollama.com)**.
+Prerequisites: **Node 20+**, **[Ollama](https://ollama.com)**, and (for the
+desktop window) **Electron**, which comes with the app's own dependencies.
 
 ```bash
 git clone <this repo> && cd dot
 ollama pull llama3.1:latest     # or gemma3:1b for something lighter
 
 npm install
-npm run api                     # start the box  → http://localhost:8787
-cd controller && go build -o ptype . && ./ptype
+npm run build:api               # bundle the engine  → server/dist/server.mjs
+npm run api                     # run it alone       → http://localhost:8787
+npm run app                     # or open proto Agent, which starts it for you
 ```
 
-That's it — the console connects to the box and you're in.
-
----
-
-## The console
-
-A three-pane TUI: a **sections** sidebar, a **content** pane, and an **inspector**.
-
-| Section | What it does |
-| --- | --- |
-| **overview** | device info, project progress bars, a live **timeline** preview, and an expandable **connections** tree |
-| **timeline** | every change the device and the agent made, as a graphical axis |
-| **talk** | ask anything about your projects; create tasks by asking; streams from the model |
-| **requests** | tasks split into **pending** and **completed**; press `enter` to run the agent |
-| **mcps · providers · filesystems · agents** | manage the box's connections |
-
-**Keys**
-
-```
-1-8 / tab     switch section
-↑ ↓           move selection
-← →           step the timeline
-enter         act (run agent · expand · set active · switch model)
-R             run all pending tasks
-a             add (project · request · mcp · provider · …) — opens a modal
-d             delete
-space         enable / disable
-m             pick a model (on the providers tab)
-r             refresh        ctrl-r   clear all projects & tasks        q   quit
-```
+There is one desktop app: the Electron shell in `electron-app/`. It bundles the
+same engine, keeps its database in the app's data directory, and is the only
+build we ship.
 
 ---
 
@@ -107,8 +84,8 @@ model), or via `POST /api/config`.
 
 When you run a task, the model drives **real tools** inside the project
 workspace. A new project lives at `~/ptype/<project>/` (override with
-`PTYPE_HOME`). **Open a repo** instead and Typecode creates an isolated git
-worktree at `~/ptype/repos/<repo>-<hash>` on a `typecode/<slug>` branch, so the
+`PTYPE_HOME`). **Open a repo** instead and proto Agent creates an isolated git
+worktree at `~/ptype/repos/<repo>-<hash>` on a `ptype/<slug>` branch, so the
 person's own checkout, branch and uncommitted changes are untouched.
 
 - `write_file` / `write_files` — real files, any extension
@@ -135,7 +112,7 @@ Tool loops use the provider's **native function tools** when it supports them
 not asked again for that model; the loop falls back to the one-JSON-object
 contract, so every provider keeps working.
 
-Typecode detects the repository's own commands from its manifests and
+proto Agent detects the repository's own commands from its manifests and
 lockfiles (npm/pnpm/yarn/bun, Cargo, Go, Python, Make, just, Gradle/Maven) and
 stores `install`, `test`, `build`, `lint` and `dev` per project. The worker is
 told to use those, and the gate runs the project's `test` command.
@@ -161,7 +138,7 @@ The worker and Talk both read a repository's own instructions before working:
 - `CLAUDE.md`
 - `.cursorrules`
 - `.github/copilot-instructions.md`
-- `.typecode/rules.md`
+- `.ptype/rules.md`
 
 They are capped at 8,000 characters and injected into the prompt, so commands,
 style rules and "never do this here" notes survive across sessions. In Talk they
@@ -208,7 +185,7 @@ The Connectors tab posts to Slack, Discord, Email or any HTTPS webhook.
 
 Connectors can subscribe to **run finished** and **run failed** notifications.
 The agent can also post explicitly with the `connector_send` tool. Webhook
-messages carry `{source: "typecode", connector, text}`.
+messages carry `{source: "ptype", connector, text}`.
 
 ### Chats per project
 
@@ -232,7 +209,7 @@ The log is written after each completed turn and includes the user and Pip text.
 
 ### Skills
 
-Typecode ships with two built-in skills:
+proto Agent ships with two built-in skills:
 
 - **frontend** — responsive layout, type and spacing, motion, accessibility and the visual QA checks.
 - **backend** — API contracts, validation, data modelling, auth, migrations, tests and observability.
@@ -277,28 +254,24 @@ url = "http://localhost:8787/mcp"
 
 ---
 
-## The device (emulator)
+## The device model
 
-```bash
-npm run emulate     # builds + serves the web emulator at http://localhost:4173/emulator/
-```
-
-The OS core (`os/`) is framework-free TypeScript that emits a draw-list; the
-emulator renders it to a canvas. It has its own tests and a browser demo — a
-480×480 square device with a push-to-talk button and Pip.
+`os/` is framework-free TypeScript: the thread model, the surface requests and
+the draw-list the console renders. It has no DOM and no framework, so the same
+types describe what the engine produces and what the window draws.
 
 ---
 
 ## Layout
 
 ```
-os/          device OS core (framework-free TS: state machine + draw-list)
-emulator/    web device emulator (canvas, PTT, fake/real API)
-server/      the box: store, agent, tools, workspace, llm, mcp, http
-controller/  the Go console (Bubble Tea TUI)
-tui/         a small Node shell companion (npm run tui)
-tests/       Playwright test suite
-brand/       brand assets
+server/      the engine: store, agent, tools, workspace, llm, mcp, http
+os/          the thread model and draw-list the surfaces share with the engine
+electron-app/ the desktop app (Electron main + preload + renderer)
+web/         the website (Next.js, static export)
+brand/       brand assets, including the mark and the app icon
+design/      working files for the identity
+docs/        notes that are not part of the site
 ```
 
 The agent writes to `~/ptype/<project>/` for new work, or to an isolated
@@ -310,22 +283,28 @@ history there.
 ## Development
 
 ```bash
-npm run build        # bundle the emulator
-npm run build:api    # bundle the box
-npm run build:tui    # bundle the node companion
-npm test             # full Playwright suite (starts box + static server)
-cd controller && go test ./...
+npm run build:api    # bundle the engine
+npm run typecheck    # tsc over server/
+npm run api          # run the engine on :8787
+npm run app          # open the desktop app against the bundle
+npm run app:dist     # electron-builder → electron-app/release
+```
+
+The website is built from `web/`:
+
+```bash
+cd web && npm install && npm run build
 ```
 
 ---
 
 ## Releases
 
-Push a `v*` tag (or run the **release** workflow manually) to build Typecode for
-macOS Apple silicon, macOS Intel, Windows x64, Linux x64 and Linux arm64. The
-workflow publishes every installer to the website repo (`ptypeai`) and rebuilds
-the site and download manifest. It requires the `RELEASE_TOKEN` repository
-secret. Normal pushes and pull requests run the **ci** workflow.
+`npm run app:dist` builds a macOS arm64 bundle into `electron-app/release/`. It
+is unsigned today; the app runs from the repository and there is no public
+installer yet. Pushes and pull requests to `main` run the **ci** workflow:
+typecheck, engine bundle, and the site build. The **website** workflow publishes
+`web/out` to the site repository when it changes.
 
 ---
 

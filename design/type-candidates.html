@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>ptype — serif candidates</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300..700&family=Instrument+Serif:ital@0;1&family=Newsreader:opsz,wght@6..72,300..600&family=Bodoni+Moda:opsz,wght@6..96,400..700&display=swap" rel="stylesheet">
+<style>
+  @font-face{font-family:Switzer;src:url("/fonts/switzer-400.woff2") format("woff2");font-weight:400;font-display:swap}
+  @font-face{font-family:Switzer;src:url("/fonts/switzer-600.woff2") format("woff2");font-weight:600;font-display:swap}
+  @font-face{font-family:Cormorant;src:url("/fonts/cormorant-300.woff2") format("woff2");font-weight:300;font-display:swap}
+  @font-face{font-family:LibreBask;src:url("/fonts/libre-baskerville-400.woff2") format("woff2");font-weight:400;font-display:swap}
+  :root{--paper:#f7f3eb;--ink:#12120f;--muted:#6d675b;--line:rgba(18,18,15,.12)}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 Switzer,-apple-system,system-ui,sans-serif}
+  .wrap{max-width:1060px;margin:0 auto;padding:48px 40px 80px}
+  h1{font-size:28px;letter-spacing:-.02em;margin:0 0 8px}
+  .sub{color:var(--muted);max-width:66ch;margin:0 0 10px}
+  .row{display:grid;grid-template-columns:190px 1fr;gap:28px;align-items:start;padding:26px 0;border-top:1px solid var(--line)}
+  .meta{font-size:12px;color:var(--muted);line-height:1.5}
+  .meta b{display:block;color:var(--ink);font-size:12.5px;letter-spacing:.02em;font-weight:600;margin-bottom:3px}
+  .word{font-size:54px;line-height:1;letter-spacing:-.01em;margin-bottom:14px}
+  .line{font-size:34px;line-height:1.15;letter-spacing:-.015em;margin-bottom:12px;max-width:22ch}
+  .body{font-size:15px;line-height:1.6;color:var(--muted);max-width:56ch}
+  .current .word{font-family:Switzer;font-weight:600}
+  .current .line{font-family:Switzer;font-weight:600}
+  .f-fraunces .word{font-family:Fraunces;font-variation-settings:"opsz" 144,"wght" 380;}
+  .f-fraunces .line{font-family:Fraunces;font-variation-settings:"opsz" 100,"wght" 340;}
+  .f-instrument .word{font-family:"Instrument Serif";font-size:60px}
+  .f-instrument .line{font-family:"Instrument Serif";font-size:38px;letter-spacing:-.01em}
+  .f-newsreader .word{font-family:Newsreader;font-variation-settings:"opsz" 72,"wght" 400}
+  .f-newsreader .line{font-family:Newsreader;font-variation-settings:"opsz" 48,"wght" 350}
+  .f-bodoni .word{font-family:"Bodoni Moda";font-variation-settings:"opsz" 96,"wght" 500}
+  .f-bodoni .line{font-family:"Bodoni Moda";font-variation-settings:"opsz" 72,"wght" 450}
+  .f-libre .word{font-family:LibreBask;font-size:44px}
+  .f-libre .line{font-family:LibreBask;font-size:30px;line-height:1.25}
+  .f-cormorant .word{font-family:Cormorant;font-weight:300;font-size:64px}
+  .f-cormorant .line{font-family:Cormorant;font-weight:300;font-size:44px}
+  .note{font-size:13px;color:var(--muted);margin-top:26px;max-width:72ch}
+</style></head>
+<body><div class="wrap">
+  <h1>what Manus and Anthropic actually set</h1>
+  <p class="sub">Manus ships Libre Baskerville against a system sans. Anthropic ships a custom grotesque plus a custom
+  transitional serif plus a mono. Both use a warm, sturdy serif — nothing sharp, nothing high‑contrast.</p>
+
+  <div class="row current">
+    <div class="meta"><b>Switzer</b>ptype today · free, Fontshare · geometric neo‑grotesque</div>
+    <div><div class="word">ptype</div><div class="line">AI that runs on your machine</div>
+      <p class="body">Neutral to the point of vanishing. Fine as an operating voice, thin as a brand one.</p></div>
+  </div>
+
+  <div class="row f-libre">
+    <div class="meta"><b>Libre Baskerville</b>Manus · free, Google · transitional serif</div>
+    <div><div class="word">ptype</div><div class="line">AI that runs on your machine</div>
+      <p class="body">Warm, wide, unmistakably bookish. The reference we are measured against.</p></div>
+  </div>
+
+  <div class="row f-fraunces">
+    <div class="meta"><b>Fraunces</b>free, Google · variable, opsz 9–144 · “wonky” old‑style</div>
+    <div><div class="word">ptype</div><div class="line">AI that runs on your machine</div>
+      <p class="body">Same warmth as Baskerville, but the stress is off‑axis, terminals are flared, and the
+      optical axis sharpens the display cut. Soft like our mark, with deliberate cuts in it.</p></div>
+  </div>
+
+  <div class="row f-instrument">
+    <div class="meta"><b>Instrument Serif</b>free, Google · display Didone, high contrast</div>
+    <div><div class="word">ptype</div><div class="line">AI that runs on your machine</div>
+      <p class="body">The opposite bet: razor contrast, tight fit, no warmth at all. Cold and editorial.</p></div>
+  </div>
+
+  <div class="row f-newsreader">
+    <div class="meta"><b>Newsreader</b>free, Google · variable, opsz · editorial text serif</div>
+    <div><div class="word">ptype</div><div class="line">AI that runs on your machine</div>
+      <p class="body">A newspaper voice: sturdier than Baskerville, less mannered than Fraunces.</p></div>
+  </div>
+
+  <div class="row f-bodoni">
+    <div class="meta"><b>Bodoni Moda</b>free, Google · variable · Didone</div>
+    <div><div class="word">ptype</div><div class="line">AI that runs on your machine</div>
+      <p class="body">High contrast taken to the edge — beautiful at 60px, unusable below 28.</p></div>
+  </div>
+
+  <div class="row f-cormorant">
+    <div class="meta"><b>Cormorant</b>already shipped · ours</div>
+    <div><div class="word">ptype</div><div class="line">AI that runs on your machine</div>
+      <p class="body">Elegant but frail; it disappears next to a heavy mark.</p></div>
+  </div>
+
+  <p class="note">Judge at the top of each row: the word first, then a statement, then a paragraph. The right
+  face has to survive all three, or it is a display toy.</p>
+</div></body></html>

@@ -1,14 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" shape-rendering="crispEdges">
-  <g fill="#5f88c6">
-  <rect x="4" y="1" width="2" height="2"/>
-  <rect x="7" y="1" width="2" height="2"/>
-  <rect x="10" y="1" width="2" height="2"/>
-  <rect x="4" y="4" width="2" height="2"/>
-  <rect x="10" y="4" width="2" height="2"/>
-  <rect x="4" y="7" width="2" height="2"/>
-  <rect x="7" y="7" width="2" height="2"/>
-  <rect x="10" y="7" width="2" height="2"/>
-  <rect x="4" y="10" width="2" height="2"/>
-  <rect x="4" y="13" width="2" height="2"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">
+  <g transform="translate(3.5 0.5)">
+    <path fill="#5f88c6" fill-rule="evenodd"
+      d="M0 1 Q0 0 1 0 L8 0 Q9 0 9 1 L9 8 Q9 9 8 9 L4 9 Q3 9 3 10 L3 14 Q3 15 2 15 L1 15 Q0 15 0 14 Z M3 3.75 Q3 3 3.75 3 L5.25 3 Q6 3 6 3.75 L6 5.25 Q6 6 5.25 6 L3.75 6 Q3 6 3 5.25 Z"/>
   </g>
 </svg>

@@ -11,6 +11,8 @@ export interface ChatWorkStep {
   tool?: string;
   label?: string;
   result?: string;
+  /** What render drew, kept so the drawing survives a reload. */
+  elements?: unknown;
 }
 
 export interface ChatTurn {
@@ -109,7 +111,7 @@ function render(project: Project, chat: ChatRecord, messages: ChatMessageRecord[
       lines.push('### Worked', '', ...steps.map((step) => `- ${step}`), '');
       continue;
     }
-    const who = message.role === 'user' ? 'You' : 'Typecode';
+    const who = message.role === 'user' ? 'You' : 'proto Agent';
     lines.push(`## ${who} · ${at}`, '', message.text.trim(), '');
   }
   return `${lines.join('\n')}\n`;

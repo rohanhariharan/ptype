@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 258 258" role="img" aria-label="proto Agent">
+  <defs>
+    <filter id="goo" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="5" result="blur" />
+      <feColorMatrix
+        in="blur"
+        type="matrix"
+        values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -9"
+        result="goo"
+      />
+    </filter>
+  </defs>
+  <rect width="258" height="258" rx="59" fill="#12120f" />
+  <g fill="#ffffff" filter="url(#goo)">
+    <circle cx="113" cy="59.7" r="21.5" />
+    <circle cx="144" cy="129" r="43" />
+    <circle cx="180" cy="94" r="25" />
+    <circle cx="62.7" cy="136" r="22.5" />
+    <circle cx="133" cy="211" r="24.5" />
+  </g>
+</svg>

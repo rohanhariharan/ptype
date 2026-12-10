@@ -102,8 +102,14 @@ export interface SendResult {
   error?: string;
 }
 
-/** Post one message to a connector's webhook. */
-export async function sendConnector(connector: ConnectorRecord, text: string): Promise<SendResult> {
+/** Post one message to a connector's webhook. For an email connector, `to`
+ *  and `subject` may override the connector's own defaults, so one SMTP
+ *  connector can address different people. */
+export async function sendConnector(
+  connector: ConnectorRecord,
+  text: string,
+  opts?: { to?: string; subject?: string },
+): Promise<SendResult> {
   const message = String(text ?? '').trim();
   if (!message) return { ok: false, status: 0, error: 'message is empty' };
   if (connector.kind === 'email') {
@@ -118,10 +124,12 @@ export async function sendConnector(connector: ConnectorRecord, text: string): P
         greetingTimeout: 10_000,
         socketTimeout: 15_000,
       });
+      const to = String(opts?.to ?? connector.config.to ?? '').trim();
+      if (!to) return { ok: false, status: 0, error: 'no recipient' };
       await mailer.sendMail({
         from: connector.config.from,
-        to: connector.config.to,
-        subject: `Typecode update from ${connector.name}`,
+        to,
+        subject: String(opts?.subject ?? `proto Agent update from ${connector.name}`).slice(0, 200),
         text: message,
       });
       return { ok: true, status: 200 };
@@ -132,7 +140,7 @@ export async function sendConnector(connector: ConnectorRecord, text: string): P
   let body: Record<string, unknown>;
   if (connector.kind === 'slack') body = { text: message.slice(0, 3900) };
   else if (connector.kind === 'discord') body = { content: message.slice(0, 1900) };
-  else body = { source: 'typecode', connector: connector.name, text: message.slice(0, 8000) };
+  else body = { source: 'ptype', connector: connector.name, text: message.slice(0, 8000) };
   try {
     const res = await fetch(connector.url, {
       method: 'POST',
@@ -170,7 +178,7 @@ export async function notifyConnectors(store: Store, event: ConnectorEvent, text
 export async function testConnector(store: Store, id: string): Promise<SendResult & { connector?: ConnectorRecord }> {
   const connector = store.connector(id);
   if (!connector) return { ok: false, status: 0, error: 'connector not found' };
-  const result = await sendConnector(connector, `Typecode test message from ${connector.name}.`);
+  const result = await sendConnector(connector, `proto Agent test message from ${connector.name}.`);
   return { ...result, connector };
 }
 

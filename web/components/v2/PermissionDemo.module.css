@@ -1,0 +1,373 @@
+/* A desktop crop of the app, drawn in its own palette so the demo and the
+   product match. Colours come from brand/proto-agent/tokens.json. */
+
+.frame {
+  --bg: #1b1c1f;
+  --side: #141518;
+  --card: #222529;
+  --hair: rgba(255, 255, 255, 0.08);
+  --hair2: rgba(255, 255, 255, 0.14);
+  --ink: #eef1f6;
+  --muted: #9aa4b4;
+  --faint: #616b7c;
+
+  position: relative;
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  aspect-ratio: 16 / 10;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.05) inset,
+    0 40px 80px -60px rgba(18, 18, 15, 0.8),
+    0 0 0 1px rgba(18, 18, 15, 0.55);
+  font-family: var(--font-sans);
+}
+
+/* ---------------------------------------------------------------- chrome -- */
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 44px;
+  padding: 0 16px;
+  background: var(--side);
+  border-bottom: 1px solid var(--hair);
+  flex: none;
+}
+
+.lights {
+  display: flex;
+  gap: 7px;
+}
+
+.lights i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.title {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+}
+
+.path {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--faint);
+  letter-spacing: 0;
+}
+
+/* ----------------------------------------------------------------- body -- */
+
+.body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  min-height: 0;
+}
+
+.side {
+  background: var(--side);
+  border-right: 1px solid var(--hair);
+  padding: 16px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.sideLabel {
+  margin: 0 0 8px;
+  padding: 0 8px;
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.agent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.agentOn {
+  background: var(--card);
+  color: var(--ink);
+}
+
+.agent i {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  flex: none;
+}
+
+.main {
+  padding: clamp(14px, 2.2vw, 26px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  background:
+    radial-gradient(120% 90% at 80% 0%, rgba(106, 147, 210, 0.06), transparent 60%),
+    var(--bg);
+}
+
+.user {
+  align-self: flex-end;
+  max-width: 30ch;
+  margin: 0;
+  padding: 9px 13px;
+  border-radius: 12px 12px 4px 12px;
+  background: #e7ecf3;
+  color: #0b0c0f;
+  font-size: clamp(11.5px, 1vw, 13.5px);
+  line-height: 1.45;
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: clamp(11px, 0.95vw, 12.5px);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: #4338ca;
+  color: #fff;
+  font-weight: 500;
+  font-size: 0.92em;
+  letter-spacing: -0.005em;
+}
+
+.whoNote {
+  color: var(--faint);
+}
+
+.say {
+  max-width: 54ch;
+  margin: 0;
+  font-size: clamp(11.5px, 1vw, 13.5px);
+  line-height: 1.55;
+  color: #c3cddb;
+}
+
+.diff {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  align-self: flex-start;
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: rgba(0, 0, 0, 0.18);
+  border: 1px solid var(--hair);
+  font-family: var(--font-mono);
+  font-size: clamp(10px, 0.85vw, 11.5px);
+}
+
+.diff b {
+  font-weight: 500;
+  color: #c3cddb;
+}
+
+.diff em {
+  font-style: normal;
+  color: #8fd8a8;
+}
+
+.diff .minus {
+  color: #e89583;
+}
+
+/* ----------------------------------------------------------------- card -- */
+
+.card {
+  margin-top: 2px;
+  padding: clamp(12px, 1.5vw, 18px);
+  border-radius: 12px;
+  background: var(--card);
+  border: 1px solid var(--hair2);
+}
+
+.cardHead {
+  margin: 0 0 10px;
+  font-size: clamp(11.5px, 1vw, 13.5px);
+  font-weight: 500;
+  color: var(--ink);
+  letter-spacing: -0.005em;
+}
+
+.cmd {
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid var(--hair);
+  font-family: var(--font-mono);
+  font-size: clamp(10.5px, 0.92vw, 12.5px);
+  line-height: 1.4;
+  color: #cfe0f5;
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cardMeta {
+  margin: 0 0 14px;
+  font-size: clamp(10.5px, 0.88vw, 11.5px);
+  color: var(--faint);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.allow,
+.quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: clamp(26px, 2.6vw, 32px);
+  padding: 0 clamp(12px, 1.2vw, 18px);
+  border-radius: 8px;
+  font-size: clamp(11px, 0.95vw, 12.5px);
+  font-weight: 500;
+  letter-spacing: -0.005em;
+}
+
+.allow {
+  background: #e7ecf3;
+  color: #0a0b0e;
+}
+
+.quiet {
+  border: 1px solid var(--hair2);
+  color: var(--muted);
+}
+
+/* ------------------------------------------------------------------ log -- */
+
+.log {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: auto 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--hair);
+  font-size: clamp(10.5px, 0.88vw, 11.5px);
+  color: var(--faint);
+}
+
+.log b {
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* ------------------------------------------------------------- composer -- */
+
+.composer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: clamp(32px, 3.4vw, 42px);
+  padding: 0 clamp(10px, 1.2vw, 16px);
+  border-radius: 10px;
+  background: #26282d;
+  border: 1px solid var(--hair2);
+}
+
+.placeholder {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: clamp(10.5px, 0.95vw, 12.5px);
+  color: var(--faint);
+}
+
+.send {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: clamp(22px, 2.2vw, 27px);
+  height: clamp(22px, 2.2vw, 27px);
+  border-radius: 7px;
+  background: #e7ecf3;
+  color: #0a0b0e;
+  font-size: clamp(12px, 1.1vw, 14px);
+  line-height: 1;
+}
+
+/* ------------------------------------------------------------- responsive -- */
+
+/* Desktop ratio at every width: the phone crop is the one thing this must not
+   become. Only the sidebar drops out, below 560px. */
+@media (max-width: 560px) {
+  .body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .side {
+    display: none;
+  }
+  .bar {
+    height: 36px;
+    padding: 0 12px;
+  }
+  .path {
+    display: none;
+  }
+  .actions {
+    gap: 6px;
+  }
+  .log {
+    gap: 8px;
+  }
+}
+
+/* the crop loses its middle paragraph before any text has to shrink out of
+   legibility — a screenshot, not a squashed page */
+@media (max-width: 720px) {
+  .say,
+  .diff {
+    display: none;
+  }
+  .main {
+    padding: clamp(10px, 2.4vw, 18px);
+    gap: 9px;
+  }
+  .card {
+    padding: 11px;
+  }
+  .cmd {
+    padding: 8px 10px;
+    margin-bottom: 6px;
+  }
+  .cardMeta {
+    margin-bottom: 10px;
+  }
+}

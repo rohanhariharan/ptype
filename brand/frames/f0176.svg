@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <defs>
+    <linearGradient id="rainbow" gradientUnits="userSpaceOnUse" x1="68" y1="68" x2="172" y2="172">
+      <stop offset="0%" stop-color="#FFB59E"/>
+      <stop offset="20%" stop-color="#FFE2A0"/>
+      <stop offset="40%" stop-color="#B7F0C8"/>
+      <stop offset="60%" stop-color="#A6E8FF"/>
+      <stop offset="80%" stop-color="#C3B8FF"/>
+      <stop offset="100%" stop-color="#FFB59E"/>
+    </linearGradient>
+    <radialGradient id="halo">
+      <stop offset="0%" stop-color="#FF5B2E" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#FF5B2E" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="ring" maskUnits="userSpaceOnUse" x="0" y="0" width="240" height="240">
+      <circle cx="120" cy="120" r="52" fill="none" stroke="#fff" stroke-width="16"
+              stroke-linecap="round" stroke-dasharray="222.173 104.552"
+              transform="rotate(144.667 120 120)"/>
+    </mask>
+  </defs>
+  <circle cx="120" cy="120" r="44.67" fill="url(#halo)" opacity="0.353"/>
+  <circle cx="120" cy="120" r="52" fill="none" stroke="url(#rainbow)" stroke-width="16" stroke-linecap="round" mask="url(#ring)"/>
+  <circle cx="120" cy="120" r="21.65" fill="#FF5B2E"/>
+</svg>

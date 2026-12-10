@@ -8,7 +8,7 @@ import { account } from './auth';
 
 /**
  * Porch is the room guests join from the local network: they open
- * typecode.local, ask to join, and the host lets them in from the desktop app.
+ * ptype.local, ask to join, and the host lets them in from the desktop app.
  *
  * Two listeners are involved and they are deliberately different:
  *
@@ -74,7 +74,7 @@ const state: {
   server: Server | null;
   port: number | null;
   mdns: ReturnType<typeof spawn> | null;
-  /** The mDNS name this host claimed, e.g. "typecode2". */
+  /** The mDNS name this host claimed, e.g. "ptype2". */
   name: string | null;
 } = {
   room: { open: true, since: Date.now() },
@@ -316,11 +316,11 @@ const PAGE_STYLE = `
 function page(title: string, body: string): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)} · Typecode</title><style>${PAGE_STYLE}</style></head>
+<title>${esc(title)} · proto Agent</title><style>${PAGE_STYLE}</style></head>
 <body><main>
 <div class="mark" aria-hidden="true">${'<i></i>'.repeat(9)}</div>
 ${body}
-<div class="foot">typecode.local · local network</div>
+<div class="foot">ptype.local · local network</div>
 </main></body></html>`;
 }
 
@@ -413,7 +413,7 @@ function hostPage(store: Store, verified: boolean): string {
       'Not the host',
       `<h1>This link is not the host link</h1>
        <p class="big">A host link carries the id of the machine that owns this Porch. This one does not match, so it grants nothing.</p>
-       <p class="note">Open the Porch from Typecode on the host machine to get the current link.</p>`,
+       <p class="note">Open the Porch from proto Agent on the host machine to get the current link.</p>`,
     );
   }
   const pending = [...state.requests.values()].filter((r) => r.status === 'pending');
@@ -431,8 +431,8 @@ function hostPage(store: Store, verified: boolean): string {
 
 // ---- names on the network ------------------------------------------------
 
-/** typecode0 … typecode9. The first one nobody answers for is ours. */
-export const NAMES = Array.from({ length: 10 }, (_, i) => `typecode${i}`);
+/** ptype0 … ptype9. The first one nobody answers for is ours. */
+export const NAMES = Array.from({ length: 10 }, (_, i) => `ptype${i}`);
 
 function porchPort(): number {
   return Number(process.env.PORCH_PORT ?? 8788);
@@ -565,7 +565,7 @@ export interface Nearby {
 let nearbyCache: { at: number; rooms: Nearby[] } | null = null;
 
 /** The Bonjour service type a Porch advertises. */
-const SERVICE_TYPE = '_typecode._tcp';
+const SERVICE_TYPE = '_ptype._tcp';
 
 /**
  * Ask Bonjour what is out there. One browse returns every Porch on the link,
@@ -585,8 +585,8 @@ function browsePorches(): Promise<{ instance: string }[]> {
       child.kill();
       const found: { instance: string }[] = [];
       for (const line of out.split('\n')) {
-        // "12:34:56.789  Add  3  4 local.  _typecode._tcp.  Typecode typecode1"
-        const match = line.match(/^\s*[\d:.]+\s+Add\s+\d+\s+\d+\s+\S+\s+_typecode\._tcp\.\s+(.+?)\s*$/);
+        // "12:34:56.789  Add  3  4 local.  _ptype._tcp.  proto Agent ptype1"
+        const match = line.match(/^\s*[\d:.]+\s+Add\s+\d+\s+\d+\s+\S+\s+_ptype\._tcp\.\s+(.+?)\s*$/);
         if (match) found.push({ instance: match[1] });
       }
       resolve(found);
@@ -611,7 +611,7 @@ function resolveService(instance: string): Promise<{ host: string; port: number 
     }
     const finish = () => {
       child.kill();
-      // "Studio._typecode._tcp.local. can be reached at typecode1.local.:8788"
+      // "Studio._ptype._tcp.local. can be reached at ptype1.local.:8788"
       const match = out.match(/can be reached at ([^\s:]+?)\.?:(\d+)/);
       resolve(match ? { host: match[1], port: Number(match[2]) } : null);
     };
@@ -775,14 +775,14 @@ function lanAddress(): string {
   return '';
 }
 
-/** Claim typecode.local over Bonjour so guests don't need an IP. */
+/** Claim ptype.local over Bonjour so guests don't need an IP. */
 function registerMdns(name: string, port: number): void {
   // PORCH_IP exists so a test can advertise loopback; on a real network the
   // address comes from the interface itself.
   const ip = process.env.PORCH_IP || lanAddress();
   if (!ip) return;
   try {
-    const child = spawn('dns-sd', ['-P', `Typecode ${name}`, SERVICE_TYPE, 'local', String(port), `${name}.local`, ip], {
+    const child = spawn('dns-sd', ['-P', `proto Agent ${name}`, SERVICE_TYPE, 'local', String(port), `${name}.local`, ip], {
       stdio: 'ignore',
       detached: true,
     });
@@ -819,7 +819,7 @@ function startListener(store: Store, port: number, name: string): Promise<void> 
 }
 
 /**
- * Open a Porch at the first free name: typecode0, then 1, then 2 … A name that
+ * Open a Porch at the first free name: ptype0, then 1, then 2 … A name that
  * still answers belongs to someone else; the first one that does not is ours.
  * This is how several Porches share one network without a coordinator.
  */
@@ -835,11 +835,11 @@ export async function startPorch(store: Store, port = porchPort()): Promise<void
       throw err;
     }
   }
-  throw new Error('Every Porch name on this network is taken (typecode0–9).');
+  throw new Error('Every Porch name on this network is taken (ptype0–9).');
 }
 
 async function handleLan(store: Store, req: IncomingMessage, res: ServerResponse): Promise<void> {
-  const url = new URL(req.url ?? '/', 'http://typecode.local');
+  const url = new URL(req.url ?? '/', 'http://ptype.local');
   const send = (code: number, type: string, body: string, headers: Record<string, string> = {}) => {
     res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...headers });
     res.end(body);

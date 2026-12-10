@@ -31,3 +31,10 @@ ptype.db-shm
 localstorage.sqlite3
 fake-llm.log
 test-results/
+
+# archived build snapshots — large binaries, kept out of git
+archive/
+
+# electron app build output and local data
+electron-app/release/
+electron-app/.data/

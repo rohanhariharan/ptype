@@ -144,11 +144,11 @@ export async function* setupRepository(
   const identity =
     userName.ok && userName.output && userEmail.ok && userEmail.output
       ? []
-      : ['-c', 'user.name=Typecode', '-c', 'user.email=typecode@local'];
+      : ['-c', 'user.name=proto Agent', '-c', 'user.email=ptype@local'];
 
   yield { step: 'commit', status: 'active', label: 'Writing the first commit', progress: 60 };
   const commitArgs = identity.length
-    ? ['-c', 'user.name=Typecode', '-c', 'user.email=typecode@local', 'commit', '--allow-empty', '-m', 'Initial commit']
+    ? ['-c', 'user.name=proto Agent', '-c', 'user.email=ptype@local', 'commit', '--allow-empty', '-m', 'Initial commit']
     : ['commit', '--allow-empty', '-m', 'Initial commit'];
   const committed = await run('git', commitArgs, dir);
   if (!committed.ok) {

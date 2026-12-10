@@ -2,8 +2,8 @@ import PtypeMark from "./PtypeMark";
 import styles from "./Footer.module.css";
 
 const PRODUCT: [string, string][] = [
-  ["/typecode", "Typecode"],
-  ["/docs", "Docs"],
+  ["/proto", "proto Agent"],
+  ["/foragents", "Docs"],
 ];
 
 const COMPANY: [string, string][] = [

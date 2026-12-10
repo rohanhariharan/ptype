@@ -7,7 +7,7 @@ const DESCRIPTION =
 
 export const metadata: Metadata = {
   title: "ptype AI",
-  description: "ptype builds AI software that runs on your machine and your network. Typecode is the first product.",
+  description: "ptype builds AI software that runs on your machine and your network. proto Agent is the first product.",
   metadataBase: new URL(SITE),
   applicationName: "ptype",
   alternates: { canonical: "/" },
@@ -24,7 +24,7 @@ export const metadata: Metadata = {
   ],
   openGraph: {
     title: "ptype AI",
-    description: "ptype builds AI software that runs on your machine and your network. Typecode is the first product.",
+    description: "ptype builds AI software that runs on your machine and your network. proto Agent is the first product.",
     url: SITE,
     siteName: "ptype",
     type: "website",
@@ -35,7 +35,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "ptype AI",
-    description: "ptype builds AI software that runs on your machine and your network. Typecode is the first product.",
+    description: "ptype builds AI software that runs on your machine and your network. proto Agent is the first product.",
     images: ["/og.png"],
   },
   robots: { index: true, follow: true },
@@ -65,7 +65,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "try{var t=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t}catch(e){}",
+              "try{var t=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t}catch(e){}" +
+              "try{document.documentElement.classList.add('js');setTimeout(function(){if(!window.__ptypeAnim)document.documentElement.classList.remove('js')},2600)}catch(e){}",
           }}
         />
       </head>

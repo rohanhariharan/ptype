@@ -1,0 +1,648 @@
+/* /new — editorial pass. Paper, ink, one green, one sun.
+   Flat fills only: no gradients, no glass, no rule lines between regions. */
+
+.v2 {
+  --paper: #f7f3eb;
+  --paper-2: #ece5d5;
+  --ink: #12120f;
+  --ink-2: #454138;
+  --muted: #6d675b;
+  --grey: #e9e8e2;
+  --accent: #33568c;
+  --radius: 18px;
+
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  /* clip, not hidden: `overflow-x: hidden` turns this into a scroll
+     container and stops every sticky child (nav, the wall) from sticking. */
+  overflow-x: clip;
+}
+
+.v2 *,
+.v2 *::before,
+.v2 *::after {
+  box-sizing: border-box;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 0 clamp(20px, 4vw, 56px);
+}
+
+/* ---------------------------------------------------------------- motion -- */
+
+.v2 :global(.v2-word) {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  padding-bottom: 0.06em;
+}
+
+.v2 :global(.v2-word-in) {
+  display: inline-block;
+  transition: transform 1s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+/* Hide only once JS has confirmed it is running. Without it, the words are
+   simply there — the page never depends on an animation to be readable. */
+:global(html.js) .v2 :global(.v2-word-in) {
+  transform: translateY(105%);
+}
+
+:global(html.js) .v2 :global([data-shown="true"] .v2-word-in) {
+  transform: translateY(0);
+}
+
+.v2 :global([data-v2-reveal]) {
+  transition:
+    opacity 0.9s ease,
+    transform 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:global(html.js) .v2 :global([data-v2-reveal="false"]) {
+  opacity: 0;
+  transform: translateY(var(--reveal-distance, 26px));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v2 :global([data-v2-reveal="false"]) {
+    opacity: 1;
+    transform: none;
+  }
+  .v2 :global(.v2-word-in) {
+    transform: none;
+  }
+}
+
+/* ------------------------------------------------------------------- nav -- */
+
+.nav {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  /* Raycast geometry: the bar floats, inset from the top edge */
+  --nav-gutter: clamp(14px, 4vw, 56px);
+  padding: clamp(8px, 1.2vw, 14px) 0 0;
+}
+
+.navInner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: calc(100% - var(--nav-gutter) * 2);
+  max-width: 1120px;
+  height: 56px;
+  margin: 0 auto;
+  padding: 0 8px 0 18px;
+  border: 1px solid rgba(18, 18, 15, 0.09);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.72);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(180%);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.75) inset,
+    0 14px 34px -26px rgba(18, 18, 15, 0.55);
+}
+
+.brand,
+.brandLight {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  font-size: 20px;
+  font-weight: 600;
+  color: inherit;
+}
+
+.mark {
+  width: 22px;
+  height: 22px;
+}
+
+.navLinks {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 0.8vw, 8px);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.navLinks > a {
+  color: var(--ink);
+  text-decoration: none;
+  padding: 8px 12px;
+  border-radius: 9px;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.navLinks > a:hover {
+  color: var(--ink);
+  background: rgba(18, 18, 15, 0.05);
+}
+
+/* the product link: solid ink inside the glass bar, the way Raycast puts its
+   one filled button in a dark bar. */
+.navLinks > a.navProto {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 13px 0 10px;
+  border: 1px solid rgba(18, 18, 15, 0.9);
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease;
+}
+
+.navLinks > a.navProto:hover {
+  color: var(--paper);
+  background: #2c2c26;
+  border-color: #2c2c26;
+}
+
+.navLinks > a.navProto:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.navProtoIcon {
+  display: block;
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+.navProtoArrow {
+  display: block;
+  flex: none;
+  margin-left: 1px;
+  opacity: 0.72;
+}
+
+@media (max-width: 620px) {
+  .navLinks > a.navProto {
+    height: 36px;
+    padding: 0 11px 0 9px;
+    gap: 7px;
+    font-size: 14px;
+  }
+  .navProtoIcon {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+.navCta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 18px;
+  border-radius: 9px;
+  background: var(--ink);
+  color: var(--paper) !important;
+  font-weight: 500;
+  transition: background 0.18s ease;
+}
+
+.navCta:hover {
+  background: #2c2c26;
+  color: var(--paper) !important;
+}
+
+@media (max-width: 620px) {
+  .navInner {
+    height: 50px;
+    padding: 0 6px 0 14px;
+    border-radius: 14px;
+  }
+  .navLinks {
+    gap: 2px;
+    font-size: 13.5px;
+  }
+  .navLinks > a {
+    padding: 7px 9px;
+  }
+}
+
+/* ------------------------------------------------------------------ hero -- */
+
+.hero {
+  padding: clamp(56px, 8vw, 116px) 0 clamp(40px, 5vw, 68px);
+}
+
+.heroGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(300px, 0.72fr);
+  gap: clamp(28px, 5vw, 76px);
+  align-items: end;
+}
+
+/* The one line on the site set in the serif. Instrument Serif has a single
+   weight, so 400 is explicit: anything heavier would be synthesised. */
+.h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(3.4rem, 9.2vw, 9.4rem);
+  font-weight: 400;
+  line-height: 0.94;
+  letter-spacing: -0.018em;
+  max-width: 12ch;
+}
+
+.heroAside {
+  padding-bottom: 0.35rem;
+}
+
+.lede {
+  margin: 0;
+  font-size: clamp(1.02rem, 1.25vw, 1.16rem);
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 22px;
+  margin-top: 28px;
+}
+
+.btnSolid {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 52px;
+  padding: 0 24px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--paper);
+  text-decoration: none;
+  font-size: 15px;
+  font-weight: 500;
+  transition: background 0.18s ease;
+}
+
+.btnSolid:hover {
+  background: #2c2c26;
+}
+
+.btnQuiet {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.btnQuiet span {
+  transition: transform 0.22s ease;
+}
+
+.btnQuiet:hover span {
+  transform: translateX(4px);
+}
+
+.note {
+  margin: 22px 0 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--muted);
+  max-width: 40ch;
+}
+
+@media (max-width: 900px) {
+  .heroGrid {
+    grid-template-columns: 1fr;
+    align-items: start;
+  }
+  .h1 {
+    max-width: 18ch;
+  }
+}
+
+/* ----------------------------------------------------------------- claims -- */
+
+.claims {
+  padding: clamp(68px, 9vw, 132px) 0;
+}
+
+.claimGrey {
+  background: var(--grey);
+}
+
+.claimPaper {
+  background: var(--paper);
+}
+
+.claim {
+  margin: 0;
+  font-size: clamp(2.3rem, 6.2vw, 6rem);
+  font-weight: 500;
+  line-height: 1.03;
+  letter-spacing: -0.032em;
+  max-width: 15ch;
+}
+
+.claimRight {
+  margin-left: auto;
+  text-align: right;
+  max-width: 13ch;
+}
+
+@media (max-width: 700px) {
+  .claimRight {
+    margin-left: 0;
+    text-align: left;
+    max-width: 15ch;
+  }
+}
+
+/* ------------------------------------------------------------- manifesto -- */
+
+.manifesto {
+  background: var(--ink);
+  color: var(--paper);
+  padding: clamp(64px, 9vw, 132px) 0;
+}
+
+.manifestoGrid {
+  max-width: 980px;
+}
+
+.display {
+  margin: 0;
+  font-size: clamp(2.3rem, 4.6vw, 4.5rem);
+  font-weight: 500;
+  line-height: 1.02;
+  letter-spacing: -0.025em;
+  max-width: 19ch;
+}
+
+.displayLight {
+  color: var(--paper);
+}
+
+.bodyLight {
+  margin: 26px 0 0;
+  max-width: 52ch;
+  font-size: clamp(1rem, 1.15vw, 1.1rem);
+  line-height: 1.65;
+  color: #b9b4a6;
+}
+
+/* ---------------------------------------------------------------- pillars -- */
+
+.pillars {
+  background: var(--grey);
+  padding: clamp(56px, 7vw, 104px) 0;
+}
+
+.cardGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.cardGrid > div {
+  display: flex;
+}
+
+.card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 44px;
+  min-height: clamp(280px, 30vw, 360px);
+  padding: clamp(24px, 2.6vw, 38px);
+  border-radius: var(--radius);
+  background: #ffffff;
+  transition: background 0.22s ease;
+}
+
+.card:hover {
+  background: #f1f1ec;
+}
+
+.cardIcon {
+  width: 30px;
+  height: 30px;
+  color: var(--ink);
+}
+
+.cardTitle {
+  margin: 0 0 10px;
+  font-size: clamp(1.2rem, 1.5vw, 1.45rem);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.cardBody {
+  margin: 0;
+  font-size: 0.98rem;
+  line-height: 1.6;
+  color: var(--ink-2);
+  min-height: 5.15em;
+}
+
+@media (max-width: 860px) {
+  .cardGrid {
+    grid-template-columns: 1fr;
+  }
+  .card {
+    min-height: 0;
+    justify-content: flex-start;
+    gap: 22px;
+  }
+  .cardBody {
+    min-height: 0;
+  }
+}
+
+/* ------------------------------------------------------------------ steps -- */
+
+.steps {
+  background: var(--ink);
+  color: var(--paper);
+  padding: clamp(64px, 9vw, 132px) 0;
+}
+
+.stepList {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(26px, 4vw, 64px);
+  margin: clamp(44px, 6vw, 80px) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stepNum {
+  display: block;
+  margin-bottom: 22px;
+  font-size: clamp(2.2rem, 3.4vw, 3.4rem);
+  font-weight: 500;
+  line-height: 1;
+  color: #9c9c93;
+}
+
+.stepTitle {
+  margin: 0 0 10px;
+  font-size: clamp(1.15rem, 1.5vw, 1.4rem);
+  font-weight: 600;
+}
+
+.stepBody {
+  margin: 0;
+  font-size: 0.98rem;
+  line-height: 1.62;
+  color: #b9b4a6;
+}
+
+@media (max-width: 860px) {
+  .stepList {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ------------------------------------------------------------------ close -- */
+
+.close {
+  background: var(--paper);
+  padding-bottom: clamp(56px, 7vw, 96px);
+}
+
+.closeMedia {
+  position: relative;
+  height: clamp(360px, 56vh, 620px);
+  overflow: hidden;
+  background: var(--paper-2);
+}
+
+.closeParallax {
+  position: absolute;
+  inset: -40px 0;
+}
+
+.closeImg {
+  width: 100%;
+  height: 100%;
+  background-image: url("/nature/grass.jpg");
+  background-size: cover;
+  background-position: center 42%;
+  transform: translateY(var(--shift, 0px));
+}
+
+.closePanel {
+  position: relative;
+  margin-top: clamp(-180px, -12vw, -90px);
+  margin-left: auto;
+  width: min(640px, 100%);
+  padding: clamp(28px, 4vw, 52px);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+.closeTitle {
+  margin: 0;
+  font-size: clamp(1.9rem, 3.4vw, 3.2rem);
+  font-weight: 500;
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+}
+
+.body {
+  margin: 20px 0 0;
+  max-width: 56ch;
+  font-size: clamp(1rem, 1.1vw, 1.08rem);
+  line-height: 1.65;
+  color: var(--ink-2);
+}
+
+/* ----------------------------------------------------------------- footer -- */
+
+.footer {
+  background: var(--ink);
+  color: var(--paper);
+  padding: clamp(56px, 7vw, 88px) 0 28px;
+}
+
+.footerGrid {
+  display: flex;
+  justify-content: space-between;
+  gap: clamp(32px, 6vw, 96px);
+  align-items: flex-start;
+}
+
+.footerBrand {
+  max-width: 360px;
+}
+
+.footerLine {
+  margin: 18px 0 0;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: #b9b4a6;
+}
+
+.footerCols {
+  display: flex;
+  gap: clamp(32px, 6vw, 88px);
+}
+
+.footerCol h2 {
+  margin: 0 0 14px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--paper);
+}
+
+.footerCol ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 9px;
+}
+
+.footerCol a {
+  color: #b9b4a6;
+  text-decoration: none;
+  font-size: 0.95rem;
+}
+
+.footerCol a:hover {
+  color: var(--paper);
+}
+
+.footerBase {
+  display: flex;
+  justify-content: space-between;
+  margin-top: clamp(48px, 6vw, 80px);
+  font-size: 0.85rem;
+  color: #86816f;
+}
+
+@media (max-width: 720px) {
+  .footerGrid {
+    flex-direction: column;
+  }
+  .closePanel {
+    margin-top: 24px;
+  }
+}
