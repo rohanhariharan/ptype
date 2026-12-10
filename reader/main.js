@@ -15,7 +15,7 @@ function createWindow() {
     show: false,
     titleBarStyle: "hiddenInset",
     trafficLightPosition: { x: 18, y: 18 },
-    backgroundColor: nativeTheme.shouldUseDarkColors ? "#0e0e0f" : "#faf9f6",
+    backgroundColor: nativeTheme.shouldUseDarkColors ? "#070708" : "#e9e7e1",
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
@@ -41,6 +41,12 @@ function createWindow() {
     }
     if (process.env.READER_SHOT) {
       setTimeout(async () => {
+        if (process.env.READER_THEME) {
+          await win.webContents
+            .executeJavaScript(`document.documentElement.dataset.theme = "${process.env.READER_THEME}"`)
+            .catch(() => {});
+          await new Promise((r) => setTimeout(r, 200));
+        }
         if (process.env.READER_EDIT) {
           await win.webContents
             .executeJavaScript('window.__cm.view.focus(); window.__cm.view.dispatch({ selection: { anchor: 6 } });')

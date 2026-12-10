@@ -3,6 +3,9 @@
 A markdown reader with live preview. One pane: the file is rendered as you
 type, and the syntax appears only on the line the cursor is on.
 
+The window is a frame and the app is a single rounded panel inside it — a
+hairline border, 10px of chrome around the edge, nothing else.
+
 ```sh
 npm install
 npm start
