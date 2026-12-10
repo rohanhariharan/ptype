@@ -8,7 +8,6 @@ const PRODUCT: [string, string][] = [
 
 const COMPANY: [string, string][] = [
   ["mailto:hello@ptype.app", "Contact"],
-  ["https://github.com/rohanhariharan/ptype", "Source"],
   ["/foragents", "For agents"],
   ["/legal", "Legal"],
 ];

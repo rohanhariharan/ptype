@@ -8,7 +8,8 @@
     "typecheck": "tsc --noEmit",
     "tools:check": "node --experimental-strip-types scripts/check-tools.mjs",
     "app": "cd electron-app && npm start",
-    "app:dist": "cd electron-app && npm run dist"
+    "app:dist": "cd electron-app && npm run dist",
+    "pack:release": "node scripts/pack-release.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",

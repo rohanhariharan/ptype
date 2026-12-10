@@ -1,0 +1,65 @@
+#!/bin/sh
+# proto Engine — installer.
+#
+#   curl -fsSL https://ptype.app/install | sh
+#
+# Downloads the source archive, verifies its SHA-256, unpacks it to
+# ~/proto-engine, builds the engine and installs the app's dependencies.
+# Override with PTYPE_HOME (where to install) or PTYPE_VERSION.
+set -eu
+
+VERSION="${PTYPE_VERSION:-0.1.0}"
+BASE="${PTYPE_BASE:-https://ptype.app}"
+NAME="proto-engine-$VERSION"
+DEST="${PTYPE_HOME:-$HOME/proto-engine}"
+
+say() { printf '%s\n' "$*"; }
+die() { printf 'proto Engine: %s\n' "$*" >&2; exit 1; }
+
+command -v curl >/dev/null 2>&1 || die "curl is required"
+command -v tar  >/dev/null 2>&1 || die "tar is required"
+command -v node >/dev/null 2>&1 || die "Node 20 or newer is required: https://nodejs.org"
+command -v npm  >/dev/null 2>&1 || die "npm is required (it ships with Node)"
+
+MAJOR="$(node -p 'process.versions.node.split(".")[0]')"
+[ "$MAJOR" -ge 20 ] || die "Node 20 or newer is required (found $(node -v))"
+
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+say "proto Engine $VERSION → $DEST"
+say "downloading…"
+curl -fsSL "$BASE/download/$NAME.tar.gz" -o "$TMP/$NAME.tar.gz" || die "download failed"
+curl -fsSL "$BASE/download/$NAME.tar.gz.sha256" -o "$TMP/$NAME.sha256" || die "checksum download failed"
+
+EXPECTED="$(cut -d' ' -f1 < "$TMP/$NAME.sha256")"
+if command -v shasum >/dev/null 2>&1; then
+  ACTUAL="$(shasum -a 256 "$TMP/$NAME.tar.gz" | cut -d' ' -f1)"
+elif command -v sha256sum >/dev/null 2>&1; then
+  ACTUAL="$(sha256sum "$TMP/$NAME.tar.gz" | cut -d' ' -f1)"
+else
+  ACTUAL=""
+  say "no sha256 tool found — skipping verification"
+fi
+if [ -n "$ACTUAL" ] && [ "$ACTUAL" != "$EXPECTED" ]; then
+  die "checksum mismatch — the download was altered or truncated"
+fi
+
+PARENT="$(dirname "$DEST")"
+mkdir -p "$PARENT"
+rm -rf "$DEST"
+tar -xzf "$TMP/$NAME.tar.gz" -C "$PARENT"
+mv "$PARENT/$NAME" "$DEST"
+
+say "installing the engine's dependencies…"
+( cd "$DEST" && npm install --no-audit --no-fund --loglevel=error )
+
+say "building the engine…"
+( cd "$DEST" && npm run build:api )
+
+say "installing the app's dependencies…"
+( cd "$DEST/electron-app" && npm install --no-audit --no-fund --loglevel=error )
+
+say ""
+say "Installed to $DEST"
+say "Start it with:  cd \"$DEST\" && npm run app"

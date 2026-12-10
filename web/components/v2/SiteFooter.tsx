@@ -35,9 +35,6 @@ export default function SiteFooter() {
                 <a href="mailto:hello@ptype.app">Contact</a>
               </li>
               <li>
-                <a href="https://github.com/rohanhariharan/ptype">Source</a>
-              </li>
-              <li>
                 <a href="/foragents">For agents</a>
               </li>
               <li>
