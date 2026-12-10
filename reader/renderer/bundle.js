@@ -25745,6 +25745,9 @@
   var api = window.reader;
   var $ = (id2) => document.getElementById(id2);
   var crumbsEl = $("crumbs");
+  var openBtn = $("openBtn");
+  var sourceBtn = $("sourceBtn");
+  var themeBtn = $("themeBtn");
   var dot2 = $("dirty");
   var empty = $("empty");
   var mount = $("mount");
@@ -25813,6 +25816,7 @@
     empty.hidden = hasDoc;
     mount.hidden = !hasDoc;
     crumbs(state.path);
+    paintRecents();
     document.title = state.path ? baseName(state.path) : hasDoc ? "Untitled" : "Reader";
     dot2.classList.toggle("on", state.dirty);
   }
@@ -25861,17 +25865,34 @@
     localStorage.setItem("reader.recent", JSON.stringify(list));
   }
   function paintRecents() {
-    const ul = $("recent");
+    const ul = $("recents");
     ul.innerHTML = "";
-    for (const p of recent()) {
+    const list = recent();
+    if (!list.length) {
+      const li = document.createElement("li");
+      const p = document.createElement("p");
+      p.className = "side-label";
+      p.style.margin = "2px 0 0";
+      p.style.padding = "0 9px";
+      p.textContent = "No files yet";
+      li.appendChild(p);
+      ul.appendChild(li);
+      return;
+    }
+    for (const path of list) {
       const li = document.createElement("li");
       const btn = document.createElement("button");
-      const left = document.createElement("span");
-      const right = document.createElement("span");
-      left.textContent = baseName(p);
-      right.textContent = dirName(p).replace(/^.*\//, "\u2026/");
-      btn.append(left, right);
-      btn.addEventListener("click", () => open(p));
+      btn.type = "button";
+      btn.title = path;
+      if (path === state.path) btn.className = "on";
+      const name2 = document.createElement("span");
+      name2.className = "fname";
+      name2.textContent = baseName(path);
+      const dir = document.createElement("span");
+      dir.className = "fdir";
+      dir.textContent = dirName(path).replace(/^\/Users\/[^/]+/, "~").replace(/^\/private\//, "/");
+      btn.append(name2, dir);
+      btn.addEventListener("click", () => open(path));
       li.appendChild(btn);
       ul.appendChild(li);
     }
@@ -25894,9 +25915,16 @@
       console.error(err);
     }
   }
+  openBtn.addEventListener("click", () => api.open());
+  sourceBtn.addEventListener("click", () => toggleSource());
+  themeBtn.addEventListener(
+    "click",
+    () => applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark")
+  );
   function toggleSource() {
     state.source = !state.source;
     editor.sourceMode(state.source);
+    sourceBtn.classList.toggle("on", state.source);
   }
   document.addEventListener("keydown", (e) => {
     const mod = e.metaKey || e.ctrlKey;
