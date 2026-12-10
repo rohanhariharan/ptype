@@ -49,8 +49,6 @@
 
 .logo {
   position: absolute;
-  border-radius: 22.8%;
-  background: #12120f;
   left: 50%;
   top: 50%;
   width: 300px;
@@ -58,9 +56,7 @@
   transform: translate(-50%, -50%);
 }
 
-.logo :global(svg),
-.logo :global(canvas),
-.logo :global(img) {
+.logo :global(svg) {
   display: block;
   width: 100%;
   height: 100%;
