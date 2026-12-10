@@ -1,21 +1,81 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 258 258" role="img" aria-label="proto Engine">
+  <title>proto Engine</title>
   <defs>
     <filter id="goo" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
-      <feGaussianBlur in="SourceGraphic" stdDeviation="5" result="blur" />
-      <feColorMatrix
-        in="blur"
-        type="matrix"
-        values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -9"
-        result="goo"
-      />
+      <feGaussianBlur in="SourceGraphic" stdDeviation="5" result="b"/>
+      <feColorMatrix in="b" type="matrix"
+        values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -9" result="g"/>
+    </filter>
+    <filter id="rim" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="5" result="b"/>
+      <feColorMatrix in="b" type="matrix"
+        values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -9" result="g"/>
+      <feMorphology in="g" operator="dilate" radius="1.1" result="d"/>
+      <feComposite in="d" in2="g" operator="out"/>
     </filter>
   </defs>
-  <rect width="258" height="258" rx="59" fill="#12120f" />
-  <g fill="#ffffff" filter="url(#goo)">
-    <circle cx="113" cy="59.7" r="21.5" />
-    <circle cx="144" cy="129" r="43" />
-    <circle cx="180" cy="94" r="25" />
-    <circle cx="62.7" cy="136" r="22.5" />
-    <circle cx="133" cy="211" r="24.5" />
+  <rect width="258" height="258" rx="59" fill="#12120f"/>
+
+  <mask id="union">
+    <g fill="#ffffff" filter="url(#goo)">
+        <circle cx="113" cy="59.7" r="21.5"/>
+        <circle cx="144" cy="129" r="43"/>
+        <circle cx="180" cy="94" r="25"/>
+        <circle cx="62.7" cy="136" r="22.5"/>
+        <circle cx="133" cy="211" r="24.5"/>
+    </g>
+  </mask>
+
+  <rect width="258" height="258" fill="#ffffff" opacity="0.18" mask="url(#union)"/>
+
+  <g mask="url(#union)" fill="none" stroke="#ffffff" stroke-width="2">
+      <g transform="translate(113 59.7) scale(21.5)">
+        <circle r="1" vector-effect="non-scaling-stroke"/>
+        <ellipse rx="1" ry="0.34" cy="-0.58" vector-effect="non-scaling-stroke"/>
+        <ellipse rx="1" ry="0.34" vector-effect="non-scaling-stroke"/>
+        <ellipse rx="1" ry="0.34" cy="0.58" vector-effect="non-scaling-stroke"/>
+        <ellipse rx="0.34" ry="1" vector-effect="non-scaling-stroke"/>
+        <ellipse rx="0.72" ry="1" vector-effect="non-scaling-stroke"/>
+      </g>
+      <g transform="translate(144 129) scale(43)">
+        <circle r="1" vector-effect="non-scaling-stroke"/>
+        <ellipse rx="1" ry="0.34" cy="-0.58" vector-effect="non-scaling-stroke"/>
+        <ellipse rx="1" ry="0.34" vector-effect="non-scaling-stroke"/>
+        <ellipse rx="1" ry="0.34" cy="0.58" vector-effect="non-scaling-stroke"/>
+        <ellipse rx="0.34" ry="1" vector-effect="non-scaling-stroke"/>
+        <ellipse rx="0.72" ry="1" vector-effect="non-scaling-stroke"/>
+      </g>
+      <g transform="translate(180 94) scale(25)">
+        <circle r="1" vector-effect="non-scaling-stroke"/>
+        <ellipse rx="1" ry="0.34" cy="-0.58" vector-effect="non-scaling-stroke"/>
+        <ellipse rx="1" ry="0.34" vector-effect="non-scaling-stroke"/>
+        <ellipse rx="1" ry="0.34" cy="0.58" vector-effect="non-scaling-stroke"/>
+        <ellipse rx="0.34" ry="1" vector-effect="non-scaling-stroke"/>
+        <ellipse rx="0.72" ry="1" vector-effect="non-scaling-stroke"/>
+      </g>
+      <g transform="translate(62.7 136) scale(22.5)">
+        <circle r="1" vector-effect="non-scaling-stroke"/>
+        <ellipse rx="1" ry="0.34" cy="-0.58" vector-effect="non-scaling-stroke"/>
+        <ellipse rx="1" ry="0.34" vector-effect="non-scaling-stroke"/>
+        <ellipse rx="1" ry="0.34" cy="0.58" vector-effect="non-scaling-stroke"/>
+        <ellipse rx="0.34" ry="1" vector-effect="non-scaling-stroke"/>
+        <ellipse rx="0.72" ry="1" vector-effect="non-scaling-stroke"/>
+      </g>
+      <g transform="translate(133 211) scale(24.5)">
+        <circle r="1" vector-effect="non-scaling-stroke"/>
+        <ellipse rx="1" ry="0.34" cy="-0.58" vector-effect="non-scaling-stroke"/>
+        <ellipse rx="1" ry="0.34" vector-effect="non-scaling-stroke"/>
+        <ellipse rx="1" ry="0.34" cy="0.58" vector-effect="non-scaling-stroke"/>
+        <ellipse rx="0.34" ry="1" vector-effect="non-scaling-stroke"/>
+        <ellipse rx="0.72" ry="1" vector-effect="non-scaling-stroke"/>
+      </g>
+  </g>
+
+  <g fill="#ffffff" filter="url(#rim)">
+        <circle cx="113" cy="59.7" r="21.5"/>
+        <circle cx="144" cy="129" r="43"/>
+        <circle cx="180" cy="94" r="25"/>
+        <circle cx="62.7" cy="136" r="22.5"/>
+        <circle cx="133" cy="211" r="24.5"/>
   </g>
 </svg>
