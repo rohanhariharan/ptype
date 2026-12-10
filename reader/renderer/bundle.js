@@ -336616,6 +336616,7 @@ function createEditor({ parent: parent4, doc: doc2, onDoc, onSave }) {
     },
     focus: () => view.focus(),
     sourceMode(on3) {
+      view.dom.classList.toggle("is-source", on3);
       view.dispatch({ effects: sourceMode.reconfigure(on3 ? [] : preview) });
     }
   };

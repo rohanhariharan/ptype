@@ -440,6 +440,7 @@ export function createEditor({ parent, doc, onDoc, onSave }) {
     },
     focus: () => view.focus(),
     sourceMode(on) {
+      view.dom.classList.toggle("is-source", on);
       view.dispatch({ effects: sourceMode.reconfigure(on ? [] : preview) });
     },
   };
