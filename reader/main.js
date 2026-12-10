@@ -41,6 +41,20 @@ function createWindow() {
     }
     if (process.env.READER_SHOT) {
       setTimeout(async () => {
+        if (process.env.READER_MENU) {
+          await win.webContents
+            .executeJavaScript(`(() => {
+              const v = window.__cm.view;
+              v.focus();
+              v.dispatch({ selection: { anchor: 10, head: 90 } });
+              const box = v.contentDOM.getBoundingClientRect();
+              v.contentDOM.dispatchEvent(new MouseEvent("contextmenu", {
+                bubbles: true, clientX: box.left + 320, clientY: box.top + 220,
+              }));
+            })()`)
+            .catch(() => {});
+          await new Promise((r) => setTimeout(r, 400));
+        }
         if (process.env.READER_THEME) {
           await win.webContents
             .executeJavaScript(`document.documentElement.dataset.theme = "${process.env.READER_THEME}"`)

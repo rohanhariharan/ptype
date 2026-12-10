@@ -1,4 +1,5 @@
 import { createEditor } from "./editor.js";
+import { mountContextMenu } from "./menu.js";
 
 const api = window.reader;
 const $ = (id) => document.getElementById(id);
@@ -122,6 +123,8 @@ function scheduleSave() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => save(false), 10000);
 }
+
+mountContextMenu(editor.view);
 
 window.__cm = editor;
 
