@@ -124,7 +124,7 @@ function scheduleSave() {
   saveTimer = setTimeout(() => save(false), 10000);
 }
 
-mountContextMenu(editor.view);
+mountContextMenu(editor.view, () => state.path);
 
 let scrollTimer = 0;
 editor.view.scrollDOM.addEventListener(
@@ -241,6 +241,8 @@ function restorePos(path) {
 
 function load(path, text, keepScroll) {
   if (state.path) savePos();
+  // a diagram that was still generating when the app closed leaves a token
+  text = text.replace(/^!\[[^\]]*\]\(pending-[^)]*\)\s*$\n?/gm, "");
   setBaseDir(path ? dirName(path) : "");
   state.path = path;
   state.text = text;

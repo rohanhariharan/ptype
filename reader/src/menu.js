@@ -3,12 +3,17 @@
  * they log and close; nothing is wired to a model yet.
  */
 
+import mermaid from "mermaid";
+
 const api = window.reader;
+
+const dirName = (p) => p.replace(/[\\/][^\\/]*$/, "");
 
 const ACTIONS = {
   diagram: {
-    system: "You turn a passage into a diagram. Reply with only a Mermaid graph TD block, no prose and no code fence.",
-    prompt: (text) => `Turn this into a diagram:\n\n${text}`,
+    system:
+      "You convert a passage into a Mermaid diagram. Answer with Mermaid source and nothing else: no prose, no backticks, no code fence, and never repeat the passage. Start with `graph TD`. Keep it to six nodes or fewer. Example of the exact shape expected:\ngraph TD\n  A[Reader] --> B[Markdown]\n  B --> C[Rendered page]",
+    prompt: (text) => `Diagram this passage as graph TD. Output Mermaid only.\n\nPassage:\n${text}`,
   },
   explain: {
     system: "You explain a passage in plain language. Two to four sentences. No preamble, no restating the passage.",
@@ -57,7 +62,7 @@ const ITEMS = [
   },
 ];
 
-export function mountContextMenu(view) {
+export function mountContextMenu(view, getPath = () => null) {
   const menu = document.createElement("div");
   menu.className = "menu";
   menu.hidden = true;
@@ -168,12 +173,132 @@ export function mountContextMenu(view) {
     }
   };
 
+  const note = (x, y, title, text, meta = "") => {
+    answer.hidden = false;
+    answer.style.left = `${Math.min(x, window.innerWidth - 400)}px`;
+    answer.style.top = `${Math.min(y, window.innerHeight - 220)}px`;
+    answer.innerHTML = "";
+
+    const head = document.createElement("header");
+    head.className = "answer-head";
+    const t = document.createElement("span");
+    t.className = "answer-title";
+    t.textContent = title;
+    const m = document.createElement("span");
+    m.className = "answer-meta";
+    m.textContent = meta;
+    head.append(t, m);
+
+    const body = document.createElement("div");
+    body.className = "answer-body";
+    body.textContent = text;
+
+    answer.append(head, body);
+  };
+
+  const paragraphEnd = (from) => {
+    const doc = view.state.doc;
+    let line = doc.lineAt(from);
+    while (line.number < doc.lines) {
+      const next = doc.line(line.number + 1);
+      if (!next.text.trim()) break;
+      if (/^(#{1,6}\s|```|\||>\s|[-*+]\s|\d+[.)]\s|!\[)/.test(next.text)) break;
+      line = next;
+    }
+    return line.to;
+  };
+
+  const makeDiagram = async (x, y, text) => {
+    const file = getPath();
+    if (!file) {
+      note(x, y, "Create Diagram", "Save the document first — the diagram is written into a diagrams/ folder beside it.");
+      return;
+    }
+
+    const token = `![Diagram](pending-${Date.now()})`;
+    const at = paragraphEnd(view.state.selection.main.to);
+    view.dispatch({
+      changes: { from: at, insert: `\n\n${token}\n` },
+      selection: { anchor: at + token.length + 3 },
+    });
+    view.focus();
+
+    const model = localStorage.getItem("reader.model") || "llama3.2:3b";
+    const result = await api.ai({
+      system: ACTIONS.diagram.system,
+      prompt: ACTIONS.diagram.prompt(text),
+      model,
+    });
+
+    const swap = (replacement) => {
+      const index = view.state.doc.toString().indexOf(token);
+      if (index < 0) return;
+      view.dispatch({
+        changes: { from: index, to: index + token.length, insert: replacement },
+      });
+    };
+
+    if (!result?.ok) {
+      swap("");
+      note(x, y, "Create Diagram", `Ollama didn't answer (${result?.error || "unknown error"}). Start it with \`ollama serve\` and pull a model.`, "no model");
+      return;
+    }
+
+    const source = result.text
+      .replace(/^\s*```[a-z]*\s*/i, "")
+      .replace(/```\s*$/i, "")
+      .trim();
+
+    if (!/^\s*(graph|flowchart)\s/m.test(source)) {
+      swap("");
+      note(x, y, "Create Diagram", "The model answered in prose instead of a diagram. Try again, or select a shorter passage.");
+      return;
+    }
+
+    let svg = "";
+    try {
+      mermaid.initialize({
+        startOnLoad: false,
+        suppressErrorRendering: true,
+        securityLevel: "strict",
+        theme: document.documentElement.dataset.theme === "dark" ? "dark" : "default",
+        fontFamily: '"Inter", -apple-system, system-ui, sans-serif',
+      });
+      svg = (await mermaid.render(`d${Date.now()}`, source)).svg;
+    } catch {
+      swap("");
+      note(x, y, "Create Diagram", "The model replied, but not with a diagram the renderer could read. Try again, or ask for something more concrete.");
+      return;
+    }
+
+    try {
+      const rel = await api.asset({
+        base: dirName(file),
+        name: text.split(/\s+/).slice(0, 5).join(" ").slice(0, 40) || "diagram",
+        data: svg,
+      });
+      swap(`![Diagram](${rel})`);
+    } catch (err) {
+      swap("");
+      note(x, y, "Create Diagram", String(err?.message || err));
+    }
+  };
+
   menu.addEventListener("click", (event) => {
     const item = event.target.closest(".menu-item");
     if (!item) return;
     const { left, top } = menu.getBoundingClientRect();
+    const id = item.dataset.id;
     close();
-    ask(item.dataset.id, left + 12, top + 12);
+
+    if (id === "diagram") {
+      const sel = view.state.selection.main;
+      const text = view.state.sliceDoc(sel.from, sel.to).trim();
+      if (text) makeDiagram(left + 12, top + 12, text);
+      return;
+    }
+
+    ask(id, left + 12, top + 12);
     view.focus();
   });
 

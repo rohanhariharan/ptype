@@ -54,7 +54,7 @@ function createWindow() {
               document.querySelector('.menu-item[data-id="${process.env.READER_AI}"]').click();
             })()`)
             .catch(() => {});
-          await new Promise((r) => setTimeout(r, 9000));
+          await new Promise((r) => setTimeout(r, process.env.READER_AI === "diagram" ? 18000 : 9000));
         }
         if (process.env.READER_FIND) {
           await win.webContents
@@ -222,6 +222,33 @@ function watchFile(filePath) {
     /* watching is best-effort */
   }
 }
+
+ipcMain.handle("asset:write", async (_event, { base, name, data }) => {
+  if (!base) throw new Error("save the document first");
+  const dir = path.join(base, "diagrams");
+  await fs.mkdir(dir, { recursive: true });
+
+  const slug =
+    String(name || "diagram")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 40) || "diagram";
+
+  let file = `${slug}.svg`;
+  let n = 2;
+  for (;;) {
+    try {
+      await fs.access(path.join(dir, file));
+      file = `${slug}-${n++}.svg`;
+    } catch {
+      break;
+    }
+  }
+
+  await fs.writeFile(path.join(dir, file), data, "utf8");
+  return `diagrams/${file}`;
+});
 
 ipcMain.handle("file:watch", (_event, filePath) => {
   watchFile(filePath);

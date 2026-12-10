@@ -6,7 +6,7 @@
   "description": "A quiet markdown reader with live preview.",
   "main": "main.js",
   "scripts": {
-    "build": "esbuild src/app.js --bundle --format=iife --outfile=renderer/bundle.js --log-level=warning",
+    "build": "esbuild src/app.js --bundle --format=esm --outfile=renderer/bundle.js --log-level=warning",
     "start": "npm run build && electron .",
     "shot": "npm run build && electron ."
   },
@@ -18,7 +18,8 @@
     "@codemirror/state": "^6.5.0",
     "@codemirror/view": "^6.36.1",
     "@fontsource/inter": "^5.3.1",
-    "@lezer/highlight": "^1.2.1"
+    "@lezer/highlight": "^1.2.1",
+    "mermaid": "^12.4.1"
   },
   "devDependencies": {
     "electron": "^34.0.0",

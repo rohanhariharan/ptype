@@ -465,6 +465,66 @@ kbd {
 
 .cm-figure:hover::after { opacity: 1; }
 
+.cm-figure.is-diagram { flex: 1 1 100%; }
+
+.cm-figure.is-diagram img {
+  height: auto;
+  max-height: 70vh;
+  object-fit: contain;
+  padding: 18px;
+  background: var(--code);
+}
+
+.cm-figure.is-pending {
+  flex: 1 1 100%;
+  min-height: 150px;
+  background: var(--code);
+}
+
+.cm-figure.is-pending::after { background: none; }
+
+.cm-pending {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.cm-pending-bar {
+  display: block;
+  width: 148px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--soft);
+  overflow: hidden;
+  position: relative;
+}
+
+.cm-pending-bar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  background: var(--accent);
+  border-radius: 2px;
+  animation: pending-fill 14s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+
+@keyframes pending-fill {
+  to { width: 94%; }
+}
+
+.cm-pending-text {
+  font-size: 12px;
+  color: var(--muted);
+  letter-spacing: -0.005em;
+}
+
 .cm-fig-name {
   position: absolute;
   left: 10px;
@@ -475,6 +535,66 @@ kbd {
   transition: opacity 0.18s ease;
   pointer-events: none;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+.cm-figure:hover .cm-figure.is-diagram { flex: 1 1 100%; }
+
+.cm-figure.is-diagram img {
+  height: auto;
+  max-height: 70vh;
+  object-fit: contain;
+  padding: 18px;
+  background: var(--code);
+}
+
+.cm-figure.is-pending {
+  flex: 1 1 100%;
+  min-height: 150px;
+  background: var(--code);
+}
+
+.cm-figure.is-pending::after { background: none; }
+
+.cm-pending {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.cm-pending-bar {
+  display: block;
+  width: 148px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--soft);
+  overflow: hidden;
+  position: relative;
+}
+
+.cm-pending-bar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  background: var(--accent);
+  border-radius: 2px;
+  animation: pending-fill 14s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+
+@keyframes pending-fill {
+  to { width: 94%; }
+}
+
+.cm-pending-text {
+  font-size: 12px;
+  color: var(--muted);
+  letter-spacing: -0.005em;
 }
 
 .cm-figure:hover .cm-fig-name { opacity: 0.92; }

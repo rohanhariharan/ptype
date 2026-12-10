@@ -26,6 +26,9 @@ npm start
   with a vignette and the filename on hover
 - Right-click a selection for Create Diagram / Explain / Summarise / Rewrite /
   Translate — answered by a local model through Ollama, never a cloud
+- **Create Diagram** inserts a placeholder with a progress bar under the end of
+  the paragraph, has the model write Mermaid, renders it to SVG, saves it in
+  `diagrams/` beside the document and swaps the markdown image in
 - The reader remembers where you were in each file, and reloads it if it
   changes on disk while you are only reading
 - Headings, bold and italic, inline code, links, quotes, bullets, task lists,

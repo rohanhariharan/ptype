@@ -112,9 +112,27 @@ class Figures extends WidgetType {
   toDOM() {
     const wrap = document.createElement("div");
     wrap.className = "cm-figures";
+
     for (const item of this.items) {
+      const pending = /^pending-/.test(item.src);
+      const diagram = pending || /\.svg($|[?#])/i.test(item.src);
+
       const fig = document.createElement("figure");
-      fig.className = "cm-figure";
+      fig.className = "cm-figure" + (diagram ? " is-diagram" : "") + (pending ? " is-pending" : "");
+
+      if (pending) {
+        const box = document.createElement("div");
+        box.className = "cm-pending";
+        const bar = document.createElement("span");
+        bar.className = "cm-pending-bar";
+        const text = document.createElement("span");
+        text.className = "cm-pending-text";
+        text.textContent = "Drawing diagram…";
+        box.append(bar, text);
+        fig.appendChild(box);
+        wrap.appendChild(fig);
+        continue;
+      }
 
       const img = document.createElement("img");
       img.src = resolveSrc(item.src);
