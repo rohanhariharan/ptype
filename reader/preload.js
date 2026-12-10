@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld("reader", {
   saveAs: (text, suggested) => ipcRenderer.invoke("file:saveAs", { text, suggested }),
   external: (url) => ipcRenderer.invoke("shell:external", url),
   theme: () => ipcRenderer.invoke("app:theme"),
+  reveal: (path) => ipcRenderer.invoke("shell:reveal", path),
   pathForFile: (file) => {
     try {
       return webUtils.getPathForFile(file);

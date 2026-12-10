@@ -44,60 +44,65 @@ body {
   flex: none;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  height: 46px;
-  padding: 0 12px 0 86px;
+  gap: 6px;
+  height: 40px;
+  padding: 0 14px 0 84px;
   border-bottom: 1px solid var(--hair);
   -webkit-app-region: drag;
-}
-
-.bar-left,
-.bar-right { display: flex; align-items: center; gap: 7px; min-width: 0; }
-
-.name {
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--muted);
-  letter-spacing: -0.005em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .dot {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
   background: transparent;
+  flex: none;
   transition: background 0.15s ease;
 }
 
 .dot.on { background: var(--accent); }
 
-button.ghost {
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  overflow: hidden;
   -webkit-app-region: no-drag;
+}
+
+.crumb {
   appearance: none;
   border: 0;
   background: transparent;
-  color: var(--muted);
+  padding: 3px 5px;
+  border-radius: 5px;
   font: inherit;
-  font-size: 12.5px;
-  padding: 5px 9px;
-  border-radius: 6px;
+  color: var(--muted);
   cursor: default;
+  max-width: 26ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
   transition: background 0.12s ease, color 0.12s ease;
 }
 
-button.ghost:hover { background: var(--soft); color: var(--ink); }
-button.ghost.on { color: var(--ink); background: var(--soft); }
+button.crumb:hover { background: var(--soft); color: var(--ink); }
 
-button.icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
+.crumb-name {
+  color: var(--ink);
+  font-weight: 500;
+  max-width: 40ch;
+}
+
+.crumb-sep {
+  color: var(--faint);
+  font-size: 11px;
+  flex: none;
 }
 
 /* ---------------------------------------------------------------- stage -- */

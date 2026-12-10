@@ -30,6 +30,15 @@ function createWindow() {
 
   win.once("ready-to-show", () => {
     win.show();
+    // headless checks: type into the document, then wait for the autosave
+    if (process.env.READER_SAVE_TEST) {
+      setTimeout(async () => {
+        await win.webContents
+          .executeJavaScript('window.__cm.view.dispatch({ changes: { from: 0, insert: "- typed " } })')
+          .catch(() => {});
+        setTimeout(() => app.quit(), 11000);
+      }, 800);
+    }
     if (process.env.READER_SHOT) {
       setTimeout(async () => {
         if (process.env.READER_EDIT) {
@@ -111,6 +120,12 @@ ipcMain.handle("file:saveAs", async (_event, { text, suggested }) => {
 
 ipcMain.handle("shell:external", async (_event, url) => {
   if (/^https?:\/\//i.test(url)) await shell.openExternal(url);
+});
+
+ipcMain.handle("shell:reveal", async (_event, target) => {
+  if (typeof target !== "string") return;
+  if (/\.[^/]+$/.test(target)) shell.showItemInFolder(target);
+  else shell.openPath(target);
 });
 
 ipcMain.handle("app:theme", () => (nativeTheme.shouldUseDarkColors ? "dark" : "light"));

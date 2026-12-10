@@ -3,12 +3,10 @@ import { createEditor } from "./editor.js";
 const api = window.reader;
 const $ = (id) => document.getElementById(id);
 
-const nameEl = $("name");
+const crumbsEl = $("crumbs");
 const dot = $("dirty");
 const empty = $("empty");
 const mount = $("mount");
-const sourceBtn = $("source");
-const themeBtn = $("theme");
 
 const state = {
   path: null,
@@ -34,12 +32,65 @@ function applyTheme(theme) {
   localStorage.setItem("reader.theme", theme);
 }
 
+function crumbs(path) {
+  crumbsEl.innerHTML = "";
+
+  const span = (cls, text) => {
+    const el = document.createElement("span");
+    el.className = cls;
+    el.textContent = text;
+    return el;
+  };
+
+  if (!path) {
+    const label = state.text.length ? "Untitled" : "Reader";
+    crumbsEl.appendChild(span("crumb crumb-name", label));
+    return;
+  }
+
+  const abs = path.split("/").filter(Boolean);
+  const segs = abs.map((name, i) => ({
+    name,
+    dir: "/" + abs.slice(0, i + 1).join("/") + "/",
+  }));
+
+  // ~/ for the home folder
+  if (segs.length > 1 && segs[0].name === "Users") {
+    segs.splice(0, 2, { name: "~", dir: segs[1].dir });
+  }
+
+  const shown = segs.length > 4 ? [segs[0], { gap: true }, segs[segs.length - 2], segs[segs.length - 1]] : segs;
+
+  shown.forEach((seg, i) => {
+    if (i) crumbsEl.appendChild(span("crumb-sep", "/"));
+
+    if (seg.gap) {
+      crumbsEl.appendChild(span("crumb", "…"));
+      return;
+    }
+
+    const last = i === shown.length - 1;
+    if (last) {
+      crumbsEl.appendChild(span("crumb crumb-name", seg.name));
+      return;
+    }
+
+    const btn = document.createElement("button");
+    btn.className = "crumb";
+    btn.type = "button";
+    btn.textContent = seg.name;
+    btn.title = seg.dir;
+    btn.addEventListener("click", () => api.reveal(seg.dir));
+    crumbsEl.appendChild(btn);
+  });
+}
+
 function paint() {
   const hasDoc = state.path !== null || state.text.length > 0;
   empty.hidden = hasDoc;
   mount.hidden = !hasDoc;
-  nameEl.textContent = state.path ? baseName(state.path) : hasDoc ? "Untitled" : "Reader";
-  document.title = nameEl.textContent;
+  crumbs(state.path);
+  document.title = state.path ? baseName(state.path) : hasDoc ? "Untitled" : "Reader";
   dot.classList.toggle("on", state.dirty);
 }
 
@@ -65,7 +116,7 @@ let saveTimer = 0;
 function scheduleSave() {
   if (!state.path) return;
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => save(false), 900);
+  saveTimer = setTimeout(() => save(false), 10000);
 }
 
 window.__cm = editor;
@@ -140,23 +191,17 @@ async function open(p) {
 
 /* ---------------------------------------------------------------- wiring -- */
 
-sourceBtn.addEventListener("click", () => {
+function toggleSource() {
   state.source = !state.source;
   editor.sourceMode(state.source);
-  sourceBtn.classList.toggle("on", state.source);
-  sourceBtn.textContent = state.source ? "Reading" : "Source";
-});
-
-themeBtn.addEventListener("click", () => {
-  applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
-});
+}
 
 document.addEventListener("keydown", (e) => {
   const mod = e.metaKey || e.ctrlKey;
   if (!mod) return;
   if (e.key.toLowerCase() === "e") {
     e.preventDefault();
-    sourceBtn.click();
+    toggleSource();
   }
 });
 
@@ -195,8 +240,10 @@ api.onOpened(({ path, text }) => {
 
 api.onMenu("save", () => save(false));
 api.onMenu("save-as", () => save(true));
-api.onMenu("toggle-mode", () => sourceBtn.click());
-api.onMenu("toggle-theme", () => themeBtn.click());
+api.onMenu("toggle-mode", () => toggleSource());
+api.onMenu("toggle-theme", () =>
+  applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"),
+);
 api.onMenu("zoom", (dir) => {
   state.zoom = Math.min(1.6, Math.max(0.8, +(state.zoom + dir * 0.1).toFixed(2)));
   applyZoom();

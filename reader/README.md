@@ -8,8 +8,9 @@ npm install
 npm start
 ```
 
+- The bar is a breadcrumb: click any folder to reveal it in Finder
 - **⌘O** open · drag a file onto the window · recent files on the empty state
-- **⌘S** save · **⇧⌘S** save as · auto-saves on a 900 ms pause
+- **⌘S** save · **⇧⌘S** save as · **saves itself ten seconds after you stop typing**
 - **⌘E** toggle the raw source
 - **⇧⌘L** light / dark · **⌘+ / ⌘−** text size
 - Headings, bold and italic, inline code, links, quotes, bullets, task lists,

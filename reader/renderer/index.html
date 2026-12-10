@@ -8,19 +8,8 @@
 </head>
 <body>
   <header class="bar">
-    <div class="bar-left">
-      <span class="dot" id="dirty" aria-hidden="true"></span>
-      <span class="name" id="name">Reader</span>
-    </div>
-    <div class="bar-right">
-      <button class="ghost" id="source" title="Show the markdown source (⌘E)">Source</button>
-      <button class="ghost icon" id="theme" title="Toggle theme (⇧⌘L)" aria-label="Toggle theme">
-        <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4">
-          <circle cx="8" cy="8" r="3.2" />
-          <path d="M8 1.4v1.6M8 13v1.6M1.4 8h1.6M13 8h1.6M3.3 3.3l1.1 1.1M11.6 11.6l1.1 1.1M12.7 3.3l-1.1 1.1M4.4 11.6l-1.1 1.1" />
-        </svg>
-      </button>
-    </div>
+    <span class="dot" id="dirty" aria-hidden="true"></span>
+    <nav class="crumbs" id="crumbs" aria-label="File path"></nav>
   </header>
 
   <main class="stage">
