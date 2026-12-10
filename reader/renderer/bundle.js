@@ -317588,11 +317588,11 @@ var InputState = class {
     this.pendingIOSKey = void 0;
     return dispatchKey(this.view.contentDOM, key.key, key.keyCode, key.mods);
   }
-  offsetContentBy(offset, scroller) {
+  offsetContentBy(offset, scroller2) {
     if (this.contentOffset)
       this.contentOffset.offset += offset;
     else
-      this.contentOffset = { offset, scroller, timeout: 0 };
+      this.contentOffset = { offset, scroller: scroller2, timeout: 0 };
     this.view.scrollDOM.style.setProperty("--scroll-offset", -offset + "px");
     this.scheduleContentOffsetClear();
   }
@@ -336333,12 +336333,12 @@ var Figures = class extends WidgetType {
       if (pending) {
         const box = document.createElement("div");
         box.className = "cm-pending";
-        const bar = document.createElement("span");
-        bar.className = "cm-pending-bar";
+        const bar2 = document.createElement("span");
+        bar2.className = "cm-pending-bar";
         const text5 = document.createElement("span");
         text5.className = "cm-pending-text";
         text5.textContent = "Drawing diagram\u2026";
-        box.append(bar, text5);
+        box.append(bar2, text5);
         fig.appendChild(box);
         wrap3.appendChild(fig);
         continue;
@@ -338922,6 +338922,7 @@ function paint() {
   mount2.hidden = !hasDoc;
   crumbs(state5.path);
   paintRecents();
+  requestAnimationFrame(paintScrollbar);
   document.title = state5.path ? baseName(state5.path) : hasDoc ? "Untitled" : "Reader";
   dot3.classList.toggle("on", state5.dirty);
 }
@@ -338945,6 +338946,44 @@ function scheduleSave() {
   saveTimer = setTimeout(() => save(false), 1e4);
 }
 mountContextMenu(editor.view, () => state5.path);
+var bar = $4("scrollbar");
+var thumb = $4("scrollthumb");
+var scroller = editor.view.scrollDOM;
+function paintScrollbar() {
+  const { scrollHeight, clientHeight, scrollTop } = scroller;
+  if (scrollHeight <= clientHeight + 4) {
+    bar.hidden = true;
+    return;
+  }
+  bar.hidden = false;
+  const track = bar.clientHeight;
+  const height2 = Math.max(28, Math.round(clientHeight / scrollHeight * track));
+  const max10 = scrollHeight - clientHeight;
+  const top3 = Math.round(scrollTop / max10 * (track - height2));
+  thumb.style.height = `${height2}px`;
+  thumb.style.top = `${top3}px`;
+}
+scroller.addEventListener("scroll", paintScrollbar, { passive: true });
+window.addEventListener("resize", paintScrollbar);
+var drag = null;
+thumb.addEventListener("pointerdown", (event3) => {
+  drag = { y: event3.clientY, top: scroller.scrollTop };
+  thumb.setPointerCapture(event3.pointerId);
+  event3.preventDefault();
+});
+thumb.addEventListener("pointermove", (event3) => {
+  if (!drag) return;
+  const track = bar.clientHeight;
+  const height2 = thumb.offsetHeight;
+  const max10 = scroller.scrollHeight - scroller.clientHeight;
+  const delta = (event3.clientY - drag.y) / Math.max(1, track - height2) * max10;
+  scroller.scrollTop = drag.top + delta;
+});
+thumb.addEventListener("pointerup", () => {
+  drag = null;
+});
+new ResizeObserver(paintScrollbar).observe(scroller);
+requestAnimationFrame(paintScrollbar);
 var scrollTimer = 0;
 editor.view.scrollDOM.addEventListener(
   "scroll",

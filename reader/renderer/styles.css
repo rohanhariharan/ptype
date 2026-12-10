@@ -27,11 +27,27 @@
 }
 
 @font-face {
+  font-family: "Instrument Serif";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/instrument-serif-normal-latin.woff2") format("woff2");
+}
+
+@font-face {
   font-family: "Inter";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
   src: url("./fonts/inter-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Instrument Serif";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/instrument-serif-normal-latin.woff2") format("woff2");
 }
 
 @font-face {
@@ -170,7 +186,7 @@ body {
   flex-direction: column;
   border-radius: 14px;
   border: 1px solid var(--hair);
-  background: var(--paper);
+  background: var(--chrome);
   overflow: hidden;
 }
 
@@ -202,7 +218,9 @@ body {
   align-items: center;
   gap: 2px;
   min-width: 0;
-  font-size: 12.5px;
+  font-family: "Instrument Serif", Georgia, "Times New Roman", serif;
+  font-size: 15px;
+  letter-spacing: 0;
   color: var(--muted);
   letter-spacing: -0.005em;
   white-space: nowrap;
@@ -228,7 +246,7 @@ body {
 
 button.crumb:hover { background: var(--soft); color: var(--ink); }
 
-.crumb-name { color: var(--ink); font-weight: 500; max-width: 40ch; }
+.crumb-name { color: var(--ink); font-weight: 400; max-width: 40ch; }
 
 .crumb-sep { color: var(--faint); font-size: 11px; flex: none; }
 
@@ -238,6 +256,35 @@ button.crumb:hover { background: var(--soft); color: var(--ink); }
 
 .mount { position: absolute; inset: 0; }
 .mount[hidden] { display: none; }
+
+/* a drawn scrollbar: macOS overlay bars ignore ::-webkit-scrollbar */
+
+.scrollbar {
+  position: absolute;
+  top: 46px;
+  right: 3px;
+  bottom: 6px;
+  width: 12px;
+  z-index: 5;
+}
+
+.scrollbar[hidden] { display: none; }
+
+.scrollbar-thumb {
+  position: absolute;
+  right: 4px;
+  width: 4px;
+  min-height: 28px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--ink) 24%, transparent);
+  transition: background 0.15s ease, width 0.15s ease;
+}
+
+.scrollbar:hover .scrollbar-thumb {
+  width: 6px;
+  right: 3px;
+  background: color-mix(in srgb, var(--ink) 42%, transparent);
+}
 
 /* --------------------------------------------------------------- empty -- */
 
@@ -723,4 +770,52 @@ kbd {
 
 @keyframes answer-pulse {
   50% { opacity: 0.45; }
+}
+
+/* ------------------------------------------------------------ scrollbars -- */
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track { background: transparent; }
+
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--ink) 26%, transparent);
+  border-radius: 10px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+  transition: background 0.15s ease;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--ink) 44%, transparent);
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-corner { background: transparent; }
+
+.cm-scroller::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--ink) 26%, transparent);
+  border: 3px solid var(--chrome);
+  background-clip: padding-box;
+}
+
+.cm-scroller::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--ink) 44%, transparent);
+  border: 3px solid var(--chrome);
+  background-clip: padding-box;
+}
+
+.side-files::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--ink) 26%, transparent);
+  border: 2px solid var(--chrome);
+  background-clip: padding-box;
+}
+
+.side-files::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--ink) 44%, transparent);
+  border: 2px solid var(--chrome);
+  background-clip: padding-box;
 }

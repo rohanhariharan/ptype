@@ -94,7 +94,10 @@ function createWindow() {
             .catch(() => {});
           await new Promise((r) => setTimeout(r, 400));
         }
-        const image = await win.webContents.capturePage();
+        const bounds = process.env.READER_STRIP
+          ? { x: Math.max(0, win.getContentBounds().width - 70), y: 0, width: 70, height: 420 }
+          : undefined;
+        const image = await win.webContents.capturePage(bounds);
         require("node:fs").writeFileSync(process.env.READER_SHOT, image.toPNG());
         app.quit();
       }, 1200);

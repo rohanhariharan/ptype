@@ -95,6 +95,7 @@ function paint() {
   mount.hidden = !hasDoc;
   crumbs(state.path);
   paintRecents();
+  requestAnimationFrame(paintScrollbar);
   document.title = state.path ? baseName(state.path) : hasDoc ? "Untitled" : "Reader";
   dot.classList.toggle("on", state.dirty);
 }
@@ -125,6 +126,51 @@ function scheduleSave() {
 }
 
 mountContextMenu(editor.view, () => state.path);
+
+/* a drawn scrollbar, since macOS overlay bars ignore ::-webkit-scrollbar */
+
+const bar = $("scrollbar");
+const thumb = $("scrollthumb");
+const scroller = editor.view.scrollDOM;
+
+function paintScrollbar() {
+  const { scrollHeight, clientHeight, scrollTop } = scroller;
+  if (scrollHeight <= clientHeight + 4) {
+    bar.hidden = true;
+    return;
+  }
+  bar.hidden = false;
+  const track = bar.clientHeight;
+  const height = Math.max(28, Math.round((clientHeight / scrollHeight) * track));
+  const max = scrollHeight - clientHeight;
+  const top = Math.round((scrollTop / max) * (track - height));
+  thumb.style.height = `${height}px`;
+  thumb.style.top = `${top}px`;
+}
+
+scroller.addEventListener("scroll", paintScrollbar, { passive: true });
+window.addEventListener("resize", paintScrollbar);
+
+let drag = null;
+thumb.addEventListener("pointerdown", (event) => {
+  drag = { y: event.clientY, top: scroller.scrollTop };
+  thumb.setPointerCapture(event.pointerId);
+  event.preventDefault();
+});
+thumb.addEventListener("pointermove", (event) => {
+  if (!drag) return;
+  const track = bar.clientHeight;
+  const height = thumb.offsetHeight;
+  const max = scroller.scrollHeight - scroller.clientHeight;
+  const delta = ((event.clientY - drag.y) / Math.max(1, track - height)) * max;
+  scroller.scrollTop = drag.top + delta;
+});
+thumb.addEventListener("pointerup", () => {
+  drag = null;
+});
+
+new ResizeObserver(paintScrollbar).observe(scroller);
+requestAnimationFrame(paintScrollbar);
 
 let scrollTimer = 0;
 editor.view.scrollDOM.addEventListener(
