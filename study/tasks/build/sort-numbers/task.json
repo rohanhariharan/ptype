@@ -1,9 +1,0 @@
-{
-  "id": "sort-numbers",
-  "tier": "build",
-  "prompt": "The project's sorting tests (test.js) fail. Make test.js pass by fixing numbers.js, not the test. Verify with `node --test test.js`.",
-  "check": {
-    "cmd": "node --test test.js",
-    "timeoutMs": 60000
-  }
-}

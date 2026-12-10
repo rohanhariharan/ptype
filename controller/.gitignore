@@ -1,7 +1,0 @@
-# build artifacts
-ptype
-ptype-ctl
-dist/
-
-# macOS
-.DS_Store

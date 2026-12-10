@@ -1,9 +1,0 @@
-{
-  "id": "py-wordcount",
-  "tier": "build",
-  "prompt": "The project's test script (test_wordcount.py) fails. Make it pass by fixing the implementation, not the test. Verify with `python3 test_wordcount.py`.",
-  "check": {
-    "cmd": "python3 test_wordcount.py",
-    "timeoutMs": 60000
-  }
-}

@@ -1,9 +1,0 @@
-{
-  "id": "config-merge",
-  "tier": "composed",
-  "prompt": "Config merging is shallow, so setting one header drops the others, and load() can mutate the defaults object. Make merge deep-merge one level and make load leave defaults untouched, so test.js passes. Do not edit the test. Verify with `node --test test.js`.",
-  "check": {
-    "cmd": "node --test test.js",
-    "timeoutMs": 60000
-  }
-}

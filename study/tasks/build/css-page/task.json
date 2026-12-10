@@ -1,9 +1,0 @@
-{
-  "id": "css-page",
-  "tier": "build",
-  "prompt": "The page check script (check.mjs) fails. Fix index.html so the check passes: the page needs what a real page needs, and every class used must have a CSS rule. Do not edit check.mjs. Verify with `node check.mjs`.",
-  "check": {
-    "cmd": "node check.mjs",
-    "timeoutMs": 60000
-  }
-}

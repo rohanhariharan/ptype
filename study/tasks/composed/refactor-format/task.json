@@ -1,9 +1,0 @@
-{
-  "id": "refactor-format",
-  "tier": "composed",
-  "prompt": "Money formatting is inlined in renderRow and the tests expect it in util.formatMoney. Move the formatting into util.formatMoney so test.js passes; app.js must import it. Do not edit the test. Verify with `node --test test.js`.",
-  "check": {
-    "cmd": "node --test test.js",
-    "timeoutMs": 60000
-  }
-}
