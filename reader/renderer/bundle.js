@@ -338195,6 +338195,7 @@ var preview = ViewPlugin.fromClass(
 );
 function createEditor({ parent: parent4, doc: doc2, onDoc, onSave }) {
   const sourceMode = new Compartment();
+  const editable2 = new Compartment();
   const theme2 = EditorView.theme({
     "&": { height: "100%" },
     ".cm-scroller": { overflow: "auto", fontFamily: "inherit" },
@@ -338238,6 +338239,7 @@ function createEditor({ parent: parent4, doc: doc2, onDoc, onSave }) {
       ]),
       EditorView.lineWrapping,
       sourceMode.of([]),
+      editable2.of(EditorView.editable.of(true)),
       tableField,
       search({ top: true }),
       keymap.of(searchKeymap),
@@ -338261,6 +338263,7 @@ function createEditor({ parent: parent4, doc: doc2, onDoc, onSave }) {
       view.scrollDOM.scrollTop = 0;
     },
     focus: () => view.focus(),
+    setEditable: (on4) => view.dispatch({ effects: editable2.reconfigure(EditorView.editable.of(on4)) }),
     sourceMode(on4) {
       view.dom.classList.toggle("is-source", on4);
       view.dispatch({ effects: sourceMode.reconfigure(on4 ? [] : preview) });
@@ -340581,6 +340584,45 @@ var state5 = {
   zoom: Number(localStorage.getItem("reader.zoom") || 1)
 };
 var baseName = (p3) => p3.split(/[\\/]/).pop();
+var isNotebook = (p3) => !!p3 && /\.ipynb$/i.test(p3);
+function notebookToMarkdown(raw) {
+  const nb = JSON.parse(raw);
+  const cells = Array.isArray(nb.cells) ? nb.cells : [];
+  const lang = nb?.metadata?.kernelspec?.language || nb?.metadata?.language_info?.name || "python";
+  const join = (value3) => Array.isArray(value3) ? value3.join("") : value3 || "";
+  const blocks2 = [];
+  for (const cell of cells) {
+    const source = join(cell.source).replace(/\s+$/, "");
+    if (cell.cell_type === "markdown") {
+      if (source) blocks2.push(source);
+      continue;
+    }
+    if (cell.cell_type === "code") {
+      if (source) blocks2.push("```" + lang + "\n" + source + "\n```");
+      const out = [];
+      for (const item of cell.outputs ?? []) {
+        if (item.text) out.push(join(item.text).replace(/\s+$/, ""));
+        else if (item.data) {
+          const data7 = item.data;
+          if (data7["text/plain"]) out.push(join(data7["text/plain"]).replace(/\s+$/, ""));
+          else if (data7["text/markdown"]) out.push(join(data7["text/markdown"]).replace(/\s+$/, ""));
+          else if (data7["image/png"]) out.push("[image output]");
+        } else if (item.ename) {
+          out.push(`${item.ename}: ${item.evalue || ""}`.trim());
+        }
+      }
+      const text5 = out.filter(Boolean).join("\n\n");
+      if (text5) {
+        blocks2.push(
+          text5.split("\n").map((line3) => line3.trim() ? `> ${line3}` : ">").join("\n")
+        );
+      }
+      continue;
+    }
+    if (cell.cell_type === "raw" && source) blocks2.push(source);
+  }
+  return blocks2.join("\n\n");
+}
 var dirName2 = (p3) => p3.replace(/[\\/][^\\/]*$/, "");
 function applyZoom() {
   document.body.style.setProperty("--zoom", String(state5.zoom));
@@ -340657,7 +340699,7 @@ var editor = createEditor({
 });
 var saveTimer = 0;
 function scheduleSave() {
-  if (!state5.path) return;
+  if (!state5.path || state5.readonly) return;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => save(false), 1e4);
 }
@@ -340712,6 +340754,7 @@ editor.view.scrollDOM.addEventListener(
 window.addEventListener("beforeunload", savePos);
 window.__cm = editor;
 async function save(forcePicker = false) {
+  if (state5.readonly) return;
   if (!state5.path || forcePicker) {
     const chosen = await api3.saveAs(state5.text, state5.path ? baseName(state5.path) : "untitled.md");
     if (!chosen) return;
@@ -340799,10 +340842,20 @@ function load2(path4, text5, keepScroll) {
   text5 = text5.replace(/^!\[[^\]]*\]\(pending-[^)]*\)\s*$\n?/gm, "");
   setBaseDir(path4 ? dirName2(path4) : "");
   state5.path = path4;
-  state5.text = text5;
-  state5.saved = text5;
+  state5.readonly = isNotebook(path4);
+  let body = text5;
+  if (state5.readonly) {
+    try {
+      body = notebookToMarkdown(text5);
+    } catch {
+      body = text5;
+    }
+  }
+  state5.text = body;
+  state5.saved = body;
   state5.dirty = false;
-  editor.set(text5);
+  editor.setEditable(!state5.readonly);
+  editor.set(body);
   api3.watch(path4);
   if (typeof keepScroll === "number") editor.view.scrollDOM.scrollTop = keepScroll;
   else restorePos(path4);
@@ -340984,6 +341037,7 @@ themeBtn.addEventListener(
   () => applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark")
 );
 function toggleSource() {
+  if (state5.readonly) return;
   state5.source = !state5.source;
   editor.sourceMode(state5.source);
   sourceBtn.classList.toggle("on", state5.source);

@@ -4,7 +4,7 @@ const path = require("node:path");
 
 let win = null;
 if (process.env.READER_DEBUG) console.log("argv", JSON.stringify(process.argv));
-let pendingFile = process.argv.find((a) => /\.(md|markdown|mdown|txt)$/i.test(a) && !a.startsWith("-"));
+let pendingFile = process.argv.find((a) => /\.(md|markdown|mdown|txt|ipynb)$/i.test(a) && !a.startsWith("-"));
 
 function createWindow() {
   win = new BrowserWindow({
@@ -154,7 +154,7 @@ async function pickFile() {
   const { canceled, filePaths } = await dialog.showOpenDialog(win, {
     properties: ["openFile"],
     filters: [
-      { name: "Markdown", extensions: ["md", "markdown", "mdown", "txt"] },
+      { name: "Text and notebooks", extensions: ["md", "markdown", "mdown", "txt", "ipynb"] },
       { name: "All files", extensions: ["*"] },
     ],
   });

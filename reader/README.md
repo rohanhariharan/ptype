@@ -20,6 +20,8 @@ npm start
 - The bar over the page is a breadcrumb: click any folder to reveal it in Finder
 - The sidebar opens files, toggles source, toggles the theme, and lists recents
 - **⌘O** open · drag a file onto the window · recent files on the empty state
+- `.ipynb` notebooks open read-only: markdown cells as prose, code cells as
+  code, outputs as quoted blocks. The notebook file is never rewritten
 - **⌘S** save · **⇧⌘S** save as · **saves itself ten seconds after you stop typing**
 - A third panel slides in from the right, beside the page rather than over it:
   links open there in an embedded browser, and **Slides** turns the document

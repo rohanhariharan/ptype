@@ -25,6 +25,57 @@ const state = {
 /* ------------------------------------------------------------------ util -- */
 
 const baseName = (p) => p.split(/[\\/]/).pop();
+const isNotebook = (p) => !!p && /\.ipynb$/i.test(p);
+
+function notebookToMarkdown(raw) {
+  const nb = JSON.parse(raw);
+  const cells = Array.isArray(nb.cells) ? nb.cells : [];
+  const lang = nb?.metadata?.kernelspec?.language || nb?.metadata?.language_info?.name || "python";
+  const join = (value) => (Array.isArray(value) ? value.join("") : value || "");
+  const blocks = [];
+
+  for (const cell of cells) {
+    const source = join(cell.source).replace(/\s+$/, "");
+
+    if (cell.cell_type === "markdown") {
+      if (source) blocks.push(source);
+      continue;
+    }
+
+    if (cell.cell_type === "code") {
+      if (source) blocks.push("```" + lang + "\n" + source + "\n```");
+
+      const out = [];
+      for (const item of cell.outputs ?? []) {
+        if (item.text) out.push(join(item.text).replace(/\s+$/, ""));
+        else if (item.data) {
+          const data = item.data;
+          if (data["text/plain"]) out.push(join(data["text/plain"]).replace(/\s+$/, ""));
+          else if (data["text/markdown"]) out.push(join(data["text/markdown"]).replace(/\s+$/, ""));
+          else if (data["image/png"]) out.push("[image output]");
+        } else if (item.ename) {
+          out.push(`${item.ename}: ${item.evalue || ""}`.trim());
+        }
+      }
+
+      const text = out.filter(Boolean).join("\n\n");
+      if (text) {
+        // outputs as a quote: visually distinct from the code that produced them
+        blocks.push(
+          text
+            .split("\n")
+            .map((line) => (line.trim() ? `> ${line}` : ">"))
+            .join("\n"),
+        );
+      }
+      continue;
+    }
+
+    if (cell.cell_type === "raw" && source) blocks.push(source);
+  }
+
+  return blocks.join("\n\n");
+}
 const dirName = (p) => p.replace(/[\\/][^\\/]*$/, "");
 
 function applyZoom() {
@@ -121,7 +172,7 @@ const editor = createEditor({
 
 let saveTimer = 0;
 function scheduleSave() {
-  if (!state.path) return;
+  if (!state.path || state.readonly) return;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => save(false), 10000);
 }
@@ -188,6 +239,7 @@ window.addEventListener("beforeunload", savePos);
 window.__cm = editor;
 
 async function save(forcePicker = false) {
+  if (state.readonly) return;
   if (!state.path || forcePicker) {
     const chosen = await api.saveAs(state.text, state.path ? baseName(state.path) : "untitled.md");
     if (!chosen) return;
@@ -292,10 +344,22 @@ function load(path, text, keepScroll) {
   text = text.replace(/^!\[[^\]]*\]\(pending-[^)]*\)\s*$\n?/gm, "");
   setBaseDir(path ? dirName(path) : "");
   state.path = path;
-  state.text = text;
-  state.saved = text;
+  state.readonly = isNotebook(path);
+
+  let body = text;
+  if (state.readonly) {
+    try {
+      body = notebookToMarkdown(text);
+    } catch {
+      body = text; // a broken notebook still opens, as plain text
+    }
+  }
+
+  state.text = body;
+  state.saved = body;
   state.dirty = false;
-  editor.set(text);
+  editor.setEditable(!state.readonly);
+  editor.set(body);
   api.watch(path);
   if (typeof keepScroll === "number") editor.view.scrollDOM.scrollTop = keepScroll;
   else restorePos(path);
@@ -527,6 +591,7 @@ themeBtn.addEventListener("click", () =>
 );
 
 function toggleSource() {
+  if (state.readonly) return;
   state.source = !state.source;
   editor.sourceMode(state.source);
   sourceBtn.classList.toggle("on", state.source);

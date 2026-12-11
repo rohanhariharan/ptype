@@ -367,6 +367,7 @@ export const preview = ViewPlugin.fromClass(
 
 export function createEditor({ parent, doc, onDoc, onSave }) {
   const sourceMode = new Compartment();
+  const editable = new Compartment();
 
   const theme = EditorView.theme({
     "&": { height: "100%" },
@@ -412,6 +413,7 @@ export function createEditor({ parent, doc, onDoc, onSave }) {
       ]),
       EditorView.lineWrapping,
       sourceMode.of([]),
+      editable.of(EditorView.editable.of(true)),
       tableField,
       search({ top: true }),
       keymap.of(searchKeymap),
@@ -439,6 +441,7 @@ export function createEditor({ parent, doc, onDoc, onSave }) {
       view.scrollDOM.scrollTop = 0;
     },
     focus: () => view.focus(),
+    setEditable: (on) => view.dispatch({ effects: editable.reconfigure(EditorView.editable.of(on)) }),
     sourceMode(on) {
       view.dom.classList.toggle("is-source", on);
       view.dispatch({ effects: sourceMode.reconfigure(on ? [] : preview) });
