@@ -59,20 +59,23 @@
 
       <div class="mount" id="mount" hidden></div>
 
-      <aside class="drawer" id="drawer" hidden aria-label="Side panel">
+      <div class="scrollbar" id="scrollbar" hidden>
+        <div class="scrollbar-thumb" id="scrollthumb"></div>
+      </div>
+    </div>
+  </main>
+
+  <aside class="drawer" id="drawer" hidden aria-label="Side panel">
+    <div class="drawer-inner">
         <header class="drawer-bar">
           <span class="drawer-title" id="drawerTitle"></span>
           <span class="drawer-count" id="drawerCount"></span>
           <button class="drawer-close" id="drawerClose" aria-label="Close panel">×</button>
         </header>
         <div class="drawer-body" id="drawerBody"></div>
-      </aside>
-
-      <div class="scrollbar" id="scrollbar" hidden>
-        <div class="scrollbar-thumb" id="scrollthumb"></div>
-      </div>
     </div>
-  </main>
+  </aside>
+
 
   <script type="module" src="./bundle.js"></script>
 </body>
