@@ -377,6 +377,290 @@ async function open(p) {
   }
 }
 
+/* --------------------------------------------------------------- welcome -- */
+
+const welcome = $("welcome");
+const welcomeDots = $("welcomeDots");
+const welcomeCopy = $("welcomeCopy");
+const welcomeArt = $("welcomeArt");
+
+const step = { index: 0, models: null, model: localStorage.getItem("reader.model") || "" };
+
+const svgIcon = (path, extra = "") =>
+  `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">${path}${extra}</svg>`;
+
+const ICONS = {
+  page: svgIcon('<path d="M4 1.8h5.2L12 4.6v9.6H4z"/><path d="M9.2 1.8v2.8H12"/><path d="M5.8 7.6h4.4M5.8 9.8h4.4M5.8 12h2.8"/>'),
+  nodes: svgIcon('<rect x="1.6" y="2" width="4" height="3.4" rx="1"/><rect x="10.4" y="2" width="4" height="3.4" rx="1"/><rect x="6" y="10.6" width="4" height="3.4" rx="1"/><path d="M3.6 5.4v2.2h8.8V5.4M8 7.6v3"/>'),
+  link: svgIcon('<path d="M6.4 9.6a2.6 2.6 0 0 0 3.7 0l2-2a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.6 6.4a2.6 2.6 0 0 0-3.7 0l-2 2a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/>'),
+  mac: svgIcon('<rect x="1.6" y="3" width="12.8" height="8" rx="1.4"/><path d="M5.4 13.4h5.2"/>'),
+  chat: svgIcon('<path d="M2 3.4h12v7.2H8.4L5 13.4v-2.8H2z"/>'),
+  mail: svgIcon('<rect x="1.6" y="3.4" width="12.8" height="9.2" rx="1.4"/><path d="M1.8 4.6 8 9l6.2-4.4"/>'),
+  calendar: svgIcon('<rect x="2" y="3.2" width="12" height="10.4" rx="1.4"/><path d="M2 6.6h12M5.4 1.8v2.6M10.6 1.8v2.6"/>'),
+  globe: svgIcon('<circle cx="8" cy="8" r="6"/><path d="M2.2 8h11.6"/><path d="M8 2a9.2 9.2 0 0 1 0 12 9.2 9.2 0 0 1 0-12Z"/>'),
+};
+
+function drawArt(kind) {
+  const ctx = welcomeArt.getContext("2d");
+  const ink = getComputedStyle(document.body).getPropertyValue("--ink").trim() || "#111";
+  const faint = getComputedStyle(document.body).getPropertyValue("--faint").trim() || "#888";
+  ctx.clearRect(0, 0, 32, 16);
+  ctx.fillStyle = ink;
+
+  const px = (x, y, w = 1, h = 1, colour = null) => {
+    if (colour) ctx.fillStyle = colour;
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = ink;
+  };
+
+  if (kind === "page") {
+    px(11, 3, 10, 1);
+    px(11, 3, 1, 10);
+    px(20, 3, 1, 10);
+    px(11, 12, 10, 1);
+    for (let i = 0; i < 3; i++) px(13, 6 + i * 2, 6, 1, faint);
+    px(17, 3, 3, 1, faint);
+  }
+
+  if (kind === "nodes") {
+    px(6, 9, 3, 3);
+    px(15, 4, 3, 3);
+    px(24, 9, 3, 3);
+    px(9, 10, 6, 1, faint);
+    px(17, 7, 1, 3, faint);
+    px(18, 10, 6, 1, faint);
+  }
+
+  if (kind === "link") {
+    // two interlocking rings
+    ctx.fillStyle = ink;
+    for (const ox of [8, 15]) {
+      ctx.fillRect(ox, 6, 9, 1);
+      ctx.fillRect(ox, 10, 9, 1);
+      ctx.fillRect(ox, 6, 1, 5);
+      ctx.fillRect(ox + 8, 6, 1, 5);
+    }
+    px(12, 8, 8, 1, faint);
+  }
+}
+
+const STEPS = [
+  {
+    art: "page",
+    title: "A reader that explains what it reads.",
+    body: "Open markdown, notebooks, or a whole folder of notes. A local model answers from what is on this machine — no account, no upload.",
+    primary: "Get started",
+    next: () => { step.index = 1; paintWelcome(); },
+  },
+  {
+    art: "nodes",
+    title: "Choose the model.",
+    body: "The model is the only thing that has to be set up. Everything else is optional.",
+    primary: "Continue",
+    next: () => { step.index = 2; paintWelcome(); },
+  },
+  {
+    art: "link",
+    title: "Attach connectors.",
+    body: "Nothing is on by default. Each connector is separate, and each can be removed later.",
+    primary: "Start reading",
+    next: () => closeWelcome(),
+  },
+];
+
+function paintDots() {
+  welcomeDots.innerHTML = "";
+  for (let i = 0; i < STEPS.length; i++) {
+    const dot = document.createElement("i");
+    if (i === step.index) dot.className = "on";
+    welcomeDots.appendChild(dot);
+  }
+}
+
+function connectorRow({ icon, name, desc, state, onClick, disabled }) {
+  const row = document.createElement(onClick ? "button" : "div");
+  row.className = "row-item";
+  if (onClick) row.type = "button";
+  if (disabled) row.disabled = true;
+
+  const box = document.createElement("span");
+  box.className = "row-icon";
+  box.innerHTML = icon;
+
+  const meta = document.createElement("span");
+  meta.className = "row-meta";
+  meta.innerHTML = `<span class="row-name"></span><span class="row-desc"></span>`;
+  meta.querySelector(".row-name").textContent = name;
+  meta.querySelector(".row-desc").textContent = desc;
+
+  const tag = document.createElement("span");
+  tag.className = "row-state";
+  tag.textContent = state;
+
+  row.append(box, meta, tag);
+  if (onClick) row.addEventListener("click", onClick);
+  return row;
+}
+
+function paintModelStep(copy) {
+  const list = document.createElement("div");
+  list.className = "rows";
+  copy.appendChild(list);
+
+  const status = document.createElement("p");
+  copy.appendChild(status);
+  status.textContent = "Looking for Ollama…";
+
+  const primary = copy.querySelector(".primary");
+  primary.disabled = true;
+
+  api.models().then((result) => {
+    list.innerHTML = "";
+    if (!result?.ok || !result.models.length) {
+      status.textContent = "Ollama isn't answering on this machine. Install it, then reopen this screen — or continue and add a model later.";
+      primary.disabled = false;
+      primary.textContent = "Skip for now";
+      return;
+    }
+
+    status.textContent = `Ollama is running · ${result.models.length} model${result.models.length === 1 ? "" : "s"} installed`;
+    for (const name of result.models.slice(0, 6)) {
+      const row = connectorRow({
+        icon: ICONS.nodes,
+        name,
+        desc: /cloud/i.test(name) ? "Runs in the cloud" : "Runs on this machine",
+        state: step.model === name ? "Chosen" : "",
+        onClick: () => {
+          step.model = name;
+          localStorage.setItem("reader.model", name);
+          paintWelcome();
+        },
+      });
+      if (step.model === name) row.classList.add("on");
+      list.appendChild(row);
+    }
+
+    primary.disabled = !step.model;
+    primary.textContent = "Continue";
+  });
+
+  primary.addEventListener("click", () => {
+    step.index = 2;
+    paintWelcome();
+  });
+
+  const skip = document.createElement("button");
+  skip.className = "quiet";
+  skip.type = "button";
+  skip.textContent = "Skip for now";
+  skip.addEventListener("click", () => {
+    step.index = 2;
+    paintWelcome();
+  });
+  copy.appendChild(skip);
+}
+
+function paintConnectorStep(copy) {
+  const list = document.createElement("div");
+  list.className = "rows";
+
+  const folders = JSON.parse(localStorage.getItem("reader.folders") || "[]");
+  const attached = folders.length ? folders[0] : null;
+
+  const macRow = connectorRow({
+    icon: ICONS.mac,
+    name: "This Mac",
+    desc: attached
+      ? `${attached.path.split("/").pop()} · ${attached.count} file${attached.count === 1 ? "" : "s"}`
+      : "Notes, documents and markdown folders",
+    state: attached ? "Attached" : "Attach",
+    onClick: async () => {
+      const picked = await api.pickFolder();
+      if (!picked) return;
+      const next = [picked, ...folders.filter((f) => f.path !== picked.path)];
+      localStorage.setItem("reader.folders", JSON.stringify(next));
+      paintWelcome();
+    },
+  });
+  list.appendChild(macRow);
+
+  list.appendChild(
+    connectorRow({
+      icon: ICONS.chat,
+      name: "Messages",
+      desc: "iMessage and SMS",
+      state: "Needs access",
+      disabled: true,
+    }),
+  );
+
+  list.appendChild(
+    connectorRow({ icon: ICONS.mail, name: "Mail", desc: "IMAP accounts", state: "Not yet", disabled: true }),
+  );
+
+  list.appendChild(
+    connectorRow({
+      icon: ICONS.calendar,
+      name: "Calendar",
+      desc: "ICS subscriptions",
+      state: "Not yet",
+      disabled: true,
+    }),
+  );
+
+  list.appendChild(
+    connectorRow({
+      icon: ICONS.globe,
+      name: "Web",
+      desc: "Links open in the side panel",
+      state: "Built in",
+      disabled: true,
+    }),
+  );
+
+  copy.appendChild(list);
+
+  const primary = copy.querySelector(".primary");
+  primary.disabled = false;
+  primary.addEventListener("click", () => closeWelcome());
+}
+
+function paintWelcome() {
+  const spec = STEPS[step.index];
+  welcomeDots.hidden = false;
+  paintDots();
+  drawArt(spec.art);
+
+  welcomeCopy.innerHTML = "";
+  const title = document.createElement("h1");
+  title.textContent = spec.title;
+  const body = document.createElement("p");
+  body.textContent = spec.body;
+  const primary = document.createElement("button");
+  primary.className = "primary";
+  primary.type = "button";
+  primary.textContent = spec.primary;
+  primary.addEventListener("click", spec.next);
+
+  welcomeCopy.append(title, body, primary);
+
+  if (step.index === 1) paintModelStep(welcomeCopy);
+  if (step.index === 2) paintConnectorStep(welcomeCopy);
+}
+
+function openWelcome() {
+  welcome.hidden = false;
+  step.index = 0;
+  paintWelcome();
+}
+
+function closeWelcome() {
+  welcome.hidden = true;
+  localStorage.setItem("reader.onboarded", "1");
+}
+
+$("setupBtn").addEventListener("click", openWelcome);
+
 /* ---------------------------------------------------------------- drawer -- */
 
 const drawer = $("drawer");
@@ -864,4 +1148,5 @@ api.onMenu("zoom", (dir) => {
   applyZoom();
   paintRecents();
   paint();
+  if (!localStorage.getItem("reader.onboarded")) openWelcome();
 })();

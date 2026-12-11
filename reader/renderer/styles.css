@@ -1298,3 +1298,193 @@ kbd {
 
 .hud-action:hover { background: var(--soft); }
 .hud-action.busy { color: var(--faint); }
+
+/* --------------------------------------------------------------- welcome -- */
+
+.welcome {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 44px 24px 52px;
+  background: var(--glass-window);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.welcome[hidden] { display: none; }
+
+.welcome-stack {
+  width: min(420px, 100%);
+  display: grid;
+  justify-items: center;
+  gap: 26px;
+}
+
+.dots { display: flex; gap: 6px; }
+
+.dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 18%, transparent);
+  transition: background 0.2s ease;
+}
+
+.dots i.on { background: var(--ink); }
+
+.card {
+  width: 100%;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--ink) 4%, var(--glass-card));
+  overflow: hidden;
+  animation: card-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes card-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card { animation: none; }
+}
+
+.card-art { aspect-ratio: 2; background: transparent; }
+
+.card-art canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.card-copy {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 22px 28px 26px;
+  text-align: center;
+}
+
+.card-copy h1 {
+  margin: 0;
+  font-family: "Libre Baskerville", Georgia, serif;
+  font-weight: 400;
+  font-size: 27px;
+  line-height: 1.14;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+.card-copy p {
+  margin: 0;
+  max-width: 40ch;
+  font-family: "Inter", -apple-system, system-ui, sans-serif;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+
+.card-copy .primary {
+  margin-top: 8px;
+  height: 34px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: "Inter", -apple-system, system-ui, sans-serif;
+  font-size: 12.5px;
+  cursor: default;
+}
+
+.card-copy .primary[disabled] { opacity: 0.5; }
+.card-copy .primary:not([disabled]):hover { opacity: 0.88; }
+
+.card-copy .quiet {
+  border: 0;
+  background: transparent;
+  color: var(--faint);
+  font-family: "Inter", -apple-system, system-ui, sans-serif;
+  font-size: 11.5px;
+  padding: 5px 9px;
+  border-radius: 6px;
+  cursor: default;
+}
+
+.card-copy .quiet:hover { color: var(--ink); background: var(--soft); }
+
+.foot {
+  margin: 0;
+  font-family: "Inter", -apple-system, system-ui, sans-serif;
+  font-size: 10.5px;
+  letter-spacing: 0.01em;
+  color: var(--faint);
+}
+
+/* rows inside the cards */
+
+.rows { width: 100%; display: grid; gap: 1px; margin: 4px 0 2px; }
+
+.row-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  text-align: left;
+  cursor: default;
+  font: inherit;
+}
+
+.row-item:hover { background: var(--soft); }
+.row-item[disabled] { opacity: 0.55; }
+.row-item[disabled]:hover { background: transparent; }
+.row-item.on { background: var(--soft); }
+
+.row-icon {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--muted);
+}
+
+.row-meta { flex: 1; min-width: 0; }
+
+.row-name {
+  display: block;
+  font-family: "Inter", -apple-system, system-ui, sans-serif;
+  font-size: 12.5px;
+  color: var(--ink);
+}
+
+.row-desc {
+  display: block;
+  font-family: "Inter", -apple-system, system-ui, sans-serif;
+  font-size: 10.5px;
+  color: var(--faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row-state {
+  flex: none;
+  font-family: "Inter", -apple-system, system-ui, sans-serif;
+  font-size: 10.5px;
+  color: var(--faint);
+}
+
+.row-check {
+  flex: none;
+  color: var(--accent);
+}

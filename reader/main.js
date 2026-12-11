@@ -44,6 +44,24 @@ function createWindow() {
     }
     if (process.env.READER_SHOT) {
       setTimeout(async () => {
+        if (process.env.READER_WELCOME) {
+          const target = Number(process.env.READER_WELCOME) || 1;
+          await win.webContents
+            .executeJavaScript('localStorage.removeItem("reader.onboarded"); location.reload()')
+            .catch(() => {});
+          await new Promise((r) => setTimeout(r, 2600));
+          for (let i = 1; i < target; i++) {
+            await win.webContents
+              .executeJavaScript('document.querySelector(".rows .row-item:not([disabled])")?.click()')
+              .catch(() => {});
+            await new Promise((r) => setTimeout(r, 300));
+            await win.webContents
+              .executeJavaScript('document.querySelector(".card-copy .primary")?.click()')
+              .catch(() => {});
+            await new Promise((r) => setTimeout(r, 900));
+          }
+          await new Promise((r) => setTimeout(r, 2600));
+        }
         if (process.env.READER_DECK) {
           await win.webContents
             .executeJavaScript(`(() => {
@@ -206,6 +224,46 @@ ipcMain.handle("shell:reveal", async (_event, target) => {
   if (typeof target !== "string") return;
   if (/\.[^/]+$/.test(target)) shell.showItemInFolder(target);
   else shell.openPath(target);
+});
+
+ipcMain.handle("ai:models", async () => {
+  try {
+    const res = await fetch("http://127.0.0.1:11434/api/tags");
+    if (!res.ok) throw new Error(String(res.status));
+    const json = await res.json();
+    return { ok: true, models: (json.models ?? []).map((m) => m.name) };
+  } catch (err) {
+    return { ok: false, error: String(err?.message || err), models: [] };
+  }
+});
+
+ipcMain.handle("folder:pick", async () => {
+  const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+    properties: ["openDirectory"],
+    buttonLabel: "Attach folder",
+  });
+  if (canceled || !filePaths[0]) return null;
+
+  const root = filePaths[0];
+  let count = 0;
+  const walk = async (dir, depth) => {
+    if (depth > 4) return;
+    let entries = [];
+    try {
+      entries = await fs.readdir(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) await walk(full, depth + 1);
+      else if (/\.(md|markdown|mdown|txt|ipynb)$/i.test(entry.name)) count += 1;
+    }
+  };
+  await walk(root, 0);
+
+  return { path: root, count };
 });
 
 ipcMain.handle("ai:run", async (_event, payload) => {

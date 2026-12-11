@@ -23640,12 +23640,12 @@ function blurv(blur, T5, S6, w4, h3) {
 }
 function blurfImage(radius2) {
   const blur = blurf(radius2);
-  return (T5, S6, start2, stop5, step4) => {
-    start2 <<= 2, stop5 <<= 2, step4 <<= 2;
-    blur(T5, S6, start2 + 0, stop5 + 0, step4);
-    blur(T5, S6, start2 + 1, stop5 + 1, step4);
-    blur(T5, S6, start2 + 2, stop5 + 2, step4);
-    blur(T5, S6, start2 + 3, stop5 + 3, step4);
+  return (T5, S6, start2, stop5, step5) => {
+    start2 <<= 2, stop5 <<= 2, step5 <<= 2;
+    blur(T5, S6, start2 + 0, stop5 + 0, step5);
+    blur(T5, S6, start2 + 1, stop5 + 1, step5);
+    blur(T5, S6, start2 + 2, stop5 + 2, step5);
+    blur(T5, S6, start2 + 3, stop5 + 3, step5);
   };
 }
 function blurf(radius2) {
@@ -23653,15 +23653,15 @@ function blurf(radius2) {
   if (radius0 === radius2) return bluri(radius2);
   const t5 = radius2 - radius0;
   const w4 = 2 * radius2 + 1;
-  return (T5, S6, start2, stop5, step4) => {
-    if (!((stop5 -= step4) >= start2)) return;
+  return (T5, S6, start2, stop5, step5) => {
+    if (!((stop5 -= step5) >= start2)) return;
     let sum2 = radius0 * S6[start2];
-    const s0 = step4 * radius0;
-    const s1 = s0 + step4;
-    for (let i2 = start2, j4 = start2 + s0; i2 < j4; i2 += step4) {
+    const s0 = step5 * radius0;
+    const s1 = s0 + step5;
+    for (let i2 = start2, j4 = start2 + s0; i2 < j4; i2 += step5) {
       sum2 += S6[Math.min(stop5, i2)];
     }
-    for (let i2 = start2, j4 = stop5; i2 <= j4; i2 += step4) {
+    for (let i2 = start2, j4 = stop5; i2 <= j4; i2 += step5) {
       sum2 += S6[Math.min(stop5, i2 + s0)];
       T5[i2] = (sum2 + t5 * (S6[Math.max(start2, i2 - s1)] + S6[Math.min(stop5, i2 + s1)])) / w4;
       sum2 -= S6[Math.max(start2, i2 - s0)];
@@ -23670,14 +23670,14 @@ function blurf(radius2) {
 }
 function bluri(radius2) {
   const w4 = 2 * radius2 + 1;
-  return (T5, S6, start2, stop5, step4) => {
-    if (!((stop5 -= step4) >= start2)) return;
+  return (T5, S6, start2, stop5, step5) => {
+    if (!((stop5 -= step5) >= start2)) return;
     let sum2 = radius2 * S6[start2];
-    const s3 = step4 * radius2;
-    for (let i2 = start2, j4 = start2 + s3; i2 < j4; i2 += step4) {
+    const s3 = step5 * radius2;
+    for (let i2 = start2, j4 = start2 + s3; i2 < j4; i2 += step5) {
       sum2 += S6[Math.min(stop5, i2)];
     }
-    for (let i2 = start2, j4 = stop5; i2 <= j4; i2 += step4) {
+    for (let i2 = start2, j4 = stop5; i2 <= j4; i2 += step5) {
       sum2 += S6[Math.min(stop5, i2 + s3)];
       T5[i2] = sum2 / w4;
       sum2 -= S6[Math.max(start2, i2 - s3)];
@@ -23706,7 +23706,7 @@ function keyof(value3) {
   return value3 !== null && typeof value3 === "object" ? value3.valueOf() : value3;
 }
 function tickSpec(start2, stop5, count3) {
-  const step4 = (stop5 - start2) / Math.max(0, count3), power = Math.floor(Math.log10(step4)), error3 = step4 / Math.pow(10, power), factor = error3 >= e10 ? 10 : error3 >= e5 ? 5 : error3 >= e2 ? 2 : 1;
+  const step5 = (stop5 - start2) / Math.max(0, count3), power = Math.floor(Math.log10(step5)), error3 = step5 / Math.pow(10, power), factor = error3 >= e10 ? 10 : error3 >= e5 ? 5 : error3 >= e2 ? 2 : 1;
   let i1, i2, inc;
   if (power < 0) {
     inc = Math.pow(10, -power) / factor;
@@ -23794,11 +23794,11 @@ function* flatten2(arrays) {
 function merge(arrays) {
   return Array.from(flatten2(arrays));
 }
-function range(start2, stop5, step4) {
-  start2 = +start2, stop5 = +stop5, step4 = (n2 = arguments.length) < 2 ? (stop5 = start2, start2 = 0, 1) : n2 < 3 ? 1 : +step4;
-  var i2 = -1, n2 = Math.max(0, Math.ceil((stop5 - start2) / step4)) | 0, range3 = new Array(n2);
+function range(start2, stop5, step5) {
+  start2 = +start2, stop5 = +stop5, step5 = (n2 = arguments.length) < 2 ? (stop5 = start2, start2 = 0, 1) : n2 < 3 ? 1 : +step5;
+  var i2 = -1, n2 = Math.max(0, Math.ceil((stop5 - start2) / step5)) | 0, range3 = new Array(n2);
   while (++i2 < n2) {
-    range3[i2] = start2 + i2 * step4;
+    range3[i2] = start2 + i2 * step5;
   }
   return range3;
 }
@@ -27494,15 +27494,15 @@ function defaultLocale(definition) {
   formatPrefix = locale.formatPrefix;
   return locale;
 }
-function precisionFixed(step4) {
-  return Math.max(0, -exponent2(Math.abs(step4)));
+function precisionFixed(step5) {
+  return Math.max(0, -exponent2(Math.abs(step5)));
 }
-function precisionPrefix(step4, value3) {
-  return Math.max(0, Math.max(-8, Math.min(8, Math.floor(exponent2(value3) / 3))) * 3 - exponent2(Math.abs(step4)));
+function precisionPrefix(step5, value3) {
+  return Math.max(0, Math.max(-8, Math.min(8, Math.floor(exponent2(value3) / 3))) * 3 - exponent2(Math.abs(step5)));
 }
-function precisionRound(step4, max10) {
-  step4 = Math.abs(step4), max10 = Math.abs(max10) - step4;
-  return Math.max(0, exponent2(max10) - exponent2(step4)) + 1;
+function precisionRound(step5, max10) {
+  step5 = Math.abs(step5), max10 = Math.abs(max10) - step5;
+  return Math.max(0, exponent2(max10) - exponent2(step5)) + 1;
 }
 var re, prefixExponent, formatTypes, map, prefixes, locale, format2, formatPrefix;
 var init_d3_format = __esm({
@@ -28718,30 +28718,30 @@ function timeInterval(floori, offseti, count3, field) {
     const d0 = interval(date3), d1 = interval.ceil(date3);
     return date3 - d0 < d1 - date3 ? d0 : d1;
   };
-  interval.offset = (date3, step4) => {
-    return offseti(date3 = /* @__PURE__ */ new Date(+date3), step4 == null ? 1 : Math.floor(step4)), date3;
+  interval.offset = (date3, step5) => {
+    return offseti(date3 = /* @__PURE__ */ new Date(+date3), step5 == null ? 1 : Math.floor(step5)), date3;
   };
-  interval.range = (start2, stop5, step4) => {
+  interval.range = (start2, stop5, step5) => {
     const range3 = [];
     start2 = interval.ceil(start2);
-    step4 = step4 == null ? 1 : Math.floor(step4);
-    if (!(start2 < stop5) || !(step4 > 0)) return range3;
+    step5 = step5 == null ? 1 : Math.floor(step5);
+    if (!(start2 < stop5) || !(step5 > 0)) return range3;
     let previous;
     do
-      range3.push(previous = /* @__PURE__ */ new Date(+start2)), offseti(start2, step4), floori(start2);
+      range3.push(previous = /* @__PURE__ */ new Date(+start2)), offseti(start2, step5), floori(start2);
     while (previous < start2 && start2 < stop5);
     return range3;
   };
   interval.filter = (test) => {
     return timeInterval((date3) => {
       if (date3 >= date3) while (floori(date3), !test(date3)) date3.setTime(date3 - 1);
-    }, (date3, step4) => {
+    }, (date3, step5) => {
       if (date3 >= date3) {
-        if (step4 < 0) while (++step4 <= 0) {
+        if (step5 < 0) while (++step5 <= 0) {
           while (offseti(date3, -1), !test(date3)) {
           }
         }
-        else while (--step4 >= 0) {
+        else while (--step5 >= 0) {
           while (offseti(date3, 1), !test(date3)) {
           }
         }
@@ -28754,9 +28754,9 @@ function timeInterval(floori, offseti, count3, field) {
       floori(t02), floori(t12);
       return Math.floor(count3(t02, t12));
     };
-    interval.every = (step4) => {
-      step4 = Math.floor(step4);
-      return !isFinite(step4) || !(step4 > 0) ? null : !(step4 > 1) ? interval : interval.filter(field ? (d3) => field(d3) % step4 === 0 : (d3) => interval.count(0, d3) % step4 === 0);
+    interval.every = (step5) => {
+      step5 = Math.floor(step5);
+      return !isFinite(step5) || !(step5 > 0) ? null : !(step5 > 1) ? interval : interval.filter(field ? (d3) => field(d3) % step5 === 0 : (d3) => interval.count(0, d3) % step5 === 0);
     };
   }
   return interval;
@@ -28765,8 +28765,8 @@ function timeWeekday(i2) {
   return timeInterval((date3) => {
     date3.setDate(date3.getDate() - (date3.getDay() + 7 - i2) % 7);
     date3.setHours(0, 0, 0, 0);
-  }, (date3, step4) => {
-    date3.setDate(date3.getDate() + step4 * 7);
+  }, (date3, step5) => {
+    date3.setDate(date3.getDate() + step5 * 7);
   }, (start2, end) => {
     return (end - start2 - (end.getTimezoneOffset() - start2.getTimezoneOffset()) * durationMinute) / durationWeek;
   });
@@ -28775,8 +28775,8 @@ function utcWeekday(i2) {
   return timeInterval((date3) => {
     date3.setUTCDate(date3.getUTCDate() - (date3.getUTCDay() + 7 - i2) % 7);
     date3.setUTCHours(0, 0, 0, 0);
-  }, (date3, step4) => {
-    date3.setUTCDate(date3.getUTCDate() + step4 * 7);
+  }, (date3, step5) => {
+    date3.setUTCDate(date3.getUTCDate() + step5 * 7);
   }, (start2, end) => {
     return (end - start2) / durationWeek;
   });
@@ -28811,11 +28811,11 @@ function ticker(year, month, week, day, hour, minute) {
   }
   function tickInterval2(start2, stop5, count3) {
     const target = Math.abs(stop5 - start2) / count3;
-    const i2 = bisector(([, , step5]) => step5).right(tickIntervals, target);
+    const i2 = bisector(([, , step6]) => step6).right(tickIntervals, target);
     if (i2 === tickIntervals.length) return year.every(tickStep(start2 / durationYear, stop5 / durationYear, count3));
     if (i2 === 0) return millisecond.every(Math.max(tickStep(start2, stop5, count3), 1));
-    const [t5, step4] = tickIntervals[target / tickIntervals[i2 - 1][2] < tickIntervals[i2][2] / target ? i2 - 1 : i2];
-    return t5.every(step4);
+    const [t5, step5] = tickIntervals[target / tickIntervals[i2 - 1][2] < tickIntervals[i2][2] / target ? i2 - 1 : i2];
+    return t5.every(step5);
   }
   return [ticks2, tickInterval2];
 }
@@ -28826,8 +28826,8 @@ var init_d3_time = __esm({
     t02 = /* @__PURE__ */ new Date();
     t12 = /* @__PURE__ */ new Date();
     millisecond = timeInterval(() => {
-    }, (date3, step4) => {
-      date3.setTime(+date3 + step4);
+    }, (date3, step5) => {
+      date3.setTime(+date3 + step5);
     }, (start2, end) => {
       return end - start2;
     });
@@ -28837,8 +28837,8 @@ var init_d3_time = __esm({
       if (!(k4 > 1)) return millisecond;
       return timeInterval((date3) => {
         date3.setTime(Math.floor(date3 / k4) * k4);
-      }, (date3, step4) => {
-        date3.setTime(+date3 + step4 * k4);
+      }, (date3, step5) => {
+        date3.setTime(+date3 + step5 * k4);
       }, (start2, end) => {
         return (end - start2) / k4;
       });
@@ -28853,8 +28853,8 @@ var init_d3_time = __esm({
     durationYear = durationDay * 365;
     second = timeInterval((date3) => {
       date3.setTime(date3 - date3.getMilliseconds());
-    }, (date3, step4) => {
-      date3.setTime(+date3 + step4 * durationSecond);
+    }, (date3, step5) => {
+      date3.setTime(+date3 + step5 * durationSecond);
     }, (start2, end) => {
       return (end - start2) / durationSecond;
     }, (date3) => {
@@ -28863,8 +28863,8 @@ var init_d3_time = __esm({
     seconds = second.range;
     timeMinute = timeInterval((date3) => {
       date3.setTime(date3 - date3.getMilliseconds() - date3.getSeconds() * durationSecond);
-    }, (date3, step4) => {
-      date3.setTime(+date3 + step4 * durationMinute);
+    }, (date3, step5) => {
+      date3.setTime(+date3 + step5 * durationMinute);
     }, (start2, end) => {
       return (end - start2) / durationMinute;
     }, (date3) => {
@@ -28873,8 +28873,8 @@ var init_d3_time = __esm({
     timeMinutes = timeMinute.range;
     utcMinute = timeInterval((date3) => {
       date3.setUTCSeconds(0, 0);
-    }, (date3, step4) => {
-      date3.setTime(+date3 + step4 * durationMinute);
+    }, (date3, step5) => {
+      date3.setTime(+date3 + step5 * durationMinute);
     }, (start2, end) => {
       return (end - start2) / durationMinute;
     }, (date3) => {
@@ -28883,8 +28883,8 @@ var init_d3_time = __esm({
     utcMinutes = utcMinute.range;
     timeHour = timeInterval((date3) => {
       date3.setTime(date3 - date3.getMilliseconds() - date3.getSeconds() * durationSecond - date3.getMinutes() * durationMinute);
-    }, (date3, step4) => {
-      date3.setTime(+date3 + step4 * durationHour);
+    }, (date3, step5) => {
+      date3.setTime(+date3 + step5 * durationHour);
     }, (start2, end) => {
       return (end - start2) / durationHour;
     }, (date3) => {
@@ -28893,8 +28893,8 @@ var init_d3_time = __esm({
     timeHours = timeHour.range;
     utcHour = timeInterval((date3) => {
       date3.setUTCMinutes(0, 0, 0);
-    }, (date3, step4) => {
-      date3.setTime(+date3 + step4 * durationHour);
+    }, (date3, step5) => {
+      date3.setTime(+date3 + step5 * durationHour);
     }, (start2, end) => {
       return (end - start2) / durationHour;
     }, (date3) => {
@@ -28903,15 +28903,15 @@ var init_d3_time = __esm({
     utcHours = utcHour.range;
     timeDay = timeInterval(
       (date3) => date3.setHours(0, 0, 0, 0),
-      (date3, step4) => date3.setDate(date3.getDate() + step4),
+      (date3, step5) => date3.setDate(date3.getDate() + step5),
       (start2, end) => (end - start2 - (end.getTimezoneOffset() - start2.getTimezoneOffset()) * durationMinute) / durationDay,
       (date3) => date3.getDate() - 1
     );
     timeDays = timeDay.range;
     utcDay = timeInterval((date3) => {
       date3.setUTCHours(0, 0, 0, 0);
-    }, (date3, step4) => {
-      date3.setUTCDate(date3.getUTCDate() + step4);
+    }, (date3, step5) => {
+      date3.setUTCDate(date3.getUTCDate() + step5);
     }, (start2, end) => {
       return (end - start2) / durationDay;
     }, (date3) => {
@@ -28920,8 +28920,8 @@ var init_d3_time = __esm({
     utcDays = utcDay.range;
     unixDay = timeInterval((date3) => {
       date3.setUTCHours(0, 0, 0, 0);
-    }, (date3, step4) => {
-      date3.setUTCDate(date3.getUTCDate() + step4);
+    }, (date3, step5) => {
+      date3.setUTCDate(date3.getUTCDate() + step5);
     }, (start2, end) => {
       return (end - start2) / durationDay;
     }, (date3) => {
@@ -28959,8 +28959,8 @@ var init_d3_time = __esm({
     timeMonth = timeInterval((date3) => {
       date3.setDate(1);
       date3.setHours(0, 0, 0, 0);
-    }, (date3, step4) => {
-      date3.setMonth(date3.getMonth() + step4);
+    }, (date3, step5) => {
+      date3.setMonth(date3.getMonth() + step5);
     }, (start2, end) => {
       return end.getMonth() - start2.getMonth() + (end.getFullYear() - start2.getFullYear()) * 12;
     }, (date3) => {
@@ -28970,8 +28970,8 @@ var init_d3_time = __esm({
     utcMonth = timeInterval((date3) => {
       date3.setUTCDate(1);
       date3.setUTCHours(0, 0, 0, 0);
-    }, (date3, step4) => {
-      date3.setUTCMonth(date3.getUTCMonth() + step4);
+    }, (date3, step5) => {
+      date3.setUTCMonth(date3.getUTCMonth() + step5);
     }, (start2, end) => {
       return end.getUTCMonth() - start2.getUTCMonth() + (end.getUTCFullYear() - start2.getUTCFullYear()) * 12;
     }, (date3) => {
@@ -28981,8 +28981,8 @@ var init_d3_time = __esm({
     timeYear = timeInterval((date3) => {
       date3.setMonth(0, 1);
       date3.setHours(0, 0, 0, 0);
-    }, (date3, step4) => {
-      date3.setFullYear(date3.getFullYear() + step4);
+    }, (date3, step5) => {
+      date3.setFullYear(date3.getFullYear() + step5);
     }, (start2, end) => {
       return end.getFullYear() - start2.getFullYear();
     }, (date3) => {
@@ -28993,16 +28993,16 @@ var init_d3_time = __esm({
         date3.setFullYear(Math.floor(date3.getFullYear() / k4) * k4);
         date3.setMonth(0, 1);
         date3.setHours(0, 0, 0, 0);
-      }, (date3, step4) => {
-        date3.setFullYear(date3.getFullYear() + step4 * k4);
+      }, (date3, step5) => {
+        date3.setFullYear(date3.getFullYear() + step5 * k4);
       });
     };
     timeYears = timeYear.range;
     utcYear = timeInterval((date3) => {
       date3.setUTCMonth(0, 1);
       date3.setUTCHours(0, 0, 0, 0);
-    }, (date3, step4) => {
-      date3.setUTCFullYear(date3.getUTCFullYear() + step4);
+    }, (date3, step5) => {
+      date3.setUTCFullYear(date3.getUTCFullYear() + step5);
     }, (start2, end) => {
       return end.getUTCFullYear() - start2.getUTCFullYear();
     }, (date3) => {
@@ -29013,8 +29013,8 @@ var init_d3_time = __esm({
         date3.setUTCFullYear(Math.floor(date3.getUTCFullYear() / k4) * k4);
         date3.setUTCMonth(0, 1);
         date3.setUTCHours(0, 0, 0, 0);
-      }, (date3, step4) => {
-        date3.setUTCFullYear(date3.getUTCFullYear() + step4 * k4);
+      }, (date3, step5) => {
+        date3.setUTCFullYear(date3.getUTCFullYear() + step5 * k4);
       });
     };
     utcYears = utcYear.range;
@@ -29644,17 +29644,17 @@ function ordinal() {
   return scale3;
 }
 function band() {
-  var scale3 = ordinal().unknown(void 0), domain = scale3.domain, ordinalRange = scale3.range, r0 = 0, r1 = 1, step4, bandwidth, round2 = false, paddingInner = 0, paddingOuter = 0, align = 0.5;
+  var scale3 = ordinal().unknown(void 0), domain = scale3.domain, ordinalRange = scale3.range, r0 = 0, r1 = 1, step5, bandwidth, round2 = false, paddingInner = 0, paddingOuter = 0, align = 0.5;
   delete scale3.unknown;
   function rescale() {
     var n2 = domain().length, reverse2 = r1 < r0, start2 = reverse2 ? r1 : r0, stop5 = reverse2 ? r0 : r1;
-    step4 = (stop5 - start2) / Math.max(1, n2 - paddingInner + paddingOuter * 2);
-    if (round2) step4 = Math.floor(step4);
-    start2 += (stop5 - start2 - step4 * (n2 - paddingInner)) * align;
-    bandwidth = step4 * (1 - paddingInner);
+    step5 = (stop5 - start2) / Math.max(1, n2 - paddingInner + paddingOuter * 2);
+    if (round2) step5 = Math.floor(step5);
+    start2 += (stop5 - start2 - step5 * (n2 - paddingInner)) * align;
+    bandwidth = step5 * (1 - paddingInner);
     if (round2) start2 = Math.round(start2), bandwidth = Math.round(bandwidth);
     var values3 = range(n2).map(function(i2) {
-      return start2 + step4 * i2;
+      return start2 + step5 * i2;
     });
     return ordinalRange(reverse2 ? values3.reverse() : values3);
   }
@@ -29671,7 +29671,7 @@ function band() {
     return bandwidth;
   };
   scale3.step = function() {
-    return step4;
+    return step5;
   };
   scale3.round = function(_3) {
     return arguments.length ? (round2 = !!_3, rescale()) : round2;
@@ -29784,12 +29784,12 @@ function continuous() {
   return transformer$2()(identity$1, identity$1);
 }
 function tickFormat(start2, stop5, count3, specifier) {
-  var step4 = tickStep(start2, stop5, count3), precision;
+  var step5 = tickStep(start2, stop5, count3), precision;
   specifier = formatSpecifier(specifier == null ? ",f" : specifier);
   switch (specifier.type) {
     case "s": {
       var value3 = Math.max(Math.abs(start2), Math.abs(stop5));
-      if (specifier.precision == null && !isNaN(precision = precisionPrefix(step4, value3))) specifier.precision = precision;
+      if (specifier.precision == null && !isNaN(precision = precisionPrefix(step5, value3))) specifier.precision = precision;
       return formatPrefix(specifier, value3);
     }
     case "":
@@ -29797,12 +29797,12 @@ function tickFormat(start2, stop5, count3, specifier) {
     case "g":
     case "p":
     case "r": {
-      if (specifier.precision == null && !isNaN(precision = precisionRound(step4, Math.max(Math.abs(start2), Math.abs(stop5))))) specifier.precision = precision - (specifier.type === "e");
+      if (specifier.precision == null && !isNaN(precision = precisionRound(step5, Math.max(Math.abs(start2), Math.abs(stop5))))) specifier.precision = precision - (specifier.type === "e");
       break;
     }
     case "f":
     case "%": {
-      if (specifier.precision == null && !isNaN(precision = precisionFixed(step4))) specifier.precision = precision - (specifier.type === "%") * 2;
+      if (specifier.precision == null && !isNaN(precision = precisionFixed(step5))) specifier.precision = precision - (specifier.type === "%") * 2;
       break;
     }
   }
@@ -29826,28 +29826,28 @@ function linearish(scale3) {
     var start2 = d3[i0];
     var stop5 = d3[i1];
     var prestep;
-    var step4;
+    var step5;
     var maxIter = 10;
     if (stop5 < start2) {
-      step4 = start2, start2 = stop5, stop5 = step4;
-      step4 = i0, i0 = i1, i1 = step4;
+      step5 = start2, start2 = stop5, stop5 = step5;
+      step5 = i0, i0 = i1, i1 = step5;
     }
     while (maxIter-- > 0) {
-      step4 = tickIncrement(start2, stop5, count3);
-      if (step4 === prestep) {
+      step5 = tickIncrement(start2, stop5, count3);
+      if (step5 === prestep) {
         d3[i0] = start2;
         d3[i1] = stop5;
         return domain(d3);
-      } else if (step4 > 0) {
-        start2 = Math.floor(start2 / step4) * step4;
-        stop5 = Math.ceil(stop5 / step4) * step4;
-      } else if (step4 < 0) {
-        start2 = Math.ceil(start2 * step4) / step4;
-        stop5 = Math.floor(stop5 * step4) / step4;
+      } else if (step5 > 0) {
+        start2 = Math.floor(start2 / step5) * step5;
+        stop5 = Math.ceil(stop5 / step5) * step5;
+      } else if (step5 < 0) {
+        start2 = Math.ceil(start2 * step5) / step5;
+        stop5 = Math.floor(stop5 * step5) / step5;
       } else {
         break;
       }
-      prestep = step4;
+      prestep = step5;
     }
     return scale3;
   };
@@ -45106,14 +45106,14 @@ async function bpmnActivity(parent4, node2) {
   }
   if (markers2.length > 0) {
     const markerRow = body.append("g").attr("class", "bpmn-activity-markers");
-    const step4 = ICON_SIZE2 - 2;
-    const rowWidth = markers2.length * step4;
+    const step5 = ICON_SIZE2 - 2;
+    const rowWidth = markers2.length * step5;
     for (const [index2, marker] of markers2.entries()) {
       const cell = markerRow.append("g");
-      cell.html(`<g>${await glyphSvg(marker, step4)}</g>`);
-      cell.attr("transform", `translate(${-rowWidth / 2 + index2 * step4}, 0)`);
+      cell.html(`<g>${await glyphSvg(marker, step5)}</g>`);
+      cell.attr("transform", `translate(${-rowWidth / 2 + index2 * step5}, 0)`);
     }
-    markerRow.attr("transform", `translate(0, ${height2 / 2 - step4 - 3})`);
+    markerRow.attr("transform", `translate(0, ${height2 / 2 - step5 - 3})`);
   }
   if (bbox.height > 0) {
     const bandTop = -height2 / 2 + topInset;
@@ -48097,10 +48097,10 @@ var init_chunk_MDAHDJXZ = __esm({
     STEP_HIGHLIGHT_STROKE_WIDTH = 4;
     STEP_HIGHLIGHT_STROKE_OPACITY = 0.6;
     STEP_DOT_RADIUS = 4;
-    getEdgeStepTiming = /* @__PURE__ */ __name((step4, stepCount, stepDuration = EDGE_STEP_DURATION) => {
-      const count3 = Math.max(stepCount, step4);
+    getEdgeStepTiming = /* @__PURE__ */ __name((step5, stepCount, stepDuration = EDGE_STEP_DURATION) => {
+      const count3 = Math.max(stepCount, step5);
       return {
-        begin: (step4 - 1) * stepDuration,
+        begin: (step5 - 1) * stepDuration,
         dur: stepDuration,
         gap: (count3 - 1) * stepDuration
       };
@@ -54209,11 +54209,11 @@ var init_pick = __esm({
 });
 
 // node_modules/lodash-es/_baseRange.js
-function baseRange(start2, end, step4, fromRight) {
-  var index2 = -1, length2 = nativeMax3(nativeCeil((end - start2) / (step4 || 1)), 0), result = Array(length2);
+function baseRange(start2, end, step5, fromRight) {
+  var index2 = -1, length2 = nativeMax3(nativeCeil((end - start2) / (step5 || 1)), 0), result = Array(length2);
   while (length2--) {
     result[fromRight ? length2 : ++index2] = start2;
-    start2 += step4;
+    start2 += step5;
   }
   return result;
 }
@@ -54228,9 +54228,9 @@ var init_baseRange = __esm({
 
 // node_modules/lodash-es/_createRange.js
 function createRange(fromRight) {
-  return function(start2, end, step4) {
-    if (step4 && typeof step4 != "number" && isIterateeCall_default(start2, end, step4)) {
-      end = step4 = void 0;
+  return function(start2, end, step5) {
+    if (step5 && typeof step5 != "number" && isIterateeCall_default(start2, end, step5)) {
+      end = step5 = void 0;
     }
     start2 = toFinite_default(start2);
     if (end === void 0) {
@@ -54239,8 +54239,8 @@ function createRange(fromRight) {
     } else {
       end = toFinite_default(end);
     }
-    step4 = step4 === void 0 ? start2 < end ? 1 : -1 : toFinite_default(step4);
-    return baseRange_default(start2, end, step4, fromRight);
+    step5 = step5 === void 0 ? start2 < end ? 1 : -1 : toFinite_default(step5);
+    return baseRange_default(start2, end, step5, fromRight);
   };
 }
 var createRange_default;
@@ -151748,8 +151748,8 @@ function slideTerminalLabelsOffFrames(edges3, nodes5) {
     const halfExtent = (Math.abs(dir2.x) * size5.width + Math.abs(dir2.y) * size5.height) / 2;
     const along = /* @__PURE__ */ __name((c4) => (c4.x - end.x) * dir2.x + (c4.y - end.y) * dir2.y, "along");
     const onSegment = /* @__PURE__ */ __name((c4) => along(c4) + halfExtent <= 0 && along(c4) - halfExtent >= -length2, "onSegment");
-    for (let step4 = 1; step4 <= length2; step4++) {
-      const found = [step4, -step4].map((shift3) => ({ x: center4.x + shift3 * dir2.x, y: center4.y + shift3 * dir2.y })).find(
+    for (let step5 = 1; step5 <= length2; step5++) {
+      const found = [step5, -step5].map((shift3) => ({ x: center4.x + shift3 * dir2.x, y: center4.y + shift3 * dir2.y })).find(
         (moved) => onSegment(moved) && !blocked(labelBox(moved, size5), edge, key, segment, TERMINAL_LABEL_FRAME_CLEARANCE)
       );
       if (found) {
@@ -152124,17 +152124,17 @@ function dropAutoCenterPoint(points, side, doDrop) {
   }
 }
 function clipGroupEndpoint(points, bounds4, side) {
-  const step4 = side === "start" ? 1 : -1;
+  const step5 = side === "start" ? 1 : -1;
   let index2 = side === "start" ? 0 : points.length - 1;
   const terminalIndex = index2;
   while (index2 >= 0 && index2 < points.length && !outsideNode2(bounds4, points[index2])) {
-    index2 += step4;
+    index2 += step5;
   }
   if (index2 === terminalIndex || index2 < 0 || index2 >= points.length) {
     return false;
   }
   const outside = points[index2];
-  const inside2 = points[index2 - step4];
+  const inside2 = points[index2 - step5];
   const dx = outside.x - inside2.x;
   const dy = outside.y - inside2.y;
   const tx = dx === 0 ? Infinity : (bounds4.x + Math.sign(dx) * bounds4.width / 2 - inside2.x) / dx;
@@ -152190,12 +152190,12 @@ function applyEndIntersectionIfNeeded(points, endNode, endBounds, log4) {
     log4.debug("UIO cutter2: end-only intersection applied", { endIntersection });
   }
 }
-function attachAlongDepartureAxis(node2, bounds4, points, portIndex, step4) {
+function attachAlongDepartureAxis(node2, bounds4, points, portIndex, step5) {
   if (node2?.isGroup) {
     return null;
   }
   const port = points[portIndex];
-  const next3 = points[portIndex + step4];
+  const next3 = points[portIndex + step5];
   if (!port || !next3) {
     return null;
   }
@@ -152677,7 +152677,7 @@ var init_elk_O5DQBFGD = __esm({
       if (insideOutline(node2, centre, along(outer))) {
         return { ...port };
       }
-      for (let step4 = 0; step4 < OUTLINE_RAY_STEPS; step4++) {
+      for (let step5 = 0; step5 < OUTLINE_RAY_STEPS; step5++) {
         const mid = (inner2 + outer) / 2;
         if (insideOutline(node2, centre, along(mid))) {
           inner2 = mid;
@@ -156987,15 +156987,15 @@ function segmentEnterPoint(outside, inside2, r2) {
   };
 }
 function clipEndpoint(points, rect2, atStart) {
-  const step4 = atStart ? 1 : -1;
+  const step5 = atStart ? 1 : -1;
   let outsideIndex = atStart ? 0 : points.length - 1;
   while (outsideIndex >= 0 && outsideIndex < points.length && pointInsideRect(points[outsideIndex], rect2, INSIDE_EPS)) {
-    outsideIndex += step4;
+    outsideIndex += step5;
   }
   if (outsideIndex < 0 || outsideIndex >= points.length) {
     return points;
   }
-  const insideIndex = outsideIndex - step4;
+  const insideIndex = outsideIndex - step5;
   if (insideIndex < 0 || insideIndex >= points.length) {
     return points;
   }
@@ -157053,15 +157053,15 @@ function snapEndpointToBoundary(inner2, endpoint, r2, useApproachSide = false) {
   }
   return endpoint;
 }
-function firstDistinctAdjacent(points, endpointIndex, step4) {
+function firstDistinctAdjacent(points, endpointIndex, step5) {
   const endpoint = points[endpointIndex];
-  for (let index2 = endpointIndex + step4; index2 >= 0 && index2 < points.length; index2 += step4) {
+  for (let index2 = endpointIndex + step5; index2 >= 0 && index2 < points.length; index2 += step5) {
     const candidate = points[index2];
     if (!samePoint2(candidate, endpoint, EPS22)) {
       return candidate;
     }
   }
-  return points[endpointIndex + step4];
+  return points[endpointIndex + step5];
 }
 function cornerClearanceRange(min10, max10) {
   const lo = min10 + CORNER_CLEARANCE;
@@ -157153,9 +157153,9 @@ function clearStraightEndpointCornerConnections(points, srcRect, dstRect) {
 function cornerClearedEndpoint(endpoint, r2, side) {
   return isHorizontalSide(side) ? { x: endpoint.x, y: clampToCornerClearance(endpoint.y, r2.top, r2.bottom) } : { x: clampToCornerClearance(endpoint.x, r2.left, r2.right), y: endpoint.y };
 }
-function moveCollinearEndpointRun(points, endpointIndex, step4, endpoint, adjusted, horizontalTerminal) {
+function moveCollinearEndpointRun(points, endpointIndex, step5, endpoint, adjusted, horizontalTerminal) {
   const next3 = points.map((point3) => ({ ...point3 }));
-  for (let index2 = endpointIndex; index2 >= 0 && index2 < points.length; index2 += step4) {
+  for (let index2 = endpointIndex; index2 >= 0 && index2 < points.length; index2 += step5) {
     const point3 = points[index2];
     if (horizontalTerminal && !sameY(point3, endpoint, EPS22)) {
       break;
@@ -157176,9 +157176,9 @@ function clearEndpointCornerConnection(points, r2, atStart) {
     return points;
   }
   const endpointIndex = atStart ? 0 : points.length - 1;
-  const step4 = atStart ? 1 : -1;
+  const step5 = atStart ? 1 : -1;
   const endpoint = points[endpointIndex];
-  const adjacent = firstDistinctAdjacent(points, endpointIndex, step4);
+  const adjacent = firstDistinctAdjacent(points, endpointIndex, step5);
   if (!adjacent) {
     return points;
   }
@@ -157194,7 +157194,7 @@ function clearEndpointCornerConnection(points, r2, atStart) {
   return moveCollinearEndpointRun(
     points,
     endpointIndex,
-    step4,
+    step5,
     endpoint,
     adjusted,
     horizontalTerminal
@@ -160081,9 +160081,9 @@ function simplifyDetouredEdges(edges3, nodes5) {
 }
 function markerClearanceRectFor(pts2, atStart) {
   const terminalIndex = atStart ? 0 : pts2.length - 1;
-  const step4 = atStart ? 1 : -1;
+  const step5 = atStart ? 1 : -1;
   const tip = pts2[terminalIndex];
-  const inner2 = pts2[terminalIndex + step4];
+  const inner2 = pts2[terminalIndex + step5];
   if (!tip || !inner2) {
     return void 0;
   }
@@ -165917,8 +165917,8 @@ function labelStillAnchored(edgeId, points, placedLabelsByEdgeId) {
 }
 function detourOffsets(crossHalfSize) {
   const out = [];
-  for (let step4 = 0; step4 < MAX_GUTTER_STEPS; step4++) {
-    const offset = crossHalfSize + LABEL_GUTTER + step4 * LABEL_GUTTER_STEP;
+  for (let step5 = 0; step5 < MAX_GUTTER_STEPS; step5++) {
+    const offset = crossHalfSize + LABEL_GUTTER + step5 * LABEL_GUTTER_STEP;
     out.push(-offset, offset);
   }
   return out;
@@ -168570,9 +168570,9 @@ function assignDemandCoordinates(plans, result, endpointIncidentCounts) {
       assigned.set(demands[0].demandKey, (low + high) / 2);
       continue;
     }
-    const step4 = span / (demands.length - 1);
+    const step5 = span / (demands.length - 1);
     demands.forEach((demand, index2) => {
-      assigned.set(demand.demandKey, low + step4 * index2);
+      assigned.set(demand.demandKey, low + step5 * index2);
     });
   }
   for (const plan of plans) {
@@ -169306,9 +169306,9 @@ function separateRouteFromOccupied(route, occupancy, pairKey2, isAcceptable) {
     return [...route];
   }
   const points = normalizePolyline([...route]).points;
-  for (let step4 = 1; step4 <= MAX_FAST_ROUTE_SEPARATION_STEPS; step4++) {
+  for (let step5 = 1; step5 <= MAX_FAST_ROUTE_SEPARATION_STEPS; step5++) {
     for (const sign3 of [1, -1]) {
-      const delta = sign3 * step4 * LANE_SEPARATION_PX;
+      const delta = sign3 * step5 * LANE_SEPARATION_PX;
       for (let index2 = 1; index2 < points.length - 2; index2++) {
         const vertical = points[index2].x === points[index2 + 1].x;
         const shifted = points.map(
@@ -173266,7 +173266,7 @@ function layered(nodes5, edges3, opt) {
     node2.y = node2.h / 2;
     return { width: node2.w, height: node2.h };
   }
-  let step4 = 1;
+  let step5 = 1;
   if (m3 > 0) {
     const seen = /* @__PURE__ */ new Set();
     for (const e3 of edges3) {
@@ -173274,14 +173274,14 @@ function layered(nodes5, edges3, opt) {
       const b11 = Math.max(e3.tail, e3.head);
       const key = a3 * real + b11;
       if (e3.labelW > 0 || seen.has(key)) {
-        step4 = 2;
+        step5 = 2;
         break;
       }
       seen.add(key);
     }
   }
   orient(nodes5, edges3);
-  rank2(nodes5, edges3, step4);
+  rank2(nodes5, edges3, step5);
   const span = new Int32Array(m3);
   let dummies = 0;
   for (let ei = 0; ei < m3; ei++) {
@@ -173349,9 +173349,9 @@ function layered(nodes5, edges3, opt) {
       let labelRank = -1;
       if (e3.labelW > 0) {
         labelRank = ra + (rb - ra >> 1);
-        if (step4 === 2 && rb - ra >= 4) {
+        if (step5 === 2 && rb - ra >= 4) {
           if ((labelRank & 1) === 1) labelRank += e3.reversed ? 1 : -1;
-        } else if (step4 === 2 && (labelRank & 1) === 0) labelRank += e3.reversed ? 1 : -1;
+        } else if (step5 === 2 && (labelRank & 1) === 0) labelRank += e3.reversed ? 1 : -1;
       }
       let prev2 = a3;
       if (rb - ra > 1) firstDummy[ei] = next3;
@@ -173605,8 +173605,8 @@ function layered(nodes5, edges3, opt) {
     }
     return found;
   }, "portOnly");
-  const startRanks = portOnly(0, Kind.StartPort) ? step4 : 0;
-  const endRanks = portOnly(maxRank2, Kind.EndPort) ? step4 : 0;
+  const startRanks = portOnly(0, Kind.StartPort) ? step5 : 0;
+  const endRanks = portOnly(maxRank2, Kind.EndPort) ? step5 : 0;
   const run22 = new Float64Array(maxRank2 + 1);
   for (let e3 = 0; e3 < segments; e3++) {
     const across = Math.abs(xs[EF[e3]] + EFD[e3] - xs[ET[e3]] - ETD[e3]);
@@ -173614,10 +173614,10 @@ function layered(nodes5, edges3, opt) {
   }
   const bandTop = new Float64Array(maxRank2 + 1);
   const bandBottom = new Float64Array(maxRank2 + 1);
-  const usual = /* @__PURE__ */ __name((r2) => (r2 < startRanks || r2 >= maxRank2 - endRanks ? opt.portSep : opt.rankSep) / step4, "usual");
+  const usual = /* @__PURE__ */ __name((r2) => (r2 < startRanks || r2 >= maxRank2 - endRanks ? opt.portSep : opt.rankSep) / step5, "usual");
   const gapUnder = new Float64Array(maxRank2 + 1);
   for (let r2 = 0; r2 < maxRank2; r2++) {
-    gapUnder[r2] = pieces ? usual(r2) : Math.max(usual(r2), Math.min(MAX_GAP * opt.rankSep / step4, run22[r2] * MIN_SLOPE));
+    gapUnder[r2] = pieces ? usual(r2) : Math.max(usual(r2), Math.min(MAX_GAP * opt.rankSep / step5, run22[r2] * MIN_SLOPE));
   }
   const between = new Uint8Array(maxRank2 + 1).fill(1);
   for (let i2 = 0; i2 < real; i2++) between[RANK[i2]] = 0;
@@ -173787,7 +173787,7 @@ function orient(nodes5, edges3) {
     }
   }
 }
-function rank2(nodes5, edges3, step4) {
+function rank2(nodes5, edges3, step5) {
   const n2 = nodes5.length;
   const m3 = edges3.length;
   const from2 = new Int32Array(m3);
@@ -173801,7 +173801,7 @@ function rank2(nodes5, edges3, step4) {
     const b11 = e3.reversed ? e3.tail : e3.head;
     from2[i2] = a3;
     to[i2] = b11;
-    len[i2] = Math.max(1, e3.minlen) * step4;
+    len[i2] = Math.max(1, e3.minlen) * step5;
     outStart[a3 + 1]++;
     inStart[b11 + 1]++;
   }
@@ -173820,7 +173820,7 @@ function rank2(nodes5, edges3, step4) {
     }
   }
   const r2 = new Int32Array(n2);
-  for (let i2 = 0; i2 < n2; i2++) if (nodes5[i2].kind === Kind.StartPort) r2[i2] = -step4;
+  for (let i2 = 0; i2 < n2; i2++) if (nodes5[i2].kind === Kind.StartPort) r2[i2] = -step5;
   const indeg = new Int32Array(n2);
   for (let i2 = 0; i2 < n2; i2++) indeg[i2] = inStart[i2 + 1] - inStart[i2];
   const topo = new Int32Array(n2);
@@ -173877,10 +173877,10 @@ function rank2(nodes5, edges3, step4) {
     max10 = 0;
   }
   for (let i2 = 0; i2 < n2; i2++) {
-    if (nodes5[i2].kind === Kind.StartPort) r2[i2] = min10 - step4;
-    else if (nodes5[i2].kind === Kind.EndPort) r2[i2] = max10 + step4;
+    if (nodes5[i2].kind === Kind.StartPort) r2[i2] = min10 - step5;
+    else if (nodes5[i2].kind === Kind.EndPort) r2[i2] = max10 + step5;
   }
-  if (startPorts) min10 -= step4;
+  if (startPorts) min10 -= step5;
   for (let i2 = 0; i2 < n2; i2++) nodes5[i2].rank = r2[i2] - min10;
 }
 function sideEnds(g2, v3, side, span, kinds, ids, room) {
@@ -174758,8 +174758,8 @@ function reduceCrossings(g2, nodes5) {
     const list = down ? predE : succE;
     const other = down ? EF : ET;
     const otherDx = down ? EFD : ETD;
-    for (let step4 = 1; step4 <= maxRank2; step4++) {
-      const r2 = down ? step4 : maxRank2 - step4;
+    for (let step5 = 1; step5 <= maxRank2; step5++) {
+      const r2 = down ? step5 : maxRank2 - step5;
       if (fixed[r2]) continue;
       const s3 = layerStart[r2];
       const e3 = layerStart[r2 + 1];
@@ -174997,8 +174997,8 @@ function position2(g2, opt) {
       outStart[i2 + 1] = 0;
       x7[i2] = 0;
     }
-    for (let step4 = 0; step4 <= maxRank2; step4++) {
-      const r2 = up ? step4 : maxRank2 - step4;
+    for (let step5 = 0; step5 <= maxRank2; step5++) {
+      const r2 = up ? step5 : maxRank2 - step5;
       const s3 = layerStart[r2];
       const end = layerStart[r2 + 1];
       const adjacent = up ? r2 - 1 : r2 + 1;
@@ -176272,8 +176272,8 @@ function freeAcross(member, { dir: dir2 }, taken) {
   if (gap(centre) >= PORT_SEP) return centre;
   const reach = Math.max(0, half - Math.min(CORNER2, half / 2));
   let best = centre;
-  for (let step4 = 1; step4 * PORT_SEP <= reach + 1e-6; step4++) {
-    for (const x7 of [centre + step4 * PORT_SEP, centre - step4 * PORT_SEP]) {
+  for (let step5 = 1; step5 * PORT_SEP <= reach + 1e-6; step5++) {
+    for (const x7 of [centre + step5 * PORT_SEP, centre - step5 * PORT_SEP]) {
       if (gap(x7) >= PORT_SEP) return x7;
       if (gap(x7) > gap(best)) best = x7;
     }
@@ -259634,8 +259634,8 @@ function transformDataWithoutCategory(data7) {
     if (data7.length === 1) {
       retData = [[`${min10}`, data7[0]]];
     } else {
-      const step4 = (max10 - min10) / (data7.length - 1);
-      retData = data7.map((datum2, index2) => [`${min10 + index2 * step4}`, datum2]);
+      const step5 = (max10 - min10) / (data7.length - 1);
+      retData = data7.map((datum2, index2) => [`${min10 + index2 * step5}`, datum2]);
     }
   }
   return retData;
@@ -317296,8 +317296,8 @@ var TileCache = class {
   find(cls, test, type3 = 2) {
     let i2 = cls.bucket;
     let bucket2 = this.buckets[i2], off = this.index[i2];
-    let [start2, end, step4] = this.dir > 0 ? [0, bucket2.length, 1] : [bucket2.length - 1, -1, -1];
-    for (let j4 = start2; j4 != end; j4 += step4) {
+    let [start2, end, step5] = this.dir > 0 ? [0, bucket2.length, 1] : [bucket2.length - 1, -1, -1];
+    for (let j4 = start2; j4 != end; j4 += step5) {
       let index2 = (j4 + off) % bucket2.length, tile = bucket2[index2];
       if ((!test || test(tile)) && !this.reused.has(tile)) {
         bucket2.splice(index2, 1);
@@ -340871,6 +340871,250 @@ async function open2(p3) {
     console.error(err);
   }
 }
+var welcome = $5("welcome");
+var welcomeDots = $5("welcomeDots");
+var welcomeCopy = $5("welcomeCopy");
+var welcomeArt = $5("welcomeArt");
+var step4 = { index: 0, models: null, model: localStorage.getItem("reader.model") || "" };
+var svgIcon = (path4, extra = "") => `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">${path4}${extra}</svg>`;
+var ICONS = {
+  page: svgIcon('<path d="M4 1.8h5.2L12 4.6v9.6H4z"/><path d="M9.2 1.8v2.8H12"/><path d="M5.8 7.6h4.4M5.8 9.8h4.4M5.8 12h2.8"/>'),
+  nodes: svgIcon('<rect x="1.6" y="2" width="4" height="3.4" rx="1"/><rect x="10.4" y="2" width="4" height="3.4" rx="1"/><rect x="6" y="10.6" width="4" height="3.4" rx="1"/><path d="M3.6 5.4v2.2h8.8V5.4M8 7.6v3"/>'),
+  link: svgIcon('<path d="M6.4 9.6a2.6 2.6 0 0 0 3.7 0l2-2a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.6 6.4a2.6 2.6 0 0 0-3.7 0l-2 2a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/>'),
+  mac: svgIcon('<rect x="1.6" y="3" width="12.8" height="8" rx="1.4"/><path d="M5.4 13.4h5.2"/>'),
+  chat: svgIcon('<path d="M2 3.4h12v7.2H8.4L5 13.4v-2.8H2z"/>'),
+  mail: svgIcon('<rect x="1.6" y="3.4" width="12.8" height="9.2" rx="1.4"/><path d="M1.8 4.6 8 9l6.2-4.4"/>'),
+  calendar: svgIcon('<rect x="2" y="3.2" width="12" height="10.4" rx="1.4"/><path d="M2 6.6h12M5.4 1.8v2.6M10.6 1.8v2.6"/>'),
+  globe: svgIcon('<circle cx="8" cy="8" r="6"/><path d="M2.2 8h11.6"/><path d="M8 2a9.2 9.2 0 0 1 0 12 9.2 9.2 0 0 1 0-12Z"/>')
+};
+function drawArt(kind) {
+  const ctx = welcomeArt.getContext("2d");
+  const ink = getComputedStyle(document.body).getPropertyValue("--ink").trim() || "#111";
+  const faint = getComputedStyle(document.body).getPropertyValue("--faint").trim() || "#888";
+  ctx.clearRect(0, 0, 32, 16);
+  ctx.fillStyle = ink;
+  const px = (x7, y7, w4 = 1, h3 = 1, colour = null) => {
+    if (colour) ctx.fillStyle = colour;
+    ctx.fillRect(x7, y7, w4, h3);
+    ctx.fillStyle = ink;
+  };
+  if (kind === "page") {
+    px(11, 3, 10, 1);
+    px(11, 3, 1, 10);
+    px(20, 3, 1, 10);
+    px(11, 12, 10, 1);
+    for (let i2 = 0; i2 < 3; i2++) px(13, 6 + i2 * 2, 6, 1, faint);
+    px(17, 3, 3, 1, faint);
+  }
+  if (kind === "nodes") {
+    px(6, 9, 3, 3);
+    px(15, 4, 3, 3);
+    px(24, 9, 3, 3);
+    px(9, 10, 6, 1, faint);
+    px(17, 7, 1, 3, faint);
+    px(18, 10, 6, 1, faint);
+  }
+  if (kind === "link") {
+    ctx.fillStyle = ink;
+    for (const ox of [8, 15]) {
+      ctx.fillRect(ox, 6, 9, 1);
+      ctx.fillRect(ox, 10, 9, 1);
+      ctx.fillRect(ox, 6, 1, 5);
+      ctx.fillRect(ox + 8, 6, 1, 5);
+    }
+    px(12, 8, 8, 1, faint);
+  }
+}
+var STEPS2 = [
+  {
+    art: "page",
+    title: "A reader that explains what it reads.",
+    body: "Open markdown, notebooks, or a whole folder of notes. A local model answers from what is on this machine \u2014 no account, no upload.",
+    primary: "Get started",
+    next: () => {
+      step4.index = 1;
+      paintWelcome();
+    }
+  },
+  {
+    art: "nodes",
+    title: "Choose the model.",
+    body: "The model is the only thing that has to be set up. Everything else is optional.",
+    primary: "Continue",
+    next: () => {
+      step4.index = 2;
+      paintWelcome();
+    }
+  },
+  {
+    art: "link",
+    title: "Attach connectors.",
+    body: "Nothing is on by default. Each connector is separate, and each can be removed later.",
+    primary: "Start reading",
+    next: () => closeWelcome()
+  }
+];
+function paintDots() {
+  welcomeDots.innerHTML = "";
+  for (let i2 = 0; i2 < STEPS2.length; i2++) {
+    const dot4 = document.createElement("i");
+    if (i2 === step4.index) dot4.className = "on";
+    welcomeDots.appendChild(dot4);
+  }
+}
+function connectorRow({ icon: icon2, name: name2, desc, state: state6, onClick, disabled }) {
+  const row = document.createElement(onClick ? "button" : "div");
+  row.className = "row-item";
+  if (onClick) row.type = "button";
+  if (disabled) row.disabled = true;
+  const box = document.createElement("span");
+  box.className = "row-icon";
+  box.innerHTML = icon2;
+  const meta4 = document.createElement("span");
+  meta4.className = "row-meta";
+  meta4.innerHTML = `<span class="row-name"></span><span class="row-desc"></span>`;
+  meta4.querySelector(".row-name").textContent = name2;
+  meta4.querySelector(".row-desc").textContent = desc;
+  const tag = document.createElement("span");
+  tag.className = "row-state";
+  tag.textContent = state6;
+  row.append(box, meta4, tag);
+  if (onClick) row.addEventListener("click", onClick);
+  return row;
+}
+function paintModelStep(copy4) {
+  const list = document.createElement("div");
+  list.className = "rows";
+  copy4.appendChild(list);
+  const status = document.createElement("p");
+  copy4.appendChild(status);
+  status.textContent = "Looking for Ollama\u2026";
+  const primary = copy4.querySelector(".primary");
+  primary.disabled = true;
+  api3.models().then((result) => {
+    list.innerHTML = "";
+    if (!result?.ok || !result.models.length) {
+      status.textContent = "Ollama isn't answering on this machine. Install it, then reopen this screen \u2014 or continue and add a model later.";
+      primary.disabled = false;
+      primary.textContent = "Skip for now";
+      return;
+    }
+    status.textContent = `Ollama is running \xB7 ${result.models.length} model${result.models.length === 1 ? "" : "s"} installed`;
+    for (const name2 of result.models.slice(0, 6)) {
+      const row = connectorRow({
+        icon: ICONS.nodes,
+        name: name2,
+        desc: /cloud/i.test(name2) ? "Runs in the cloud" : "Runs on this machine",
+        state: step4.model === name2 ? "Chosen" : "",
+        onClick: () => {
+          step4.model = name2;
+          localStorage.setItem("reader.model", name2);
+          paintWelcome();
+        }
+      });
+      if (step4.model === name2) row.classList.add("on");
+      list.appendChild(row);
+    }
+    primary.disabled = !step4.model;
+    primary.textContent = "Continue";
+  });
+  primary.addEventListener("click", () => {
+    step4.index = 2;
+    paintWelcome();
+  });
+  const skip = document.createElement("button");
+  skip.className = "quiet";
+  skip.type = "button";
+  skip.textContent = "Skip for now";
+  skip.addEventListener("click", () => {
+    step4.index = 2;
+    paintWelcome();
+  });
+  copy4.appendChild(skip);
+}
+function paintConnectorStep(copy4) {
+  const list = document.createElement("div");
+  list.className = "rows";
+  const folders = JSON.parse(localStorage.getItem("reader.folders") || "[]");
+  const attached = folders.length ? folders[0] : null;
+  const macRow = connectorRow({
+    icon: ICONS.mac,
+    name: "This Mac",
+    desc: attached ? `${attached.path.split("/").pop()} \xB7 ${attached.count} file${attached.count === 1 ? "" : "s"}` : "Notes, documents and markdown folders",
+    state: attached ? "Attached" : "Attach",
+    onClick: async () => {
+      const picked = await api3.pickFolder();
+      if (!picked) return;
+      const next3 = [picked, ...folders.filter((f2) => f2.path !== picked.path)];
+      localStorage.setItem("reader.folders", JSON.stringify(next3));
+      paintWelcome();
+    }
+  });
+  list.appendChild(macRow);
+  list.appendChild(
+    connectorRow({
+      icon: ICONS.chat,
+      name: "Messages",
+      desc: "iMessage and SMS",
+      state: "Needs access",
+      disabled: true
+    })
+  );
+  list.appendChild(
+    connectorRow({ icon: ICONS.mail, name: "Mail", desc: "IMAP accounts", state: "Not yet", disabled: true })
+  );
+  list.appendChild(
+    connectorRow({
+      icon: ICONS.calendar,
+      name: "Calendar",
+      desc: "ICS subscriptions",
+      state: "Not yet",
+      disabled: true
+    })
+  );
+  list.appendChild(
+    connectorRow({
+      icon: ICONS.globe,
+      name: "Web",
+      desc: "Links open in the side panel",
+      state: "Built in",
+      disabled: true
+    })
+  );
+  copy4.appendChild(list);
+  const primary = copy4.querySelector(".primary");
+  primary.disabled = false;
+  primary.addEventListener("click", () => closeWelcome());
+}
+function paintWelcome() {
+  const spec = STEPS2[step4.index];
+  welcomeDots.hidden = false;
+  paintDots();
+  drawArt(spec.art);
+  welcomeCopy.innerHTML = "";
+  const title2 = document.createElement("h1");
+  title2.textContent = spec.title;
+  const body = document.createElement("p");
+  body.textContent = spec.body;
+  const primary = document.createElement("button");
+  primary.className = "primary";
+  primary.type = "button";
+  primary.textContent = spec.primary;
+  primary.addEventListener("click", spec.next);
+  welcomeCopy.append(title2, body, primary);
+  if (step4.index === 1) paintModelStep(welcomeCopy);
+  if (step4.index === 2) paintConnectorStep(welcomeCopy);
+}
+function openWelcome() {
+  welcome.hidden = false;
+  step4.index = 0;
+  paintWelcome();
+}
+function closeWelcome() {
+  welcome.hidden = true;
+  localStorage.setItem("reader.onboarded", "1");
+}
+$5("setupBtn").addEventListener("click", openWelcome);
 var drawer = $5("drawer");
 var drawerBody = $5("drawerBody");
 var drawerMode = null;
@@ -341082,13 +341326,13 @@ function mountDeck(deck, count3) {
   });
   deck.tabIndex = 0;
   deck.addEventListener("keydown", (event3) => {
-    const step4 = deck.clientWidth;
+    const step5 = deck.clientWidth;
     if (event3.key === "ArrowRight" || event3.key === "PageDown") {
       event3.preventDefault();
-      deck.scrollBy({ left: step4, behavior: "smooth" });
+      deck.scrollBy({ left: step5, behavior: "smooth" });
     } else if (event3.key === "ArrowLeft" || event3.key === "PageUp") {
       event3.preventDefault();
-      deck.scrollBy({ left: -step4, behavior: "smooth" });
+      deck.scrollBy({ left: -step5, behavior: "smooth" });
     }
   });
   requestAnimationFrame(() => {
@@ -341281,6 +341525,7 @@ api3.onMenu("zoom", (dir2) => {
   applyZoom();
   paintRecents();
   paint();
+  if (!localStorage.getItem("reader.onboarded")) openWelcome();
 })();
 /*! Bundled license information:
 

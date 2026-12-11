@@ -13,6 +13,19 @@
     <nav class="crumbs" id="crumbs" aria-label="File path"></nav>
   </header>
 
+  <section class="welcome" id="welcome" hidden aria-label="Set up">
+    <div class="welcome-stack">
+      <div class="dots" id="welcomeDots" aria-hidden="true"></div>
+
+      <div class="card" id="welcomeCard">
+        <div class="card-art"><canvas id="welcomeArt" width="32" height="16"></canvas></div>
+        <div class="card-copy" id="welcomeCopy"></div>
+      </div>
+
+      <p class="foot">Runs on your machine · nothing leaves unless you point it at a model</p>
+    </div>
+  </section>
+
   <div class="workspace">
   <aside class="side">
     <nav class="side-nav" aria-label="Reader">
@@ -37,6 +50,14 @@
           <path d="M5.6 13.4h4.8M8 11.2v2.2" />
         </svg>
         Slides
+      </button>
+
+      <button class="side-item" id="setupBtn" title="Models and connectors">
+        <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4">
+          <circle cx="8" cy="8" r="2.1" />
+          <path d="M8 1.6v1.6M8 12.8v1.6M1.6 8h1.6M12.8 8h1.6M3.5 3.5l1.1 1.1M11.4 11.4l1.1 1.1M12.5 3.5l-1.1 1.1M4.6 11.4l-1.1 1.1" />
+        </svg>
+        Set up
       </button>
 
       <button class="side-item" id="themeBtn" title="Light or dark (⇧⌘L)">

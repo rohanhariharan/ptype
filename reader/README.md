@@ -23,6 +23,11 @@ npm start
 
 - The bar over the page is a breadcrumb: click any folder to reveal it in Finder
 - The sidebar opens files, toggles source, toggles the theme, and lists recents
+- First run is three cards: what it is, the model, and the connectors. Set
+  anything up later from **Set up** in the rail
+- Connectors are explicit and separate: This Mac (a folder you pick), with
+  Messages, Mail and Calendar shown as unavailable until they exist, and the
+  web panel marked built in
 - **⌘O** open · drag a file onto the window · recent files on the empty state
 - `.ipynb` notebooks open read-only: markdown cells as prose, code cells as
   code, outputs as quoted blocks. The notebook file is never rewritten
