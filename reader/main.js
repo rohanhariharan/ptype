@@ -42,6 +42,12 @@ function createWindow() {
     }
     if (process.env.READER_SHOT) {
       setTimeout(async () => {
+        if (process.env.READER_HUD) {
+          await win.webContents
+            .executeJavaScript('document.querySelector(".hud-link")?.classList.add("hover")')
+            .catch(() => {});
+          await new Promise((r) => setTimeout(r, 300));
+        }
         if (process.env.READER_DRAWER === "slides") {
           await win.webContents
             .executeJavaScript('document.getElementById("slidesBtn").click()')

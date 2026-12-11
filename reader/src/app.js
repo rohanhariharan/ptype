@@ -339,10 +339,12 @@ function openDrawer() {
   requestAnimationFrame(() => drawer.classList.add("open"));
 }
 
+const LOCK = `<path d="M4.4 7V5.4a3.6 3.6 0 0 1 7.2 0V7"/><rect x="2.9" y="7" width="10.2" height="7" rx="1.6"/>`;
+const LOCK_OPEN = `${LOCK}<path d="M2.6 13.6 13.4 2.8"/>`;
+
 function openWeb(url) {
   drawerMode = "web";
   openDrawer();
-  drawerTitle.textContent = url.replace(/^https?:\/\//, "").split("/")[0];
   drawerCount.textContent = "";
   drawerBody.innerHTML = "";
 
@@ -350,7 +352,63 @@ function openWeb(url) {
   view.setAttribute("src", url);
   view.setAttribute("partition", "persist:reader");
   view.setAttribute("allowpopups", "false");
-  drawerBody.appendChild(view);
+
+  const hud = document.createElement("div");
+  hud.className = "web-hud";
+  hud.innerHTML = `
+    <button class="hud-btn" title="Reload" aria-label="Reload">
+      <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+        <path d="M13.2 8a5.2 5.2 0 1 1-1.6-3.7"/>
+        <path d="M13.4 2.6v3.1h-3.1"/>
+      </svg>
+    </button>
+    <div class="hud-link" tabindex="0">
+      <svg class="hud-lock" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"></svg>
+      <span class="hud-host"></span>
+      <div class="hud-pop" role="tooltip"></div>
+    </div>`;
+
+  drawerBody.append(view, hud);
+
+  const lock = hud.querySelector(".hud-lock");
+  const host = hud.querySelector(".hud-host");
+  const pop = hud.querySelector(".hud-pop");
+
+  const reflect = (raw) => {
+    let parsed = null;
+    try {
+      parsed = new URL(raw);
+    } catch {
+      /* keep the last good state */
+    }
+    const https = parsed ? parsed.protocol === "https:" : false;
+    const http = parsed ? parsed.protocol === "http:" : false;
+
+    host.textContent = parsed ? parsed.host.replace(/^www\./, "") : raw;
+    drawerTitle.textContent = host.textContent;
+
+    lock.innerHTML = https ? LOCK : LOCK_OPEN;
+    hud.querySelector(".hud-link").classList.toggle("is-insecure", !https && http);
+
+    if (https) {
+      lock.style.color = "var(--accent)";
+      pop.innerHTML =
+        "<b>This link is secure.</b> This link is safe. Data you provide here will most likely be safeguarded from interception attacks.";
+    } else if (http) {
+      lock.style.color = "#c2705c";
+      pop.innerHTML =
+        "<b>This link is not secure.</b> This link is not safe. Do not provide any personal information here and proceed with caution.";
+    } else {
+      lock.style.color = "var(--faint)";
+      pop.innerHTML = "<b>This page has no transport security.</b> Treat anything you type here with caution.";
+    }
+  };
+
+  reflect(url);
+
+  hud.querySelector(".hud-btn").addEventListener("click", () => view.reload());
+  view.addEventListener("did-navigate", (event) => reflect(event.url));
+  view.addEventListener("did-navigate-in-page", (event) => reflect(event.url));
 }
 
 function slidesFromMarkdown(md) {

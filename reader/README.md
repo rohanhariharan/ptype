@@ -24,6 +24,8 @@ npm start
 - A third panel slides in from the right, beside the page rather than over it:
   links open there in an embedded browser, and **Slides** turns the document
   into a deck (separate slides with `---`)
+- The browser panel floats a circular reload and a link pill: a closed lock for
+  https, a struck-through lock for http, and a tooltip that says what that means
 - **⌘F** find and replace in the document
 - **⌘E** toggle the raw source
 - **⇧⌘L** light / dark · **⌘+ / ⌘−** text size
