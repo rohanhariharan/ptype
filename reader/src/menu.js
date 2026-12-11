@@ -11,9 +11,34 @@ const dirName = (p) => p.replace(/[\\/][^\\/]*$/, "");
 
 const ACTIONS = {
   diagram: {
-    system:
-      "You convert a passage into a Mermaid diagram. Answer with Mermaid source and nothing else: no prose, no backticks, no code fence, and never repeat the passage. Start with `graph TD`. Keep it to six nodes or fewer. Example of the exact shape expected:\ngraph TD\n  A[Reader] --> B[Markdown]\n  B --> C[Rendered page]",
-    prompt: (text) => `Diagram this passage as graph TD. Output Mermaid only.\n\nPassage:\n${text}`,
+    system: `You draw Mermaid flowcharts. Reply with Mermaid source only — no prose, no backticks.
+
+Follow this shape exactly, replacing the content but keeping the structure, the shape variety and the classes:
+
+flowchart LR
+  A(Start) --> B[Gather]
+  B --> C{Ready?}
+  C -->|yes| D[(Record)]
+  C -->|no| E>Another pass]
+  E --> B
+  D ==> F[[Publish]]
+  F -.-> G(Watch replies)
+  classDef accent fill:FILL1,stroke:STROKE1,color:TEXT1
+  classDef warn fill:FILL2,stroke:STROKE2,color:TEXT1
+  classDef data fill:FILL3,stroke:STROKE3,color:TEXT1
+  classDef calm fill:FILL4,stroke:STROKE4,color:TEXT1
+  class A,F accent
+  class C,E warn
+  class D data
+  class B,G calm
+
+Rules:
+- 6 to 12 nodes, laid out left to right.
+- Keep all four classDef lines and use every class at least once.
+- Mix -->, -.-> and ==>; label a branch when it clarifies the decision.
+- No legend, no colour key, no swatch nodes.
+- Short labels: no more than six words.`,
+    prompt: (text) => `Diagram this passage. Output Mermaid only, following the required shape.\n\nPassage:\n${text}`,
   },
   explain: {
     system: "You explain a passage in plain language. Two to four sentences. No preamble, no restating the passage.",
@@ -62,7 +87,9 @@ const ITEMS = [
   },
 ];
 
-export function mountContextMenu(view, getPath = () => null) {
+export function mountContextMenu(view, options = {}) {
+  const getPath = options.getPath ?? (() => null);
+  const persist = options.save ?? (() => {});
   const menu = document.createElement("div");
   menu.className = "menu";
   menu.hidden = true;
@@ -240,17 +267,41 @@ export function mountContextMenu(view, getPath = () => null) {
 
     if (!result?.ok) {
       swap("");
+      persist();
       note(x, y, "Create Diagram", `Ollama didn't answer (${result?.error || "unknown error"}). Start it with \`ollama serve\` and pull a model.`, "no model");
       return;
     }
 
+    const dark = document.documentElement.dataset.theme === "dark";
+    const palette = dark
+      ? {
+          fill1: "#26304a", stroke1: "#6f8fc9", fill2: "#3a3320", stroke2: "#c2a15a",
+          fill3: "#2f2438", stroke3: "#a389c9", fill4: "#1f3630", stroke4: "#6fae99",
+          text: "#e9e6df", line: "#8b93a3",
+        }
+      : {
+          fill1: "#e6edfa", stroke1: "#5b7bb3", fill2: "#f8f0d9", stroke2: "#b08c3f",
+          fill3: "#f1e8f9", stroke3: "#8a6fb0", fill4: "#e4f2ec", stroke4: "#4f8f7c",
+          text: "#1b1b19", line: "#6f6b62",
+        };
+
     const source = result.text
       .replace(/^\s*```[a-z]*\s*/i, "")
       .replace(/```\s*$/i, "")
-      .trim();
+      .trim()
+      .replace(/\bFILL1\b/g, palette.fill1)
+      .replace(/\bSTROKE1\b/g, palette.stroke1)
+      .replace(/\bFILL2\b/g, palette.fill2)
+      .replace(/\bSTROKE2\b/g, palette.stroke2)
+      .replace(/\bFILL3\b/g, palette.fill3)
+      .replace(/\bSTROKE3\b/g, palette.stroke3)
+      .replace(/\bFILL4\b/g, palette.fill4)
+      .replace(/\bSTROKE4\b/g, palette.stroke4)
+      .replace(/\bTEXT1\b/g, palette.text);
 
-    if (!/^\s*(graph|flowchart)\s/m.test(source)) {
+    if (!/^\s*(graph|flowchart)\s/im.test(source)) {
       swap("");
+      persist();
       note(x, y, "Create Diagram", "The model answered in prose instead of a diagram. Try again, or select a shorter passage.");
       return;
     }
@@ -261,12 +312,24 @@ export function mountContextMenu(view, getPath = () => null) {
         startOnLoad: false,
         suppressErrorRendering: true,
         securityLevel: "strict",
-        theme: document.documentElement.dataset.theme === "dark" ? "dark" : "default",
+        theme: "base",
         fontFamily: '"Inter", -apple-system, system-ui, sans-serif',
+        themeVariables: {
+          background: "transparent",
+          primaryColor: palette.fill1,
+          primaryTextColor: palette.text,
+          primaryBorderColor: palette.stroke1,
+          lineColor: palette.line,
+          secondaryColor: palette.fill3,
+          tertiaryColor: palette.fill4,
+          fontSize: "14px",
+        },
+        flowchart: { curve: "basis", htmlLabels: true, useMaxWidth: true, nodeSpacing: 44, rankSpacing: 64, padding: 12 },
       });
       svg = (await mermaid.render(`d${Date.now()}`, source)).svg;
     } catch {
       swap("");
+      persist();
       note(x, y, "Create Diagram", "The model replied, but not with a diagram the renderer could read. Try again, or ask for something more concrete.");
       return;
     }
@@ -278,8 +341,10 @@ export function mountContextMenu(view, getPath = () => null) {
         data: svg,
       });
       swap(`![Diagram](${rel})`);
+      persist();
     } catch (err) {
       swap("");
+      persist();
       note(x, y, "Create Diagram", String(err?.message || err));
     }
   };

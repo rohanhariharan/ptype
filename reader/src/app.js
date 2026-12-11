@@ -125,7 +125,7 @@ function scheduleSave() {
   saveTimer = setTimeout(() => save(false), 10000);
 }
 
-mountContextMenu(editor.view, () => state.path);
+mountContextMenu(editor.view, { getPath: () => state.path, save: () => save(false) });
 
 /* a drawn scrollbar, since macOS overlay bars ignore ::-webkit-scrollbar */
 

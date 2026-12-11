@@ -46,7 +46,7 @@ function createWindow() {
             .executeJavaScript(`(() => {
               const v = window.__cm.view;
               v.focus();
-              v.dispatch({ selection: { anchor: 40, head: 210 } });
+              const n = v.state.doc.length; v.dispatch({ selection: { anchor: Math.min(40, n), head: Math.min(210, n) } });
               const box = v.contentDOM.getBoundingClientRect();
               v.contentDOM.dispatchEvent(new MouseEvent("contextmenu", {
                 bubbles: true, clientX: box.left + 320, clientY: box.top + 220,

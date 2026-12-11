@@ -3,6 +3,8 @@
 A markdown reader with live preview. One pane: the file is rendered as you
 type, and the syntax appears only on the line the cursor is on.
 
+The page takes 58rem and the rail narrows at 900px, disappearing under 720px.
+
 The window is a frame holding two rounded panels: a sidebar (open, source,
 theme, and the recent files) and the page. 10px of chrome around the edge,
 hairlines between.
@@ -29,6 +31,8 @@ npm start
 - **Create Diagram** inserts a placeholder with a progress bar under the end of
   the paragraph, has the model write Mermaid, renders it to SVG, saves it in
   `diagrams/` beside the document and swaps the markdown image in
+- Diagrams are wide (`flowchart LR`), coloured through four classDefs, and mix
+  shapes and arrow types; the palette follows the theme at generation time
 - The reader remembers where you were in each file, and reloads it if it
   changes on disk while you are only reading
 - Headings, bold and italic, inline code, links, quotes, bullets, task lists,
