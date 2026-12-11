@@ -5,9 +5,9 @@ type, and the syntax appears only on the line the cursor is on.
 
 The page takes 58rem and the rail narrows at 900px, disappearing under 720px.
 
-The window itself is translucent: macOS vibrancy blurs the desktop behind the
-chrome, and the sidebar and find panel are glass over a soft accent aura, so
-the layers read as glass rather than grey. The page stays opaque.
+The window is one sheet of glass: translucent, rounded, with macOS vibrancy
+blurring the desktop behind it. The sidebar sits directly on that sheet; the
+page is a lighter card on top of it, because that is where words are read.
 
 The window is a frame holding two rounded panels: a sidebar (open, source,
 theme, and the recent files) and the page. 10px of chrome around the edge,

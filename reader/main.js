@@ -17,7 +17,6 @@ function createWindow() {
     trafficLightPosition: { x: 18, y: 18 },
     vibrancy: "under-window",
     visualEffectState: "active",
-    transparent: true,
     backgroundColor: "#00000000",
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),

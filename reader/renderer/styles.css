@@ -1,7 +1,9 @@
 :root {
-  --chrome: rgba(236, 233, 226, 0.55);
+  --chrome: rgba(255, 255, 255, 0.55);
   --panel: #f3f1ec;
   --glass: rgba(255, 255, 255, 0.42);
+  --glass-window: rgba(250, 250, 252, 0.62);
+  --glass-card: rgba(255, 255, 255, 0.8);
   --glass-line: rgba(20, 20, 18, 0.08);
   --paper: #faf9f6;
   --ink: #1b1b19;
@@ -15,10 +17,12 @@
 }
 
 [data-theme="dark"] {
-  --chrome: rgba(9, 9, 11, 0.52);
+  --chrome: rgba(20, 20, 24, 0.55);
   --panel: #0b0b0d;
-  --glass: rgba(255, 255, 255, 0.045);
-  --glass-line: rgba(255, 255, 255, 0.075);
+  --glass: rgba(255, 255, 255, 0.05);
+  --glass-window: rgba(22, 22, 26, 0.6);
+  --glass-card: rgba(16, 16, 20, 0.82);
+  --glass-line: rgba(255, 255, 255, 0.09);
   --paper: #0f0f11;
   --ink: #e9e6df;
   --muted: #9c988e;
@@ -112,20 +116,38 @@
 
 * { box-sizing: border-box; }
 
-html, body { height: 100%; margin: 0; }
+html, body { height: 100%; margin: 0; background: transparent; }
 
 body {
-  display: flex;
-  gap: 8px;
-  padding: 10px;
-  background:
-    radial-gradient(120% 90% at 12% -10%, rgba(51, 86, 140, 0.28), transparent 58%),
-    radial-gradient(90% 80% at 105% 105%, rgba(120, 104, 168, 0.2), transparent 55%),
-    var(--chrome);
+  margin: 0;
+  padding: 0;
+  background: transparent;
   color: var(--ink);
   font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
+}
+
+/* one sheet of glass for the whole window, the way macOS draws a panel */
+
+.shell {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--glass-window);
+  -webkit-backdrop-filter: blur(32px) saturate(180%);
+  backdrop-filter: blur(32px) saturate(180%);
+}
+
+.workspace {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 8px;
+  padding: 0 8px 8px;
 }
 
 ::selection { background: var(--sel); }
@@ -138,12 +160,8 @@ body {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: 46px 6px 6px;
-  border-radius: 14px;
-  border: 1px solid var(--glass-line);
-  background: var(--glass);
-  -webkit-backdrop-filter: blur(26px) saturate(150%);
-  backdrop-filter: blur(26px) saturate(150%);
+  padding: 6px;
+  background: transparent;
   overflow: hidden;
   -webkit-app-region: drag;
 }
@@ -253,9 +271,9 @@ body {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  border-radius: 14px;
-  border: 1px solid var(--hair);
-  background: var(--chrome);
+  border-radius: 12px;
+  border: 1px solid var(--glass-line);
+  background: var(--glass-card);
   overflow: hidden;
 }
 
@@ -264,8 +282,8 @@ body {
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 40px;
-  padding: 0 14px;
+  height: 46px;
+  padding: 0 14px 0 84px;
   -webkit-app-region: drag;
   min-width: 0;
 }
@@ -915,12 +933,12 @@ kbd {
 .drawer {
   flex: none;
   width: 0;
+  border-radius: 12px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-radius: 14px;
-  border: 1px solid var(--hair);
-  background: var(--panel);
+  border: 1px solid var(--glass-line);
+  background: var(--glass-card);
   transition: width 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 

@@ -7,6 +7,13 @@
 <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <div class="shell">
+  <header class="bar">
+    <span class="dot" id="dirty" aria-hidden="true"></span>
+    <nav class="crumbs" id="crumbs" aria-label="File path"></nav>
+  </header>
+
+  <div class="workspace">
   <aside class="side">
     <nav class="side-nav" aria-label="Reader">
       <button class="side-item" id="openBtn" title="Open a file (⌘O)">
@@ -46,11 +53,6 @@
   </aside>
 
   <main class="main">
-    <header class="bar">
-      <span class="dot" id="dirty" aria-hidden="true"></span>
-      <nav class="crumbs" id="crumbs" aria-label="File path"></nav>
-    </header>
-
     <div class="stage">
       <section class="empty" id="empty">
         <p class="empty-title">Drop a markdown file</p>
@@ -72,6 +74,9 @@
     <button class="drawer-close" id="drawerClose" aria-label="Close panel">×</button>
   </aside>
 
+
+  </div>
+  </div>
 
   <script type="module" src="./bundle.js"></script>
 </body>
