@@ -22792,13 +22792,13 @@ var init_chunk_QDWOWVBQ = __esm({
         ...config_schema_default.cynefin
       }
     };
-    keyify = /* @__PURE__ */ __name((obj, prefix = "") => Object.keys(obj).reduce((res, el) => {
-      if (Array.isArray(obj[el])) {
+    keyify = /* @__PURE__ */ __name((obj, prefix = "") => Object.keys(obj).reduce((res, el2) => {
+      if (Array.isArray(obj[el2])) {
         return res;
-      } else if (typeof obj[el] === "object" && obj[el] !== null) {
-        return [...res, prefix + el, ...keyify(obj[el], "")];
+      } else if (typeof obj[el2] === "object" && obj[el2] !== null) {
+        return [...res, prefix + el2, ...keyify(obj[el2], "")];
       }
-      return [...res, prefix + el];
+      return [...res, prefix + el2];
     }, []), "keyify");
     configKeys = new Set(keyify(config, ""));
     defaultConfig_default = config;
@@ -38688,7 +38688,7 @@ ${lines.join("\n")}`);
     __name(decodeHTMLEntities, "decodeHTMLEntities");
     __name(updateTextContentAndStyles, "updateTextContentAndStyles");
     __name(replaceIconSubstring, "replaceIconSubstring");
-    createText = /* @__PURE__ */ __name(async (el, text5 = "", {
+    createText = /* @__PURE__ */ __name(async (el2, text5 = "", {
       style: style3 = "",
       isTitle = false,
       classes: classes3 = "",
@@ -38727,7 +38727,7 @@ ${lines.join("\n")}`);
           labelStyle: style3.replace("fill:", "color:")
         };
         const vertexNode = await addHtmlSpan(
-          el,
+          el2,
           node2,
           width3,
           classes3,
@@ -38741,7 +38741,7 @@ ${lines.join("\n")}`);
         const structuredText = markdown2 ? markdownToLines(sanitizeBR.replace("<br>", "<br/>"), config3) : nonMarkdownToLines(sanitizeBR);
         const svgLabel = createFormattedText(
           width3,
-          el,
+          el2,
           structuredText,
           text5 ? addSvgBackground : false,
           !isNode2
@@ -43406,11 +43406,11 @@ async function subroutine(parent4, node2) {
     rect2.attr("class", "basic label-container").attr("style", handleUndefinedAttr(cssStyles));
     updateNodeBounds(node2, rect2);
   } else {
-    const el = insertPolygonShape(shapeSvg, w4, h3, points);
+    const el2 = insertPolygonShape(shapeSvg, w4, h3, points);
     if (nodeStyles) {
-      el.attr("style", nodeStyles);
+      el2.attr("style", nodeStyles);
     }
-    updateNodeBounds(node2, el);
+    updateNodeBounds(node2, el2);
   }
   node2.intersect = function(point3) {
     return intersect_default.polygon(node2, points, point3);
@@ -45359,8 +45359,8 @@ var init_chunk_GZTWQ64R = __esm({
       );
       const totalWidth = Math.max(...rendered.map(({ box }) => box.width), 0);
       let y7 = 0;
-      for (const { el, box } of rendered) {
-        el.attr("transform", `translate(${totalWidth / 2 - box.x - box.width / 2}, ${y7 - box.y})`);
+      for (const { el: el2, box } of rendered) {
+        el2.attr("transform", `translate(${totalWidth / 2 - box.x - box.width / 2}, ${y7 - box.y})`);
         y7 += box.height + SECTION_GAP;
       }
       const totalHeight = rendered.length > 0 ? y7 - SECTION_GAP : 0;
@@ -46812,7 +46812,7 @@ var init_chunk_GZTWQ64R = __esm({
 // node_modules/mermaid/dist/chunks/mermaid.core/chunk-MPYPSXSE.mjs
 async function insertNode(elem, node2, renderOptions) {
   let newEl;
-  let el;
+  let el2;
   if (node2.shape === "rect") {
     if (node2.rx && node2.ry) {
       node2.shape = "roundedRect";
@@ -46832,14 +46832,14 @@ async function insertNode(elem, node2, renderOptions) {
       target = node2.linkTarget || "_blank";
     }
     newEl = elem.insert("svg:a").attr("xlink:href", node2.link).attr("target", target ?? null);
-    el = await shapeHandler(newEl, node2, renderOptions);
+    el2 = await shapeHandler(newEl, node2, renderOptions);
   } else {
-    el = await shapeHandler(elem, node2, renderOptions);
-    newEl = el;
+    el2 = await shapeHandler(elem, node2, renderOptions);
+    newEl = el2;
   }
   newEl.attr("data-look", handleUndefinedAttr(node2.look));
   if (node2.tooltip) {
-    el.attr("title", node2.tooltip);
+    el2.attr("title", node2.tooltip);
   }
   nodeElems.set(node2.id, newEl);
   if (node2.haveCallback) {
@@ -46875,7 +46875,7 @@ var init_chunk_MPYPSXSE = __esm({
       nodeElems.clear();
     }, "clear");
     positionNode = /* @__PURE__ */ __name((node2) => {
-      const el = nodeElems.get(node2.id);
+      const el2 = nodeElems.get(node2.id);
       log.trace(
         "Transforming node",
         node2.diff,
@@ -46885,12 +46885,12 @@ var init_chunk_MPYPSXSE = __esm({
       const padding = 8;
       const diff2 = node2.diff || 0;
       if (node2.clusterNode) {
-        el.attr(
+        el2.attr(
           "transform",
           "translate(" + (node2.x + diff2 - node2.width / 2) + ", " + (node2.y - node2.height / 2 - padding) + ")"
         );
       } else {
-        el.attr("transform", "translate(" + node2.x + ", " + node2.y + ")");
+        el2.attr("transform", "translate(" + node2.x + ", " + node2.y + ")");
       }
       return diff2;
     }, "positionNode");
@@ -48865,7 +48865,7 @@ var init_chunk_MDAHDJXZ = __esm({
       const siteConfig2 = getConfig22();
       const { subGraphTitleTotalMargin } = getSubGraphTitleMargins(siteConfig2);
       if (edge.label) {
-        const el = edgeLabels.get(edge.id);
+        const el2 = edgeLabels.get(edge.id);
         const { x: x7, y: y7 } = resolveEdgeLabelPosition(edge, paths);
         log.debug(
           "Moving label " + edge.label + " from (",
@@ -48878,11 +48878,11 @@ var init_chunk_MDAHDJXZ = __esm({
           y7,
           ") abc88"
         );
-        el.attr("transform", `translate(${x7}, ${y7 + subGraphTitleTotalMargin / 2})`);
+        el2.attr("transform", `translate(${x7}, ${y7 + subGraphTitleTotalMargin / 2})`);
       }
       const path4 = paths.updatedPath ? paths.updatedPath : paths.originalPath;
       if (edge.startLabelLeft) {
-        const el = terminalLabels.get(edge.id).startLeft;
+        const el2 = terminalLabels.get(edge.id).startLeft;
         let x7 = edge.x;
         let y7 = edge.y;
         if (path4) {
@@ -48890,10 +48890,10 @@ var init_chunk_MDAHDJXZ = __esm({
           x7 = pos.x;
           y7 = pos.y;
         }
-        el.attr("transform", `translate(${x7}, ${y7})`);
+        el2.attr("transform", `translate(${x7}, ${y7})`);
       }
       if (edge.startLabelRight) {
-        const el = terminalLabels.get(edge.id).startRight;
+        const el2 = terminalLabels.get(edge.id).startRight;
         let x7 = edge.x;
         let y7 = edge.y;
         if (path4) {
@@ -48905,10 +48905,10 @@ var init_chunk_MDAHDJXZ = __esm({
           x7 = pos.x;
           y7 = pos.y;
         }
-        el.attr("transform", `translate(${x7}, ${y7})`);
+        el2.attr("transform", `translate(${x7}, ${y7})`);
       }
       if (edge.endLabelLeft) {
-        const el = terminalLabels.get(edge.id).endLeft;
+        const el2 = terminalLabels.get(edge.id).endLeft;
         let x7 = edge.x;
         let y7 = edge.y;
         if (path4) {
@@ -48916,10 +48916,10 @@ var init_chunk_MDAHDJXZ = __esm({
           x7 = pos.x;
           y7 = pos.y;
         }
-        el.attr("transform", `translate(${x7}, ${y7})`);
+        el2.attr("transform", `translate(${x7}, ${y7})`);
       }
       if (edge.endLabelRight) {
-        const el = terminalLabels.get(edge.id).endRight;
+        const el2 = terminalLabels.get(edge.id).endRight;
         let x7 = edge.x;
         let y7 = edge.y;
         if (path4) {
@@ -48927,7 +48927,7 @@ var init_chunk_MDAHDJXZ = __esm({
           x7 = pos.x;
           y7 = pos.y;
         }
-        el.attr("transform", `translate(${x7}, ${y7})`);
+        el2.attr("transform", `translate(${x7}, ${y7})`);
       }
     }, "positionEdgeLabel");
     AXIS_TOLERANCE = 0.5;
@@ -49883,10 +49883,10 @@ function applyLineJumpsToSvg(edgePathsGroup, edges3, config3) {
     edgeMeta.set(e3.id, e3);
   }
   const pathByDataId = /* @__PURE__ */ new Map();
-  for (const el of groupNode.querySelectorAll("path[data-id]")) {
-    const id38 = el.getAttribute("data-id");
+  for (const el2 of groupNode.querySelectorAll("path[data-id]")) {
+    const id38 = el2.getAttribute("data-id");
     if (id38 !== null && !pathByDataId.has(id38)) {
-      pathByDataId.set(id38, el);
+      pathByDataId.set(id38, el2);
     }
   }
   const renderedEdges = [];
@@ -55627,9 +55627,9 @@ function positionRenderedEdgeLabel(edge, paths) {
     flowchart: siteConfig2.flowchart ?? {}
   });
   if (edge.label) {
-    const el = edgeLabels.get(edge.id);
+    const el2 = edgeLabels.get(edge.id);
     const { x: x7, y: y7 } = resolveEdgeLabelPosition(edge, paths);
-    el.attr("transform", `translate(${x7}, ${y7 + subGraphTitleTotalMargin / 2})`);
+    el2.attr("transform", `translate(${x7}, ${y7 + subGraphTitleTotalMargin / 2})`);
   }
   for (const [key, text5] of [
     ["startLeft", edge.startLabelLeft],
@@ -122934,7 +122934,7 @@ var require_elk_bundled = __commonJS({
             var Vk;
             var rF = Hfb(CAe, "Cut/AboveAll", 1861);
             web(533, 256, { 256: 1, 533: 1, 3: 1, 35: 1 }, dl);
-            _3.Gd = function el(a10) {
+            _3.Gd = function el2(a10) {
               eib((a10.a += "(", a10), this.a);
             };
             _3.Hd = function fl(a10) {
@@ -181227,8 +181227,8 @@ var init_cytoscape_esm = __esm({
     };
     push = function push2(arr, otherArr) {
       for (var i2 = 0; i2 < otherArr.length; i2++) {
-        var el = otherArr[i2];
-        arr.push(el);
+        var el2 = otherArr[i2];
+        arr.push(el2);
       }
     };
     getPrefixedProperty = function getPrefixedProperty2(obj, propName, prefix) {
@@ -182138,8 +182138,8 @@ var init_cytoscape_esm = __esm({
                   }
                   cycle = cycle.slice(smallestIndex).concat(cycle.slice(0, smallestIndex));
                   cycle.push(cycle[0]);
-                  var cycleId = cycle.map(function(el) {
-                    return el.id();
+                  var cycleId = cycle.map(function(el2) {
+                    return el2.id();
                   }).join(",");
                   if (negativeWeightCycleIds.indexOf(cycleId) === -1) {
                     negativeWeightCycles.push(eles.spawn(cycle));
@@ -195590,8 +195590,8 @@ var init_cytoscape_esm = __esm({
       };
       var adjustMaximally = function adjustMaximally2(ele2, shifted2) {
         var eInfo = getInfo(ele2);
-        var incomers = ele2.incomers().filter(function(el) {
-          return el.isNode() && eles.has(el);
+        var incomers = ele2.incomers().filter(function(el2) {
+          return el2.isNode() && eles.has(el2);
         });
         var maxDepth = -1;
         var id39 = ele2.id();
@@ -195627,8 +195627,8 @@ var init_cytoscape_esm = __esm({
           var _ele3 = dequeue();
           var didShift = adjustMaximally(_ele3, shifted);
           if (didShift) {
-            _ele3.outgoers().filter(function(el) {
-              return el.isNode() && eles.has(el);
+            _ele3.outgoers().filter(function(el2) {
+              return el2.isNode() && eles.has(el2);
             }).forEach(enqueue);
           } else if (didShift === null) {
             warn("Detected double maximal shift for node `" + _ele3.id() + "`.  Bailing maximal adjustment due to cycle.  Use `options.maximal: true` only on DAGs.");
@@ -215969,20 +215969,20 @@ You have to call mermaid.initialize.`
         const svg3 = select(element3).select("svg");
         const nodes5 = svg3.selectAll("g.node");
         nodes5.on("mouseover", (e3) => {
-          const el = select(e3.currentTarget);
-          const title2 = el.attr("title");
+          const el2 = select(e3.currentTarget);
+          const title2 = el2.attr("title");
           if (title2 === null) {
             return;
           }
           const rect2 = e3.currentTarget?.getBoundingClientRect();
           tooltipElem.transition().duration(200).style("opacity", ".9");
-          tooltipElem.text(el.attr("title")).style("left", window.scrollX + rect2.left + (rect2.right - rect2.left) / 2 + "px").style("top", window.scrollY + rect2.bottom + "px");
+          tooltipElem.text(el2.attr("title")).style("left", window.scrollX + rect2.left + (rect2.right - rect2.left) / 2 + "px").style("top", window.scrollY + rect2.bottom + "px");
           tooltipElem.html(purify_default.sanitize(title2));
-          el.classed("hover", true);
+          el2.classed("hover", true);
         }).on("mouseout", (e3) => {
           tooltipElem.transition().duration(500).style("opacity", 0);
-          const el = select(e3.currentTarget);
-          el.classed("hover", false);
+          const el2 = select(e3.currentTarget);
+          el2.classed("hover", false);
         });
       }
       /**
@@ -219265,20 +219265,20 @@ You have to call mermaid.initialize.`
         const svg3 = select(element3).select("svg");
         const nodes5 = svg3.selectAll("g.node");
         nodes5.on("mouseover", (e3) => {
-          const el = select(e3.currentTarget);
-          const title2 = el.attr("title");
+          const el2 = select(e3.currentTarget);
+          const title2 = el2.attr("title");
           if (title2 === null) {
             return;
           }
           const rect2 = e3.currentTarget?.getBoundingClientRect();
           tooltipElem.transition().duration(200).style("opacity", ".9");
-          tooltipElem.text(el.attr("title")).style("left", window.scrollX + rect2.left + (rect2.right - rect2.left) / 2 + "px").style("top", window.scrollY + rect2.bottom + "px");
+          tooltipElem.text(el2.attr("title")).style("left", window.scrollX + rect2.left + (rect2.right - rect2.left) / 2 + "px").style("top", window.scrollY + rect2.bottom + "px");
           tooltipElem.html(purify_default.sanitize(title2));
-          el.classed("hover", true);
+          el2.classed("hover", true);
         }).on("mouseout", (e3) => {
           tooltipElem.transition().duration(500).style("opacity", 0);
-          const el = select(e3.currentTarget);
-          el.classed("hover", false);
+          const el2 = select(e3.currentTarget);
+          el2.classed("hover", false);
         });
       }
       /**
@@ -264658,14 +264658,14 @@ var init_sequenceDiagram_3LA2ROMG = __esm({
         };
       }
       addNote(actor, placement, message) {
-        const note2 = {
+        const note3 = {
           actor,
           placement,
           message: message.text,
           wrap: message.wrap ?? this.autoWrap()
         };
         const actors2 = [].concat(actor, actor);
-        this.state.records.notes.push(note2);
+        this.state.records.notes.push(note3);
         this.state.records.messages.push({
           id: this.state.records.messages.length.toString(),
           from: actors2[0],
@@ -268887,15 +268887,15 @@ var init_classDiagram_v2_IZLYA2OM = __esm({
             return select(this).attr("title") !== null;
           });
           nodes5.on("mouseover", (event3) => {
-            const el = select(event3.currentTarget);
-            const title2 = el.attr("title");
+            const el2 = select(event3.currentTarget);
+            const title2 = el2.attr("title");
             if (!title2) {
               return;
             }
             const rect2 = event3.currentTarget.getBoundingClientRect();
             tooltipElem.transition().duration(200).style("opacity", ".9");
             tooltipElem.html(purify_default.sanitize(title2)).style("left", `${window.scrollX + rect2.left + rect2.width / 2}px`).style("top", `${window.scrollY + rect2.bottom + 4}px`);
-            el.classed("hover", true);
+            el2.classed("hover", true);
           }).on("mouseout", (event3) => {
             tooltipElem.transition().duration(500).style("opacity", 0);
             select(event3.currentTarget).classed("hover", false);
@@ -269120,14 +269120,14 @@ var init_classDiagram_v2_IZLYA2OM = __esm({
       }
       addNote(text5, className) {
         const index2 = this.notes.size;
-        const note2 = {
+        const note3 = {
           id: `note${index2}`,
           class: className,
           text: text5,
           index: index2
         };
-        this.notes.set(note2.id, note2);
-        return note2.id;
+        this.notes.set(note3.id, note3);
+        return note3.id;
       }
       cleanupLabel(label) {
         if (label.startsWith(":")) {
@@ -269521,13 +269521,13 @@ var init_classDiagram_v2_IZLYA2OM = __esm({
           };
           nodes5.push(node2);
         }
-        for (const note2 of this.notes.values()) {
+        for (const note3 of this.notes.values()) {
           const noteParentId = groupIdOf(
-            hierarchical ? note2.parent : this.resolveExplicitAncestor(note2.parent)
+            hierarchical ? note3.parent : this.resolveExplicitAncestor(note3.parent)
           );
           const noteNode2 = {
-            id: note2.id,
-            label: note2.text,
+            id: note3.id,
+            label: note3.text,
             isGroup: false,
             shape: "note",
             padding: config3.class.padding ?? 6,
@@ -269542,11 +269542,11 @@ var init_classDiagram_v2_IZLYA2OM = __esm({
             labelType: "markdown"
           };
           nodes5.push(noteNode2);
-          const noteClassId = this.classes.get(note2.class)?.id;
+          const noteClassId = this.classes.get(note3.class)?.id;
           if (noteClassId) {
             const edge = {
-              id: `edgeNote${note2.index}`,
-              start: note2.id,
+              id: `edgeNote${note3.index}`,
+              start: note3.id,
               end: noteClassId,
               type: "normal",
               thickness: "normal",
@@ -271458,7 +271458,7 @@ var init_stateDiagram_v2_XZFR63ZJ = __esm({
        * @param styles - styles to apply to this state. Can be a string (1 style) or an array of styles. If it's just 1 style, convert it to an array of that 1 style.
        * @param textStyles - text styles to apply to this state. Can be a string (1 text test) or an array of text styles. If it's just 1 text style, convert it to an array of that 1 text style.
        */
-      addState(id38, type3 = DEFAULT_STATE_TYPE, doc2 = void 0, descr = void 0, note2 = void 0, classes3 = void 0, styles7 = void 0, textStyles = void 0) {
+      addState(id38, type3 = DEFAULT_STATE_TYPE, doc2 = void 0, descr = void 0, note3 = void 0, classes3 = void 0, styles7 = void 0, textStyles = void 0) {
         const trimmedId = id38?.trim();
         if (!this.currentDocument.states.has(trimmedId)) {
           log.info("Adding state ", trimmedId, descr);
@@ -271468,7 +271468,7 @@ var init_stateDiagram_v2_XZFR63ZJ = __esm({
             descriptions: [],
             type: type3,
             doc: doc2,
-            note: note2,
+            note: note3,
             classes: [],
             styles: [],
             textStyles: []
@@ -271490,12 +271490,12 @@ var init_stateDiagram_v2_XZFR63ZJ = __esm({
           const descriptions = Array.isArray(descr) ? descr : [descr];
           descriptions.forEach((des) => this.addDescription(trimmedId, des.trim()));
         }
-        if (note2) {
+        if (note3) {
           const doc22 = this.currentDocument.states.get(trimmedId);
           if (!doc22) {
             throw new Error(`State not found: ${trimmedId}`);
           }
-          doc22.note = note2;
+          doc22.note = note3;
           doc22.note.text = common_default.sanitizeText(doc22.note.text, getConfig22());
         }
         if (classes3) {
@@ -271686,8 +271686,8 @@ var init_stateDiagram_v2_XZFR63ZJ = __esm({
         const svg3 = select(element3).select("svg");
         const nodes5 = svg3.selectAll("g.node, g.rough-node");
         nodes5.on("mouseover", (e3) => {
-          const el = select(e3.currentTarget);
-          const title2 = el.attr("title");
+          const el2 = select(e3.currentTarget);
+          const title2 = el2.attr("title");
           if (title2 === null) {
             return;
           }
@@ -271695,11 +271695,11 @@ var init_stateDiagram_v2_XZFR63ZJ = __esm({
           tooltipElem.transition().duration(200).style("opacity", ".9");
           tooltipElem.style("left", window.scrollX + rect2.left + (rect2.right - rect2.left) / 2 + "px").style("top", window.scrollY + rect2.bottom + "px");
           tooltipElem.html(purify_default.sanitize(title2));
-          el.classed("hover", true);
+          el2.classed("hover", true);
         }).on("mouseout", (e3) => {
           tooltipElem.transition().duration(500).style("opacity", 0);
-          const el = select(e3.currentTarget);
-          el.classed("hover", false);
+          const el2 = select(e3.currentTarget);
+          el2.classed("hover", false);
         });
       }
       /**
@@ -279810,13 +279810,13 @@ async function insertBlockPositioned(elem, block2, db22) {
   const obj = db22.getBlock(node2.id);
   if (obj.type !== "space") {
     const config3 = getConfig2();
-    const el = await insertNode(elem, node2, { config: config3 });
+    const el2 = await insertNode(elem, node2, { config: config3 });
     if (node2.colorIndex !== void 0) {
       stampColorSlot(
         // `insertNode` returns an anchor instead of a group when the node carries a
         // link, and both are `SVGGraphicsElement`s -- but the union of the two selections
         // is not assignable to one instantiation of the generic, so it is narrowed here.
-        el,
+        el2,
         node2.colorIndex,
         config3.theme,
         config3.themeVariables?.borderColorArray
@@ -292461,11 +292461,11 @@ var init_ishikawaDiagram_S3EKX5GW = __esm({
     drawMultilineText = /* @__PURE__ */ __name((g2, text5, x7, y7, cls, anchor2, fontSize) => {
       const lines = splitLines(text5);
       const lh = fontSize * 1.05;
-      const el = g2.append("text").attr("class", cls).attr("text-anchor", anchor2).attr("x", x7).attr("y", y7 - (lines.length - 1) * lh / 2);
+      const el2 = g2.append("text").attr("class", cls).attr("text-anchor", anchor2).attr("x", x7).attr("y", y7 - (lines.length - 1) * lh / 2);
       for (const [i2, line3] of lines.entries()) {
-        el.append("tspan").attr("x", x7).attr("dy", i2 === 0 ? 0 : lh).text(line3);
+        el2.append("tspan").attr("x", x7).attr("dy", i2 === 0 ? 0 : lh).text(line3);
       }
-      return el;
+      return el2;
     }, "drawMultilineText");
     lerp = /* @__PURE__ */ __name((a3, b11, t5) => a3 + (b11 - a3) * t5, "lerp");
     drawLine = /* @__PURE__ */ __name((g2, x12, y1, x22, y22, cls, roughContext) => {
@@ -303065,11 +303065,11 @@ var init_usecaseDiagram_RDK6N6HP = __esm({
           ...useCase.parentId ? { parentId: useCase.parentId } : {}
         });
       }
-      for (const note2 of state4.notes.values()) {
+      for (const note3 of state4.notes.values()) {
         nodes5.push({
-          id: note2.id,
-          label: sanitize2(note2.label),
-          labelType: note2.labelType,
+          id: note3.id,
+          label: sanitize2(note3.label),
+          labelType: note3.labelType,
           shape: "note",
           isGroup: false,
           padding: 10,
@@ -303077,9 +303077,9 @@ var init_usecaseDiagram_RDK6N6HP = __esm({
           cssClasses: "default usecase-note",
           cssStyles: [],
           cssCompiledStyles: getCompiledStyles([]),
-          noteTarget: note2.target,
+          noteTarget: note3.target,
           noteTargetLabel: sanitize2(
-            state4.actors.get(note2.target)?.label ?? state4.useCases.get(note2.target)?.label ?? state4.jsonNodes.get(note2.target)?.id ?? note2.target
+            state4.actors.get(note3.target)?.label ?? state4.useCases.get(note3.target)?.label ?? state4.jsonNodes.get(note3.target)?.id ?? note3.target
           )
         });
       }
@@ -303152,17 +303152,17 @@ var init_usecaseDiagram_RDK6N6HP = __esm({
           isUserDefinedId: relationship.explicitId
         });
       }
-      for (const note2 of state4.notes.values()) {
+      for (const note3 of state4.notes.values()) {
         edges3.push({
-          id: `${note2.id}-edge`,
-          start: note2.id,
-          end: note2.target,
-          source: note2.id,
-          target: note2.target,
+          id: `${note3.id}-edge`,
+          start: note3.id,
+          end: note3.target,
+          source: note3.id,
+          target: note3.target,
           type: "edge",
           relationshipType: "note",
-          sourceLabel: endpointLabel(note2.id),
-          targetLabel: endpointLabel(note2.target),
+          sourceLabel: endpointLabel(note3.id),
+          targetLabel: endpointLabel(note3.target),
           internal: true,
           pattern: "dotted",
           arrowTypeStart: "none",
@@ -304439,10 +304439,10 @@ var init_usecaseDiagram_RDK6N6HP = __esm({
         ...useCase.parentId ? { parentId: useCase.parentId } : {}
       }
     }), "useCaseNode");
-    noteNode = /* @__PURE__ */ __name((note2) => ({
-      label: note2.label,
+    noteNode = /* @__PURE__ */ __name((note3) => ({
+      label: note3.label,
       shape: "note",
-      attrs: { kind: "note", target: note2.target, labelType: note2.labelType }
+      attrs: { kind: "note", target: note3.target, labelType: note3.labelType }
     }), "noteNode");
     jsonNode = /* @__PURE__ */ __name((json3) => ({
       label: json3.id,
@@ -304468,10 +304468,10 @@ var init_usecaseDiagram_RDK6N6HP = __esm({
         ...relationship.labelType ? { labelType: relationship.labelType } : {}
       }
     }), "relationshipEdge");
-    noteEdge = /* @__PURE__ */ __name((note2) => ({
-      id: `${note2.id}-edge`,
-      source: note2.id,
-      target: note2.target,
+    noteEdge = /* @__PURE__ */ __name((note3) => ({
+      id: `${note3.id}-edge`,
+      source: note3.id,
+      target: note3.target,
       attrs: {
         relationshipType: "note",
         arrowType: ARROW_TYPE.LINE_SOLID,
@@ -304490,8 +304490,8 @@ var init_usecaseDiagram_RDK6N6HP = __esm({
       for (const useCase of model.getUseCases().values()) {
         nodes5[useCase.id] = useCaseNode(useCase);
       }
-      for (const note2 of model.getNotes().values()) {
-        nodes5[note2.id] = noteNode(note2);
+      for (const note3 of model.getNotes().values()) {
+        nodes5[note3.id] = noteNode(note3);
       }
       for (const json3 of model.getJsonNodes().values()) {
         nodes5[json3.id] = jsonNode(json3);
@@ -306837,9 +306837,9 @@ var init_wardleyDiagram_F3OXNVQS = __esm({
           sourceStrategy
         );
       });
-      ast.notes.forEach((note2) => {
-        const coords = toCoordinates(note2.visibility, note2.evolution, `Note "${note2.text}"`);
-        db14.addNote(note2.text, coords.x, coords.y);
+      ast.notes.forEach((note3) => {
+        const coords = toCoordinates(note3.visibility, note3.evolution, `Note "${note3.text}"`);
+        db14.addNote(note3.text, coords.x, coords.y);
       });
       ast.pipelines.forEach((pipeline) => {
         const parentNode = db14.getNode(pipeline.parent);
@@ -306976,8 +306976,8 @@ var init_wardleyDiagram_F3OXNVQS = __esm({
       addAnnotation(annotation) {
         this.annotations.push(annotation);
       }
-      addNote(note2) {
-        this.notes.push(note2);
+      addNote(note3) {
+        this.notes.push(note3);
       }
       addAccelerator(accelerator) {
         this.accelerators.push(accelerator);
@@ -307508,10 +307508,10 @@ var init_wardleyDiagram_F3OXNVQS = __esm({
       }
       if (data7.notes.length > 0) {
         const notesGroup = root4.append("g").attr("class", "wardley-notes");
-        data7.notes.forEach((note2) => {
-          const noteX = projectX(note2.x);
-          const noteY = projectY(note2.y);
-          notesGroup.append("text").attr("x", noteX).attr("y", noteY).attr("text-anchor", "start").attr("font-size", 11).attr("fill", theme2.axisTextColor).attr("font-weight", "bold").text(note2.text);
+        data7.notes.forEach((note3) => {
+          const noteX = projectX(note3.x);
+          const noteY = projectY(note3.y);
+          notesGroup.append("text").attr("x", noteX).attr("y", noteY).attr("text-anchor", "start").attr("font-size", 11).attr("fill", theme2.axisTextColor).attr("font-weight", "bold").text(note3.text);
         });
       }
       if (data7.accelerators.length > 0) {
@@ -340372,7 +340372,7 @@ function mountContextMenu(view, options2 = {}) {
       meta4.textContent = "no model";
     }
   };
-  const note2 = (x7, y7, title2, text5, meta4 = "") => {
+  const note3 = (x7, y7, title2, text5, meta4 = "") => {
     answer.hidden = false;
     answer.style.left = `${Math.min(x7, window.innerWidth - 400)}px`;
     answer.style.top = `${Math.min(y7, window.innerHeight - 220)}px`;
@@ -340405,7 +340405,7 @@ function mountContextMenu(view, options2 = {}) {
   const makeDiagram = async (x7, y7, text5) => {
     const file = getPath();
     if (!file) {
-      note2(x7, y7, "Create Diagram", "Save the document first \u2014 the diagram is written into a diagrams/ folder beside it.");
+      note3(x7, y7, "Create Diagram", "Save the document first \u2014 the diagram is written into a diagrams/ folder beside it.");
       return;
     }
     const token2 = `![Diagram](pending-${Date.now()})`;
@@ -340434,7 +340434,7 @@ ${token2}
     if (!result?.ok) {
       swap("");
       persist();
-      note2(x7, y7, "Create Diagram", `Ollama didn't answer (${result?.error || "unknown error"}). Start it with \`ollama serve\` and pull a model.`, "no model");
+      note3(x7, y7, "Create Diagram", `Ollama didn't answer (${result?.error || "unknown error"}). Start it with \`ollama serve\` and pull a model.`, "no model");
       return;
     }
     const dark = document.documentElement.dataset.theme === "dark";
@@ -340465,7 +340465,7 @@ ${token2}
     if (!/^\s*(graph|flowchart)\s/im.test(source)) {
       swap("");
       persist();
-      note2(x7, y7, "Create Diagram", "The model answered in prose instead of a diagram. Try again, or select a shorter passage.");
+      note3(x7, y7, "Create Diagram", "The model answered in prose instead of a diagram. Try again, or select a shorter passage.");
       return;
     }
     let svg3 = "";
@@ -340492,7 +340492,7 @@ ${token2}
     } catch {
       swap("");
       persist();
-      note2(x7, y7, "Create Diagram", "The model replied, but not with a diagram the renderer could read. Try again, or ask for something more concrete.");
+      note3(x7, y7, "Create Diagram", "The model replied, but not with a diagram the renderer could read. Try again, or ask for something more concrete.");
       return;
     }
     try {
@@ -340506,7 +340506,7 @@ ${token2}
     } catch (err) {
       swap("");
       persist();
-      note2(x7, y7, "Create Diagram", String(err?.message || err));
+      note3(x7, y7, "Create Diagram", String(err?.message || err));
     }
   };
   menu.addEventListener("click", (event3) => {
@@ -340635,10 +340635,10 @@ function applyTheme(theme2) {
 function crumbs(path4) {
   crumbsEl.innerHTML = "";
   const span = (cls, text5) => {
-    const el = document.createElement("span");
-    el.className = cls;
-    el.textContent = text5;
-    return el;
+    const el2 = document.createElement("span");
+    el2.className = cls;
+    el2.textContent = text5;
+    return el2;
   };
   if (!path4) {
     const label = state5.text.length ? "Untitled" : "Reader";
@@ -340952,54 +340952,237 @@ function slidesFromMarkdown(md) {
   }
   return parts;
 }
+var FONTS = {
+  serif: '"Libre Baskerville", Georgia, serif',
+  display: '"Instrument Serif", Georgia, serif',
+  sans: '"Inter", -apple-system, system-ui, sans-serif',
+  mono: 'ui-monospace, "SF Mono", Menlo, monospace'
+};
+var DECK_PROMPT = {
+  system: `You are a slide designer. Reply with JSON only: no prose, no backticks, no trailing commas.
+
+Schema:
+{"title": string, "type": {"display": "serif"|"sans"|"mono", "body": "serif"|"sans"},
+ "slides": [ ...5 to 9 slides... ]}
+
+Slide objects, one of:
+{"layout":"title","eyebrow":string,"title":string,"subtitle":string}
+{"layout":"section","number":string,"title":string}
+{"layout":"bullets","title":string,"items":[string,...]}
+{"layout":"split","title":string,"body":string,"note":string}
+{"layout":"stat","value":string,"label":string,"note":string}
+{"layout":"quote","text":string,"attribution":string}
+{"layout":"columns","title":string,"columns":[{"title":string,"items":[string,...]},...]}
+
+Rules: 5 or 6 slides. Open on a title, close on a takeaway. At most 5 bullets or 3 columns. Labels under 10 words. Use one stat or quote at most. Choose a display face that suits the subject. Output nothing but the JSON object.`,
+  prompt: (text5) => `Design a slide deck for this document. Output JSON only.
+
+Document:
+${text5.slice(0, 2500)}`
+};
+function parseDeck(raw) {
+  const start2 = raw.indexOf("{");
+  const end = raw.lastIndexOf("}");
+  if (start2 < 0 || end <= start2) throw new Error("no json");
+  return JSON.parse(raw.slice(start2, end + 1));
+}
+function el(tag, className, text5) {
+  const node2 = document.createElement(tag);
+  if (className) node2.className = className;
+  if (text5 != null) node2.textContent = text5;
+  return node2;
+}
+function renderDeck(spec) {
+  const deck = el("div", "slides deck");
+  deck.style.setProperty("--slide-display", FONTS[spec?.type?.display] || FONTS.serif);
+  deck.style.setProperty("--slide-body", FONTS[spec?.type?.body] || FONTS.serif);
+  const slides = Array.isArray(spec?.slides) ? spec.slides : [];
+  slides.forEach((slide) => {
+    const section = el("section", `slide layout-${slide.layout || "bullets"}`);
+    const inner2 = el("div", "slide-inner");
+    switch (slide.layout) {
+      case "title": {
+        if (slide.eyebrow) inner2.appendChild(el("p", "s-eyebrow", slide.eyebrow));
+        inner2.appendChild(el("h1", "s-title", slide.title || ""));
+        if (slide.subtitle) inner2.appendChild(el("p", "s-subtitle", slide.subtitle));
+        break;
+      }
+      case "section": {
+        if (slide.number) inner2.appendChild(el("p", "s-number", slide.number));
+        inner2.appendChild(el("h2", "s-title", slide.title || ""));
+        break;
+      }
+      case "stat": {
+        inner2.appendChild(el("p", "s-stat", slide.value || ""));
+        inner2.appendChild(el("p", "s-label", slide.label || ""));
+        if (slide.note) inner2.appendChild(el("p", "s-note", slide.note));
+        break;
+      }
+      case "quote": {
+        inner2.appendChild(el("blockquote", "s-quote", slide.text || ""));
+        if (slide.attribution) inner2.appendChild(el("p", "s-attribution", slide.attribution));
+        break;
+      }
+      case "columns": {
+        inner2.appendChild(el("h2", "s-title", slide.title || ""));
+        const cols = el("div", "s-columns");
+        for (const column2 of slide.columns ?? []) {
+          const box = el("div", "s-column");
+          box.appendChild(el("h3", "s-column-title", column2.title || ""));
+          const list = el("ul", "s-list");
+          for (const item of column2.items ?? []) list.appendChild(el("li", null, item));
+          box.appendChild(list);
+          cols.appendChild(box);
+        }
+        inner2.appendChild(cols);
+        break;
+      }
+      case "split": {
+        inner2.appendChild(el("h2", "s-title", slide.title || ""));
+        if (slide.body) inner2.appendChild(el("p", "s-body", slide.body));
+        if (slide.note) inner2.appendChild(el("p", "s-note", slide.note));
+        break;
+      }
+      default: {
+        inner2.appendChild(el("h2", "s-title", slide.title || ""));
+        const list = el("ul", "s-list");
+        for (const item of slide.items ?? []) list.appendChild(el("li", null, item));
+        inner2.appendChild(list);
+      }
+    }
+    section.appendChild(inner2);
+    deck.appendChild(section);
+  });
+  return deck;
+}
+function deckKey() {
+  return state5.path ? `reader.deck:${state5.path}` : null;
+}
+function loadDeck() {
+  const key = deckKey();
+  if (!key) return null;
+  try {
+    return JSON.parse(localStorage.getItem(key) || "null");
+  } catch {
+    return null;
+  }
+}
+function saveDeck(spec) {
+  const key = deckKey();
+  if (key) localStorage.setItem(key, JSON.stringify(spec));
+}
+function mountDeck(deck, count3) {
+  const counter = el("div", "hud-count");
+  counter.textContent = count3 > 1 ? `1 / ${count3}` : "1 / 1";
+  drawerBody.appendChild(deck);
+  drawerBody.appendChild(counter);
+  deck.addEventListener("scroll", () => {
+    const index2 = Math.round(deck.scrollLeft / deck.clientWidth) + 1;
+    counter.textContent = `${index2} / ${count3}`;
+  });
+  deck.tabIndex = 0;
+  deck.addEventListener("keydown", (event3) => {
+    const step4 = deck.clientWidth;
+    if (event3.key === "ArrowRight" || event3.key === "PageDown") {
+      event3.preventDefault();
+      deck.scrollBy({ left: step4, behavior: "smooth" });
+    } else if (event3.key === "ArrowLeft" || event3.key === "PageUp") {
+      event3.preventDefault();
+      deck.scrollBy({ left: -step4, behavior: "smooth" });
+    }
+  });
+  requestAnimationFrame(() => {
+    deck.scrollLeft = 0;
+    deck.focus({ preventScroll: true });
+  });
+}
+function note2(text5) {
+  let el2 = drawerBody.querySelector(".hud-note");
+  if (!el2) {
+    el2 = el("p", "hud-note");
+    drawerBody.appendChild(el2);
+  }
+  el2.textContent = text5;
+}
+function actionButton(label, onClick) {
+  const btn = el("button", "hud-action", label);
+  btn.type = "button";
+  btn.addEventListener("click", onClick);
+  drawerBody.appendChild(btn);
+  return btn;
+}
+async function generateSlides() {
+  const label = "Designing slides\u2026";
+  const btn = drawerBody.querySelector(".hud-action");
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = label;
+    btn.classList.add("busy");
+  }
+  const model = localStorage.getItem("reader.model") || "llama3.2:3b";
+  const result = await api3.ai({
+    system: DECK_PROMPT.system,
+    prompt: DECK_PROMPT.prompt(state5.text),
+    model
+  });
+  if (!result?.ok) {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "Make slides";
+      btn.classList.remove("busy");
+    }
+    note2(`Ollama didn't answer (${result?.error || "unknown"}). Start it with \`ollama serve\`.`);
+    return;
+  }
+  try {
+    const spec = parseDeck(result.text);
+    saveDeck(spec);
+    paintSlides();
+  } catch (err) {
+    console.warn("[deck] unusable reply", result.text);
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "Make slides";
+      btn.classList.remove("busy");
+    }
+    note2("The model answered, but not with a deck the reader could read. Try again.");
+  }
+}
+function paintSlides() {
+  drawerBody.innerHTML = "";
+  const spec = loadDeck();
+  if (spec) {
+    const slides = Array.isArray(spec.slides) ? spec.slides : [];
+    mountDeck(renderDeck(spec), slides.length);
+    actionButton("Redesign", generateSlides);
+    return;
+  }
+  const parts = slidesFromMarkdown(state5.text);
+  if (parts.length) {
+    const deck = el("div", "slides");
+    parts.forEach((part) => {
+      const slide = el("section", "slide");
+      const inner2 = el("div", "slide-inner");
+      inner2.innerHTML = T.parse(part);
+      slide.appendChild(inner2);
+      deck.appendChild(slide);
+    });
+    mountDeck(deck, parts.length);
+  } else {
+    const empty5 = el("div", "slide slide-empty");
+    empty5.innerHTML = "<p>Separate slides with a line containing <code>---</code>, or let the model lay one out.</p>";
+    drawerBody.appendChild(empty5);
+  }
+  actionButton(spec ? "Redesign" : "Make slides", generateSlides);
+}
 function openSlides() {
   if (drawerMode === "slides" && drawer.classList.contains("open")) {
     closeDrawer();
     return;
   }
   drawerMode = "slides";
-  const parts = slidesFromMarkdown(state5.text);
   openDrawer();
-  drawerBody.innerHTML = "";
-  const counter = document.createElement("div");
-  counter.className = "hud-count";
-  drawerBody.appendChild(counter);
-  if (!parts.length) {
-    counter.remove();
-    const empty5 = document.createElement("div");
-    empty5.className = "slide slide-empty";
-    empty5.innerHTML = "<p>Separate slides with a line containing <code>---</code>, or start each one with a <code>##</code> heading.</p>";
-    drawerBody.appendChild(empty5);
-    return;
-  }
-  const deck = document.createElement("div");
-  deck.className = "slides";
-  drawerBody.appendChild(deck);
-  parts.forEach((part, i2) => {
-    const slide = document.createElement("section");
-    slide.className = "slide";
-    const inner2 = document.createElement("div");
-    inner2.className = "slide-inner";
-    inner2.innerHTML = T.parse(part);
-    slide.appendChild(inner2);
-    deck.appendChild(slide);
-    if (i2 === 0) counter.textContent = `1 / ${parts.length}`;
-  });
-  deck.addEventListener("scroll", () => {
-    const index2 = Math.round(deck.scrollLeft / deck.clientWidth) + 1;
-    counter.textContent = `${index2} / ${parts.length}`;
-  });
-  deck.tabIndex = 0;
-  deck.addEventListener("keydown", (event3) => {
-    if (event3.key === "ArrowRight" || event3.key === "PageDown") {
-      event3.preventDefault();
-      deck.scrollBy({ left: deck.clientWidth, behavior: "smooth" });
-    } else if (event3.key === "ArrowLeft" || event3.key === "PageUp") {
-      event3.preventDefault();
-      deck.scrollBy({ left: -deck.clientWidth, behavior: "smooth" });
-    }
-  });
-  requestAnimationFrame(() => deck.focus());
+  paintSlides();
 }
 $5("drawerClose").addEventListener("click", closeDrawer);
 $5("slidesBtn").addEventListener("click", () => openSlides());

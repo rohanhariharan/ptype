@@ -29,7 +29,9 @@ npm start
 - **⌘S** save · **⇧⌘S** save as · **saves itself ten seconds after you stop typing**
 - A third panel slides in from the right, beside the page rather than over it:
   links open there in an embedded browser, and **Slides** turns the document
-  into a deck (separate slides with `---`)
+  into a deck — markdown separated by `---`, or **Make slides** and the local
+  model lays one out: title, section, bullets, columns, stat, quote, with the
+  display and body faces chosen per document
 - The browser panel floats a circular reload and a link pill: a closed lock for
   https, a struck-through lock for http, and a tooltip that says what that means
 - The panel has no title bar of its own: the host lives in the pill and the ×

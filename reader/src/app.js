@@ -485,62 +485,261 @@ function slidesFromMarkdown(md) {
   return parts;
 }
 
+const FONTS = {
+  serif: '"Libre Baskerville", Georgia, serif',
+  display: '"Instrument Serif", Georgia, serif',
+  sans: '"Inter", -apple-system, system-ui, sans-serif',
+  mono: 'ui-monospace, "SF Mono", Menlo, monospace',
+};
+
+const DECK_PROMPT = {
+  system: `You are a slide designer. Reply with JSON only: no prose, no backticks, no trailing commas.
+
+Schema:
+{"title": string, "type": {"display": "serif"|"sans"|"mono", "body": "serif"|"sans"},
+ "slides": [ ...5 to 9 slides... ]}
+
+Slide objects, one of:
+{"layout":"title","eyebrow":string,"title":string,"subtitle":string}
+{"layout":"section","number":string,"title":string}
+{"layout":"bullets","title":string,"items":[string,...]}
+{"layout":"split","title":string,"body":string,"note":string}
+{"layout":"stat","value":string,"label":string,"note":string}
+{"layout":"quote","text":string,"attribution":string}
+{"layout":"columns","title":string,"columns":[{"title":string,"items":[string,...]},...]}
+
+Rules: 5 or 6 slides. Open on a title, close on a takeaway. At most 5 bullets or 3 columns. Labels under 10 words. Use one stat or quote at most. Choose a display face that suits the subject. Output nothing but the JSON object.`,
+  prompt: (text) => `Design a slide deck for this document. Output JSON only.\n\nDocument:\n${text.slice(0, 2500)}`,
+};
+
+function parseDeck(raw) {
+  const start = raw.indexOf("{");
+  const end = raw.lastIndexOf("}");
+  if (start < 0 || end <= start) throw new Error("no json");
+  return JSON.parse(raw.slice(start, end + 1));
+}
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
+}
+
+function renderDeck(spec) {
+  const deck = el("div", "slides deck");
+  deck.style.setProperty("--slide-display", FONTS[spec?.type?.display] || FONTS.serif);
+  deck.style.setProperty("--slide-body", FONTS[spec?.type?.body] || FONTS.serif);
+
+  const slides = Array.isArray(spec?.slides) ? spec.slides : [];
+
+  slides.forEach((slide) => {
+    const section = el("section", `slide layout-${slide.layout || "bullets"}`);
+    const inner = el("div", "slide-inner");
+
+    switch (slide.layout) {
+      case "title": {
+        if (slide.eyebrow) inner.appendChild(el("p", "s-eyebrow", slide.eyebrow));
+        inner.appendChild(el("h1", "s-title", slide.title || ""));
+        if (slide.subtitle) inner.appendChild(el("p", "s-subtitle", slide.subtitle));
+        break;
+      }
+      case "section": {
+        if (slide.number) inner.appendChild(el("p", "s-number", slide.number));
+        inner.appendChild(el("h2", "s-title", slide.title || ""));
+        break;
+      }
+      case "stat": {
+        inner.appendChild(el("p", "s-stat", slide.value || ""));
+        inner.appendChild(el("p", "s-label", slide.label || ""));
+        if (slide.note) inner.appendChild(el("p", "s-note", slide.note));
+        break;
+      }
+      case "quote": {
+        inner.appendChild(el("blockquote", "s-quote", slide.text || ""));
+        if (slide.attribution) inner.appendChild(el("p", "s-attribution", slide.attribution));
+        break;
+      }
+      case "columns": {
+        inner.appendChild(el("h2", "s-title", slide.title || ""));
+        const cols = el("div", "s-columns");
+        for (const column of slide.columns ?? []) {
+          const box = el("div", "s-column");
+          box.appendChild(el("h3", "s-column-title", column.title || ""));
+          const list = el("ul", "s-list");
+          for (const item of column.items ?? []) list.appendChild(el("li", null, item));
+          box.appendChild(list);
+          cols.appendChild(box);
+        }
+        inner.appendChild(cols);
+        break;
+      }
+      case "split": {
+        inner.appendChild(el("h2", "s-title", slide.title || ""));
+        if (slide.body) inner.appendChild(el("p", "s-body", slide.body));
+        if (slide.note) inner.appendChild(el("p", "s-note", slide.note));
+        break;
+      }
+      default: {
+        inner.appendChild(el("h2", "s-title", slide.title || ""));
+        const list = el("ul", "s-list");
+        for (const item of slide.items ?? []) list.appendChild(el("li", null, item));
+        inner.appendChild(list);
+      }
+    }
+
+    section.appendChild(inner);
+    deck.appendChild(section);
+  });
+
+  return deck;
+}
+
+function deckKey() {
+  return state.path ? `reader.deck:${state.path}` : null;
+}
+
+function loadDeck() {
+  const key = deckKey();
+  if (!key) return null;
+  try {
+    return JSON.parse(localStorage.getItem(key) || "null");
+  } catch {
+    return null;
+  }
+}
+
+function saveDeck(spec) {
+  const key = deckKey();
+  if (key) localStorage.setItem(key, JSON.stringify(spec));
+}
+
+function mountDeck(deck, count) {
+  const counter = el("div", "hud-count");
+  counter.textContent = count > 1 ? `1 / ${count}` : "1 / 1";
+  drawerBody.appendChild(deck);
+  drawerBody.appendChild(counter);
+
+  deck.addEventListener("scroll", () => {
+    const index = Math.round(deck.scrollLeft / deck.clientWidth) + 1;
+    counter.textContent = `${index} / ${count}`;
+  });
+
+  deck.tabIndex = 0;
+  deck.addEventListener("keydown", (event) => {
+    const step = deck.clientWidth;
+    if (event.key === "ArrowRight" || event.key === "PageDown") {
+      event.preventDefault();
+      deck.scrollBy({ left: step, behavior: "smooth" });
+    } else if (event.key === "ArrowLeft" || event.key === "PageUp") {
+      event.preventDefault();
+      deck.scrollBy({ left: -step, behavior: "smooth" });
+    }
+  });
+  requestAnimationFrame(() => {
+    deck.scrollLeft = 0;
+    deck.focus({ preventScroll: true });
+  });
+}
+
+function note(text) {
+  let el2 = drawerBody.querySelector(".hud-note");
+  if (!el2) {
+    el2 = el("p", "hud-note");
+    drawerBody.appendChild(el2);
+  }
+  el2.textContent = text;
+}
+
+function actionButton(label, onClick) {
+  const btn = el("button", "hud-action", label);
+  btn.type = "button";
+  btn.addEventListener("click", onClick);
+  drawerBody.appendChild(btn);
+  return btn;
+}
+
+async function generateSlides() {
+  const label = "Designing slides…";
+  const btn = drawerBody.querySelector(".hud-action");
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = label;
+    btn.classList.add("busy");
+  }
+
+  const model = localStorage.getItem("reader.model") || "llama3.2:3b";
+  const result = await api.ai({
+    system: DECK_PROMPT.system,
+    prompt: DECK_PROMPT.prompt(state.text),
+    model,
+  });
+
+  if (!result?.ok) {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "Make slides";
+      btn.classList.remove("busy");
+    }
+    note(`Ollama didn't answer (${result?.error || "unknown"}). Start it with \`ollama serve\`.`);
+    return;
+  }
+
+  try {
+    const spec = parseDeck(result.text);
+    saveDeck(spec);
+    paintSlides();
+  } catch (err) {
+    console.warn("[deck] unusable reply", result.text);
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "Make slides";
+      btn.classList.remove("busy");
+    }
+    note("The model answered, but not with a deck the reader could read. Try again.");
+  }
+}
+
+function paintSlides() {
+  drawerBody.innerHTML = "";
+
+  const spec = loadDeck();
+  if (spec) {
+    const slides = Array.isArray(spec.slides) ? spec.slides : [];
+    mountDeck(renderDeck(spec), slides.length);
+    actionButton("Redesign", generateSlides);
+    return;
+  }
+
+  const parts = slidesFromMarkdown(state.text);
+  if (parts.length) {
+    const deck = el("div", "slides");
+    parts.forEach((part) => {
+      const slide = el("section", "slide");
+      const inner = el("div", "slide-inner");
+      inner.innerHTML = marked.parse(part);
+      slide.appendChild(inner);
+      deck.appendChild(slide);
+    });
+    mountDeck(deck, parts.length);
+  } else {
+    const empty = el("div", "slide slide-empty");
+    empty.innerHTML =
+      "<p>Separate slides with a line containing <code>---</code>, or let the model lay one out.</p>";
+    drawerBody.appendChild(empty);
+  }
+
+  actionButton(spec ? "Redesign" : "Make slides", generateSlides);
+}
+
 function openSlides() {
   if (drawerMode === "slides" && drawer.classList.contains("open")) {
     closeDrawer();
     return;
   }
   drawerMode = "slides";
-  const parts = slidesFromMarkdown(state.text);
   openDrawer();
-  drawerBody.innerHTML = "";
-
-  const counter = document.createElement("div");
-  counter.className = "hud-count";
-  drawerBody.appendChild(counter);
-
-  if (!parts.length) {
-    counter.remove();
-    const empty = document.createElement("div");
-    empty.className = "slide slide-empty";
-    empty.innerHTML = "<p>Separate slides with a line containing <code>---</code>, or start each one with a <code>##</code> heading.</p>";
-    drawerBody.appendChild(empty);
-    return;
-  }
-
-  const deck = document.createElement("div");
-  deck.className = "slides";
-  drawerBody.appendChild(deck);
-
-  parts.forEach((part, i) => {
-    const slide = document.createElement("section");
-    slide.className = "slide";
-
-    const inner = document.createElement("div");
-    inner.className = "slide-inner";
-    inner.innerHTML = marked.parse(part);
-    slide.appendChild(inner);
-    deck.appendChild(slide);
-
-    if (i === 0) counter.textContent = `1 / ${parts.length}`;
-  });
-
-  deck.addEventListener("scroll", () => {
-    const index = Math.round(deck.scrollLeft / deck.clientWidth) + 1;
-    counter.textContent = `${index} / ${parts.length}`;
-  });
-
-  deck.tabIndex = 0;
-  deck.addEventListener("keydown", (event) => {
-    if (event.key === "ArrowRight" || event.key === "PageDown") {
-      event.preventDefault();
-      deck.scrollBy({ left: deck.clientWidth, behavior: "smooth" });
-    } else if (event.key === "ArrowLeft" || event.key === "PageUp") {
-      event.preventDefault();
-      deck.scrollBy({ left: -deck.clientWidth, behavior: "smooth" });
-    }
-  });
-  requestAnimationFrame(() => deck.focus());
+  paintSlides();
 }
 
 $("drawerClose").addEventListener("click", closeDrawer);

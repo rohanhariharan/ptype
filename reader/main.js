@@ -44,6 +44,15 @@ function createWindow() {
     }
     if (process.env.READER_SHOT) {
       setTimeout(async () => {
+        if (process.env.READER_DECK) {
+          await win.webContents
+            .executeJavaScript(`(() => {
+              document.getElementById("slidesBtn").click();
+              setTimeout(() => document.querySelector(".hud-action")?.click(), 300);
+            })()`)
+            .catch(() => {});
+          await new Promise((r) => setTimeout(r, 45000));
+        }
         if (process.env.READER_HUD) {
           await win.webContents
             .executeJavaScript('document.querySelector(".hud-link")?.classList.add("hover")')
