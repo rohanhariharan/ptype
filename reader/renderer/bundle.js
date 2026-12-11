@@ -340819,8 +340819,6 @@ async function open2(p3) {
   }
 }
 var drawer = $5("drawer");
-var drawerTitle = $5("drawerTitle");
-var drawerCount = $5("drawerCount");
 var drawerBody = $5("drawerBody");
 var drawerMode = null;
 function closeDrawer() {
@@ -340843,7 +340841,6 @@ var LOCK_OPEN = `${LOCK}<path d="M2.6 13.6 13.4 2.8"/>`;
 function openWeb(url) {
   drawerMode = "web";
   openDrawer();
-  drawerCount.textContent = "";
   drawerBody.innerHTML = "";
   const view = document.createElement("webview");
   view.setAttribute("src", url);
@@ -340876,7 +340873,6 @@ function openWeb(url) {
     const https = parsed ? parsed.protocol === "https:" : false;
     const http = parsed ? parsed.protocol === "http:" : false;
     host.textContent = parsed ? parsed.host.replace(/^www\./, "") : raw;
-    drawerTitle.textContent = host.textContent;
     lock.innerHTML = https ? LOCK : LOCK_OPEN;
     hud.querySelector(".hud-link").classList.toggle("is-insecure", !https && http);
     if (https) {
@@ -340911,10 +340907,12 @@ function openSlides() {
   drawerMode = "slides";
   const parts = slidesFromMarkdown(state5.text);
   openDrawer();
-  drawerTitle.textContent = state5.path ? baseName(state5.path) : "Untitled";
   drawerBody.innerHTML = "";
+  const counter = document.createElement("div");
+  counter.className = "hud-count";
+  drawerBody.appendChild(counter);
   if (!parts.length) {
-    drawerCount.textContent = "";
+    counter.remove();
     const empty5 = document.createElement("div");
     empty5.className = "slide slide-empty";
     empty5.innerHTML = "<p>Separate slides with a line containing <code>---</code>, or start each one with a <code>##</code> heading.</p>";
@@ -340932,11 +340930,11 @@ function openSlides() {
     inner2.innerHTML = T.parse(part);
     slide.appendChild(inner2);
     deck.appendChild(slide);
-    if (i2 === 0) drawerCount.textContent = `1 / ${parts.length}`;
+    if (i2 === 0) counter.textContent = `1 / ${parts.length}`;
   });
   deck.addEventListener("scroll", () => {
     const index2 = Math.round(deck.scrollLeft / deck.clientWidth) + 1;
-    drawerCount.textContent = `${index2} / ${parts.length}`;
+    counter.textContent = `${index2} / ${parts.length}`;
   });
   deck.tabIndex = 0;
   deck.addEventListener("keydown", (event3) => {

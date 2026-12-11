@@ -26,6 +26,8 @@ npm start
   into a deck (separate slides with `---`)
 - The browser panel floats a circular reload and a link pill: a closed lock for
   https, a struck-through lock for http, and a tooltip that says what that means
+- The panel has no title bar of its own: the host lives in the pill and the ×
+  floats over the top-right corner
 - **⌘F** find and replace in the document
 - **⌘E** toggle the raw source
 - **⇧⌘L** light / dark · **⌘+ / ⌘−** text size

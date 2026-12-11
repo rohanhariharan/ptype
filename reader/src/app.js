@@ -316,8 +316,6 @@ async function open(p) {
 /* ---------------------------------------------------------------- drawer -- */
 
 const drawer = $("drawer");
-const drawerTitle = $("drawerTitle");
-const drawerCount = $("drawerCount");
 const drawerBody = $("drawerBody");
 
 let drawerMode = null;
@@ -345,7 +343,6 @@ const LOCK_OPEN = `${LOCK}<path d="M2.6 13.6 13.4 2.8"/>`;
 function openWeb(url) {
   drawerMode = "web";
   openDrawer();
-  drawerCount.textContent = "";
   drawerBody.innerHTML = "";
 
   const view = document.createElement("webview");
@@ -385,7 +382,6 @@ function openWeb(url) {
     const http = parsed ? parsed.protocol === "http:" : false;
 
     host.textContent = parsed ? parsed.host.replace(/^www\./, "") : raw;
-    drawerTitle.textContent = host.textContent;
 
     lock.innerHTML = https ? LOCK : LOCK_OPEN;
     hud.querySelector(".hud-link").classList.toggle("is-insecure", !https && http);
@@ -433,11 +429,14 @@ function openSlides() {
   drawerMode = "slides";
   const parts = slidesFromMarkdown(state.text);
   openDrawer();
-  drawerTitle.textContent = state.path ? baseName(state.path) : "Untitled";
   drawerBody.innerHTML = "";
 
+  const counter = document.createElement("div");
+  counter.className = "hud-count";
+  drawerBody.appendChild(counter);
+
   if (!parts.length) {
-    drawerCount.textContent = "";
+    counter.remove();
     const empty = document.createElement("div");
     empty.className = "slide slide-empty";
     empty.innerHTML = "<p>Separate slides with a line containing <code>---</code>, or start each one with a <code>##</code> heading.</p>";
@@ -459,12 +458,12 @@ function openSlides() {
     slide.appendChild(inner);
     deck.appendChild(slide);
 
-    if (i === 0) drawerCount.textContent = `1 / ${parts.length}`;
+    if (i === 0) counter.textContent = `1 / ${parts.length}`;
   });
 
   deck.addEventListener("scroll", () => {
     const index = Math.round(deck.scrollLeft / deck.clientWidth) + 1;
-    drawerCount.textContent = `${index} / ${parts.length}`;
+    counter.textContent = `${index} / ${parts.length}`;
   });
 
   deck.tabIndex = 0;
