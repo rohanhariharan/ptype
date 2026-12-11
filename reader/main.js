@@ -15,7 +15,10 @@ function createWindow() {
     show: false,
     titleBarStyle: "hiddenInset",
     trafficLightPosition: { x: 18, y: 18 },
-    backgroundColor: nativeTheme.shouldUseDarkColors ? "#070708" : "#e9e7e1",
+    vibrancy: "under-window",
+    visualEffectState: "active",
+    transparent: true,
+    backgroundColor: "#00000000",
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,

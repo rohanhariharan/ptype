@@ -1,6 +1,8 @@
 :root {
-  --chrome: #e9e7e1;
+  --chrome: rgba(236, 233, 226, 0.55);
   --panel: #f3f1ec;
+  --glass: rgba(255, 255, 255, 0.42);
+  --glass-line: rgba(20, 20, 18, 0.08);
   --paper: #faf9f6;
   --ink: #1b1b19;
   --muted: #6f6b62;
@@ -13,8 +15,10 @@
 }
 
 [data-theme="dark"] {
-  --chrome: #070708;
+  --chrome: rgba(9, 9, 11, 0.52);
   --panel: #0b0b0d;
+  --glass: rgba(255, 255, 255, 0.045);
+  --glass-line: rgba(255, 255, 255, 0.075);
   --paper: #0f0f11;
   --ink: #e9e6df;
   --muted: #9c988e;
@@ -114,7 +118,10 @@ body {
   display: flex;
   gap: 8px;
   padding: 10px;
-  background: var(--chrome);
+  background:
+    radial-gradient(120% 90% at 12% -10%, rgba(51, 86, 140, 0.28), transparent 58%),
+    radial-gradient(90% 80% at 105% 105%, rgba(120, 104, 168, 0.2), transparent 55%),
+    var(--chrome);
   color: var(--ink);
   font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -131,8 +138,12 @@ body {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: 46px 4px 6px;
-  background: transparent;
+  padding: 46px 6px 6px;
+  border-radius: 14px;
+  border: 1px solid var(--glass-line);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(26px) saturate(150%);
+  backdrop-filter: blur(26px) saturate(150%);
   overflow: hidden;
   -webkit-app-region: drag;
 }
@@ -731,9 +742,11 @@ kbd {
   gap: 6px;
   margin: 8px 12px 0 !important;
   padding: 8px 34px 8px 9px !important;
-  border: 1px solid var(--hair) !important;
+  border: 1px solid var(--glass-line) !important;
   border-radius: 10px !important;
-  background: var(--panel) !important;
+  background: var(--glass) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  backdrop-filter: blur(22px) saturate(150%);
   color: var(--ink) !important;
   font-family: "Inter", -apple-system, BlinkMacSystemFont, system-ui, sans-serif !important;
   font-size: 12.5px !important;
