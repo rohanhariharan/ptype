@@ -21,6 +21,7 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      webviewTag: true,
     },
   });
 
@@ -41,6 +42,17 @@ function createWindow() {
     }
     if (process.env.READER_SHOT) {
       setTimeout(async () => {
+        if (process.env.READER_DRAWER === "slides") {
+          await win.webContents
+            .executeJavaScript('document.getElementById("slidesBtn").click()')
+            .catch(() => {});
+          await new Promise((r) => setTimeout(r, 600));
+        } else if (process.env.READER_DRAWER) {
+          await win.webContents
+            .executeJavaScript(`window.__openWeb(${JSON.stringify(process.env.READER_DRAWER)})`)
+            .catch(() => {});
+          await new Promise((r) => setTimeout(r, 3500));
+        }
         if (process.env.READER_AI) {
           await win.webContents
             .executeJavaScript(`(() => {

@@ -1,3 +1,4 @@
+import { marked } from "marked";
 import { createEditor, setBaseDir } from "./editor.js";
 import { mountContextMenu } from "./menu.js";
 
@@ -311,6 +312,152 @@ async function open(p) {
     console.error(err);
   }
 }
+
+/* ---------------------------------------------------------------- drawer -- */
+
+const drawer = $("drawer");
+const drawerTitle = $("drawerTitle");
+const drawerCount = $("drawerCount");
+const drawerBody = $("drawerBody");
+
+let drawerMode = null;
+
+function closeDrawer() {
+  drawerMode = null;
+  drawer.classList.remove("open");
+  setTimeout(() => {
+    if (!drawer.classList.contains("open")) {
+      drawer.hidden = true;
+      drawerBody.innerHTML = "";
+    }
+  }, 240);
+}
+
+function openDrawer() {
+  if (!drawer.hidden) return;
+  drawer.hidden = false;
+  requestAnimationFrame(() => drawer.classList.add("open"));
+}
+
+function openWeb(url) {
+  drawerMode = "web";
+  openDrawer();
+  drawerTitle.textContent = url.replace(/^https?:\/\//, "").split("/")[0];
+  drawerCount.textContent = "";
+  drawerBody.innerHTML = "";
+
+  const view = document.createElement("webview");
+  view.setAttribute("src", url);
+  view.setAttribute("partition", "persist:reader");
+  view.setAttribute("allowpopups", "false");
+  drawerBody.appendChild(view);
+}
+
+function slidesFromMarkdown(md) {
+  const parts = md
+    .replace(/^!\[[^\]]*\]\(pending-[^)]*\)\s*$/gm, "")
+    .split(/^\s*(?:---|___|\*\*\*)\s*$/m)
+    .map((part) => part.trim())
+    .filter(Boolean);
+
+  if (parts.length <= 1) {
+    const blocks = md.split(/^(?=##\s)/m).map((b) => b.trim()).filter(Boolean);
+    return blocks.length > 1 ? blocks : [];
+  }
+  return parts;
+}
+
+function openSlides() {
+  if (drawerMode === "slides" && drawer.classList.contains("open")) {
+    closeDrawer();
+    return;
+  }
+  drawerMode = "slides";
+  const parts = slidesFromMarkdown(state.text);
+  openDrawer();
+  drawerTitle.textContent = state.path ? baseName(state.path) : "Untitled";
+  drawerBody.innerHTML = "";
+
+  if (!parts.length) {
+    drawerCount.textContent = "";
+    const empty = document.createElement("div");
+    empty.className = "slide slide-empty";
+    empty.innerHTML = "<p>Separate slides with a line containing <code>---</code>, or start each one with a <code>##</code> heading.</p>";
+    drawerBody.appendChild(empty);
+    return;
+  }
+
+  const deck = document.createElement("div");
+  deck.className = "slides";
+  drawerBody.appendChild(deck);
+
+  parts.forEach((part, i) => {
+    const slide = document.createElement("section");
+    slide.className = "slide";
+
+    const inner = document.createElement("div");
+    inner.className = "slide-inner";
+    inner.innerHTML = marked.parse(part);
+    slide.appendChild(inner);
+    deck.appendChild(slide);
+
+    if (i === 0) drawerCount.textContent = `1 / ${parts.length}`;
+  });
+
+  deck.addEventListener("scroll", () => {
+    const index = Math.round(deck.scrollLeft / deck.clientWidth) + 1;
+    drawerCount.textContent = `${index} / ${parts.length}`;
+  });
+
+  deck.tabIndex = 0;
+  deck.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowRight" || event.key === "PageDown") {
+      event.preventDefault();
+      deck.scrollBy({ left: deck.clientWidth, behavior: "smooth" });
+    } else if (event.key === "ArrowLeft" || event.key === "PageUp") {
+      event.preventDefault();
+      deck.scrollBy({ left: -deck.clientWidth, behavior: "smooth" });
+    }
+  });
+  requestAnimationFrame(() => deck.focus());
+}
+
+$("drawerClose").addEventListener("click", closeDrawer);
+$("slidesBtn").addEventListener("click", () => openSlides());
+
+window.__openWeb = openWeb;
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && drawer.classList.contains("open")) {
+    closeDrawer();
+  }
+});
+
+/* links in the page open in the drawer */
+
+editor.view.contentDOM.addEventListener("click", (event) => {
+  const pos = editor.view.posAtCoords({ x: event.clientX, y: event.clientY });
+  if (pos == null) return;
+  const line = editor.view.state.doc.lineAt(pos);
+  const offset = pos - line.from;
+
+  for (const match of line.text.matchAll(/\[([^\]]+)\]\(([^)]+)\)/g)) {
+    const start = match.index;
+    const end = start + match[0].length;
+    if (offset < start || offset > end) continue;
+
+    const href = match[2].trim();
+    if (/^https?:/i.test(href)) {
+      event.preventDefault();
+      openWeb(href);
+    } else if (/\.(md|markdown|mdown)$/i.test(href) && state.path) {
+      event.preventDefault();
+      const target = new URL(href, "file://" + dirName(state.path) + "/");
+      open(decodeURIComponent(target.pathname));
+    }
+    return;
+  }
+});
 
 /* ---------------------------------------------------------------- wiring -- */
 

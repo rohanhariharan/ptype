@@ -24,6 +24,14 @@
         Source
       </button>
 
+      <button class="side-item" id="slidesBtn" title="Read this document as slides">
+        <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4">
+          <rect x="1.6" y="3" width="12.8" height="8.2" rx="1.2" />
+          <path d="M5.6 13.4h4.8M8 11.2v2.2" />
+        </svg>
+        Slides
+      </button>
+
       <button class="side-item" id="themeBtn" title="Light or dark (⇧⌘L)">
         <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4">
           <circle cx="8" cy="8" r="3.1" />
@@ -50,6 +58,15 @@
       </section>
 
       <div class="mount" id="mount" hidden></div>
+
+      <aside class="drawer" id="drawer" hidden aria-label="Side panel">
+        <header class="drawer-bar">
+          <span class="drawer-title" id="drawerTitle"></span>
+          <span class="drawer-count" id="drawerCount"></span>
+          <button class="drawer-close" id="drawerClose" aria-label="Close panel">×</button>
+        </header>
+        <div class="drawer-body" id="drawerBody"></div>
+      </aside>
 
       <div class="scrollbar" id="scrollbar" hidden>
         <div class="scrollbar-thumb" id="scrollthumb"></div>
