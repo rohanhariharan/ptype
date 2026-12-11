@@ -2,8 +2,8 @@
   --chrome: rgba(255, 255, 255, 0.55);
   --panel: #f3f1ec;
   --glass: rgba(255, 255, 255, 0.42);
-  --glass-window: rgba(250, 250, 252, 0.62);
-  --glass-card: rgba(255, 255, 255, 0.8);
+  --glass-window: rgba(250, 250, 252, 0.5);
+  --glass-card: rgba(255, 255, 255, 0.76);
   --glass-line: rgba(20, 20, 18, 0.08);
   --paper: #faf9f6;
   --ink: #14140f;
@@ -20,8 +20,8 @@
   --chrome: rgba(20, 20, 24, 0.55);
   --panel: #0b0b0d;
   --glass: rgba(255, 255, 255, 0.05);
-  --glass-window: rgba(22, 22, 26, 0.6);
-  --glass-card: rgba(16, 16, 20, 0.82);
+  --glass-window: rgba(22, 22, 26, 0.48);
+  --glass-card: rgba(16, 16, 20, 0.78);
   --glass-line: rgba(255, 255, 255, 0.09);
   --paper: #0f0f11;
   --ink: #efece5;
@@ -138,8 +138,8 @@ body {
   border-radius: 12px;
   overflow: hidden;
   background: var(--glass-window);
-  -webkit-backdrop-filter: blur(32px) saturate(180%);
-  backdrop-filter: blur(32px) saturate(180%);
+  -webkit-backdrop-filter: blur(36px) saturate(180%);
+  backdrop-filter: blur(36px) saturate(180%);
 }
 
 .workspace {
