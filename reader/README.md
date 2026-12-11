@@ -21,8 +21,9 @@ npm start
 - The sidebar opens files, toggles source, toggles the theme, and lists recents
 - **⌘O** open · drag a file onto the window · recent files on the empty state
 - **⌘S** save · **⇧⌘S** save as · **saves itself ten seconds after you stop typing**
-- A panel slides in from the right: links open there in an embedded browser,
-  and **Slides** turns the document into a deck (separate slides with `---`)
+- A third panel slides in from the right, beside the page rather than over it:
+  links open there in an embedded browser, and **Slides** turns the document
+  into a deck (separate slides with `---`)
 - **⌘F** find and replace in the document
 - **⌘E** toggle the raw source
 - **⇧⌘L** light / dark · **⌘+ / ⌘−** text size
