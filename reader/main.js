@@ -44,6 +44,14 @@ function createWindow() {
     }
     if (process.env.READER_SHOT) {
       setTimeout(async () => {
+        if (process.env.READER_DONE) {
+          await win.webContents
+            .executeJavaScript(
+              'localStorage.setItem("reader.onboarded","1"); const w = document.getElementById("welcome"); if (w) w.hidden = true;',
+            )
+            .catch(() => {});
+          await new Promise((r) => setTimeout(r, 400));
+        }
         if (process.env.READER_WELCOME) {
           const target = Number(process.env.READER_WELCOME) || 1;
           await win.webContents

@@ -121,6 +121,8 @@ html, body { height: 100%; margin: 0; background: transparent; }
 body {
   margin: 0;
   padding: 0;
+  -webkit-user-select: none;
+  user-select: none;
   background: transparent;
   color: var(--ink);
   font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
@@ -405,6 +407,8 @@ kbd {
 /* ------------------------------------------------------------- editor -- */
 
 .cm-editor {
+  -webkit-user-select: text;
+  user-select: text;
   height: 100%;
   background: transparent;
   color: var(--ink);
@@ -429,11 +433,18 @@ kbd {
 }
 
 .cm-content {
-  width: 100%;
-  max-width: 58rem;
+  width: 66.6667%;
+  max-width: none;
   margin: 0 auto;
-  padding: clamp(22px, 5vh, 56px) clamp(20px, 5vw, 72px) 30vh;
+  padding: clamp(22px, 5vh, 56px) clamp(16px, 3vw, 56px) 30vh;
   caret-color: var(--accent);
+}
+
+@media (max-width: 900px) {
+  .cm-content {
+    width: 100%;
+    padding-inline: clamp(18px, 5vw, 40px);
+  }
 }
 
 .cm-line { padding: 0; }
@@ -779,6 +790,8 @@ kbd {
 }
 
 .stage .cm-panel.cm-search input[type="text"] {
+  -webkit-user-select: text;
+  user-select: text;
   flex: 1 1 190px;
   min-width: 0;
   height: 27px;
@@ -829,6 +842,8 @@ kbd {
 /* --------------------------------------------------------------- answer -- */
 
 .answer {
+  -webkit-user-select: text;
+  user-select: text;
   position: fixed;
   z-index: 61;
   width: min(420px, calc(100vw - 24px));
@@ -1006,6 +1021,8 @@ kbd {
 .slides::-webkit-scrollbar { display: none; }
 
 .slide {
+  -webkit-user-select: text;
+  user-select: text;
   flex: 0 0 100%;
   scroll-snap-align: start;
   display: flex;
@@ -1124,6 +1141,8 @@ kbd {
 }
 
 .hud-pop {
+  -webkit-user-select: text;
+  user-select: text;
   position: absolute;
   bottom: calc(100% + 9px);
   left: 50%;
