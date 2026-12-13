@@ -65,6 +65,16 @@ function createWindow() {
             .catch(() => {});
           await new Promise((r) => setTimeout(r, 2400));
         }
+        if (process.env.READER_PROBE3) {
+          const probe = await win.webContents
+            .executeJavaScript(`(() => {
+              const r = (sel) => { const e = document.querySelector(sel); if (!e) return null; const b = e.getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom), left: Math.round(b.left), right: Math.round(b.right) }; };
+              const ws = getComputedStyle(document.querySelector(".workspace"));
+              return JSON.stringify({ win: [innerWidth, innerHeight], pad: [ws.paddingTop, ws.paddingRight, ws.paddingBottom, ws.paddingLeft], main: r(".main"), side: r(".side"), shell: r(".shell") });
+            })()`)
+            .catch(() => "?");
+          console.log("PROBE3", probe);
+        }
         if (process.env.READER_PROBE2) {
           const probe = await win.webContents
             .executeJavaScript(`(() => {

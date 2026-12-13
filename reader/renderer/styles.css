@@ -149,7 +149,7 @@ body {
   min-height: 0;
   display: flex;
   gap: 8px;
-  padding: 0 8px 8px;
+  padding: 8px;
 }
 
 ::selection { background: var(--sel); }
