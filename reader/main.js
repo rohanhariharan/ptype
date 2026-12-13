@@ -42,7 +42,11 @@ function createWindow() {
 
   win.webContents.on("console-message", (_e, level, message) => console.log("[renderer]", level, message));
 
-  win.loadFile(path.join(__dirname, "renderer", "index.html"));
+  if (process.env.FOREWORD_MOCK) {
+    win.loadFile(path.join(__dirname, "mockups", "north-star.html"));
+  } else {
+    win.loadFile(path.join(__dirname, "renderer", "index.html"));
+  }
 
   win.once("ready-to-show", () => {
     win.show();
