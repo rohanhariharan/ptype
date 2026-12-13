@@ -1515,6 +1515,7 @@ kbd {
 /* the list header: book icon, label, disclosure */
 
 .side-head {
+  -webkit-app-region: no-drag;
   display: flex;
   align-items: center;
   gap: 7px;
