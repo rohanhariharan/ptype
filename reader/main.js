@@ -78,6 +78,45 @@ function createWindow() {
             .catch(() => {});
           await new Promise((r) => setTimeout(r, 2400));
         }
+        if (process.env.READER_EVAL) {
+          const result = await win.webContents
+            .executeJavaScript(process.env.READER_EVAL)
+            .catch((err) => "ERR " + err.message);
+          console.log("EVAL", typeof result === "string" ? result : JSON.stringify(result));
+        }
+        if (process.env.READER_CHAT) {
+          const prompts =
+            process.env.READER_CHAT === "1"
+              ? ["What's on my calendar tonight?", "And what can you actually see?"]
+              : [process.env.READER_CHAT];
+
+          await win.webContents
+            .executeJavaScript('document.getElementById("chatBtn").click()')
+            .catch(() => {});
+
+          for (const prompt of prompts) {
+            await win.webContents
+              .executeJavaScript(`(() => {
+                const input = document.getElementById("chatInput");
+                input.value = ${JSON.stringify(prompt)};
+                document.getElementById("chatForm").requestSubmit();
+              })()`)
+              .catch(() => {});
+            await win.webContents
+              .executeJavaScript(`new Promise((resolve) => {
+                const form = document.getElementById("chatForm");
+                const started = Date.now();
+                const timer = setInterval(() => {
+                  if (!form.classList.contains("busy") || Date.now() - started > 40000) {
+                    clearInterval(timer);
+                    resolve(true);
+                  }
+                }, 250);
+              })`)
+              .catch(() => {});
+            await new Promise((r) => setTimeout(r, 500));
+          }
+        }
         if (process.env.READER_PROBE3) {
           const probe = await win.webContents
             .executeJavaScript(`(() => {
@@ -365,6 +404,82 @@ ipcMain.handle("ai:run", async (_event, payload) => {
   } catch (err) {
     return { ok: false, error: String(err?.message || err), model, ms: Date.now() - started };
   }
+});
+
+const chats = new Map();
+
+ipcMain.handle("ai:chat", async (event, payload) => {
+  const id = payload?.id || String(Date.now());
+  const model = payload?.model || process.env.READER_MODEL || "llama3.2:3b";
+  const messages = Array.isArray(payload?.messages) ? payload.messages : [];
+  const controller = new AbortController();
+  chats.set(id, controller);
+  const started = Date.now();
+
+  try {
+    const res = await fetch("http://127.0.0.1:11434/api/chat", {
+      method: "POST",
+      signal: controller.signal,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        model,
+        stream: true,
+        options: { temperature: 0.4 },
+        messages,
+      }),
+    });
+    if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let pending = "";
+    let text = "";
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      pending += decoder.decode(value, { stream: true });
+
+      let newline;
+      while ((newline = pending.indexOf("\n")) >= 0) {
+        const line = pending.slice(0, newline).trim();
+        pending = pending.slice(newline + 1);
+        if (!line) continue;
+
+        let json = null;
+        try {
+          json = JSON.parse(line);
+        } catch {
+          continue;
+        }
+        if (json.error) throw new Error(json.error);
+
+        const delta = json.message?.content ?? "";
+        if (delta) {
+          text += delta;
+          if (!event.sender.isDestroyed()) event.sender.send("ai:delta", { id, delta });
+        }
+      }
+    }
+
+    return { ok: true, text, model, ms: Date.now() - started };
+  } catch (err) {
+    return {
+      ok: false,
+      aborted: controller.signal.aborted,
+      error: String(err?.message || err),
+      model,
+      ms: Date.now() - started,
+    };
+  } finally {
+    chats.delete(id);
+  }
+});
+
+ipcMain.handle("ai:cancel", (_event, id) => {
+  const controller = chats.get(id);
+  if (controller) controller.abort();
+  return true;
 });
 
 let watcher = null;

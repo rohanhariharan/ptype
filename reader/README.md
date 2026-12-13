@@ -14,8 +14,8 @@ The window is one sheet of glass: translucent, rounded, with macOS vibrancy
 blurring the desktop behind it. The sidebar sits directly on that sheet; the
 page is a lighter card on top of it, because that is where words are read.
 
-The window is a frame holding two rounded panels: a sidebar (open, source,
-theme, and the recent files) and the page. 10px of chrome around the edge,
+The window is a frame holding two rounded panels: a sidebar (ask, open, source,
+theme, and the recent files) and the page. 8px of chrome around the edge, no
 hairlines between.
 
 The bar over the page is a breadcrumb: segments click through to Finder, the
@@ -29,10 +29,13 @@ npm start
 - The bar over the page is a breadcrumb: click any folder to reveal it in Finder
 - The sidebar opens files, toggles source, toggles the theme, and lists recents
 - First run is three cards: what it is, the model, and the connectors. Set
-  anything up later from **Set up** in the rail
+  anything up later from the menu bar
 - Connectors are explicit and separate: This Mac (a folder you pick), with
   Messages, Mail and Calendar shown as unavailable until they exist, and the
   web panel marked built in
+- **Ask** opens a chat with the model on this machine. Answers stream in as
+  they are written, and **+** starts over. No tools yet: it answers from the
+  conversation alone and says so when asked to look something up
 - **⌘O** open · drag a file onto the window · recent files on the empty state
 - `.ipynb` notebooks open read-only: markdown cells as prose, code cells as
   code, outputs as quoted blocks. The notebook file is never rewritten

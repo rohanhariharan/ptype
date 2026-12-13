@@ -1,4 +1,5 @@
 import { marked } from "marked";
+import { createChat } from "./chat.js";
 import { createEditor, setBaseDir } from "./editor.js";
 import { mountContextMenu } from "./menu.js";
 
@@ -16,6 +17,11 @@ const themeBtn = $("themeBtn");
 const dot = $("dirty");
 const empty = $("empty");
 const mount = $("mount");
+const mainEl = document.querySelector(".main");
+const stageEl = $("stage");
+const chatEl = $("chat");
+const chatBtn = $("chatBtn");
+const newChatBtn = $("newChat");
 
 const state = {
   path: null,
@@ -166,6 +172,11 @@ function crumbs(path) {
 }
 
 function paint() {
+  if (view === "chat") {
+    document.title = "Ask";
+    return;
+  }
+
   const hasDoc = state.path !== null || state.text.length > 0;
   empty.hidden = hasDoc;
   mount.hidden = !hasDoc;
@@ -174,6 +185,37 @@ function paint() {
   requestAnimationFrame(paintScrollbar);
   document.title = state.path ? baseName(state.path) : hasDoc ? "Untitled" : "foreword";
   dot.classList.toggle("on", state.dirty);
+}
+
+/* ------------------------------------------------------------------ chat -- */
+
+let view = "doc";
+
+const chat = createChat({
+  api,
+  getModel: () => localStorage.getItem("reader.model") || "",
+});
+
+function setView(next) {
+  view = next;
+  const isChat = next === "chat";
+
+  chatEl.hidden = !isChat;
+  stageEl.hidden = isChat;
+  chatBtn.classList.toggle("on", isChat);
+  mainEl.classList.toggle("is-chat", isChat);
+  newChatBtn.hidden = !isChat;
+
+  if (isChat) {
+    crumbsEl.innerHTML = '<span class="crumb crumb-name">Ask</span>';
+    document.title = "Ask";
+    empty.hidden = true;
+    mount.hidden = true;
+    chat.focus();
+    return;
+  }
+
+  paint();
 }
 
 /* ----------------------------------------------------------------- editor -- */
@@ -434,6 +476,7 @@ function restorePos(path) {
 }
 
 function load(path, text, keepScroll) {
+  if (view !== "doc") setView("doc");
   if (state.path) savePos();
   // a diagram that was still generating when the app closed leaves a token
   text = text.replace(/^!\[[^\]]*\]\(pending-[^)]*\)\s*$\n?/gm, "");
@@ -1076,7 +1119,10 @@ function openSlides() {
 }
 
 $("drawerClose").addEventListener("click", closeDrawer);
-$("slidesBtn").addEventListener("click", () => openSlides());
+$("slidesBtn").addEventListener("click", () => {
+  if (view === "chat") setView("doc");
+  openSlides();
+});
 
 window.__openWeb = openWeb;
 
@@ -1116,7 +1162,14 @@ editor.view.contentDOM.addEventListener("click", (event) => {
 
 openBtn.addEventListener("click", () => api.open());
 
-sourceBtn.addEventListener("click", () => toggleSource());
+chatBtn.addEventListener("click", () => setView(view === "chat" ? "doc" : "chat"));
+
+newChatBtn.addEventListener("click", () => chat.clear());
+
+sourceBtn.addEventListener("click", () => {
+  if (view === "chat") setView("doc");
+  toggleSource();
+});
 
 themeBtn.addEventListener("click", () =>
   applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"),
@@ -1183,6 +1236,7 @@ api.onMenu("theme", (theme) => applyTheme(theme));
 api.onMenu("model", (name) => {
   localStorage.setItem("reader.model", name);
   state.models = state.models || [];
+  chat.setModel();
   syncMenu();
 });
 
@@ -1197,6 +1251,7 @@ api.onMenu("find", () => {
 api.onMenu("refresh-models", async () => {
   const result = await api.models();
   state.models = result?.models ?? [];
+  chat.setModel();
   syncMenu();
 });
 
@@ -1239,9 +1294,14 @@ api.onMenu("zoom", (dir) => {
   state.models = models?.models ?? [];
   const chosen = localStorage.getItem("reader.model");
   if (!chosen && state.models.length) {
-    const small = state.models.find((m) => /3b|0\.5b|1b|2b/i.test(m)) || state.models[0];
+    const small =
+      state.models.find((m) => /llama3\.2:3b/i.test(m)) ||
+      state.models.find((m) => /3b/i.test(m)) ||
+      state.models.find((m) => /1b|2b/i.test(m)) ||
+      state.models[0];
     localStorage.setItem("reader.model", small);
   }
+  chat.setModel();
   syncMenu();
 
   if (!localStorage.getItem("reader.onboarded")) openWelcome();

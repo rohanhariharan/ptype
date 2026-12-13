@@ -121628,7 +121628,7 @@ var require_elk_bundled = __commonJS({
             _3.oc = function ld() {
               return ek(this.c.Cc().Nc(), new Fd(), 64, this.d);
             };
-            _3.pc = function md(a10, b11) {
+            _3.pc = function md2(a10, b11) {
               return new lg(this, a10, b11, null);
             };
             _3.d = 0;
@@ -179567,9 +179567,9 @@ function createBufferDynamicDraw(gl, instances, type3, attributeLoc) {
     return views[i3];
   };
   buffer.setPoint = function(i3, x7, y7) {
-    var view = views[i3];
-    view[0] = x7;
-    view[1] = y7;
+    var view2 = views[i3];
+    view2[0] = x7;
+    view2[1] = y7;
   };
   buffer.bufferSubData = function(count3) {
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -311134,6 +311134,148 @@ var cr = T.parseInline;
 var dr = S.parse;
 var gr = y.lex;
 
+// src/chat.js
+var SYSTEM = [
+  "You are foreword, a reading assistant that runs entirely on this Mac.",
+  "This build has no tools: you cannot open the user's files, mail, messages, calendar or the web.",
+  "If you are asked to look something up, say plainly that you cannot see it yet.",
+  "Never claim to see the user's screen, open apps, files or accounts: your only input is this conversation.",
+  "Answer in direct prose. Keep it short unless detail is asked for."
+].join(" ");
+var md = new ue({ gfm: true, breaks: true });
+md.use({ renderer: { html: () => "" } });
+function createChat({ api: api4, getModel }) {
+  const scroll = document.getElementById("chatScroll");
+  const thread = document.getElementById("chatThread");
+  const form = document.getElementById("chatForm");
+  const input = document.getElementById("chatInput");
+  const sendBtn = document.getElementById("chatSend");
+  const modelEl = document.getElementById("chatModel");
+  const messages = [];
+  let stream2 = null;
+  let streaming = false;
+  let frame2 = 0;
+  function setModel() {
+    const model = getModel();
+    modelEl.textContent = model ? `${model} \xB7 on this Mac` : "Ollama isn't answering";
+  }
+  function autoGrow() {
+    input.style.height = "auto";
+    input.style.height = `${Math.min(180, input.scrollHeight)}px`;
+  }
+  function nearBottom() {
+    return scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 90;
+  }
+  function scrollDown() {
+    scroll.scrollTop = scroll.scrollHeight;
+  }
+  function bubble3(role, text5) {
+    const wrap3 = document.createElement("div");
+    wrap3.className = `msg ${role}`;
+    const body = document.createElement("div");
+    body.className = "msg-body";
+    if (role === "user") body.textContent = text5;
+    else body.innerHTML = md.parse(text5 || "");
+    wrap3.appendChild(body);
+    thread.appendChild(wrap3);
+    scrollDown();
+    return { wrap: wrap3, body };
+  }
+  function setBusy(busy) {
+    streaming = busy;
+    form.classList.toggle("busy", busy);
+    sendBtn.setAttribute("aria-label", busy ? "Stop" : "Send");
+  }
+  function paintStream() {
+    if (frame2) return;
+    frame2 = requestAnimationFrame(() => {
+      frame2 = 0;
+      if (!stream2) return;
+      const stick = nearBottom();
+      stream2.node.body.innerHTML = md.parse(stream2.buffer);
+      if (stick) scrollDown();
+    });
+  }
+  api4.onDelta(({ id: id38, delta }) => {
+    if (!stream2 || stream2.id !== id38) return;
+    stream2.buffer += delta;
+    paintStream();
+  });
+  function note3(text5) {
+    const p3 = document.createElement("p");
+    p3.className = "chat-note";
+    p3.textContent = text5;
+    thread.appendChild(p3);
+    scrollDown();
+  }
+  async function send(text5) {
+    const prompt = text5.trim();
+    if (!prompt || streaming) return;
+    input.value = "";
+    autoGrow();
+    messages.push({ role: "user", content: prompt });
+    bubble3("user", prompt);
+    const node2 = bubble3("assistant", "");
+    node2.body.innerHTML = '<span class="typing"><i></i><i></i><i></i></span>';
+    const id38 = crypto.randomUUID();
+    stream2 = { id: id38, buffer: "", node: node2 };
+    setBusy(true);
+    const result = await api4.chat({
+      id: id38,
+      model: getModel(),
+      messages: [{ role: "system", content: SYSTEM }, ...messages]
+    });
+    const mine = stream2;
+    stream2 = null;
+    setBusy(false);
+    if (!mine) return;
+    mine.node.body.innerHTML = md.parse(mine.buffer);
+    const answer = mine.buffer.trim();
+    if (result?.ok || result?.aborted) {
+      if (answer) messages.push({ role: "assistant", content: answer });
+      else mine.node.remove();
+      if (result?.aborted && !answer) note3("Stopped.");
+      return;
+    }
+    mine.node.remove();
+    note3(`The model didn't answer \u2014 ${result?.error || "unknown error"}. Is Ollama running?`);
+  }
+  function stop5() {
+    if (!stream2) return;
+    api4.cancelChat(stream2.id);
+  }
+  function clear8() {
+    if (stream2) stop5();
+    messages.length = 0;
+    thread.innerHTML = "";
+    input.value = "";
+    autoGrow();
+    input.focus();
+  }
+  form.addEventListener("submit", (event3) => {
+    event3.preventDefault();
+    if (!streaming) send(input.value);
+  });
+  sendBtn.addEventListener("click", () => {
+    if (streaming) stop5();
+    else form.requestSubmit();
+  });
+  input.addEventListener("input", autoGrow);
+  input.addEventListener("keydown", (event3) => {
+    if (event3.key === "Enter" && !event3.shiftKey && !event3.isComposing) {
+      event3.preventDefault();
+      form.requestSubmit();
+    }
+  });
+  setModel();
+  return {
+    focus: () => input.focus(),
+    clear: clear8,
+    setModel,
+    isStreaming: () => streaming
+  };
+}
+
 // node_modules/@marijn/find-cluster-break/src/index.js
 var rangeFrom = [];
 var rangeTo = [];
@@ -315037,7 +315179,7 @@ var WidgetType = class {
   couldn't (in which case the widget will be redrawn). The default
   implementation just returns false.
   */
-  updateDOM(dom, view, from2) {
+  updateDOM(dom, view2, from2) {
     return false;
   }
   /**
@@ -316143,8 +316285,8 @@ var ViewPlugin = class _ViewPlugin {
     return new _ViewPlugin(nextPluginID++, create5, eventHandlers, eventObservers, (plugin25) => {
       let ext = [];
       if (deco)
-        ext.push(decorations.of((view) => {
-          let pluginInst = view.plugin(plugin25);
+        ext.push(decorations.of((view2) => {
+          let pluginInst = view2.plugin(plugin25);
           return pluginInst ? deco(pluginInst) : Decoration.none;
         }));
       if (provide)
@@ -316157,7 +316299,7 @@ var ViewPlugin = class _ViewPlugin {
   editor view as argument.
   */
   static fromClass(cls, spec) {
-    return _ViewPlugin.define((view, arg) => new cls(view, arg), spec);
+    return _ViewPlugin.define((view2, arg) => new cls(view2, arg), spec);
   }
 };
 var PluginInstance = class {
@@ -316169,13 +316311,13 @@ var PluginInstance = class {
   get plugin() {
     return this.spec && this.spec.plugin;
   }
-  update(view) {
+  update(view2) {
     if (!this.value) {
       if (this.spec) {
         try {
-          this.value = this.spec.plugin.create(view, this.spec.arg);
+          this.value = this.spec.plugin.create(view2, this.spec.arg);
         } catch (e3) {
-          logException(view.state, e3, "CodeMirror plugin crashed");
+          logException(view2.state, e3, "CodeMirror plugin crashed");
           this.deactivate();
         }
       }
@@ -316198,13 +316340,13 @@ var PluginInstance = class {
     }
     return this;
   }
-  destroy(view) {
+  destroy(view2) {
     var _a3;
     if ((_a3 = this.value) === null || _a3 === void 0 ? void 0 : _a3.destroy) {
       try {
         this.value.destroy();
       } catch (e3) {
-        logException(view.state, e3, "CodeMirror plugin crashed");
+        logException(view2.state, e3, "CodeMirror plugin crashed");
       }
     }
   }
@@ -316219,11 +316361,11 @@ var blockWrappers = /* @__PURE__ */ Facet.define();
 var outerDecorations = /* @__PURE__ */ Facet.define();
 var atomicRanges = /* @__PURE__ */ Facet.define();
 var bidiIsolatedRanges = /* @__PURE__ */ Facet.define();
-function getIsolatedRanges(view, line3) {
-  let isolates = view.state.facet(bidiIsolatedRanges);
+function getIsolatedRanges(view2, line3) {
+  let isolates = view2.state.facet(bidiIsolatedRanges);
   if (!isolates.length)
     return isolates;
-  let sets = isolates.map((i2) => i2 instanceof Function ? i2(view) : i2);
+  let sets = isolates.map((i2) => i2 instanceof Function ? i2(view2) : i2);
   let result = [];
   RangeSet.spans(sets, line3.from, line3.to, {
     point() {
@@ -316269,26 +316411,26 @@ function resolveIsolates(text5, isolates) {
 }
 var scrollMargins = /* @__PURE__ */ Facet.define();
 var coveredMargins = /* @__PURE__ */ Facet.define();
-function getCoveredMargins(view) {
+function getCoveredMargins(view2) {
   let margins = [];
-  for (let f2 of view.state.facet(coveredMargins)) {
-    let m3 = f2(view);
+  for (let f2 of view2.state.facet(coveredMargins)) {
+    let m3 = f2(view2);
     if (m3)
       margins.push(m3);
   }
-  for (let f2 of view.state.facet(scrollMargins)) {
-    let m3 = f2(view);
+  for (let f2 of view2.state.facet(scrollMargins)) {
+    let m3 = f2(view2);
     if (m3) {
-      let { win } = view;
+      let { win } = view2;
       let left3 = 0, right3 = win.innerWidth, top3 = 0, bottom2 = win.innerHeight;
-      if (view.viewState.scrollParent) {
-        let rect2 = view.viewState.scrollParent.getBoundingClientRect();
+      if (view2.viewState.scrollParent) {
+        let rect2 = view2.viewState.scrollParent.getBoundingClientRect();
         left3 = Math.max(rect2.left, left3);
         right3 = Math.min(rect2.right, right3);
         top3 = Math.max(rect2.top, top3);
         bottom2 = Math.min(rect2.bottom, bottom2);
       }
-      let margin = { elt: view.dom };
+      let margin = { elt: view2.dom };
       if (m3.left != null)
         margin.left = left3 + m3.left;
       if (m3.right != null)
@@ -316366,12 +316508,12 @@ var ChangedRange = class _ChangedRange {
   }
 };
 var ViewUpdate = class _ViewUpdate {
-  constructor(view, state6, transactions) {
-    this.view = view;
+  constructor(view2, state6, transactions) {
+    this.view = view2;
     this.state = state6;
     this.transactions = transactions;
     this.flags = 0;
-    this.startState = view.state;
+    this.startState = view2.state;
     this.changes = ChangeSet.empty(this.startState.doc.length);
     for (let tr of transactions)
       this.changes = this.changes.compose(tr.changes);
@@ -316382,8 +316524,8 @@ var ViewUpdate = class _ViewUpdate {
   /**
   @internal
   */
-  static create(view, state6, transactions) {
-    return new _ViewUpdate(view, state6, transactions);
+  static create(view2, state6, transactions) {
+    return new _ViewUpdate(view2, state6, transactions);
   }
   /**
   Tells you whether the [viewport](https://codemirror.net/6/docs/ref/#view.EditorView.viewport) or
@@ -316598,9 +316740,9 @@ function rm$1(dom) {
   return next3;
 }
 var DocTile = class extends CompositeTile {
-  constructor(view, dom) {
+  constructor(view2, dom) {
     super(dom);
-    this.view = view;
+    this.view = view2;
   }
   owns(tile) {
     for (; tile; tile = tile.parent)
@@ -316905,9 +317047,9 @@ var WidgetTile = class _WidgetTile extends Tile {
     super.destroy();
     this.widget.destroy(this.dom);
   }
-  static of(widget, view, length2, flags, dom) {
+  static of(widget, view2, length2, flags, dom) {
     if (!dom) {
-      dom = widget.toDOM(view);
+      dom = widget.toDOM(view2);
       if (!widget.editable)
         dom.contentEditable = "false";
     }
@@ -317275,8 +317417,8 @@ var buckets = [WidgetTile, LineTile, TextTile, MarkTile, WidgetBufferTile, Block
 for (let i2 = 0; i2 < buckets.length; i2++)
   buckets[i2].bucket = i2;
 var TileCache = class {
-  constructor(view) {
-    this.view = view;
+  constructor(view2) {
+    this.view = view2;
     this.buckets = buckets.map(() => []);
     this.index = buckets.map(() => 0);
     this.reused = /* @__PURE__ */ new Map();
@@ -317362,15 +317504,15 @@ var TileCache = class {
   }
 };
 var TileUpdate = class {
-  constructor(view, old, blockWrappers2, decorations2, disallowBlockEffectsFor) {
-    this.view = view;
+  constructor(view2, old, blockWrappers2, decorations2, disallowBlockEffectsFor) {
+    this.view = view2;
     this.decorations = decorations2;
     this.disallowBlockEffectsFor = disallowBlockEffectsFor;
     this.openWidget = false;
     this.openMarks = 0;
-    this.cache = new TileCache(view);
-    this.text = new TextStream(view.state.doc);
-    this.builder = new TileBuilder(this.cache, new DocTile(view, view.contentDOM), RangeSet.iter(blockWrappers2));
+    this.cache = new TileCache(view2);
+    this.text = new TextStream(view2.state.doc);
+    this.builder = new TileBuilder(this.cache, new DocTile(view2, view2.contentDOM), RangeSet.iter(blockWrappers2));
     this.cache.reused.set(
       old,
       2
@@ -317693,8 +317835,8 @@ var BlockGapWidget = class extends WidgetType {
   }
 };
 var DocView = class {
-  constructor(view) {
-    this.view = view;
+  constructor(view2) {
+    this.view = view2;
     this.decorations = [];
     this.blockWrappers = [];
     this.dynamicDecorationMap = [false];
@@ -317710,8 +317852,8 @@ var DocView = class {
     this.forceSelection = false;
     this.lastUpdate = Date.now();
     this.updateDeco();
-    this.tile = new DocTile(view, view.contentDOM);
-    this.updateInner([new ChangedRange(0, 0, 0, view.state.doc.length)], null);
+    this.tile = new DocTile(view2, view2.contentDOM);
+    this.updateInner([new ChangedRange(0, 0, 0, view2.state.doc.length)], null);
   }
   // Update the document view to a given state.
   update(update2) {
@@ -317805,21 +317947,21 @@ var DocView = class {
   }
   // Sync the DOM selection to this.state.selection
   updateSelection(mustRead = false, fromPointer = false) {
-    let { view } = this;
-    if (mustRead || !view.observer.selectionRange.focusNode)
-      view.observer.readSelectionRange();
+    let { view: view2 } = this;
+    if (mustRead || !view2.observer.selectionRange.focusNode)
+      view2.observer.readSelectionRange();
     let { dom } = this.tile;
-    let activeElt = view.root.activeElement, focused = activeElt == dom;
-    let selectionNotFocus = !focused && !(view.state.facet(editable) || dom.tabIndex > -1) && hasSelection(dom, view.observer.selectionRange) && !(activeElt && dom.contains(activeElt));
+    let activeElt = view2.root.activeElement, focused = activeElt == dom;
+    let selectionNotFocus = !focused && !(view2.state.facet(editable) || dom.tabIndex > -1) && hasSelection(dom, view2.observer.selectionRange) && !(activeElt && dom.contains(activeElt));
     if (!(focused || fromPointer || selectionNotFocus))
       return;
-    if (view.inputState.androidSelection > -1) {
-      view.inputState.androidSelectionNeedsFlush = true;
+    if (view2.inputState.androidSelection > -1) {
+      view2.inputState.androidSelectionNeedsFlush = true;
       return;
     }
     let force = this.forceSelection;
     this.forceSelection = false;
-    let main2 = view.state.selection.main, anchor2, head;
+    let main2 = view2.state.selection.main, anchor2, head;
     if (main2.empty) {
       head = anchor2 = this.inlineDOMNearPos(main2.anchor, main2.assoc || 1);
     } else {
@@ -317828,18 +317970,18 @@ var DocView = class {
     }
     if (browser.gecko && main2.empty && !this.hasComposition && betweenUneditable(anchor2)) {
       let dummy = document.createTextNode("");
-      view.observer.ignore(() => anchor2.node.insertBefore(dummy, anchor2.node.childNodes[anchor2.offset] || null));
+      view2.observer.ignore(() => anchor2.node.insertBefore(dummy, anchor2.node.childNodes[anchor2.offset] || null));
       anchor2 = head = new DOMPos(dummy, 0);
       force = true;
     }
-    let domSel = view.observer.selectionRange;
+    let domSel = view2.observer.selectionRange;
     if (force || !domSel.focusNode || (!isEquivalentPosition(anchor2.node, anchor2.offset, domSel.anchorNode, domSel.anchorOffset) || !isEquivalentPosition(head.node, head.offset, domSel.focusNode, domSel.focusOffset)) && !this.suppressWidgetCursorChange(domSel, main2)) {
-      view.observer.ignore(() => {
+      view2.observer.ignore(() => {
         if (browser.android && browser.chrome && dom.contains(domSel.focusNode) && inUneditable(domSel.focusNode, dom)) {
           dom.blur();
           dom.focus({ preventScroll: true });
         }
-        let rawSel = getSelection(view.root);
+        let rawSel = getSelection(view2.root);
         if (!rawSel) ;
         else if (main2.empty) {
           if (browser.gecko) {
@@ -317868,13 +318010,13 @@ var DocView = class {
           rawSel.removeAllRanges();
           rawSel.addRange(range3);
         }
-        if (selectionNotFocus && view.root.activeElement == dom) {
+        if (selectionNotFocus && view2.root.activeElement == dom) {
           dom.blur();
           if (activeElt)
             activeElt.focus();
         }
       });
-      view.observer.setSelectionRange(anchor2, head);
+      view2.observer.setSelectionRange(anchor2, head);
     }
     this.impreciseAnchor = anchor2.precise ? null : new DOMPos(domSel.anchorNode, domSel.anchorOffset);
     this.impreciseHead = head.precise ? null : new DOMPos(domSel.focusNode, domSel.focusOffset);
@@ -317888,9 +318030,9 @@ var DocView = class {
   enforceCursorAssoc() {
     if (this.hasComposition)
       return;
-    let { view } = this, cursor = view.state.selection.main;
-    let sel = getSelection(view.root);
-    let { anchorNode, anchorOffset } = view.observer.selectionRange;
+    let { view: view2 } = this, cursor = view2.state.selection.main;
+    let sel = getSelection(view2.root);
+    let { anchorNode, anchorOffset } = view2.observer.selectionRange;
     if (!sel || !cursor.empty || !cursor.assoc || !sel.modify)
       return;
     let line3 = this.lineAt(cursor.head, cursor.assoc);
@@ -317905,9 +318047,9 @@ var DocView = class {
     let dom = this.domAtPos(cursor.head + cursor.assoc, cursor.assoc);
     sel.collapse(dom.node, dom.offset);
     sel.modify("move", cursor.assoc < 0 ? "forward" : "backward", "lineboundary");
-    view.observer.readSelectionRange();
-    let newRange = view.observer.selectionRange;
-    if (view.docView.posFromDOM(newRange.anchorNode, newRange.anchorOffset) != cursor.from)
+    view2.observer.readSelectionRange();
+    let newRange = view2.observer.selectionRange;
+    if (view2.docView.posFromDOM(newRange.anchorNode, newRange.anchorOffset) != cursor.from)
       sel.collapse(anchorNode, anchorOffset);
   }
   posFromDOM(node2, offset) {
@@ -318234,8 +318376,8 @@ function destroyDropped(tile, reused) {
 function betweenUneditable(pos) {
   return isElt(pos.node) && pos.node.firstChild && (pos.offset == 0 || pos.node.childNodes[pos.offset - 1].contentEditable == "false") && (pos.offset == pos.node.childNodes.length || pos.node.childNodes[pos.offset].contentEditable == "false");
 }
-function findCompositionNode(view, headPos) {
-  let sel = view.observer.selectionRange;
+function findCompositionNode(view2, headPos) {
+  let sel = view2.observer.selectionRange;
   if (!sel.focusNode)
     return null;
   let textBefore = textNodeBefore(sel.focusNode, sel.focusOffset);
@@ -318245,26 +318387,26 @@ function findCompositionNode(view, headPos) {
     let tileAfter = Tile.get(textAfter.node);
     if (!tileAfter || tileAfter.isText() && tileAfter.text != textAfter.node.nodeValue) {
       textNode = textAfter;
-    } else if (view.docView.lastCompositionAfterCursor) {
+    } else if (view2.docView.lastCompositionAfterCursor) {
       let tileBefore = Tile.get(textBefore.node);
       if (!(!tileBefore || tileBefore.isText() && tileBefore.text != textBefore.node.nodeValue))
         textNode = textAfter;
     }
   }
-  view.docView.lastCompositionAfterCursor = textNode != textBefore;
+  view2.docView.lastCompositionAfterCursor = textNode != textBefore;
   if (!textNode)
     return null;
   let from2 = headPos - textNode.offset;
   return { from: from2, to: from2 + textNode.node.nodeValue.length, node: textNode.node };
 }
-function findCompositionRange(view, changes, headPos) {
-  let found = findCompositionNode(view, headPos);
+function findCompositionRange(view2, changes, headPos) {
+  let found = findCompositionNode(view2, headPos);
   if (!found)
     return null;
   let { node: textNode, from: from2, to } = found, text5 = textNode.nodeValue;
   if (/[\n\r]/.test(text5))
     return null;
-  if (view.state.doc.sliceString(found.from, found.to) != text5)
+  if (view2.state.doc.sliceString(found.from, found.to) != text5)
     return null;
   let inv = changes.invertedDesc;
   return { range: new ChangedRange(inv.mapPos(from2), inv.mapPos(to), from2, to), text: textNode };
@@ -318356,18 +318498,18 @@ function groupAt(state6, pos, bias = 1) {
   }
   return EditorSelection.undirectionalRange(from2 + line3.from, to + line3.from);
 }
-function posAtCoordsImprecise(view, contentRect, block2, x7, y7) {
-  let into = Math.round((x7 - contentRect.left) * view.defaultCharacterWidth);
-  if (view.lineWrapping && block2.height > view.defaultLineHeight * 1.5) {
-    let textHeight = view.viewState.heightOracle.textHeight;
-    let line3 = Math.floor((y7 - block2.top - (view.defaultLineHeight - textHeight) * 0.5) / textHeight);
-    into += line3 * view.viewState.heightOracle.lineLength;
+function posAtCoordsImprecise(view2, contentRect, block2, x7, y7) {
+  let into = Math.round((x7 - contentRect.left) * view2.defaultCharacterWidth);
+  if (view2.lineWrapping && block2.height > view2.defaultLineHeight * 1.5) {
+    let textHeight = view2.viewState.heightOracle.textHeight;
+    let line3 = Math.floor((y7 - block2.top - (view2.defaultLineHeight - textHeight) * 0.5) / textHeight);
+    into += line3 * view2.viewState.heightOracle.lineLength;
   }
-  let content2 = view.state.sliceDoc(block2.from, block2.to);
-  return block2.from + findColumn(content2, into, view.state.tabSize);
+  let content2 = view2.state.sliceDoc(block2.from, block2.to);
+  return block2.from + findColumn(content2, into, view2.state.tabSize);
 }
-function blockAt(view, pos, side) {
-  let line3 = view.lineBlockAt(pos);
+function blockAt(view2, pos, side) {
+  let line3 = view2.lineBlockAt(pos);
   if (Array.isArray(line3.type)) {
     let best;
     for (let l6 of line3.type) {
@@ -318384,13 +318526,13 @@ function blockAt(view, pos, side) {
   }
   return line3;
 }
-function moveToLineBoundary(view, start2, forward, includeWrap) {
-  let block2 = blockAt(view, start2.head, start2.assoc || -1);
-  let coords = !includeWrap || block2.type != BlockType.Text || !(view.lineWrapping || block2.widgetLineBreaks) ? null : view.coordsAtPos(start2.assoc < 0 && start2.head > block2.from ? start2.head - 1 : start2.head);
+function moveToLineBoundary(view2, start2, forward, includeWrap) {
+  let block2 = blockAt(view2, start2.head, start2.assoc || -1);
+  let coords = !includeWrap || block2.type != BlockType.Text || !(view2.lineWrapping || block2.widgetLineBreaks) ? null : view2.coordsAtPos(start2.assoc < 0 && start2.head > block2.from ? start2.head - 1 : start2.head);
   if (coords) {
-    let editorRect = view.dom.getBoundingClientRect();
-    let direction3 = view.textDirectionAt(block2.from);
-    let pos = view.posAndSideAtCoords({
+    let editorRect = view2.dom.getBoundingClientRect();
+    let direction3 = view2.textDirectionAt(block2.from);
+    let pos = view2.posAndSideAtCoords({
       x: forward == (direction3 == Direction.LTR) ? editorRect.right - 1 : editorRect.left + 1,
       y: (coords.top + coords.bottom) / 2
     });
@@ -318399,17 +318541,17 @@ function moveToLineBoundary(view, start2, forward, includeWrap) {
   }
   return EditorSelection.cursor(forward ? block2.to : block2.from, forward ? 1 : -1);
 }
-function moveByChar(view, start2, forward, by) {
-  let line3 = view.state.doc.lineAt(start2.head), spans = view.bidiSpans(line3);
-  let direction3 = view.textDirectionAt(line3.from);
+function moveByChar(view2, start2, forward, by) {
+  let line3 = view2.state.doc.lineAt(start2.head), spans = view2.bidiSpans(line3);
+  let direction3 = view2.textDirectionAt(line3.from);
   for (let cur = start2, check2 = null; ; ) {
     let next3 = moveVisually(line3, spans, direction3, cur, forward), char2 = movedOver;
     if (!next3) {
-      if (line3.number == (forward ? view.state.doc.lines : 1))
+      if (line3.number == (forward ? view2.state.doc.lines : 1))
         return cur;
       char2 = "\n";
-      line3 = view.state.doc.line(line3.number + (forward ? 1 : -1));
-      spans = view.bidiSpans(line3);
+      line3 = view2.state.doc.line(line3.number + (forward ? 1 : -1));
+      spans = view2.bidiSpans(line3);
       next3 = forward ? EditorSelection.cursor(line3.from, -1) : EditorSelection.cursor(line3.to, 1);
     }
     if (!check2) {
@@ -318422,8 +318564,8 @@ function moveByChar(view, start2, forward, by) {
     cur = next3;
   }
 }
-function byGroup(view, pos, start2) {
-  let categorize = view.state.charCategorizer(pos);
+function byGroup(view2, pos, start2) {
+  let categorize = view2.state.charCategorizer(pos);
   let cat = categorize(start2);
   return (next3) => {
     let nextCat = categorize(next3);
@@ -318432,32 +318574,32 @@ function byGroup(view, pos, start2) {
     return cat == nextCat;
   };
 }
-function moveVertically(view, start2, forward, distance3) {
+function moveVertically(view2, start2, forward, distance3) {
   let startPos = start2.head, dir2 = forward ? 1 : -1;
-  if (startPos == (forward ? view.state.doc.length : 0))
+  if (startPos == (forward ? view2.state.doc.length : 0))
     return EditorSelection.cursor(startPos, start2.assoc);
   let goal = start2.goalColumn, startY2;
-  let rect2 = view.contentDOM.getBoundingClientRect();
-  let startCoords = view.coordsAtPos(startPos, start2.assoc || ((start2.empty ? forward : start2.head == start2.from) ? 1 : -1));
-  let docTop = view.documentTop;
+  let rect2 = view2.contentDOM.getBoundingClientRect();
+  let startCoords = view2.coordsAtPos(startPos, start2.assoc || ((start2.empty ? forward : start2.head == start2.from) ? 1 : -1));
+  let docTop = view2.documentTop;
   if (startCoords) {
     if (goal == null)
       goal = startCoords.left - rect2.left;
     startY2 = dir2 < 0 ? startCoords.top : startCoords.bottom;
   } else {
-    let line3 = view.viewState.lineBlockAt(startPos);
+    let line3 = view2.viewState.lineBlockAt(startPos);
     if (goal == null)
-      goal = Math.min(rect2.right - rect2.left, view.defaultCharacterWidth * (startPos - line3.from));
+      goal = Math.min(rect2.right - rect2.left, view2.defaultCharacterWidth * (startPos - line3.from));
     startY2 = (dir2 < 0 ? line3.top : line3.bottom) + docTop;
   }
   let resolvedGoal = rect2.left + goal;
-  let halfText = view.viewState.heightOracle.textHeight >> 1, dist4 = distance3 !== null && distance3 !== void 0 ? distance3 : halfText;
+  let halfText = view2.viewState.heightOracle.textHeight >> 1, dist4 = distance3 !== null && distance3 !== void 0 ? distance3 : halfText;
   for (let scan = 0; ; scan += halfText) {
     let y7 = startY2 + (dist4 + scan) * dir2;
-    let pos = posAtCoords(view, { x: resolvedGoal, y: y7 }, false, dir2);
+    let pos = posAtCoords(view2, { x: resolvedGoal, y: y7 }, false, dir2);
     if (forward ? y7 > rect2.bottom : y7 < rect2.top)
       return EditorSelection.cursor(pos.pos, pos.assoc);
-    let posCoords = view.coordsAtPos(pos.pos, pos.assoc), mid = posCoords ? (posCoords.top + posCoords.bottom) / 2 : 0;
+    let posCoords = view2.coordsAtPos(pos.pos, pos.assoc), mid = posCoords ? (posCoords.top + posCoords.bottom) / 2 : 0;
     if (!posCoords || (forward ? mid > startY2 : mid < startY2))
       return EditorSelection.cursor(pos.pos, pos.assoc, void 0, goal);
   }
@@ -318504,8 +318646,8 @@ function skipAtomsForSelection(atoms, sel) {
   }
   return ranges ? EditorSelection.create(ranges, sel.mainIndex) : sel;
 }
-function skipAtoms(view, oldPos, pos) {
-  let newPos = skipAtomicRanges(view.state.facet(atomicRanges).map((f2) => f2(view)), pos.from, oldPos.head > pos.from ? -1 : 1);
+function skipAtoms(view2, oldPos, pos) {
+  let newPos = skipAtomicRanges(view2.state.facet(atomicRanges).map((f2) => f2(view2)), pos.from, oldPos.head > pos.from ? -1 : 1);
   return newPos == pos.from ? pos : EditorSelection.cursor(newPos, newPos < pos.from ? 1 : -1);
 }
 var PosAssoc = class {
@@ -318514,45 +318656,45 @@ var PosAssoc = class {
     this.assoc = assoc;
   }
 };
-function posAtCoords(view, coords, precise, scanY) {
-  let content2 = view.contentDOM.getBoundingClientRect(), docTop = content2.top + view.viewState.paddingTop;
+function posAtCoords(view2, coords, precise, scanY) {
+  let content2 = view2.contentDOM.getBoundingClientRect(), docTop = content2.top + view2.viewState.paddingTop;
   let { x: x7, y: y7 } = coords, yOffset = y7 - docTop, block2;
   for (; ; ) {
     if (yOffset < 0)
       return new PosAssoc(0, 1);
-    if (yOffset > view.viewState.docHeight)
-      return new PosAssoc(view.state.doc.length, -1);
-    block2 = view.elementAtHeight(yOffset);
+    if (yOffset > view2.viewState.docHeight)
+      return new PosAssoc(view2.state.doc.length, -1);
+    block2 = view2.elementAtHeight(yOffset);
     if (scanY == null)
       break;
     if (block2.type == BlockType.Text) {
-      if (scanY < 0 ? block2.to < view.viewport.from : block2.from > view.viewport.to)
+      if (scanY < 0 ? block2.to < view2.viewport.from : block2.from > view2.viewport.to)
         break;
-      let rect2 = view.docView.coordsAt(scanY < 0 ? block2.from : block2.to, scanY > 0 ? -1 : 1);
+      let rect2 = view2.docView.coordsAt(scanY < 0 ? block2.from : block2.to, scanY > 0 ? -1 : 1);
       if (rect2 && (scanY < 0 ? rect2.top <= yOffset + docTop : rect2.bottom >= yOffset + docTop))
         break;
     }
-    let halfLine = view.viewState.heightOracle.textHeight / 2;
+    let halfLine = view2.viewState.heightOracle.textHeight / 2;
     yOffset = scanY > 0 ? block2.bottom + halfLine : block2.top - halfLine;
   }
-  if (view.viewport.from >= block2.to || view.viewport.to <= block2.from) {
+  if (view2.viewport.from >= block2.to || view2.viewport.to <= block2.from) {
     if (precise)
       return null;
     if (block2.type == BlockType.Text) {
-      let pos = posAtCoordsImprecise(view, content2, block2, x7, y7);
+      let pos = posAtCoordsImprecise(view2, content2, block2, x7, y7);
       return new PosAssoc(pos, pos == block2.from ? 1 : -1);
     }
   }
   if (block2.type != BlockType.Text)
     return yOffset < (block2.top + block2.bottom) / 2 ? new PosAssoc(block2.from, 1) : new PosAssoc(block2.to, -1);
-  let line3 = view.docView.lineAt(block2.from, 2);
+  let line3 = view2.docView.lineAt(block2.from, 2);
   if (!line3 || line3.length != block2.length)
-    line3 = view.docView.lineAt(block2.from, -2);
-  return new InlineCoordsScan(view, x7, y7, view.textDirectionAt(block2.from)).scanTile(line3, block2.from);
+    line3 = view2.docView.lineAt(block2.from, -2);
+  return new InlineCoordsScan(view2, x7, y7, view2.textDirectionAt(block2.from)).scanTile(line3, block2.from);
 }
 var InlineCoordsScan = class {
-  constructor(view, x7, y7, baseDir2) {
-    this.view = view;
+  constructor(view2, x7, y7, baseDir2) {
+    this.view = view2;
     this.x = x7;
     this.y = y7;
     this.baseDir = baseDir2;
@@ -318703,11 +318845,11 @@ var InlineCoordsScan = class {
 };
 var LineBreakPlaceholder = "\uFFFF";
 var DOMReader = class {
-  constructor(points, view) {
+  constructor(points, view2) {
     this.points = points;
     this.text = "";
     this.afterBreak = true;
-    this.lineSeparator = view.state.facet(EditorState.lineSeparator);
+    this.lineSeparator = view2.state.facet(EditorState.lineSeparator);
   }
   append(text5) {
     this.text += text5;
@@ -318848,42 +318990,42 @@ var DOMPoint = class {
   }
 };
 var DOMChange = class {
-  constructor(view, start2, end, typeOver) {
+  constructor(view2, start2, end, typeOver) {
     this.typeOver = typeOver;
     this.bounds = null;
     this.text = "";
     this.domChanged = start2 > -1;
-    let { impreciseHead: iHead, impreciseAnchor: iAnchor } = view.docView, curSel = view.state.selection;
-    if (view.state.readOnly && start2 > -1) {
+    let { impreciseHead: iHead, impreciseAnchor: iAnchor } = view2.docView, curSel = view2.state.selection;
+    if (view2.state.readOnly && start2 > -1) {
       this.newSel = null;
-    } else if (start2 > -1 && (this.bounds = domBoundsFor(view.docView.tile, start2, end))) {
-      let selPoints = iHead || iAnchor ? [] : selectionPoints(view);
-      let reader = new DOMReader(selPoints, view);
+    } else if (start2 > -1 && (this.bounds = domBoundsFor(view2.docView.tile, start2, end))) {
+      let selPoints = iHead || iAnchor ? [] : selectionPoints(view2);
+      let reader = new DOMReader(selPoints, view2);
       if (this.bounds.startDOM)
         reader.readRange(this.bounds.startDOM, true, this.bounds.endDOM);
-      else if (view.contentDOM.firstChild)
-        reader.readRange(view.contentDOM.firstChild, false, this.bounds.endDOM);
+      else if (view2.contentDOM.firstChild)
+        reader.readRange(view2.contentDOM.firstChild, false, this.bounds.endDOM);
       this.text = reader.text;
       this.newSel = selectionFromPoints(selPoints, this.bounds.from);
     } else {
-      let domSel = view.observer.selectionRange;
-      let head = iHead && iHead.node == domSel.focusNode && iHead.offset == domSel.focusOffset || !contains(view.contentDOM, domSel.focusNode) ? curSel.main.head : view.docView.posFromDOM(domSel.focusNode, domSel.focusOffset);
-      let anchor2 = iAnchor && iAnchor.node == domSel.anchorNode && iAnchor.offset == domSel.anchorOffset || !contains(view.contentDOM, domSel.anchorNode) ? curSel.main.anchor : view.docView.posFromDOM(domSel.anchorNode, domSel.anchorOffset);
-      let vp = view.viewport;
-      if ((browser.ios || browser.chrome) && head != anchor2 && Math.min(head, anchor2) <= curSel.main.from && Math.max(head, anchor2) >= curSel.main.to && (vp.from > 0 || vp.to < view.state.doc.length)) {
+      let domSel = view2.observer.selectionRange;
+      let head = iHead && iHead.node == domSel.focusNode && iHead.offset == domSel.focusOffset || !contains(view2.contentDOM, domSel.focusNode) ? curSel.main.head : view2.docView.posFromDOM(domSel.focusNode, domSel.focusOffset);
+      let anchor2 = iAnchor && iAnchor.node == domSel.anchorNode && iAnchor.offset == domSel.anchorOffset || !contains(view2.contentDOM, domSel.anchorNode) ? curSel.main.anchor : view2.docView.posFromDOM(domSel.anchorNode, domSel.anchorOffset);
+      let vp = view2.viewport;
+      if ((browser.ios || browser.chrome) && head != anchor2 && Math.min(head, anchor2) <= curSel.main.from && Math.max(head, anchor2) >= curSel.main.to && (vp.from > 0 || vp.to < view2.state.doc.length)) {
         let from2 = Math.min(head, anchor2), to = Math.max(head, anchor2);
         let offFrom = vp.from - from2, offTo = vp.to - to;
-        if ((offFrom == 0 || offFrom == 1 || from2 == 0) && (offTo == 0 || offTo == -1 || to == view.state.doc.length)) {
+        if ((offFrom == 0 || offFrom == 1 || from2 == 0) && (offTo == 0 || offTo == -1 || to == view2.state.doc.length)) {
           head = 0;
-          anchor2 = view.state.doc.length;
+          anchor2 = view2.state.doc.length;
         }
       }
-      if (view.inputState.composing > -1 && curSel.ranges.length > 1) {
+      if (view2.inputState.composing > -1 && curSel.ranges.length > 1) {
         this.newSel = curSel.replaceRange(EditorSelection.range(anchor2, head));
-      } else if (view.lineWrapping && anchor2 == head && !(curSel.main.empty && curSel.main.head == head) && view.inputState.lastTouchTime > Date.now() - 100) {
-        let before = view.coordsAtPos(head, -1), assoc = 0;
+      } else if (view2.lineWrapping && anchor2 == head && !(curSel.main.empty && curSel.main.head == head) && view2.inputState.lastTouchTime > Date.now() - 100) {
+        let before = view2.coordsAtPos(head, -1), assoc = 0;
         if (before)
-          assoc = view.inputState.lastTouchY <= before.bottom ? -1 : 1;
+          assoc = view2.inputState.lastTouchY <= before.bottom ? -1 : 1;
         this.newSel = EditorSelection.create([EditorSelection.cursor(head, assoc)]);
       } else {
         this.newSel = EditorSelection.single(anchor2, head);
@@ -318915,10 +319057,10 @@ function domBoundsFor(docTile, from2, to) {
     endDOM: after ? after.dom : null
   };
 }
-function applyDOMChange(view, domChange) {
+function applyDOMChange(view2, domChange) {
   let change2;
-  let { newSel } = domChange, { state: state6 } = view, sel = state6.selection.main;
-  let lastKey = view.inputState.lastKeyTime > Date.now() - 100 ? view.inputState.lastKeyCode : -1;
+  let { newSel } = domChange, { state: state6 } = view2, sel = state6.selection.main;
+  let lastKey = view2.inputState.lastKeyTime > Date.now() - 100 ? view2.inputState.lastKeyCode : -1;
   if (domChange.bounds) {
     let { from: from2, to } = domChange.bounds;
     let preferredPos = sel.from, preferredSide2 = null;
@@ -318942,65 +319084,65 @@ function applyDOMChange(view, domChange) {
         insert: Text.of(domChange.text.slice(diff2.from, diff2.toB).split(LineBreakPlaceholder))
       };
     }
-  } else if (newSel && (!view.hasFocus && state6.facet(editable) || sameSelPos(newSel, sel))) {
+  } else if (newSel && (!view2.hasFocus && state6.facet(editable) || sameSelPos(newSel, sel))) {
     newSel = null;
   }
   if (!change2 && !newSel)
     return false;
-  if ((browser.mac || browser.android) && change2 && change2.from == change2.to && change2.from == sel.head - 1 && /^\. ?$/.test(change2.insert.toString()) && view.contentDOM.getAttribute("autocorrect") == "off") {
+  if ((browser.mac || browser.android) && change2 && change2.from == change2.to && change2.from == sel.head - 1 && /^\. ?$/.test(change2.insert.toString()) && view2.contentDOM.getAttribute("autocorrect") == "off") {
     if (newSel && change2.insert.length == 2)
       newSel = EditorSelection.single(newSel.main.anchor - 1, newSel.main.head - 1);
     change2 = { from: change2.from, to: change2.to, insert: Text.of([change2.insert.toString().replace(".", " ")]) };
-  } else if (state6.doc.lineAt(sel.from).to < sel.to && view.docView.lineHasWidget(sel.to) && view.inputState.insertingTextAt > Date.now() - 50) {
+  } else if (state6.doc.lineAt(sel.from).to < sel.to && view2.docView.lineHasWidget(sel.to) && view2.inputState.insertingTextAt > Date.now() - 50) {
     change2 = {
       from: sel.from,
       to: sel.to,
-      insert: state6.toText(view.inputState.insertingText)
+      insert: state6.toText(view2.inputState.insertingText)
     };
-  } else if (browser.chrome && change2 && change2.from == change2.to && change2.from == sel.head && change2.insert.toString() == "\n " && view.lineWrapping) {
+  } else if (browser.chrome && change2 && change2.from == change2.to && change2.from == sel.head && change2.insert.toString() == "\n " && view2.lineWrapping) {
     if (newSel)
       newSel = EditorSelection.single(newSel.main.anchor - 1, newSel.main.head - 1);
     change2 = { from: sel.from, to: sel.to, insert: Text.of([" "]) };
   }
   if (change2) {
-    return applyDOMChangeInner(view, change2, newSel, lastKey);
+    return applyDOMChangeInner(view2, change2, newSel, lastKey);
   } else if (newSel && !sameSelPos(newSel, sel)) {
     let scrollIntoView2 = false, userEvent = "select";
-    if (view.inputState.lastSelectionTime > Date.now() - 50) {
-      if (view.inputState.lastSelectionOrigin == "select")
+    if (view2.inputState.lastSelectionTime > Date.now() - 50) {
+      if (view2.inputState.lastSelectionOrigin == "select")
         scrollIntoView2 = true;
-      userEvent = view.inputState.lastSelectionOrigin;
+      userEvent = view2.inputState.lastSelectionOrigin;
       if (userEvent == "select.pointer")
-        newSel = skipAtomsForSelection(state6.facet(atomicRanges).map((f2) => f2(view)), newSel);
+        newSel = skipAtomsForSelection(state6.facet(atomicRanges).map((f2) => f2(view2)), newSel);
     }
-    view.dispatch({ selection: newSel, scrollIntoView: scrollIntoView2, userEvent });
+    view2.dispatch({ selection: newSel, scrollIntoView: scrollIntoView2, userEvent });
     return true;
   } else {
     return false;
   }
 }
-function applyDOMChangeInner(view, change2, newSel, lastKey = -1) {
-  if (browser.ios && view.inputState.flushIOSKey(change2))
+function applyDOMChangeInner(view2, change2, newSel, lastKey = -1) {
+  if (browser.ios && view2.inputState.flushIOSKey(change2))
     return true;
-  let sel = view.state.selection.main;
+  let sel = view2.state.selection.main;
   if (browser.android && (change2.to == sel.to && // GBoard will sometimes remove a space it just inserted
   // after a completion when you press enter
-  (change2.from == sel.from || change2.from == sel.from - 1 && view.state.sliceDoc(change2.from, sel.from) == " ") && change2.insert.length == 1 && change2.insert.lines == 2 && dispatchKey(view.contentDOM, "Enter", 13) || (change2.from == sel.from - 1 && change2.to == sel.to && change2.insert.length == 0 || lastKey == 8 && change2.insert.length < change2.to - change2.from && change2.to > sel.head) && dispatchKey(view.contentDOM, "Backspace", 8) || change2.from == sel.from && change2.to == sel.to + 1 && change2.insert.length == 0 && dispatchKey(view.contentDOM, "Delete", 46)))
+  (change2.from == sel.from || change2.from == sel.from - 1 && view2.state.sliceDoc(change2.from, sel.from) == " ") && change2.insert.length == 1 && change2.insert.lines == 2 && dispatchKey(view2.contentDOM, "Enter", 13) || (change2.from == sel.from - 1 && change2.to == sel.to && change2.insert.length == 0 || lastKey == 8 && change2.insert.length < change2.to - change2.from && change2.to > sel.head) && dispatchKey(view2.contentDOM, "Backspace", 8) || change2.from == sel.from && change2.to == sel.to + 1 && change2.insert.length == 0 && dispatchKey(view2.contentDOM, "Delete", 46)))
     return true;
   let text5 = change2.insert.toString();
-  if (view.inputState.composing >= 0)
-    view.inputState.composing++;
+  if (view2.inputState.composing >= 0)
+    view2.inputState.composing++;
   let defaultTr;
-  let defaultInsert = () => defaultTr || (defaultTr = applyDefaultInsert(view, change2, newSel));
-  if (!view.state.facet(inputHandler).some((h3) => h3(view, change2.from, change2.to, text5, defaultInsert)))
-    view.dispatch(defaultInsert());
+  let defaultInsert = () => defaultTr || (defaultTr = applyDefaultInsert(view2, change2, newSel));
+  if (!view2.state.facet(inputHandler).some((h3) => h3(view2, change2.from, change2.to, text5, defaultInsert)))
+    view2.dispatch(defaultInsert());
   return true;
 }
-function applyDefaultInsert(view, change2, newSel) {
-  let tr, startState = view.state, sel = startState.selection.main, inAtomic = -1;
+function applyDefaultInsert(view2, change2, newSel) {
+  let tr, startState = view2.state, sel = startState.selection.main, inAtomic = -1;
   if (change2.from == change2.to && change2.from < sel.from || change2.from > sel.to) {
     let side = change2.from < sel.from ? -1 : 1, pos = side < 0 ? sel.from : sel.to;
-    let moved = skipAtomicRanges(startState.facet(atomicRanges).map((f2) => f2(view)), pos, side);
+    let moved = skipAtomicRanges(startState.facet(atomicRanges).map((f2) => f2(view2)), pos, side);
     if (change2.from == moved)
       inAtomic = moved;
   }
@@ -319009,28 +319151,28 @@ function applyDefaultInsert(view, change2, newSel) {
       changes: change2,
       selection: EditorSelection.cursor(change2.from + change2.insert.length, -1)
     };
-  } else if (change2.from >= sel.from && change2.to <= sel.to && change2.to - change2.from >= (sel.to - sel.from) / 3 && (!newSel || newSel.main.empty && newSel.main.from == change2.from + change2.insert.length) && view.inputState.composing < 0) {
+  } else if (change2.from >= sel.from && change2.to <= sel.to && change2.to - change2.from >= (sel.to - sel.from) / 3 && (!newSel || newSel.main.empty && newSel.main.from == change2.from + change2.insert.length) && view2.inputState.composing < 0) {
     let before = sel.from < change2.from ? startState.sliceDoc(sel.from, change2.from) : "";
     let after = sel.to > change2.to ? startState.sliceDoc(change2.to, sel.to) : "";
-    tr = startState.replaceSelection(view.state.toText(before + change2.insert.sliceString(0, void 0, view.state.lineBreak) + after));
+    tr = startState.replaceSelection(view2.state.toText(before + change2.insert.sliceString(0, void 0, view2.state.lineBreak) + after));
   } else {
     let changes = startState.changes(change2);
     let mainSel = newSel && newSel.main.to <= changes.newLength ? newSel.main : void 0;
-    if (startState.selection.ranges.length > 1 && (view.inputState.composing >= 0 || view.inputState.compositionPendingChange) && change2.to <= sel.to + 10 && change2.to >= sel.to - 10) {
-      let replaced = view.state.sliceDoc(change2.from, change2.to);
-      let compositionRange, composition2 = newSel && findCompositionNode(view, newSel.main.head);
+    if (startState.selection.ranges.length > 1 && (view2.inputState.composing >= 0 || view2.inputState.compositionPendingChange) && change2.to <= sel.to + 10 && change2.to >= sel.to - 10) {
+      let replaced = view2.state.sliceDoc(change2.from, change2.to);
+      let compositionRange, composition2 = newSel && findCompositionNode(view2, newSel.main.head);
       if (composition2) {
         let dLen = change2.insert.length - (change2.to - change2.from);
         compositionRange = { from: composition2.from, to: composition2.to - dLen };
       } else {
-        compositionRange = view.state.doc.lineAt(sel.head);
+        compositionRange = view2.state.doc.lineAt(sel.head);
       }
       let offset = sel.to - change2.to;
       tr = startState.changeByRange((range3) => {
         if (range3.from == sel.from && range3.to == sel.to)
           return { changes, range: mainSel || range3.map(changes) };
         let to = range3.to - offset, from2 = to - replaced.length;
-        if (view.state.sliceDoc(from2, to) != replaced || // Unfortunately, there's no way to make multiple
+        if (view2.state.sliceDoc(from2, to) != replaced || // Unfortunately, there's no way to make multiple
         // changes in the same node work without aborting
         // composition, so cursors in the composition range are
         // ignored.
@@ -319050,12 +319192,12 @@ function applyDefaultInsert(view, change2, newSel) {
     }
   }
   let userEvent = "input.type";
-  if (view.composing || view.inputState.compositionPendingChange && view.inputState.compositionEndedAt > Date.now() - 50) {
-    view.inputState.compositionPendingChange = false;
+  if (view2.composing || view2.inputState.compositionPendingChange && view2.inputState.compositionEndedAt > Date.now() - 50) {
+    view2.inputState.compositionPendingChange = false;
     userEvent += ".compose";
-    if (view.inputState.compositionFirstChange) {
+    if (view2.inputState.compositionFirstChange) {
       userEvent += ".start";
-      view.inputState.compositionFirstChange = false;
+      view2.inputState.compositionFirstChange = false;
     }
   }
   return startState.update(tr, { userEvent, scrollIntoView: true });
@@ -319089,11 +319231,11 @@ function findDiff(a3, b11, preferredPos, preferredSide2) {
   }
   return { from: from2, toA, toB };
 }
-function selectionPoints(view) {
+function selectionPoints(view2) {
   let result = [];
-  if (view.root.activeElement != view.contentDOM)
+  if (view2.root.activeElement != view2.contentDOM)
     return result;
-  let { anchorNode, anchorOffset, focusNode, focusOffset } = view.observer.selectionRange;
+  let { anchorNode, anchorOffset, focusNode, focusOffset } = view2.observer.selectionRange;
   if (anchorNode) {
     result.push(new DOMPoint(anchorNode, anchorOffset));
     if (focusNode != anchorNode || focusOffset != anchorOffset)
@@ -319115,8 +319257,8 @@ var InputState = class {
     this.lastSelectionOrigin = origin;
     this.lastSelectionTime = Date.now();
   }
-  constructor(view) {
-    this.view = view;
+  constructor(view2) {
+    this.view = view2;
     this.lastKeyCode = 0;
     this.lastKeyTime = 0;
     this.touchActive = false;
@@ -319148,11 +319290,11 @@ var InputState = class {
     this.androidSelectionNeedsFlush = false;
     this.contentOffset = null;
     this.handleEvent = this.handleEvent.bind(this);
-    this.notifiedFocused = view.hasFocus;
+    this.notifiedFocused = view2.hasFocus;
     if (browser.safari)
-      view.contentDOM.addEventListener("input", () => null);
+      view2.contentDOM.addEventListener("input", () => null);
     if (browser.gecko)
-      firefoxCopyCutHack(view.contentDOM.ownerDocument);
+      firefoxCopyCutHack(view2.contentDOM.ownerDocument);
   }
   handleEvent(event3) {
     if (!eventBelongsToEditor(this.view, event3) || this.ignoreDuringComposition(event3))
@@ -319312,11 +319454,11 @@ function iosVirtualKeyboardOpen(win) {
   return win.visualViewport.height * win.visualViewport.scale / win.document.documentElement.clientHeight < 0.85;
 }
 function bindHandler(plugin25, handler2) {
-  return (view, event3) => {
+  return (view2, event3) => {
     try {
-      return handler2.call(plugin25, event3, view);
+      return handler2.call(plugin25, event3, view2);
     } catch (e3) {
-      logException(view.state, e3);
+      logException(view2.state, e3);
     }
   };
 }
@@ -319362,22 +319504,22 @@ function dist(a3, b11) {
   return Math.max(Math.abs(a3.clientX - b11.clientX), Math.abs(a3.clientY - b11.clientY));
 }
 var MouseSelection = class {
-  constructor(view, startEvent, style3, mustSelect) {
-    this.view = view;
+  constructor(view2, startEvent, style3, mustSelect) {
+    this.view = view2;
     this.startEvent = startEvent;
     this.style = style3;
     this.mustSelect = mustSelect;
     this.scrollSpeed = { x: 0, y: 0 };
     this.scrolling = -1;
     this.lastEvent = startEvent;
-    this.scrollParents = scrollableParents(view.contentDOM);
-    this.atoms = view.state.facet(atomicRanges).map((f2) => f2(view));
-    let doc2 = view.contentDOM.ownerDocument;
+    this.scrollParents = scrollableParents(view2.contentDOM);
+    this.atoms = view2.state.facet(atomicRanges).map((f2) => f2(view2));
+    let doc2 = view2.contentDOM.ownerDocument;
     doc2.addEventListener("mousemove", this.move = this.move.bind(this));
     doc2.addEventListener("mouseup", this.up = this.up.bind(this));
     this.extend = startEvent.shiftKey;
-    this.multiple = view.state.facet(EditorState.allowMultipleSelections) && addsSelectionRange(view, startEvent);
-    this.dragging = isInPrimarySelection(view, startEvent) && getClickType(startEvent) == 1 ? null : false;
+    this.multiple = view2.state.facet(EditorState.allowMultipleSelections) && addsSelectionRange(view2, startEvent);
+    this.dragging = isInPrimarySelection(view2, startEvent) && getClickType(startEvent) == 1 ? null : false;
   }
   start(event3) {
     if (this.dragging === false)
@@ -319446,8 +319588,8 @@ var MouseSelection = class {
       this.select(this.lastEvent);
   }
   select(event3) {
-    let { view } = this, selection2 = skipAtomsForSelection(this.atoms, this.style.get(event3, this.extend, this.multiple));
-    if (this.mustSelect || !selection2.eq(view.state.selection, this.dragging === false))
+    let { view: view2 } = this, selection2 = skipAtomsForSelection(this.atoms, this.style.get(event3, this.extend, this.multiple));
+    if (this.mustSelect || !selection2.eq(view2.state.selection, this.dragging === false))
       this.view.dispatch({
         selection: selection2,
         userEvent: "select.pointer"
@@ -319461,19 +319603,19 @@ var MouseSelection = class {
       setTimeout(() => this.select(this.lastEvent), 20);
   }
 };
-function addsSelectionRange(view, event3) {
-  let facet = view.state.facet(clickAddsSelectionRange);
+function addsSelectionRange(view2, event3) {
+  let facet = view2.state.facet(clickAddsSelectionRange);
   return facet.length ? facet[0](event3) : browser.mac ? event3.metaKey : event3.ctrlKey;
 }
-function dragMovesSelection(view, event3) {
-  let facet = view.state.facet(dragMovesSelection$1);
+function dragMovesSelection(view2, event3) {
+  let facet = view2.state.facet(dragMovesSelection$1);
   return facet.length ? facet[0](event3) : browser.mac ? !event3.altKey : !event3.ctrlKey;
 }
-function isInPrimarySelection(view, event3) {
-  let { main: main2 } = view.state.selection;
+function isInPrimarySelection(view2, event3) {
+  let { main: main2 } = view2.state.selection;
   if (main2.empty)
     return false;
-  let sel = getSelection(view.root);
+  let sel = getSelection(view2.root);
   if (!sel || sel.rangeCount == 0)
     return true;
   let rects = sel.getRangeAt(0).getClientRects();
@@ -319484,12 +319626,12 @@ function isInPrimarySelection(view, event3) {
   }
   return false;
 }
-function eventBelongsToEditor(view, event3) {
+function eventBelongsToEditor(view2, event3) {
   if (!event3.bubbles)
     return true;
   if (event3.defaultPrevented)
     return false;
-  for (let node2 = event3.target, tile; node2 != view.contentDOM; node2 = node2.parentNode)
+  for (let node2 = event3.target, tile; node2 != view2.contentDOM; node2 = node2.parentNode)
     if (!node2 || node2.nodeType == 11 || (tile = Tile.get(node2)) && tile.isWidget() && !tile.isHidden && tile.widget.ignoreEvent(event3))
       return false;
   return true;
@@ -319497,17 +319639,17 @@ function eventBelongsToEditor(view, event3) {
 var handlers = /* @__PURE__ */ Object.create(null);
 var observers = /* @__PURE__ */ Object.create(null);
 var brokenClipboardAPI = browser.ie && browser.ie_version < 15 || browser.ios && browser.webkit_version < 604;
-function capturePaste(view) {
-  let parent4 = view.dom.parentNode;
+function capturePaste(view2) {
+  let parent4 = view2.dom.parentNode;
   if (!parent4)
     return;
   let target = parent4.appendChild(document.createElement("textarea"));
   target.style.cssText = "position: fixed; left: -10000px; top: 10px";
   target.focus();
   setTimeout(() => {
-    view.focus();
+    view2.focus();
     target.remove();
-    doPaste(view, target.value);
+    doPaste(view2, target.value);
   }, 50);
 }
 function textFilter(state6, facet, text5) {
@@ -319515,9 +319657,9 @@ function textFilter(state6, facet, text5) {
     text5 = filter8(text5, state6);
   return text5;
 }
-function doPaste(view, input) {
-  input = textFilter(view.state, clipboardInputFilter, input);
-  let { state: state6 } = view, changes, i2 = 1, text5 = state6.toText(input);
+function doPaste(view2, input) {
+  input = textFilter(view2.state, clipboardInputFilter, input);
+  let { state: state6 } = view2, changes, i2 = 1, text5 = state6.toText(input);
   let byLine = text5.lines == state6.selection.ranges.length;
   let linewise = lastLinewiseCopy != null && state6.selection.ranges.every((r2) => r2.empty) && lastLinewiseCopy == text5.toString();
   if (linewise) {
@@ -319544,32 +319686,32 @@ function doPaste(view, input) {
   } else {
     changes = state6.replaceSelection(text5);
   }
-  view.dispatch(changes, {
+  view2.dispatch(changes, {
     userEvent: "input.paste",
     scrollIntoView: true
   });
 }
-observers.scroll = (view) => {
-  let iState = view.inputState;
-  iState.lastScrollTop = view.scrollDOM.scrollTop;
-  iState.lastScrollLeft = view.scrollDOM.scrollLeft;
+observers.scroll = (view2) => {
+  let iState = view2.inputState;
+  iState.lastScrollTop = view2.scrollDOM.scrollTop;
+  iState.lastScrollLeft = view2.scrollDOM.scrollLeft;
   if (browser.ios) {
     if (!iState.touchActive)
       iState.lastIOSMomentumScroll = Date.now();
-    view.inputState.scheduleContentOffsetClear();
+    view2.inputState.scheduleContentOffsetClear();
   }
 };
-observers.wheel = observers.mousewheel = (view) => {
-  view.inputState.lastWheelEvent = Date.now();
+observers.wheel = observers.mousewheel = (view2) => {
+  view2.inputState.lastWheelEvent = Date.now();
 };
-handlers.keydown = (view, event3) => {
-  view.inputState.setSelectionOrigin("select");
-  if (event3.keyCode == 27 && view.inputState.tabFocusMode != 0)
-    view.inputState.tabFocusMode = Date.now() + 2e3;
+handlers.keydown = (view2, event3) => {
+  view2.inputState.setSelectionOrigin("select");
+  if (event3.keyCode == 27 && view2.inputState.tabFocusMode != 0)
+    view2.inputState.tabFocusMode = Date.now() + 2e3;
   return false;
 };
-observers.touchstart = (view, e3) => {
-  let iState = view.inputState, touch = e3.targetTouches[0];
+observers.touchstart = (view2, e3) => {
+  let iState = view2.inputState, touch = e3.targetTouches[0];
   iState.touchActive = true;
   iState.lastTouchTime = Date.now();
   if (touch) {
@@ -319578,53 +319720,53 @@ observers.touchstart = (view, e3) => {
   }
   iState.setSelectionOrigin("select.pointer");
 };
-observers.touchmove = (view) => {
-  view.inputState.setSelectionOrigin("select.pointer");
+observers.touchmove = (view2) => {
+  view2.inputState.setSelectionOrigin("select.pointer");
 };
-observers.touchend = observers.touchcancel = (view, e3) => {
-  view.inputState.touchActive = false;
+observers.touchend = observers.touchcancel = (view2, e3) => {
+  view2.inputState.touchActive = false;
 };
-handlers.mousedown = (view, event3) => {
-  view.observer.flush();
-  if (view.inputState.lastTouchTime > Date.now() - 2e3)
+handlers.mousedown = (view2, event3) => {
+  view2.observer.flush();
+  if (view2.inputState.lastTouchTime > Date.now() - 2e3)
     return false;
   let style3 = null;
-  for (let makeStyle of view.state.facet(mouseSelectionStyle)) {
-    style3 = makeStyle(view, event3);
+  for (let makeStyle of view2.state.facet(mouseSelectionStyle)) {
+    style3 = makeStyle(view2, event3);
     if (style3)
       break;
   }
   if (!style3 && event3.button == 0)
-    style3 = basicMouseSelection(view, event3);
+    style3 = basicMouseSelection(view2, event3);
   if (style3) {
-    let mustFocus = !view.hasFocus;
-    view.inputState.startMouseSelection(new MouseSelection(view, event3, style3, mustFocus));
+    let mustFocus = !view2.hasFocus;
+    view2.inputState.startMouseSelection(new MouseSelection(view2, event3, style3, mustFocus));
     if (mustFocus)
-      view.observer.ignore(() => {
-        focusPreventScroll(view.contentDOM);
-        let active = view.root.activeElement;
-        if (active && !active.contains(view.contentDOM))
+      view2.observer.ignore(() => {
+        focusPreventScroll(view2.contentDOM);
+        let active = view2.root.activeElement;
+        if (active && !active.contains(view2.contentDOM))
           active.blur();
       });
-    let mouseSel = view.inputState.mouseSelection;
+    let mouseSel = view2.inputState.mouseSelection;
     if (mouseSel) {
       mouseSel.start(event3);
       return mouseSel.dragging === false;
     }
   } else {
-    view.inputState.setSelectionOrigin("select.pointer");
+    view2.inputState.setSelectionOrigin("select.pointer");
   }
   return false;
 };
-function rangeForClick(view, pos, bias, type3) {
+function rangeForClick(view2, pos, bias, type3) {
   if (type3 == 1) {
     return EditorSelection.cursor(pos, bias);
   } else if (type3 == 2) {
-    return groupAt(view.state, pos, bias);
+    return groupAt(view2.state, pos, bias);
   } else {
-    let visual = view.docView.lineAt(pos, bias), line3 = view.state.doc.lineAt(visual ? visual.posAtEnd : pos);
+    let visual = view2.docView.lineAt(pos, bias), line3 = view2.state.doc.lineAt(visual ? visual.posAtEnd : pos);
     let from2 = visual ? visual.posAtStart : line3.from, to = visual ? visual.posAtEnd : line3.to;
-    if (to < view.state.doc.length && to == line3.to)
+    if (to < view2.state.doc.length && to == line3.to)
       to++;
     return EditorSelection.undirectionalRange(from2, to);
   }
@@ -319641,9 +319783,9 @@ function getClickType(event3) {
   lastMouseDownTime = Date.now();
   return lastMouseDownCount = !last4 || lastTime > Date.now() - 400 && Math.abs(last4.clientX - event3.clientX) < 2 && Math.abs(last4.clientY - event3.clientY) < 2 ? (lastMouseDownCount + 1) % 3 : 1;
 }
-function basicMouseSelection(view, event3) {
-  let start2 = view.posAndSideAtCoords({ x: event3.clientX, y: event3.clientY }, false), type3 = getClickType(event3);
-  let startSel = view.state.selection;
+function basicMouseSelection(view2, event3) {
+  let start2 = view2.posAndSideAtCoords({ x: event3.clientX, y: event3.clientY }, false), type3 = getClickType(event3);
+  let startSel = view2.state.selection;
   return {
     update(update2) {
       if (update2.docChanged) {
@@ -319652,10 +319794,10 @@ function basicMouseSelection(view, event3) {
       }
     },
     get(event4, extend3, multiple) {
-      let cur = view.posAndSideAtCoords({ x: event4.clientX, y: event4.clientY }, false), removed;
-      let range3 = rangeForClick(view, cur.pos, cur.assoc, type3);
+      let cur = view2.posAndSideAtCoords({ x: event4.clientX, y: event4.clientY }, false), removed;
+      let range3 = rangeForClick(view2, cur.pos, cur.assoc, type3);
       if (start2.pos != cur.pos && !extend3) {
-        let startRange = rangeForClick(view, start2.pos, start2.assoc, type3);
+        let startRange = rangeForClick(view2, start2.pos, start2.assoc, type3);
         let from2 = Math.min(startRange.from, range3.from), to = Math.max(startRange.to, range3.to);
         range3 = from2 < range3.from ? EditorSelection.range(from2, to, range3.assoc) : EditorSelection.range(to, from2, range3.assoc);
       }
@@ -319678,58 +319820,58 @@ function removeRangeAround(sel, pos) {
   }
   return null;
 }
-handlers.dragstart = (view, event3) => {
-  let { selection: { main: range3 } } = view.state;
+handlers.dragstart = (view2, event3) => {
+  let { selection: { main: range3 } } = view2.state;
   if (event3.target.draggable) {
-    let tile = view.docView.tile.nearest(event3.target);
+    let tile = view2.docView.tile.nearest(event3.target);
     if (tile && tile.isWidget()) {
       let from2 = tile.posAtStart, to = from2 + tile.length;
       if (from2 >= range3.to || to <= range3.from)
         range3 = EditorSelection.undirectionalRange(from2, to);
     }
   }
-  let { inputState } = view;
+  let { inputState } = view2;
   if (inputState.mouseSelection)
     inputState.mouseSelection.dragging = true;
   inputState.draggedContent = range3;
   if (event3.dataTransfer) {
-    event3.dataTransfer.setData("Text", textFilter(view.state, clipboardOutputFilter, view.state.sliceDoc(range3.from, range3.to)));
+    event3.dataTransfer.setData("Text", textFilter(view2.state, clipboardOutputFilter, view2.state.sliceDoc(range3.from, range3.to)));
     event3.dataTransfer.effectAllowed = "copyMove";
   }
   return false;
 };
-handlers.dragend = (view) => {
-  view.inputState.draggedContent = null;
+handlers.dragend = (view2) => {
+  view2.inputState.draggedContent = null;
   return false;
 };
-function dropText(view, event3, text5, direct) {
-  text5 = textFilter(view.state, clipboardInputFilter, text5);
+function dropText(view2, event3, text5, direct) {
+  text5 = textFilter(view2.state, clipboardInputFilter, text5);
   if (!text5)
     return;
-  let dropPos = view.posAtCoords({ x: event3.clientX, y: event3.clientY }, false);
-  let { draggedContent } = view.inputState;
-  let del = direct && draggedContent && dragMovesSelection(view, event3) ? { from: draggedContent.from, to: draggedContent.to } : null;
+  let dropPos = view2.posAtCoords({ x: event3.clientX, y: event3.clientY }, false);
+  let { draggedContent } = view2.inputState;
+  let del = direct && draggedContent && dragMovesSelection(view2, event3) ? { from: draggedContent.from, to: draggedContent.to } : null;
   let ins = { from: dropPos, insert: text5 };
-  let changes = view.state.changes(del ? [del, ins] : ins);
-  view.focus();
-  view.dispatch({
+  let changes = view2.state.changes(del ? [del, ins] : ins);
+  view2.focus();
+  view2.dispatch({
     changes,
     selection: { anchor: changes.mapPos(dropPos, -1), head: changes.mapPos(dropPos, 1) },
     userEvent: del ? "move.drop" : "input.drop"
   });
-  view.inputState.draggedContent = null;
+  view2.inputState.draggedContent = null;
 }
-handlers.drop = (view, event3) => {
+handlers.drop = (view2, event3) => {
   if (!event3.dataTransfer)
     return false;
-  if (view.state.readOnly)
+  if (view2.state.readOnly)
     return true;
   let files = event3.dataTransfer.files;
   if (files && files.length) {
     let text5 = Array(files.length), read = 0;
     let finishFile = () => {
       if (++read == files.length)
-        dropText(view, event3, text5.filter((s3) => s3 != null).join(view.state.lineBreak), false);
+        dropText(view2, event3, text5.filter((s3) => s3 != null).join(view2.state.lineBreak), false);
     };
     for (let i2 = 0; i2 < files.length; i2++) {
       let reader = new FileReader();
@@ -319745,27 +319887,27 @@ handlers.drop = (view, event3) => {
   } else {
     let text5 = event3.dataTransfer.getData("Text");
     if (text5) {
-      dropText(view, event3, text5, true);
+      dropText(view2, event3, text5, true);
       return true;
     }
   }
   return false;
 };
-handlers.paste = (view, event3) => {
-  if (view.state.readOnly)
+handlers.paste = (view2, event3) => {
+  if (view2.state.readOnly)
     return true;
-  view.observer.flush();
+  view2.observer.flush();
   let data7 = brokenClipboardAPI ? null : event3.clipboardData;
   if (data7) {
-    doPaste(view, data7.getData("text/plain") || data7.getData("text/uri-list"));
+    doPaste(view2, data7.getData("text/plain") || data7.getData("text/uri-list"));
     return true;
   } else {
-    capturePaste(view);
+    capturePaste(view2);
     return false;
   }
 };
-function captureCopy(view, text5) {
-  let parent4 = view.dom.parentNode;
+function captureCopy(view2, text5) {
+  let parent4 = view2.dom.parentNode;
   if (!parent4)
     return;
   let target = parent4.appendChild(document.createElement("textarea"));
@@ -319776,7 +319918,7 @@ function captureCopy(view, text5) {
   target.selectionStart = 0;
   setTimeout(() => {
     target.remove();
-    view.focus();
+    view2.focus();
   }, 50);
 }
 function copiedRange(state6) {
@@ -319801,15 +319943,15 @@ function copiedRange(state6) {
   return { text: textFilter(state6, clipboardOutputFilter, content2.join(state6.lineBreak)), ranges, linewise };
 }
 var lastLinewiseCopy = null;
-handlers.copy = handlers.cut = (view, event3) => {
-  if (!hasSelection(view.contentDOM, view.observer.selectionRange))
+handlers.copy = handlers.cut = (view2, event3) => {
+  if (!hasSelection(view2.contentDOM, view2.observer.selectionRange))
     return false;
-  let { text: text5, ranges, linewise } = copiedRange(view.state);
+  let { text: text5, ranges, linewise } = copiedRange(view2.state);
   if (!text5 && !linewise)
     return false;
   lastLinewiseCopy = linewise ? text5 : null;
-  if (event3.type == "cut" && !view.state.readOnly)
-    view.dispatch({
+  if (event3.type == "cut" && !view2.state.readOnly)
+    view2.dispatch({
       changes: ranges,
       scrollIntoView: true,
       userEvent: "delete.cut"
@@ -319820,7 +319962,7 @@ handlers.copy = handlers.cut = (view, event3) => {
     data7.setData("text/plain", text5);
     return true;
   } else {
-    captureCopy(view, text5);
+    captureCopy(view2, text5);
     return false;
   }
 };
@@ -319834,105 +319976,105 @@ function focusChangeTransaction(state6, focus) {
   }
   return effects.length ? state6.update({ effects, annotations: isFocusChange.of(true) }) : null;
 }
-function updateForFocusChange(view) {
+function updateForFocusChange(view2) {
   setTimeout(() => {
-    let focus = view.hasFocus;
-    if (focus != view.inputState.notifiedFocused) {
-      let tr = focusChangeTransaction(view.state, focus);
+    let focus = view2.hasFocus;
+    if (focus != view2.inputState.notifiedFocused) {
+      let tr = focusChangeTransaction(view2.state, focus);
       if (tr)
-        view.dispatch(tr);
+        view2.dispatch(tr);
       else
-        view.update([]);
+        view2.update([]);
     }
   }, 10);
 }
-observers.focus = (view) => {
-  view.inputState.lastFocusTime = Date.now();
-  if (!view.scrollDOM.scrollTop && (view.inputState.lastScrollTop || view.inputState.lastScrollLeft)) {
-    view.scrollDOM.scrollTop = view.inputState.lastScrollTop;
-    view.scrollDOM.scrollLeft = view.inputState.lastScrollLeft;
+observers.focus = (view2) => {
+  view2.inputState.lastFocusTime = Date.now();
+  if (!view2.scrollDOM.scrollTop && (view2.inputState.lastScrollTop || view2.inputState.lastScrollLeft)) {
+    view2.scrollDOM.scrollTop = view2.inputState.lastScrollTop;
+    view2.scrollDOM.scrollLeft = view2.inputState.lastScrollLeft;
   }
-  updateForFocusChange(view);
+  updateForFocusChange(view2);
 };
-observers.blur = (view) => {
-  view.observer.clearSelectionRange();
-  updateForFocusChange(view);
+observers.blur = (view2) => {
+  view2.observer.clearSelectionRange();
+  updateForFocusChange(view2);
 };
-observers.compositionstart = observers.compositionupdate = (view, event3) => {
-  if (view.observer.editContext)
+observers.compositionstart = observers.compositionupdate = (view2, event3) => {
+  if (view2.observer.editContext)
     return;
-  if (view.inputState.compositionFirstChange == null)
-    view.inputState.compositionFirstChange = true;
-  if (view.inputState.composing < 0) {
-    let { main: main2 } = view.state.selection;
-    if (!main2.empty && view.lineBlockAt(main2.from).from != view.lineBlockAt(main2.to).from && !view.state.readOnly) {
-      view.dispatch({
-        changes: view.state.selection.ranges.filter((r2) => !r2.empty).map((r2) => ({ from: r2.from, to: r2.to })),
+  if (view2.inputState.compositionFirstChange == null)
+    view2.inputState.compositionFirstChange = true;
+  if (view2.inputState.composing < 0) {
+    let { main: main2 } = view2.state.selection;
+    if (!main2.empty && view2.lineBlockAt(main2.from).from != view2.lineBlockAt(main2.to).from && !view2.state.readOnly) {
+      view2.dispatch({
+        changes: view2.state.selection.ranges.filter((r2) => !r2.empty).map((r2) => ({ from: r2.from, to: r2.to })),
         userEvent: "input"
       });
     }
-    view.inputState.composing = 0;
+    view2.inputState.composing = 0;
   }
 };
-var compositionEnd = observers.compositionend = (view) => {
-  if (view.observer.editContext)
+var compositionEnd = observers.compositionend = (view2) => {
+  if (view2.observer.editContext)
     return;
-  view.inputState.composing = -1;
-  view.inputState.compositionEndedAt = Date.now();
-  view.inputState.compositionPendingKey = true;
-  view.inputState.compositionPendingChange = view.observer.pendingRecords().length > 0;
-  view.inputState.compositionFirstChange = null;
+  view2.inputState.composing = -1;
+  view2.inputState.compositionEndedAt = Date.now();
+  view2.inputState.compositionPendingKey = true;
+  view2.inputState.compositionPendingChange = view2.observer.pendingRecords().length > 0;
+  view2.inputState.compositionFirstChange = null;
   if (browser.chrome && browser.android) {
-    view.observer.flushSoon();
-  } else if (view.inputState.compositionPendingChange) {
-    Promise.resolve().then(() => view.observer.flush());
+    view2.observer.flushSoon();
+  } else if (view2.inputState.compositionPendingChange) {
+    Promise.resolve().then(() => view2.observer.flush());
   } else {
     setTimeout(() => {
-      if (view.inputState.composing < 0 && view.docView.hasComposition)
-        view.update([]);
+      if (view2.inputState.composing < 0 && view2.docView.hasComposition)
+        view2.update([]);
     }, 50);
   }
 };
-observers.contextmenu = (view) => {
-  view.inputState.endAndroidSelection();
-  view.inputState.lastContextMenu = Date.now();
+observers.contextmenu = (view2) => {
+  view2.inputState.endAndroidSelection();
+  view2.inputState.lastContextMenu = Date.now();
 };
-handlers.beforeinput = (view, event3) => {
+handlers.beforeinput = (view2, event3) => {
   var _a3, _b;
-  if (view.inputState.composing >= 0 && event3.isComposing === false)
-    compositionEnd(view);
+  if (view2.inputState.composing >= 0 && event3.isComposing === false)
+    compositionEnd(view2);
   if (event3.inputType == "insertText" || event3.inputType == "insertCompositionText") {
-    view.inputState.insertingText = event3.data;
-    view.inputState.insertingTextAt = Date.now();
+    view2.inputState.insertingText = event3.data;
+    view2.inputState.insertingTextAt = Date.now();
   }
-  if (event3.inputType == "insertReplacementText" && view.observer.editContext) {
+  if (event3.inputType == "insertReplacementText" && view2.observer.editContext) {
     let text5 = (_a3 = event3.dataTransfer) === null || _a3 === void 0 ? void 0 : _a3.getData("text/plain"), ranges = event3.getTargetRanges();
     if (text5 && ranges.length) {
       let r2 = ranges[0];
-      let from2 = view.posAtDOM(r2.startContainer, r2.startOffset), to = view.posAtDOM(r2.endContainer, r2.endOffset);
-      applyDOMChangeInner(view, { from: from2, to, insert: view.state.toText(text5) }, null);
+      let from2 = view2.posAtDOM(r2.startContainer, r2.startOffset), to = view2.posAtDOM(r2.endContainer, r2.endOffset);
+      applyDOMChangeInner(view2, { from: from2, to, insert: view2.state.toText(text5) }, null);
       return true;
     }
   }
   let pending;
   if (browser.chrome && browser.android && (pending = PendingKeys.find((key) => key.inputType == event3.inputType))) {
-    view.observer.delayAndroidKey(pending.key, pending.keyCode);
+    view2.observer.delayAndroidKey(pending.key, pending.keyCode);
     if (pending.key == "Backspace" || pending.key == "Delete") {
       let startViewHeight = ((_b = window.visualViewport) === null || _b === void 0 ? void 0 : _b.height) || 0;
       setTimeout(() => {
         var _a4;
-        if ((((_a4 = window.visualViewport) === null || _a4 === void 0 ? void 0 : _a4.height) || 0) > startViewHeight + 10 && view.hasFocus) {
-          view.contentDOM.blur();
-          view.focus();
+        if ((((_a4 = window.visualViewport) === null || _a4 === void 0 ? void 0 : _a4.height) || 0) > startViewHeight + 10 && view2.hasFocus) {
+          view2.contentDOM.blur();
+          view2.focus();
         }
       }, 100);
     }
   }
   if (browser.ios && event3.inputType == "deleteContentForward") {
-    view.observer.flushSoon();
+    view2.observer.flushSoon();
   }
-  if (browser.safari && event3.inputType == "insertText" && view.inputState.composing >= 0) {
-    setTimeout(() => observers.compositionend(view, event3), 20);
+  if (browser.safari && event3.inputType == "insertText" && view2.inputState.composing >= 0) {
+    setTimeout(() => observers.compositionend(view2, event3), 20);
   }
   return false;
 };
@@ -320768,8 +320910,8 @@ var LineGapWidget = class extends WidgetType {
   }
 };
 var ViewState = class {
-  constructor(view, state6) {
-    this.view = view;
+  constructor(view2, state6) {
+    this.view = view2;
     this.state = state6;
     this.pixelViewport = { left: 0, right: window.innerWidth, top: 0, bottom: 0 };
     this.inView = true;
@@ -320804,7 +320946,7 @@ var ViewState = class {
     this.updateViewportLines();
     this.lineGaps = this.ensureLineGaps([]);
     this.lineGapDeco = Decoration.set(this.lineGaps.map((gap) => gap.draw(this, guessWrapping)));
-    this.scrollParent = view.scrollDOM;
+    this.scrollParent = view2.scrollDOM;
     this.computeVisibleRanges();
   }
   updateForViewport() {
@@ -320866,7 +321008,7 @@ var ViewState = class {
       this.mustEnforceCursorAssoc = true;
   }
   measure() {
-    let { view } = this, dom = view.contentDOM, style3 = window.getComputedStyle(dom);
+    let { view: view2 } = this, dom = view2.contentDOM, style3 = window.getComputedStyle(dom);
     let oracle = this.heightOracle;
     let whiteSpace = style3.whiteSpace;
     this.defaultTextDirection = style3.direction == "rtl" ? Direction.RTL : Direction.LTR;
@@ -320892,10 +321034,10 @@ var ViewState = class {
       this.paddingBottom = paddingBottom;
       result |= 16 | 2;
     }
-    if (this.editorWidth != view.scrollDOM.clientWidth) {
+    if (this.editorWidth != view2.scrollDOM.clientWidth) {
       if (oracle.lineWrapping)
         measureContent = true;
-      this.editorWidth = view.scrollDOM.clientWidth;
+      this.editorWidth = view2.scrollDOM.clientWidth;
       result |= 16;
     }
     let scrollParent = scrollableParents(this.view.contentDOM, false).y;
@@ -320909,7 +321051,7 @@ var ViewState = class {
       this.scrollAnchorHeight = -1;
       this.scrollOffset = scrollOffset;
     }
-    this.scrolledToBottom = isScrolledToBottom(this.scrollParent || view.win);
+    this.scrolledToBottom = isScrolledToBottom(this.scrollParent || view2.win);
     let pixelViewport = (this.printing ? fullPixelRange : visiblePixelRange)(dom, this.paddingTop);
     let dTop = pixelViewport.top - this.pixelViewport.top, dBottom = pixelViewport.bottom - this.pixelViewport.bottom;
     this.pixelViewport = pixelViewport;
@@ -320919,23 +321061,23 @@ var ViewState = class {
       if (inView)
         measureContent = true;
     }
-    if (!this.inView && !this.scrollTarget && !inWindow(view.dom))
+    if (!this.inView && !this.scrollTarget && !inWindow(view2.dom))
       return 0;
     let contentWidth = domRect.width, oldContentWidth = this.contentDOMWidth;
-    if (oldContentWidth != contentWidth || this.editorHeight != view.scrollDOM.clientHeight) {
+    if (oldContentWidth != contentWidth || this.editorHeight != view2.scrollDOM.clientHeight) {
       this.contentDOMWidth = domRect.width;
-      this.editorHeight = view.scrollDOM.clientHeight;
+      this.editorHeight = view2.scrollDOM.clientHeight;
       result |= 16;
     }
     if (measureContent) {
-      let lineHeights = view.docView.measureVisibleLineHeights(this.viewport);
+      let lineHeights = view2.docView.measureVisibleLineHeights(this.viewport);
       if (oracle.mustRefreshForHeights(lineHeights))
         refresh = true;
       if (refresh || oracle.lineWrapping && Math.abs(contentWidth - oldContentWidth) > oracle.charWidth) {
-        let { lineHeight, charWidth, textHeight } = view.docView.measureTextSize();
+        let { lineHeight, charWidth, textHeight } = view2.docView.measureTextSize();
         refresh = lineHeight > 0 && oracle.refresh(whiteSpace, lineHeight, charWidth, textHeight, Math.max(5, contentWidth / charWidth), lineHeights);
         if (refresh) {
-          view.docView.minWidth = 0;
+          view2.docView.minWidth = 0;
           result |= 16;
         }
       }
@@ -320945,9 +321087,9 @@ var ViewState = class {
         bias = Math.min(dTop, dBottom);
       clearHeightChangeFlag();
       for (let vp of this.viewports) {
-        let heights = vp.from == this.viewport.from ? lineHeights : view.docView.measureVisibleLineHeights(vp);
+        let heights = vp.from == this.viewport.from ? lineHeights : view2.docView.measureVisibleLineHeights(vp);
         let wrapGaps = this.lineGaps.length && this.heightOracle.lineWrapping ? this.lineGaps : null;
-        this.heightMap = (refresh ? HeightMap.empty().applyChanges(this.stateDeco, Text.empty, this.heightOracle, [new ChangedRange(0, 0, 0, view.state.doc.length)]) : this.heightMap).updateHeight(oracle, 0, refresh, new MeasuredHeights(vp.from, heights, wrapGaps));
+        this.heightMap = (refresh ? HeightMap.empty().applyChanges(this.stateDeco, Text.empty, this.heightOracle, [new ChangedRange(0, 0, 0, view2.state.doc.length)]) : this.heightMap).updateHeight(oracle, 0, refresh, new MeasuredHeights(vp.from, heights, wrapGaps));
       }
       if (heightChangeFlag)
         result |= 2;
@@ -320962,11 +321104,11 @@ var ViewState = class {
     if (result & 2 || viewportChange)
       this.updateViewportLines();
     if (this.lineGaps.length || this.viewport.to - this.viewport.from > 2e3 << 1)
-      this.updateLineGaps(this.ensureLineGaps(refresh ? [] : this.lineGaps, view));
+      this.updateLineGaps(this.ensureLineGaps(refresh ? [] : this.lineGaps, view2));
     result |= this.computeVisibleRanges();
     if (this.mustEnforceCursorAssoc && this.view.hasFocus) {
       this.mustEnforceCursorAssoc = false;
-      view.docView.enforceCursorAssoc();
+      view2.docView.enforceCursorAssoc();
     }
     return result;
   }
@@ -321654,8 +321796,8 @@ var observeOptions = {
 };
 var useCharData = browser.ie && browser.ie_version <= 11;
 var DOMObserver = class {
-  constructor(view) {
-    this.view = view;
+  constructor(view2) {
+    this.view = view2;
     this.active = false;
     this.editContext = null;
     this.selectionRange = new DOMSelectionState();
@@ -321674,22 +321816,22 @@ var DOMObserver = class {
     this.gaps = [];
     this.printQuery = null;
     this.parentCheck = -1;
-    this.dom = view.contentDOM;
+    this.dom = view2.contentDOM;
     this.observer = new MutationObserver((mutations) => {
       for (let mut of mutations)
         this.queue.push(mut);
-      if ((browser.ie && browser.ie_version <= 11 || browser.ios && view.composing) && mutations.some((m3) => m3.type == "childList" && m3.removedNodes.length || m3.type == "characterData" && m3.oldValue.length > m3.target.nodeValue.length))
+      if ((browser.ie && browser.ie_version <= 11 || browser.ios && view2.composing) && mutations.some((m3) => m3.type == "childList" && m3.removedNodes.length || m3.type == "characterData" && m3.oldValue.length > m3.target.nodeValue.length))
         this.flushSoon();
       else if (browser.ios && mutations.some((m3) => m3.type == "childList" && Array.prototype.some.call(m3.addedNodes, isBlockElement)))
         this.flushSoon();
       else
         this.flush();
     });
-    if (window.EditContext && browser.android && view.constructor.EDIT_CONTEXT !== false && // Chrome <126 doesn't support inverted selections in edit context (#1392)
+    if (window.EditContext && browser.android && view2.constructor.EDIT_CONTEXT !== false && // Chrome <126 doesn't support inverted selections in edit context (#1392)
     !(browser.chrome && browser.chrome_version < 126)) {
-      this.editContext = new EditContextManager(view);
-      if (view.state.facet(editable))
-        view.contentDOM.editContext = this.editContext.editContext;
+      this.editContext = new EditContextManager(view2);
+      if (view2.state.facet(editable))
+        view2.contentDOM.editContext = this.editContext.editContext;
     }
     if (useCharData)
       this.onCharData = (event3) => {
@@ -321713,9 +321855,9 @@ var DOMObserver = class {
         if (((_a3 = this.view.docView) === null || _a3 === void 0 ? void 0 : _a3.lastUpdate) < Date.now() - 75)
           this.onResize();
       });
-      this.resizeScroll.observe(view.scrollDOM);
+      this.resizeScroll.observe(view2.scrollDOM);
     }
-    this.addWindowListeners(this.win = view.win);
+    this.addWindowListeners(this.win = view2.win);
     this.start();
     if (typeof IntersectionObserver == "function") {
       this.intersection = new IntersectionObserver((entries2) => {
@@ -321781,33 +321923,33 @@ var DOMObserver = class {
     let wasChanged = this.selectionChanged;
     if (!this.readSelectionRange() || this.delayedAndroidKey)
       return;
-    let { view } = this, sel = this.selectionRange;
-    if (view.state.facet(editable) ? view.root.activeElement != this.dom : !hasSelection(this.dom, sel))
+    let { view: view2 } = this, sel = this.selectionRange;
+    if (view2.state.facet(editable) ? view2.root.activeElement != this.dom : !hasSelection(this.dom, sel))
       return;
-    let context = sel.anchorNode && view.docView.tile.nearest(sel.anchorNode);
+    let context = sel.anchorNode && view2.docView.tile.nearest(sel.anchorNode);
     if (context && context.isWidget() && context.widget.ignoreEvent(event3)) {
       if (!wasChanged)
         this.selectionChanged = false;
       return;
     }
-    if ((browser.ie && browser.ie_version <= 11 || browser.android && browser.chrome) && !view.state.selection.main.empty && // (Selection.isCollapsed isn't reliable on IE)
+    if ((browser.ie && browser.ie_version <= 11 || browser.android && browser.chrome) && !view2.state.selection.main.empty && // (Selection.isCollapsed isn't reliable on IE)
     sel.focusNode && isEquivalentPosition(sel.focusNode, sel.focusOffset, sel.anchorNode, sel.anchorOffset))
       this.flushSoon();
     else
       this.flush(false);
   }
   readSelectionRange() {
-    let { view } = this;
-    let selection2 = view.dom.isConnected ? getSelection(view.root) : null;
+    let { view: view2 } = this;
+    let selection2 = view2.dom.isConnected ? getSelection(view2.root) : null;
     if (!selection2)
       return false;
-    let range3 = browser.safari && view.root.nodeType == 11 && view.root.activeElement == this.dom && safariSelectionRangeHack(this.view, selection2) || selection2;
+    let range3 = browser.safari && view2.root.nodeType == 11 && view2.root.activeElement == this.dom && safariSelectionRangeHack(this.view, selection2) || selection2;
     if (!range3 || this.selectionRange.eq(range3))
       return false;
     let local2 = hasSelection(this.dom, range3);
-    if (local2 && !this.selectionChanged && view.inputState.lastFocusTime > Date.now() - 200 && view.inputState.lastTouchTime < Date.now() - 300 && atElementStart(this.dom, range3) && this.view.updateState == 0) {
+    if (local2 && !this.selectionChanged && view2.inputState.lastFocusTime > Date.now() - 200 && view2.inputState.lastTouchTime < Date.now() - 300 && atElementStart(this.dom, range3) && this.view.updateState == 0) {
       this.view.inputState.lastFocusTime = 0;
-      view.docView.updateSelection();
+      view2.docView.updateSelection();
       return false;
     }
     this.selectionRange.setRange(range3);
@@ -322092,19 +322234,19 @@ function findChild(tile, dom, dir2) {
   }
   return null;
 }
-function buildSelectionRangeFromRange(view, range3) {
+function buildSelectionRangeFromRange(view2, range3) {
   let anchorNode = range3.startContainer, anchorOffset = range3.startOffset;
   let focusNode = range3.endContainer, focusOffset = range3.endOffset;
-  let curAnchor = view.docView.domAtPos(view.state.selection.main.anchor, 1);
+  let curAnchor = view2.docView.domAtPos(view2.state.selection.main.anchor, 1);
   if (isEquivalentPosition(curAnchor.node, curAnchor.offset, focusNode, focusOffset))
     [anchorNode, anchorOffset, focusNode, focusOffset] = [focusNode, focusOffset, anchorNode, anchorOffset];
   return { anchorNode, anchorOffset, focusNode, focusOffset };
 }
-function safariSelectionRangeHack(view, selection2) {
+function safariSelectionRangeHack(view2, selection2) {
   if (selection2.getComposedRanges) {
-    let range3 = selection2.getComposedRanges(view.root)[0];
+    let range3 = selection2.getComposedRanges(view2.root)[0];
     if (range3)
-      return buildSelectionRangeFromRange(view, range3);
+      return buildSelectionRangeFromRange(view2, range3);
   }
   let found = null;
   function read(event3) {
@@ -322112,39 +322254,39 @@ function safariSelectionRangeHack(view, selection2) {
     event3.stopImmediatePropagation();
     found = event3.getTargetRanges()[0];
   }
-  view.contentDOM.addEventListener("beforeinput", read, true);
-  view.dom.ownerDocument.execCommand("indent");
-  view.contentDOM.removeEventListener("beforeinput", read, true);
-  return found ? buildSelectionRangeFromRange(view, found) : null;
+  view2.contentDOM.addEventListener("beforeinput", read, true);
+  view2.dom.ownerDocument.execCommand("indent");
+  view2.contentDOM.removeEventListener("beforeinput", read, true);
+  return found ? buildSelectionRangeFromRange(view2, found) : null;
 }
 var EditContextManager = class {
-  constructor(view) {
+  constructor(view2) {
     this.from = 0;
     this.to = 0;
     this.pendingContextChange = null;
     this.handlers = /* @__PURE__ */ Object.create(null);
     this.composing = null;
-    this.resetRange(view.state);
+    this.resetRange(view2.state);
     let context = this.editContext = new window.EditContext({
-      text: view.state.doc.sliceString(this.from, this.to),
-      selectionStart: this.toContextPos(Math.max(this.from, Math.min(this.to, view.state.selection.main.anchor))),
-      selectionEnd: this.toContextPos(view.state.selection.main.head)
+      text: view2.state.doc.sliceString(this.from, this.to),
+      selectionStart: this.toContextPos(Math.max(this.from, Math.min(this.to, view2.state.selection.main.anchor))),
+      selectionEnd: this.toContextPos(view2.state.selection.main.head)
     });
     this.handlers.textupdate = (e3) => {
-      let main2 = view.state.selection.main, { anchor: anchor2, head } = main2;
+      let main2 = view2.state.selection.main, { anchor: anchor2, head } = main2;
       let from2 = this.toEditorPos(e3.updateRangeStart), to = this.toEditorPos(e3.updateRangeEnd);
-      if (view.inputState.composing >= 0 && !this.composing)
+      if (view2.inputState.composing >= 0 && !this.composing)
         this.composing = { contextBase: e3.updateRangeStart, editorBase: from2, drifted: false };
       let deletes = to - from2 > e3.text.length;
       if (from2 == this.from && anchor2 < this.from)
         from2 = anchor2;
       else if (to == this.to && anchor2 > this.to)
         to = anchor2;
-      let diff2 = findDiff(view.state.sliceDoc(from2, to), e3.text, (deletes ? main2.from : main2.to) - from2, deletes ? "end" : null);
+      let diff2 = findDiff(view2.state.sliceDoc(from2, to), e3.text, (deletes ? main2.from : main2.to) - from2, deletes ? "end" : null);
       if (!diff2) {
         let newSel = EditorSelection.single(this.toEditorPos(e3.selectionStart), this.toEditorPos(e3.selectionEnd));
         if (!sameSelPos(newSel, main2))
-          view.dispatch({ selection: newSel, userEvent: "select" });
+          view2.dispatch({ selection: newSel, userEvent: "select" });
         return;
       }
       let change2 = {
@@ -322152,24 +322294,24 @@ var EditContextManager = class {
         to: diff2.toA + from2,
         insert: Text.of(e3.text.slice(diff2.from, diff2.toB).split("\n"))
       };
-      if ((browser.mac || browser.android) && change2.from == head - 1 && /^\. ?$/.test(e3.text) && view.contentDOM.getAttribute("autocorrect") == "off")
+      if ((browser.mac || browser.android) && change2.from == head - 1 && /^\. ?$/.test(e3.text) && view2.contentDOM.getAttribute("autocorrect") == "off")
         change2 = { from: from2, to, insert: Text.of([e3.text.replace(".", " ")]) };
       this.pendingContextChange = change2;
-      if (!view.state.readOnly) {
+      if (!view2.state.readOnly) {
         let newLen = this.to - this.from + (change2.to - change2.from + change2.insert.length);
-        applyDOMChangeInner(view, change2, EditorSelection.single(this.toEditorPos(e3.selectionStart, newLen), this.toEditorPos(e3.selectionEnd, newLen)));
+        applyDOMChangeInner(view2, change2, EditorSelection.single(this.toEditorPos(e3.selectionStart, newLen), this.toEditorPos(e3.selectionEnd, newLen)));
       }
       if (this.pendingContextChange) {
-        this.revertPending(view.state);
-        this.setSelection(view.state);
+        this.revertPending(view2.state);
+        this.setSelection(view2.state);
       }
-      if (change2.from < change2.to && !change2.insert.length && view.inputState.composing >= 0 && !/[\\p{Alphabetic}\\p{Number}_]/.test(context.text.slice(Math.max(0, e3.updateRangeStart - 1), Math.min(context.text.length, e3.updateRangeStart + 1))))
+      if (change2.from < change2.to && !change2.insert.length && view2.inputState.composing >= 0 && !/[\\p{Alphabetic}\\p{Number}_]/.test(context.text.slice(Math.max(0, e3.updateRangeStart - 1), Math.min(context.text.length, e3.updateRangeStart + 1))))
         this.handlers.compositionend(e3);
     };
     this.handlers.characterboundsupdate = (e3) => {
       let rects = [], prev2 = null;
       for (let i2 = this.toEditorPos(e3.rangeStart), end = this.toEditorPos(e3.rangeEnd); i2 < end; i2++) {
-        let rect2 = view.coordsForChar(i2);
+        let rect2 = view2.coordsForChar(i2);
         prev2 = rect2 && new DOMRect(rect2.left, rect2.top, rect2.right - rect2.left, rect2.bottom - rect2.top) || prev2 || new DOMRect();
         rects.push(prev2);
       }
@@ -322187,28 +322329,28 @@ var EditContextManager = class {
           }
         }
       }
-      view.dispatch({ effects: setEditContextFormatting.of(Decoration.set(deco)) });
+      view2.dispatch({ effects: setEditContextFormatting.of(Decoration.set(deco)) });
     };
     this.handlers.compositionstart = () => {
-      if (view.inputState.composing < 0) {
-        view.inputState.composing = 0;
-        view.inputState.compositionFirstChange = true;
+      if (view2.inputState.composing < 0) {
+        view2.inputState.composing = 0;
+        view2.inputState.compositionFirstChange = true;
       }
     };
     this.handlers.compositionend = () => {
-      view.inputState.composing = -1;
-      view.inputState.compositionFirstChange = null;
+      view2.inputState.composing = -1;
+      view2.inputState.compositionFirstChange = null;
       if (this.composing) {
         let { drifted } = this.composing;
         this.composing = null;
         if (drifted)
-          this.reset(view.state);
+          this.reset(view2.state);
       }
     };
     for (let event3 in this.handlers)
       context.addEventListener(event3, this.handlers[event3]);
-    this.measureReq = { read: (view2) => {
-      let sel = getSelection(view2.root);
+    this.measureReq = { read: (view3) => {
+      let sel = getSelection(view3.root);
       if (sel && sel.rangeCount)
         this.editContext.updateSelectionBounds(sel.getRangeAt(0).getBoundingClientRect());
     } };
@@ -323325,9 +323467,9 @@ var CachedOrder = class _CachedOrder {
     return result;
   }
 };
-function attrsFromFacet(view, facet, base2) {
-  for (let sources = view.state.facet(facet), i2 = sources.length - 1; i2 >= 0; i2--) {
-    let source = sources[i2], value3 = typeof source == "function" ? source(view) : source;
+function attrsFromFacet(view2, facet, base2) {
+  for (let sources = view2.state.facet(facet), i2 = sources.length - 1; i2 >= 0; i2--) {
+    let source = sources[i2], value3 = typeof source == "function" ? source(view2) : source;
     if (value3)
       combineAttrs(value3, base2);
   }
@@ -323380,8 +323522,8 @@ function modifiers(name2, event3, shift3) {
   return name2;
 }
 var handleKeyEvents = /* @__PURE__ */ Prec.default(/* @__PURE__ */ EditorView.domEventHandlers({
-  keydown(event3, view) {
-    return runHandlers(getKeymap(view.state), event3, view, "editor");
+  keydown(event3, view2) {
+    return runHandlers(getKeymap(view2.state), event3, view2, "editor");
   }
 }));
 var keymap = /* @__PURE__ */ Facet.define({ enables: handleKeyEvents });
@@ -323393,8 +323535,8 @@ function getKeymap(state6) {
     Keymaps.set(bindings, map6 = buildKeymap(bindings.reduce((a3, b11) => a3.concat(b11), [])));
   return map6;
 }
-function runScopeHandlers(view, event3, scope) {
-  return runHandlers(getKeymap(view.state), event3, view, scope);
+function runScopeHandlers(view2, event3, scope) {
+  return runHandlers(getKeymap(view2.state), event3, view2, scope);
 }
 var storedPrefix = null;
 var PrefixTimeout = 4e3;
@@ -323419,8 +323561,8 @@ function buildKeymap(bindings, platform = currentPlatform) {
         scopeObj[prefix] = {
           preventDefault: true,
           stopPropagation: false,
-          run: [(view) => {
-            let ourObj = storedPrefix = { view, prefix, scope };
+          run: [(view2) => {
+            let ourObj = storedPrefix = { view: view2, prefix, scope };
             setTimeout(() => {
               if (storedPrefix == ourObj)
                 storedPrefix = null;
@@ -323452,7 +323594,7 @@ function buildKeymap(bindings, platform = currentPlatform) {
           scopeObj._any = { preventDefault: false, stopPropagation: false, run: [] };
         let { any } = b11;
         for (let key in scopeObj)
-          scopeObj[key].run.push((view) => any(view, currentKeyEvent));
+          scopeObj[key].run.push((view2) => any(view2, currentKeyEvent));
       }
     let name2 = b11[platform] || b11.key;
     if (!name2)
@@ -323466,12 +323608,12 @@ function buildKeymap(bindings, platform = currentPlatform) {
   return bound3;
 }
 var currentKeyEvent = null;
-function runHandlers(map6, event3, view, scope) {
+function runHandlers(map6, event3, view2, scope) {
   currentKeyEvent = event3;
   let name2 = keyName(event3);
   let charCode = codePointAt2(name2, 0), isChar = codePointSize2(charCode) == name2.length && name2 != " ";
   let prefix = "", handled = false, prevented = false, stopPropagation2 = false;
-  if (storedPrefix && storedPrefix.view == view && storedPrefix.scope == scope) {
+  if (storedPrefix && storedPrefix.view == view2 && storedPrefix.scope == scope) {
     prefix = storedPrefix.prefix + " ";
     if (modifierCodes.indexOf(event3.keyCode) < 0) {
       prevented = true;
@@ -323484,7 +323626,7 @@ function runHandlers(map6, event3, view, scope) {
       for (let cmd2 of binding.run)
         if (!ran.has(cmd2)) {
           ran.add(cmd2);
-          if (cmd2(view)) {
+          if (cmd2(view2)) {
             if (binding.stopPropagation)
               stopPropagation2 = true;
             return true;
@@ -323564,60 +323706,60 @@ var RectangleMarker = class _RectangleMarker {
   rectangles covering the range's content (in a bidi-aware
   way) for non-empty ones.
   */
-  static forRange(view, className, range3) {
+  static forRange(view2, className, range3) {
     if (range3.empty) {
-      let pos = view.coordsAtPos(range3.head, range3.assoc || 1);
+      let pos = view2.coordsAtPos(range3.head, range3.assoc || 1);
       if (!pos)
         return [];
-      let base2 = getBase(view);
+      let base2 = getBase(view2);
       return [new _RectangleMarker(className, pos.left - base2.left, pos.top - base2.top, null, pos.bottom - pos.top)];
     } else {
-      return rectanglesForRange(view, className, range3);
+      return rectanglesForRange(view2, className, range3);
     }
   }
 };
-function getBase(view) {
-  let rect2 = view.scrollDOM.getBoundingClientRect();
-  let left3 = view.textDirection == Direction.LTR ? rect2.left : rect2.right - view.scrollDOM.clientWidth * view.scaleX;
-  return { left: left3 - view.scrollDOM.scrollLeft * view.scaleX, top: rect2.top - view.scrollDOM.scrollTop * view.scaleY };
+function getBase(view2) {
+  let rect2 = view2.scrollDOM.getBoundingClientRect();
+  let left3 = view2.textDirection == Direction.LTR ? rect2.left : rect2.right - view2.scrollDOM.clientWidth * view2.scaleX;
+  return { left: left3 - view2.scrollDOM.scrollLeft * view2.scaleX, top: rect2.top - view2.scrollDOM.scrollTop * view2.scaleY };
 }
-function wrappedLine(view, pos, side, inside2) {
-  let coords = view.coordsAtPos(pos, side * 2);
+function wrappedLine(view2, pos, side, inside2) {
+  let coords = view2.coordsAtPos(pos, side * 2);
   if (!coords)
     return inside2;
-  let editorRect = view.dom.getBoundingClientRect();
+  let editorRect = view2.dom.getBoundingClientRect();
   let y7 = (coords.top + coords.bottom) / 2;
-  let left3 = view.posAtCoords({ x: editorRect.left + 1, y: y7 });
-  let right3 = view.posAtCoords({ x: editorRect.right - 1, y: y7 });
+  let left3 = view2.posAtCoords({ x: editorRect.left + 1, y: y7 });
+  let right3 = view2.posAtCoords({ x: editorRect.right - 1, y: y7 });
   if (left3 == null || right3 == null)
     return inside2;
   return { from: Math.max(inside2.from, Math.min(left3, right3)), to: Math.min(inside2.to, Math.max(left3, right3)) };
 }
-function rectanglesForRange(view, className, range3) {
-  if (range3.to <= view.viewport.from || range3.from >= view.viewport.to)
+function rectanglesForRange(view2, className, range3) {
+  if (range3.to <= view2.viewport.from || range3.from >= view2.viewport.to)
     return [];
-  let from2 = Math.max(range3.from, view.viewport.from), to = Math.min(range3.to, view.viewport.to);
-  let ltr = view.textDirection == Direction.LTR;
-  let content2 = view.contentDOM, contentRect = content2.getBoundingClientRect(), base2 = getBase(view);
+  let from2 = Math.max(range3.from, view2.viewport.from), to = Math.min(range3.to, view2.viewport.to);
+  let ltr = view2.textDirection == Direction.LTR;
+  let content2 = view2.contentDOM, contentRect = content2.getBoundingClientRect(), base2 = getBase(view2);
   let lineElt = content2.querySelector(".cm-line"), lineStyle = lineElt && window.getComputedStyle(lineElt);
   let leftSide = contentRect.left + (lineStyle ? parseInt(lineStyle.paddingLeft) + Math.min(0, parseInt(lineStyle.textIndent)) : 0);
   let rightSide = contentRect.right - (lineStyle ? parseInt(lineStyle.paddingRight) : 0);
-  let startBlock = blockAt(view, from2, 1), endBlock = blockAt(view, to, -1);
+  let startBlock = blockAt(view2, from2, 1), endBlock = blockAt(view2, to, -1);
   let visualStart = startBlock.type == BlockType.Text ? startBlock : null;
   let visualEnd = endBlock.type == BlockType.Text ? endBlock : null;
-  if (visualStart && (view.lineWrapping || startBlock.widgetLineBreaks))
-    visualStart = wrappedLine(view, from2, 1, visualStart);
-  if (visualEnd && (view.lineWrapping || endBlock.widgetLineBreaks))
-    visualEnd = wrappedLine(view, to, -1, visualEnd);
+  if (visualStart && (view2.lineWrapping || startBlock.widgetLineBreaks))
+    visualStart = wrappedLine(view2, from2, 1, visualStart);
+  if (visualEnd && (view2.lineWrapping || endBlock.widgetLineBreaks))
+    visualEnd = wrappedLine(view2, to, -1, visualEnd);
   if (visualStart && visualEnd && visualStart.from == visualEnd.from && visualStart.to == visualEnd.to) {
     return pieces(drawForLine(range3.from, range3.to, visualStart));
   } else {
     let top3 = visualStart ? drawForLine(range3.from, null, visualStart) : drawForWidget(startBlock, false);
     let bottom2 = visualEnd ? drawForLine(null, range3.to, visualEnd) : drawForWidget(endBlock, true);
     let between = [];
-    if ((visualStart || startBlock).to < (visualEnd || endBlock).from - (visualStart && visualEnd ? 1 : 0) || startBlock.widgetLineBreaks > 1 && top3.bottom + view.defaultLineHeight / 2 < bottom2.top)
+    if ((visualStart || startBlock).to < (visualEnd || endBlock).from - (visualStart && visualEnd ? 1 : 0) || startBlock.widgetLineBreaks > 1 && top3.bottom + view2.defaultLineHeight / 2 < bottom2.top)
       between.push(piece(leftSide, top3.bottom, rightSide, bottom2.top));
-    else if (top3.bottom < bottom2.top && view.elementAtHeight((top3.bottom + bottom2.top) / 2).type == BlockType.Text)
+    else if (top3.bottom < bottom2.top && view2.elementAtHeight((top3.bottom + bottom2.top) / 2).type == BlockType.Text)
       top3.bottom = bottom2.top = (top3.bottom + bottom2.top) / 2;
     return pieces(top3).concat(between).concat(pieces(bottom2));
   }
@@ -323633,8 +323775,8 @@ function rectanglesForRange(view, className, range3) {
   function drawForLine(from3, to2, line3) {
     let top3 = 1e9, bottom2 = -1e9, horizontal = [];
     function addSpan(from4, fromOpen, to3, toOpen, dir2) {
-      let fromCoords = view.coordsAtPos(from4, from4 == line3.to ? -2 : 2);
-      let toCoords = view.coordsAtPos(to3, to3 == line3.from ? 2 : -2);
+      let fromCoords = view2.coordsAtPos(from4, from4 == line3.to ? -2 : 2);
+      let toCoords = view2.coordsAtPos(to3, to3 == line3.from ? 2 : -2);
       if (!fromCoords || !toCoords)
         return;
       top3 = Math.min(fromCoords.top, toCoords.top, top3);
@@ -323645,11 +323787,11 @@ function rectanglesForRange(view, className, range3) {
         horizontal.push(!ltr && toOpen ? leftSide : toCoords.left, !ltr && fromOpen ? rightSide : fromCoords.right);
     }
     let start2 = from3 !== null && from3 !== void 0 ? from3 : line3.from, end = to2 !== null && to2 !== void 0 ? to2 : line3.to;
-    for (let r2 of view.visibleRanges)
+    for (let r2 of view2.visibleRanges)
       if (r2.to > start2 && r2.from < end) {
         for (let pos = Math.max(r2.from, start2), endPos = Math.min(r2.to, end); ; ) {
-          let docLine = view.state.doc.lineAt(pos);
-          for (let span of view.bidiSpans(docLine)) {
+          let docLine = view2.state.doc.lineAt(pos);
+          for (let span of view2.bidiSpans(docLine)) {
             let spanFrom = span.from + docLine.from, spanTo = span.to + docLine.from;
             if (spanFrom >= endPos)
               break;
@@ -323662,7 +323804,7 @@ function rectanglesForRange(view, className, range3) {
         }
       }
     if (horizontal.length == 0)
-      addSpan(start2, from3 == null, end, to2 == null, view.textDirection);
+      addSpan(start2, from3 == null, end, to2 == null, view2.textDirection);
     return { top: top3, bottom: bottom2, horizontal };
   }
   function drawForWidget(block2, top3) {
@@ -323674,14 +323816,14 @@ function sameMarker(a3, b11) {
   return a3.constructor == b11.constructor && a3.eq(b11);
 }
 var LayerView = class {
-  constructor(view, layer2) {
-    this.view = view;
+  constructor(view2, layer2) {
+    this.view = view2;
     this.layer = layer2;
     this.drawn = [];
     this.scaleX = 1;
     this.scaleY = 1;
     this.measureReq = { read: this.measure.bind(this), write: this.draw.bind(this) };
-    this.dom = view.scrollDOM.appendChild(document.createElement("div"));
+    this.dom = view2.scrollDOM.appendChild(document.createElement("div"));
     this.dom.classList.add("cm-layer");
     if (layer2.above)
       this.dom.classList.add("cm-layer-above");
@@ -323689,10 +323831,10 @@ var LayerView = class {
       this.dom.classList.add(layer2.class);
     this.scale();
     this.dom.setAttribute("aria-hidden", "true");
-    this.setOrder(view.state);
-    view.requestMeasure(this.measureReq);
+    this.setOrder(view2.state);
+    view2.requestMeasure(this.measureReq);
     if (layer2.mount)
-      layer2.mount(this.dom, view);
+      layer2.mount(this.dom, view2);
   }
   update(update2) {
     if (update2.startState.facet(layerOrder) != update2.state.facet(layerOrder))
@@ -323702,9 +323844,9 @@ var LayerView = class {
       update2.view.requestMeasure(this.measureReq);
     }
   }
-  docViewUpdate(view) {
+  docViewUpdate(view2) {
     if (this.layer.updateOnDocViewUpdate !== false)
-      view.requestMeasure(this.measureReq);
+      view2.requestMeasure(this.measureReq);
   }
   setOrder(state6) {
     let pos = 0, order2 = state6.facet(layerOrder);
@@ -323784,15 +323926,15 @@ function configChanged(update2) {
 }
 var cursorLayer = /* @__PURE__ */ layer({
   above: true,
-  markers(view) {
-    let { state: state6 } = view, conf4 = state6.facet(selectionConfig);
+  markers(view2) {
+    let { state: state6 } = view2, conf4 = state6.facet(selectionConfig);
     let cursors = [];
     for (let r2 of state6.selection.ranges) {
       let prim2 = r2 == state6.selection.main;
       if (r2.empty || conf4.drawRangeCursor && !(prim2 && browser.ios && conf4.iosSelectionHandles)) {
         let className = prim2 ? "cm-cursor cm-cursor-primary" : "cm-cursor cm-cursor-secondary";
         let cursor = r2.empty ? r2 : EditorSelection.cursor(r2.head, r2.assoc);
-        for (let piece of RectangleMarker.forRange(view, className, cursor))
+        for (let piece of RectangleMarker.forRange(view2, className, cursor))
           cursors.push(piece);
       }
     }
@@ -323806,8 +323948,8 @@ var cursorLayer = /* @__PURE__ */ layer({
       setBlinkRate(update2.state, dom);
     return update2.docChanged || update2.selectionSet || confChange;
   },
-  mount(dom, view) {
-    setBlinkRate(view.state, dom);
+  mount(dom, view2) {
+    setBlinkRate(view2.state, dom);
   },
   class: "cm-cursorLayer"
 });
@@ -323816,17 +323958,17 @@ function setBlinkRate(state6, dom) {
 }
 var selectionLayer = /* @__PURE__ */ layer({
   above: false,
-  markers(view) {
-    let markers2 = [], { main: main2, ranges } = view.state.selection;
+  markers(view2) {
+    let markers2 = [], { main: main2, ranges } = view2.state.selection;
     for (let r2 of ranges)
       if (!r2.empty && (drawMainRange || r2 != main2)) {
-        for (let marker of RectangleMarker.forRange(view, "cm-selectionBackground", r2))
+        for (let marker of RectangleMarker.forRange(view2, "cm-selectionBackground", r2))
           markers2.push(marker);
       }
-    if (browser.ios && !main2.empty && view.state.facet(selectionConfig).iosSelectionHandles) {
-      for (let piece of RectangleMarker.forRange(view, "cm-selectionHandle cm-selectionHandle-start", EditorSelection.cursor(main2.from, 1)))
+    if (browser.ios && !main2.empty && view2.state.facet(selectionConfig).iosSelectionHandles) {
+      for (let piece of RectangleMarker.forRange(view2, "cm-selectionHandle cm-selectionHandle-start", EditorSelection.cursor(main2.from, 1)))
         markers2.push(piece);
-      for (let piece of RectangleMarker.forRange(view, "cm-selectionHandle cm-selectionHandle-end", EditorSelection.cursor(main2.to, 1)))
+      for (let piece of RectangleMarker.forRange(view2, "cm-selectionHandle cm-selectionHandle-end", EditorSelection.cursor(main2.to, 1)))
         markers2.push(piece);
     }
     return markers2;
@@ -323864,14 +324006,14 @@ function iterMatches(doc2, re3, from2, to, f2) {
         f2(pos + m3.index, m3);
   }
 }
-function matchRanges(view, maxLength) {
-  let visible = view.visibleRanges;
-  if (visible.length == 1 && visible[0].from == view.viewport.from && visible[0].to == view.viewport.to)
+function matchRanges(view2, maxLength) {
+  let visible = view2.visibleRanges;
+  if (visible.length == 1 && visible[0].from == view2.viewport.from && visible[0].to == view2.viewport.to)
     return visible;
   let result = [];
   for (let { from: from2, to } of visible) {
-    from2 = Math.max(view.state.doc.lineAt(from2).from, from2 - maxLength);
-    to = Math.min(view.state.doc.lineAt(to).to, to + maxLength);
+    from2 = Math.max(view2.state.doc.lineAt(from2).from, from2 - maxLength);
+    to = Math.min(view2.state.doc.lineAt(to).to, to + maxLength);
     if (result.length && result[result.length - 1].to >= from2)
       result[result.length - 1].to = to;
     else
@@ -323889,10 +324031,10 @@ var MatchDecorator = class {
       throw new RangeError("The regular expression given to MatchDecorator should have its 'g' flag set");
     this.regexp = regexp;
     if (decorate) {
-      this.addMatch = (match3, view, from2, add5) => decorate(add5, from2, from2 + match3[0].length, match3, view);
+      this.addMatch = (match3, view2, from2, add5) => decorate(add5, from2, from2 + match3[0].length, match3, view2);
     } else if (typeof decoration == "function") {
-      this.addMatch = (match3, view, from2, add5) => {
-        let deco = decoration(match3, view, from2);
+      this.addMatch = (match3, view2, from2, add5) => {
+        let deco = decoration(match3, view2, from2);
         if (deco)
           add5(from2, from2 + match3[0].length, deco);
       };
@@ -323909,10 +324051,10 @@ var MatchDecorator = class {
   view's viewport. You'll want to call this when initializing your
   plugin.
   */
-  createDeco(view) {
+  createDeco(view2) {
     let build2 = new RangeSetBuilder(), add5 = build2.add.bind(build2);
-    for (let { from: from2, to } of matchRanges(view, this.maxLength))
-      iterMatches(view.state.doc, this.regexp, from2, to, (from3, m3) => this.addMatch(m3, view, from3, add5));
+    for (let { from: from2, to } of matchRanges(view2, this.maxLength))
+      iterMatches(view2.state.doc, this.regexp, from2, to, (from3, m3) => this.addMatch(m3, view2, from3, add5));
     return build2.finish();
   }
   /**
@@ -323935,11 +324077,11 @@ var MatchDecorator = class {
       return this.updateRange(update2.view, deco.map(update2.changes), changeFrom, changeTo);
     return deco;
   }
-  updateRange(view, deco, updateFrom, updateTo) {
-    for (let r2 of view.visibleRanges) {
+  updateRange(view2, deco, updateFrom, updateTo) {
+    for (let r2 of view2.visibleRanges) {
       let from2 = Math.max(r2.from, updateFrom), to = Math.min(r2.to, updateTo);
       if (to >= from2) {
-        let fromLine = view.state.doc.lineAt(from2), toLine = fromLine.to < to ? view.state.doc.lineAt(to) : fromLine;
+        let fromLine = view2.state.doc.lineAt(from2), toLine = fromLine.to < to ? view2.state.doc.lineAt(to) : fromLine;
         let start2 = Math.max(r2.from, fromLine.from), end = Math.min(r2.to, toLine.to);
         if (this.boundary) {
           for (; from2 > fromLine.from; from2--)
@@ -323958,9 +324100,9 @@ var MatchDecorator = class {
         if (fromLine == toLine) {
           this.regexp.lastIndex = start2 - fromLine.from;
           while ((m3 = this.regexp.exec(fromLine.text)) && m3.index < end - fromLine.from)
-            this.addMatch(m3, view, m3.index + fromLine.from, add5);
+            this.addMatch(m3, view2, m3.index + fromLine.from, add5);
         } else {
-          iterMatches(view.state.doc, this.regexp, start2, end, (from3, m4) => this.addMatch(m4, view, from3, add5));
+          iterMatches(view2.state.doc, this.regexp, start2, end, (from3, m4) => this.addMatch(m4, view2, from3, add5));
         }
         deco = deco.update({ filterFrom: start2, filterTo: end, filter: (from3, to2) => from3 < start2 || to2 > end, add: ranges });
       }
@@ -324022,22 +324164,22 @@ function highlightSpecialChars(config3 = {}) {
 var _plugin = null;
 function specialCharPlugin() {
   return _plugin || (_plugin = ViewPlugin.fromClass(class {
-    constructor(view) {
-      this.view = view;
+    constructor(view2) {
+      this.view = view2;
       this.decorations = Decoration.none;
       this.decorationCache = /* @__PURE__ */ Object.create(null);
-      this.decorator = this.makeDecorator(view.state.facet(specialCharConfig));
-      this.decorations = this.decorator.createDeco(view);
+      this.decorator = this.makeDecorator(view2.state.facet(specialCharConfig));
+      this.decorations = this.decorator.createDeco(view2);
     }
     makeDecorator(conf4) {
       return new MatchDecorator({
         regexp: conf4.specialChars,
-        decoration: (m3, view, pos) => {
-          let { doc: doc2 } = view.state;
+        decoration: (m3, view2, pos) => {
+          let { doc: doc2 } = view2.state;
           let code = codePointAt2(m3[0], 0);
           if (code == 9) {
             let line3 = doc2.lineAt(pos);
-            let size5 = view.state.tabSize, col = countColumn(line3.text, size5, pos - line3.from);
+            let size5 = view2.state.tabSize, col = countColumn(line3.text, size5, pos - line3.from);
             return Decoration.replace({
               widget: new TabWidget((size5 - col % size5) * this.view.defaultCharacterWidth / this.view.scaleX)
             });
@@ -324077,9 +324219,9 @@ var SpecialCharWidget = class extends WidgetType {
   eq(other) {
     return other.code == this.code;
   }
-  toDOM(view) {
+  toDOM(view2) {
     let ph = placeholder$1(this.code);
-    let desc = view.state.phrase("Control character") + " " + (Names[this.code] || "0x" + this.code.toString(16));
+    let desc = view2.state.phrase("Control character") + " " + (Names[this.code] || "0x" + this.code.toString(16));
     let custom19 = this.options.render && this.options.render(this.code, desc, ph);
     if (custom19)
       return custom19;
@@ -324185,19 +324327,19 @@ var panelConfig = /* @__PURE__ */ Facet.define({
     return { topContainer, bottomContainer };
   }
 });
-function getPanel(view, panel) {
-  let plugin25 = view.plugin(panelPlugin);
+function getPanel(view2, panel) {
+  let plugin25 = view2.plugin(panelPlugin);
   let index2 = plugin25 ? plugin25.specs.indexOf(panel) : -1;
   return index2 > -1 ? plugin25.panels[index2] : null;
 }
 var panelPlugin = /* @__PURE__ */ ViewPlugin.fromClass(class {
-  constructor(view) {
-    this.input = view.state.facet(showPanel);
+  constructor(view2) {
+    this.input = view2.state.facet(showPanel);
     this.specs = this.input.filter((s3) => s3);
-    this.panels = this.specs.map((spec) => spec(view));
-    let conf4 = view.state.facet(panelConfig);
-    this.top = new PanelGroup(view, true, conf4.topContainer);
-    this.bottom = new PanelGroup(view, false, conf4.bottomContainer);
+    this.panels = this.specs.map((spec) => spec(view2));
+    let conf4 = view2.state.facet(panelConfig);
+    this.top = new PanelGroup(view2, true, conf4.topContainer);
+    this.bottom = new PanelGroup(view2, false, conf4.bottomContainer);
     this.top.sync(this.panels.filter((p3) => p3.top));
     this.bottom.sync(this.panels.filter((p3) => !p3.top));
     for (let p3 of this.panels) {
@@ -324255,8 +324397,8 @@ var panelPlugin = /* @__PURE__ */ ViewPlugin.fromClass(class {
     this.bottom.sync([]);
   }
 }, {
-  provide: (plugin25) => EditorView.coveredMargins.of((view) => {
-    let value3 = view.plugin(plugin25);
+  provide: (plugin25) => EditorView.coveredMargins.of((view2) => {
+    let value3 = view2.plugin(plugin25);
     if (!value3)
       return null;
     let top3, bottom2, elt2;
@@ -324272,8 +324414,8 @@ var panelPlugin = /* @__PURE__ */ ViewPlugin.fromClass(class {
   })
 });
 var PanelGroup = class {
-  constructor(view, top3, container2) {
-    this.view = view;
+  constructor(view2, top3, container2) {
+    this.view = view2;
     this.top = top3;
     this.container = container2;
     this.dom = void 0;
@@ -324334,29 +324476,29 @@ function rm(node2) {
 var showPanel = /* @__PURE__ */ Facet.define({
   enables: panelPlugin
 });
-function showDialog(view, config3) {
+function showDialog(view2, config3) {
   let resolve2;
   let promise4 = new Promise((r2) => resolve2 = r2);
-  let panelCtor = (view2) => createDialog(view2, config3, resolve2);
-  if (view.state.field(dialogField, false)) {
-    view.dispatch({ effects: openDialogEffect.of(panelCtor) });
+  let panelCtor = (view3) => createDialog(view3, config3, resolve2);
+  if (view2.state.field(dialogField, false)) {
+    view2.dispatch({ effects: openDialogEffect.of(panelCtor) });
   } else {
-    view.dispatch({ effects: StateEffect.appendConfig.of(dialogField.init(() => [panelCtor])) });
+    view2.dispatch({ effects: StateEffect.appendConfig.of(dialogField.init(() => [panelCtor])) });
   }
   let close2 = closeDialogEffect.of(panelCtor);
   return { close: close2, result: promise4.then((form) => {
-    let queue = view.win.queueMicrotask || ((f2) => view.win.setTimeout(f2, 10));
+    let queue = view2.win.queueMicrotask || ((f2) => view2.win.setTimeout(f2, 10));
     queue(() => {
-      if (view.state.field(dialogField).indexOf(panelCtor) > -1)
-        view.dispatch({ effects: close2 });
+      if (view2.state.field(dialogField).indexOf(panelCtor) > -1)
+        view2.dispatch({ effects: close2 });
     });
     return form;
   }) };
 }
-function getDialog(view, className) {
-  let dialogs = view.state.field(dialogField, false) || [];
+function getDialog(view2, className) {
+  let dialogs = view2.state.field(dialogField, false) || [];
   for (let open3 of dialogs) {
-    let panel = getPanel(view, open3);
+    let panel = getPanel(view2, open3);
     if (panel && panel.dom.classList.contains(className))
       return panel;
   }
@@ -324379,8 +324521,8 @@ var dialogField = /* @__PURE__ */ StateField.define({
 });
 var openDialogEffect = /* @__PURE__ */ StateEffect.define();
 var closeDialogEffect = /* @__PURE__ */ StateEffect.define();
-function createDialog(view, config3, result) {
-  let content2 = config3.content ? config3.content(view, () => done(null)) : null;
+function createDialog(view2, config3, result) {
+  let content2 = config3.content ? config3.content(view2, () => done(null)) : null;
   if (!content2) {
     content2 = crelt("form");
     if (config3.input) {
@@ -324415,7 +324557,7 @@ function createDialog(view, config3, result) {
   }
   let panel = crelt("div", content2, crelt("button", {
     onclick: () => done(null),
-    "aria-label": view.state.phrase("close"),
+    "aria-label": view2.state.phrase("close"),
     class: "cm-dialog-close",
     type: "button"
   }, ["\xD7"]));
@@ -324425,7 +324567,7 @@ function createDialog(view, config3, result) {
   let focus = typeof config3.focus == "string" ? content2.querySelector(config3.focus) : config3.focus ? content2.querySelector("input") || content2.querySelector("button") : null;
   function done(form) {
     if (panel.contains(panel.ownerDocument.activeElement))
-      view.focus();
+      view2.focus();
     result(form);
   }
   return {
@@ -327625,8 +327767,8 @@ if (typeof requestIdleCallback != "undefined")
   };
 var isInputPending = typeof navigator != "undefined" && ((_a = navigator.scheduling) === null || _a === void 0 ? void 0 : _a.isInputPending) ? () => navigator.scheduling.isInputPending() : null;
 var parseWorker = /* @__PURE__ */ ViewPlugin.fromClass(class ParseWorker {
-  constructor(view) {
-    this.view = view;
+  constructor(view2) {
+    this.view = view2;
     this.working = null;
     this.workScheduled = 0;
     this.chunkEnd = -1;
@@ -328559,12 +328701,12 @@ function history(config3 = {}) {
     historyField_,
     historyConfig.of(config3),
     EditorView.domEventHandlers({
-      beforeinput(e3, view) {
+      beforeinput(e3, view2) {
         let command2 = e3.inputType == "historyUndo" ? undo : e3.inputType == "historyRedo" ? redo : null;
         if (!command2)
           return false;
         e3.preventDefault();
-        return command2(view);
+        return command2(view2);
       }
     })
   ];
@@ -328782,19 +328924,19 @@ function moveSel({ state: state6, dispatch: dispatch3 }, how) {
 function rangeEnd(range3, forward) {
   return EditorSelection.cursor(forward ? range3.to : range3.from);
 }
-function cursorByChar(view, forward) {
-  return moveSel(view, (range3) => range3.empty ? view.moveByChar(range3, forward) : rangeEnd(range3, forward));
+function cursorByChar(view2, forward) {
+  return moveSel(view2, (range3) => range3.empty ? view2.moveByChar(range3, forward) : rangeEnd(range3, forward));
 }
-function ltrAtCursor(view) {
-  return view.textDirectionAt(view.state.selection.main.head) == Direction.LTR;
+function ltrAtCursor(view2) {
+  return view2.textDirectionAt(view2.state.selection.main.head) == Direction.LTR;
 }
-var cursorCharLeft = (view) => cursorByChar(view, !ltrAtCursor(view));
-var cursorCharRight = (view) => cursorByChar(view, ltrAtCursor(view));
-function cursorByGroup(view, forward) {
-  return moveSel(view, (range3) => range3.empty ? view.moveByGroup(range3, forward) : rangeEnd(range3, forward));
+var cursorCharLeft = (view2) => cursorByChar(view2, !ltrAtCursor(view2));
+var cursorCharRight = (view2) => cursorByChar(view2, ltrAtCursor(view2));
+function cursorByGroup(view2, forward) {
+  return moveSel(view2, (range3) => range3.empty ? view2.moveByGroup(range3, forward) : rangeEnd(range3, forward));
 }
-var cursorGroupLeft = (view) => cursorByGroup(view, !ltrAtCursor(view));
-var cursorGroupRight = (view) => cursorByGroup(view, ltrAtCursor(view));
+var cursorGroupLeft = (view2) => cursorByGroup(view2, !ltrAtCursor(view2));
+var cursorGroupRight = (view2) => cursorByGroup(view2, ltrAtCursor(view2));
 var segmenter = typeof Intl != "undefined" && Intl.Segmenter ? /* @__PURE__ */ new Intl.Segmenter(void 0, { granularity: "word" }) : null;
 function interestingNode(state6, node2, bracketProp) {
   if (node2.type.prop(bracketProp))
@@ -328821,77 +328963,77 @@ function moveBySyntax(state6, start2, forward) {
     newPos = forward ? pos.to : pos.from;
   return EditorSelection.cursor(newPos, forward ? -1 : 1);
 }
-var cursorSyntaxLeft = (view) => moveSel(view, (range3) => moveBySyntax(view.state, range3, !ltrAtCursor(view)));
-var cursorSyntaxRight = (view) => moveSel(view, (range3) => moveBySyntax(view.state, range3, ltrAtCursor(view)));
-function cursorByLine(view, forward) {
-  return moveSel(view, (range3) => {
+var cursorSyntaxLeft = (view2) => moveSel(view2, (range3) => moveBySyntax(view2.state, range3, !ltrAtCursor(view2)));
+var cursorSyntaxRight = (view2) => moveSel(view2, (range3) => moveBySyntax(view2.state, range3, ltrAtCursor(view2)));
+function cursorByLine(view2, forward) {
+  return moveSel(view2, (range3) => {
     if (!range3.empty)
       return rangeEnd(range3, forward);
-    let moved = view.moveVertically(range3, forward);
-    return moved.head != range3.head ? moved : view.moveToLineBoundary(range3, forward);
+    let moved = view2.moveVertically(range3, forward);
+    return moved.head != range3.head ? moved : view2.moveToLineBoundary(range3, forward);
   });
 }
-var cursorLineUp = (view) => cursorByLine(view, false);
-var cursorLineDown = (view) => cursorByLine(view, true);
-function pageInfo(view) {
-  let selfScroll = view.scrollDOM.clientHeight < view.scrollDOM.scrollHeight - 2;
+var cursorLineUp = (view2) => cursorByLine(view2, false);
+var cursorLineDown = (view2) => cursorByLine(view2, true);
+function pageInfo(view2) {
+  let selfScroll = view2.scrollDOM.clientHeight < view2.scrollDOM.scrollHeight - 2;
   let marginTop = 0, marginBottom = 0, height2;
   if (selfScroll) {
-    for (let source of view.state.facet(EditorView.scrollMargins)) {
-      let margins = source(view);
+    for (let source of view2.state.facet(EditorView.scrollMargins)) {
+      let margins = source(view2);
       if (margins === null || margins === void 0 ? void 0 : margins.top)
         marginTop = Math.max(margins === null || margins === void 0 ? void 0 : margins.top, marginTop);
       if (margins === null || margins === void 0 ? void 0 : margins.bottom)
         marginBottom = Math.max(margins === null || margins === void 0 ? void 0 : margins.bottom, marginBottom);
     }
-    height2 = view.scrollDOM.clientHeight - marginTop - marginBottom;
+    height2 = view2.scrollDOM.clientHeight - marginTop - marginBottom;
   } else {
-    height2 = (view.dom.ownerDocument.defaultView || window).innerHeight;
+    height2 = (view2.dom.ownerDocument.defaultView || window).innerHeight;
   }
   return {
     marginTop,
     marginBottom,
     selfScroll,
-    height: Math.max(view.defaultLineHeight, height2 - 5)
+    height: Math.max(view2.defaultLineHeight, height2 - 5)
   };
 }
-function cursorByPage(view, forward) {
-  let page = pageInfo(view);
-  let { state: state6 } = view, selection2 = updateSel(state6.selection, (range3) => {
-    return range3.empty ? view.moveVertically(range3, forward, page.height) : rangeEnd(range3, forward);
+function cursorByPage(view2, forward) {
+  let page = pageInfo(view2);
+  let { state: state6 } = view2, selection2 = updateSel(state6.selection, (range3) => {
+    return range3.empty ? view2.moveVertically(range3, forward, page.height) : rangeEnd(range3, forward);
   });
   if (selection2.eq(state6.selection))
     return false;
   let effect;
   if (page.selfScroll) {
-    let startPos = view.coordsAtPos(state6.selection.main.head);
-    let scrollRect = view.scrollDOM.getBoundingClientRect();
+    let startPos = view2.coordsAtPos(state6.selection.main.head);
+    let scrollRect = view2.scrollDOM.getBoundingClientRect();
     let scrollTop = scrollRect.top + page.marginTop, scrollBottom = scrollRect.bottom - page.marginBottom;
     if (startPos && startPos.top > scrollTop && startPos.bottom < scrollBottom)
       effect = EditorView.scrollIntoView(selection2.main.head, { y: "start", yMargin: startPos.top - scrollTop });
   }
-  view.dispatch(setSel(state6, selection2), { effects: effect });
+  view2.dispatch(setSel(state6, selection2), { effects: effect });
   return true;
 }
-var cursorPageUp = (view) => cursorByPage(view, false);
-var cursorPageDown = (view) => cursorByPage(view, true);
-function moveByLineBoundary(view, start2, forward) {
-  let line3 = view.lineBlockAt(start2.head), moved = view.moveToLineBoundary(start2, forward);
+var cursorPageUp = (view2) => cursorByPage(view2, false);
+var cursorPageDown = (view2) => cursorByPage(view2, true);
+function moveByLineBoundary(view2, start2, forward) {
+  let line3 = view2.lineBlockAt(start2.head), moved = view2.moveToLineBoundary(start2, forward);
   if (moved.head == start2.head && moved.head != (forward ? line3.to : line3.from))
-    moved = view.moveToLineBoundary(start2, forward, false);
+    moved = view2.moveToLineBoundary(start2, forward, false);
   if (!forward && moved.head == line3.from && line3.length) {
-    let space4 = /^\s*/.exec(view.state.sliceDoc(line3.from, Math.min(line3.from + 100, line3.to)))[0].length;
+    let space4 = /^\s*/.exec(view2.state.sliceDoc(line3.from, Math.min(line3.from + 100, line3.to)))[0].length;
     if (space4 && start2.head != line3.from + space4)
       moved = EditorSelection.cursor(line3.from + space4);
   }
   return moved;
 }
-var cursorLineBoundaryForward = (view) => moveSel(view, (range3) => moveByLineBoundary(view, range3, true));
-var cursorLineBoundaryBackward = (view) => moveSel(view, (range3) => moveByLineBoundary(view, range3, false));
-var cursorLineBoundaryLeft = (view) => moveSel(view, (range3) => moveByLineBoundary(view, range3, !ltrAtCursor(view)));
-var cursorLineBoundaryRight = (view) => moveSel(view, (range3) => moveByLineBoundary(view, range3, ltrAtCursor(view)));
-var cursorLineStart = (view) => moveSel(view, (range3) => view.moveToLineBoundary(range3, false, false));
-var cursorLineEnd = (view) => moveSel(view, (range3) => view.moveToLineBoundary(range3, true, false));
+var cursorLineBoundaryForward = (view2) => moveSel(view2, (range3) => moveByLineBoundary(view2, range3, true));
+var cursorLineBoundaryBackward = (view2) => moveSel(view2, (range3) => moveByLineBoundary(view2, range3, false));
+var cursorLineBoundaryLeft = (view2) => moveSel(view2, (range3) => moveByLineBoundary(view2, range3, !ltrAtCursor(view2)));
+var cursorLineBoundaryRight = (view2) => moveSel(view2, (range3) => moveByLineBoundary(view2, range3, ltrAtCursor(view2)));
+var cursorLineStart = (view2) => moveSel(view2, (range3) => view2.moveToLineBoundary(range3, false, false));
+var cursorLineEnd = (view2) => moveSel(view2, (range3) => view2.moveToLineBoundary(range3, true, false));
 function toMatchingBracket(state6, dispatch3, extend3) {
   let found = false, selection2 = updateSel(state6.selection, (range3) => {
     let matching2 = matchBrackets(state6, range3.head, -1) || matchBrackets(state6, range3.head, 1) || range3.head > 0 && matchBrackets(state6, range3.head - 1, 1) || range3.head < state6.doc.length && matchBrackets(state6, range3.head + 1, -1);
@@ -328919,46 +329061,46 @@ function extendSel(target, forward, how) {
   target.dispatch(setSel(target.state, selection2));
   return true;
 }
-function selectByChar(view, forward) {
-  return extendSel(view, forward, (range3) => view.moveByChar(range3, forward));
+function selectByChar(view2, forward) {
+  return extendSel(view2, forward, (range3) => view2.moveByChar(range3, forward));
 }
-var selectCharLeft = (view) => selectByChar(view, !ltrAtCursor(view));
-var selectCharRight = (view) => selectByChar(view, ltrAtCursor(view));
-function selectByGroup(view, forward) {
-  return extendSel(view, forward, (range3) => view.moveByGroup(range3, forward));
+var selectCharLeft = (view2) => selectByChar(view2, !ltrAtCursor(view2));
+var selectCharRight = (view2) => selectByChar(view2, ltrAtCursor(view2));
+function selectByGroup(view2, forward) {
+  return extendSel(view2, forward, (range3) => view2.moveByGroup(range3, forward));
 }
-var selectGroupLeft = (view) => selectByGroup(view, !ltrAtCursor(view));
-var selectGroupRight = (view) => selectByGroup(view, ltrAtCursor(view));
-var selectSyntaxLeft = (view) => {
-  let forward = !ltrAtCursor(view);
-  return extendSel(view, forward, (range3) => moveBySyntax(view.state, range3, forward));
+var selectGroupLeft = (view2) => selectByGroup(view2, !ltrAtCursor(view2));
+var selectGroupRight = (view2) => selectByGroup(view2, ltrAtCursor(view2));
+var selectSyntaxLeft = (view2) => {
+  let forward = !ltrAtCursor(view2);
+  return extendSel(view2, forward, (range3) => moveBySyntax(view2.state, range3, forward));
 };
-var selectSyntaxRight = (view) => {
-  let forward = ltrAtCursor(view);
-  return extendSel(view, forward, (range3) => moveBySyntax(view.state, range3, forward));
+var selectSyntaxRight = (view2) => {
+  let forward = ltrAtCursor(view2);
+  return extendSel(view2, forward, (range3) => moveBySyntax(view2.state, range3, forward));
 };
-function selectByLine(view, forward) {
-  return extendSel(view, forward, (range3) => view.moveVertically(range3, forward));
+function selectByLine(view2, forward) {
+  return extendSel(view2, forward, (range3) => view2.moveVertically(range3, forward));
 }
-var selectLineUp = (view) => selectByLine(view, false);
-var selectLineDown = (view) => selectByLine(view, true);
-function selectByPage(view, forward) {
-  return extendSel(view, forward, (range3) => view.moveVertically(range3, forward, pageInfo(view).height));
+var selectLineUp = (view2) => selectByLine(view2, false);
+var selectLineDown = (view2) => selectByLine(view2, true);
+function selectByPage(view2, forward) {
+  return extendSel(view2, forward, (range3) => view2.moveVertically(range3, forward, pageInfo(view2).height));
 }
-var selectPageUp = (view) => selectByPage(view, false);
-var selectPageDown = (view) => selectByPage(view, true);
-var selectLineBoundaryForward = (view) => extendSel(view, true, (range3) => moveByLineBoundary(view, range3, true));
-var selectLineBoundaryBackward = (view) => extendSel(view, false, (range3) => moveByLineBoundary(view, range3, false));
-var selectLineBoundaryLeft = (view) => {
-  let forward = !ltrAtCursor(view);
-  return extendSel(view, forward, (range3) => moveByLineBoundary(view, range3, forward));
+var selectPageUp = (view2) => selectByPage(view2, false);
+var selectPageDown = (view2) => selectByPage(view2, true);
+var selectLineBoundaryForward = (view2) => extendSel(view2, true, (range3) => moveByLineBoundary(view2, range3, true));
+var selectLineBoundaryBackward = (view2) => extendSel(view2, false, (range3) => moveByLineBoundary(view2, range3, false));
+var selectLineBoundaryLeft = (view2) => {
+  let forward = !ltrAtCursor(view2);
+  return extendSel(view2, forward, (range3) => moveByLineBoundary(view2, range3, forward));
 };
-var selectLineBoundaryRight = (view) => {
-  let forward = ltrAtCursor(view);
-  return extendSel(view, forward, (range3) => moveByLineBoundary(view, range3, forward));
+var selectLineBoundaryRight = (view2) => {
+  let forward = ltrAtCursor(view2);
+  return extendSel(view2, forward, (range3) => moveByLineBoundary(view2, range3, forward));
 };
-var selectLineStart = (view) => extendSel(view, false, (range3) => EditorSelection.cursor(view.lineBlockAt(range3.head).from));
-var selectLineEnd = (view) => extendSel(view, true, (range3) => EditorSelection.cursor(view.lineBlockAt(range3.head).to));
+var selectLineStart = (view2) => extendSel(view2, false, (range3) => EditorSelection.cursor(view2.lineBlockAt(range3.head).from));
+var selectLineEnd = (view2) => extendSel(view2, true, (range3) => EditorSelection.cursor(view2.lineBlockAt(range3.head).to));
 var cursorDocStart = ({ state: state6, dispatch: dispatch3 }) => {
   dispatch3(setSel(state6, { anchor: 0 }));
   return true;
@@ -329004,13 +329146,13 @@ var selectParentSyntax = ({ state: state6, dispatch: dispatch3 }) => {
   dispatch3(setSel(state6, selection2));
   return true;
 };
-function addCursorVertically(view, forward) {
-  let { state: state6 } = view, sel = state6.selection, ranges = state6.selection.ranges.slice();
+function addCursorVertically(view2, forward) {
+  let { state: state6 } = view2, sel = state6.selection, ranges = state6.selection.ranges.slice();
   for (let range3 of state6.selection.ranges) {
     let line3 = state6.doc.lineAt(range3.head);
-    if (forward ? line3.to < view.state.doc.length : line3.from > 0)
+    if (forward ? line3.to < view2.state.doc.length : line3.from > 0)
       for (let cur = range3; ; ) {
-        let next3 = view.moveVertically(cur, forward);
+        let next3 = view2.moveVertically(cur, forward);
         if (next3.head < line3.from || next3.head > line3.to) {
           if (!ranges.some((r2) => r2.head == next3.head))
             ranges.push(next3);
@@ -329024,11 +329166,11 @@ function addCursorVertically(view, forward) {
   }
   if (ranges.length == sel.ranges.length)
     return false;
-  view.dispatch(setSel(state6, EditorSelection.create(ranges, ranges.length - 1)));
+  view2.dispatch(setSel(state6, EditorSelection.create(ranges, ranges.length - 1)));
   return true;
 }
-var addCursorAbove = (view) => addCursorVertically(view, false);
-var addCursorBelow = (view) => addCursorVertically(view, true);
+var addCursorAbove = (view2) => addCursorVertically(view2, false);
+var addCursorBelow = (view2) => addCursorVertically(view2, true);
 var simplifySelection = ({ state: state6, dispatch: dispatch3 }) => {
   let cur = state6.selection, selection2 = null;
   if (cur.ranges.length > 1)
@@ -329099,8 +329241,8 @@ var deleteByChar = (target, forward, byIndentUnit) => deleteBy(target, (range3) 
   }
   return targetPos;
 });
-var deleteCharBackward = (view) => deleteByChar(view, false, true);
-var deleteCharForward = (view) => deleteByChar(view, true, false);
+var deleteCharBackward = (view2) => deleteByChar(view2, false, true);
+var deleteCharForward = (view2) => deleteByChar(view2, true, false);
 var deleteByGroup = (target, forward) => deleteBy(target, (range3) => {
   let pos = range3.head, { state: state6 } = target, line3 = state6.doc.lineAt(pos);
   let categorize = state6.charCategorizer(pos);
@@ -329123,17 +329265,17 @@ var deleteByGroup = (target, forward) => deleteBy(target, (range3) => {
 });
 var deleteGroupBackward = (target) => deleteByGroup(target, false);
 var deleteGroupForward = (target) => deleteByGroup(target, true);
-var deleteToLineEnd = (view) => deleteBy(view, (range3) => {
-  let lineEnd2 = view.lineBlockAt(range3.head).to;
-  return range3.head < lineEnd2 ? lineEnd2 : Math.min(view.state.doc.length, range3.head + 1);
+var deleteToLineEnd = (view2) => deleteBy(view2, (range3) => {
+  let lineEnd2 = view2.lineBlockAt(range3.head).to;
+  return range3.head < lineEnd2 ? lineEnd2 : Math.min(view2.state.doc.length, range3.head + 1);
 });
-var deleteLineBoundaryBackward = (view) => deleteBy(view, (range3) => {
-  let lineStart = view.moveToLineBoundary(range3, false).head;
+var deleteLineBoundaryBackward = (view2) => deleteBy(view2, (range3) => {
+  let lineStart = view2.moveToLineBoundary(range3, false).head;
   return range3.head > lineStart ? lineStart : Math.max(0, range3.head - 1);
 });
-var deleteLineBoundaryForward = (view) => deleteBy(view, (range3) => {
-  let lineStart = view.moveToLineBoundary(range3, true).head;
-  return range3.head < lineStart ? lineStart : Math.min(view.state.doc.length, range3.head + 1);
+var deleteLineBoundaryForward = (view2) => deleteBy(view2, (range3) => {
+  let lineStart = view2.moveToLineBoundary(range3, true).head;
+  return range3.head < lineStart ? lineStart : Math.min(view2.state.doc.length, range3.head + 1);
 });
 var splitLine = ({ state: state6, dispatch: dispatch3 }) => {
   if (state6.readOnly)
@@ -329235,10 +329377,10 @@ function copyLine(state6, dispatch3, forward) {
 }
 var copyLineUp = ({ state: state6, dispatch: dispatch3 }) => copyLine(state6, dispatch3, false);
 var copyLineDown = ({ state: state6, dispatch: dispatch3 }) => copyLine(state6, dispatch3, true);
-var deleteLine = (view) => {
-  if (view.state.readOnly)
+var deleteLine = (view2) => {
+  if (view2.state.readOnly)
     return false;
-  let { state: state6 } = view, changes = state6.changes(selectedLineBlocks(state6).map(({ from: from2, to }) => {
+  let { state: state6 } = view2, changes = state6.changes(selectedLineBlocks(state6).map(({ from: from2, to }) => {
     if (from2 > 0)
       from2--;
     else if (to < state6.doc.length)
@@ -329247,14 +329389,14 @@ var deleteLine = (view) => {
   }));
   let selection2 = updateSel(state6.selection, (range3) => {
     let dist4 = void 0;
-    if (view.lineWrapping) {
-      let block2 = view.lineBlockAt(range3.head), pos = view.coordsAtPos(range3.head, range3.assoc || 1);
+    if (view2.lineWrapping) {
+      let block2 = view2.lineBlockAt(range3.head), pos = view2.coordsAtPos(range3.head, range3.assoc || 1);
       if (pos)
-        dist4 = block2.bottom + view.documentTop - pos.bottom + view.defaultLineHeight / 2;
+        dist4 = block2.bottom + view2.documentTop - pos.bottom + view2.defaultLineHeight / 2;
     }
-    return view.moveVertically(range3, true, dist4);
+    return view2.moveVertically(range3, true, dist4);
   }).map(changes);
-  view.dispatch({ changes, selection: selection2, scrollIntoView: true, userEvent: "delete.line" });
+  view2.dispatch({ changes, selection: selection2, scrollIntoView: true, userEvent: "delete.line" });
   return true;
 };
 function isBetweenBrackets(state6, pos) {
@@ -329366,8 +329508,8 @@ var indentLess = ({ state: state6, dispatch: dispatch3 }) => {
   }), { userEvent: "delete.dedent" }));
   return true;
 };
-var toggleTabFocusMode = (view) => {
-  view.setTabFocusMode();
+var toggleTabFocusMode = (view2) => {
+  view2.setTabFocusMode();
   return true;
 };
 var emacsStyleKeymap = [
@@ -329713,17 +329855,17 @@ function toCharEnd(text5, pos) {
     pos++;
   return pos;
 }
-var gotoLine = (view) => {
-  let open3 = getDialog(view, "cm-goto-line");
+var gotoLine = (view2) => {
+  let open3 = getDialog(view2, "cm-goto-line");
   if (open3) {
     let field = open3.dom.querySelector("input[type=text]");
     if (field)
       field.select();
     return true;
   }
-  let { state: state6 } = view;
-  let line3 = String(state6.doc.lineAt(view.state.selection.main.head).number);
-  let { close: close2, result } = showDialog(view, {
+  let { state: state6 } = view2;
+  let line3 = String(state6.doc.lineAt(view2.state.selection.main.head).number);
+  let { close: close2, result } = showDialog(view2, {
     class: "cm-goto-line",
     label: state6.phrase("Go to line"),
     input: { type: "text", name: "line", value: line3 },
@@ -329733,7 +329875,7 @@ var gotoLine = (view) => {
   result.then((form) => {
     let match3 = form && /^([+-])?(\d+)?(:\d+)?(%)?$/.exec(form.elements["line"].value);
     if (!match3) {
-      view.dispatch({ effects: close2 });
+      view2.dispatch({ effects: close2 });
       return;
     }
     let startLine = state6.doc.lineAt(state6.selection.main.head);
@@ -329750,7 +329892,7 @@ var gotoLine = (view) => {
     }
     let docLine = state6.doc.line(Math.max(1, Math.min(state6.doc.lines, line4)));
     let selection2 = EditorSelection.cursor(docLine.from + Math.max(0, Math.min(col, docLine.length)));
-    view.dispatch({
+    view2.dispatch({
       effects: [close2, EditorView.scrollIntoView(selection2.from, { y: "center" })],
       selection: selection2
     });
@@ -329811,7 +329953,7 @@ var searchConfigFacet = /* @__PURE__ */ Facet.define({
       literal: false,
       regexp: false,
       wholeWord: false,
-      createPanel: (view) => new SearchPanel(view),
+      createPanel: (view2) => new SearchPanel(view2),
       scrollToMatch: (range3) => EditorView.scrollIntoView(range3)
     });
   }
@@ -330051,9 +330193,9 @@ var SearchState = class {
 var matchMark = /* @__PURE__ */ Decoration.mark({ class: "cm-searchMatch" });
 var selectedMatchMark = /* @__PURE__ */ Decoration.mark({ class: "cm-searchMatch cm-searchMatch-selected" });
 var searchHighlighter = /* @__PURE__ */ ViewPlugin.fromClass(class {
-  constructor(view) {
-    this.view = view;
-    this.decorations = this.highlight(view.state.field(searchState));
+  constructor(view2) {
+    this.view = view2;
+    this.decorations = this.highlight(view2.state.field(searchState));
   }
   update(update2) {
     let state6 = update2.state.field(searchState);
@@ -330063,14 +330205,14 @@ var searchHighlighter = /* @__PURE__ */ ViewPlugin.fromClass(class {
   highlight({ query, panel }) {
     if (!panel || !query.spec.valid)
       return Decoration.none;
-    let { view } = this;
+    let { view: view2 } = this;
     let builder2 = new RangeSetBuilder();
-    for (let i2 = 0, ranges = view.visibleRanges, l6 = ranges.length; i2 < l6; i2++) {
+    for (let i2 = 0, ranges = view2.visibleRanges, l6 = ranges.length; i2 < l6; i2++) {
       let { from: from2, to } = ranges[i2];
       while (i2 < l6 - 1 && to > ranges[i2 + 1].from - 2 * 250)
         to = ranges[++i2].to;
-      query.highlight(view.state, from2, to, (from3, to2) => {
-        let selected = view.state.selection.ranges.some((r2) => r2.from == from3 && r2.to == to2);
+      query.highlight(view2.state, from2, to, (from3, to2) => {
+        let selected = view2.state.selection.ranges.some((r2) => r2.from == from3 && r2.to == to2);
         builder2.add(from3, to2, selected ? selectedMatchMark : matchMark);
       });
     }
@@ -330080,46 +330222,46 @@ var searchHighlighter = /* @__PURE__ */ ViewPlugin.fromClass(class {
   decorations: (v3) => v3.decorations
 });
 function searchCommand(f2) {
-  return (view) => {
-    let state6 = view.state.field(searchState, false);
-    return state6 && state6.query.spec.valid ? f2(view, state6) : openSearchPanel(view);
+  return (view2) => {
+    let state6 = view2.state.field(searchState, false);
+    return state6 && state6.query.spec.valid ? f2(view2, state6) : openSearchPanel(view2);
   };
 }
-var findNext = /* @__PURE__ */ searchCommand((view, { query }) => {
-  let { to } = view.state.selection.main;
-  let next3 = query.nextMatch(view.state, to, to);
+var findNext = /* @__PURE__ */ searchCommand((view2, { query }) => {
+  let { to } = view2.state.selection.main;
+  let next3 = query.nextMatch(view2.state, to, to);
   if (!next3)
     return false;
   let selection2 = EditorSelection.single(next3.from, next3.to);
-  let config3 = view.state.facet(searchConfigFacet);
-  view.dispatch({
+  let config3 = view2.state.facet(searchConfigFacet);
+  view2.dispatch({
     selection: selection2,
-    effects: [announceMatch(view, next3), config3.scrollToMatch(selection2.main, view)],
+    effects: [announceMatch(view2, next3), config3.scrollToMatch(selection2.main, view2)],
     userEvent: "select.search"
   });
-  selectSearchInput(view);
+  selectSearchInput(view2);
   return true;
 });
-var findPrevious = /* @__PURE__ */ searchCommand((view, { query }) => {
-  let { state: state6 } = view, { from: from2 } = state6.selection.main;
+var findPrevious = /* @__PURE__ */ searchCommand((view2, { query }) => {
+  let { state: state6 } = view2, { from: from2 } = state6.selection.main;
   let prev2 = query.prevMatch(state6, from2, from2);
   if (!prev2)
     return false;
   let selection2 = EditorSelection.single(prev2.from, prev2.to);
-  let config3 = view.state.facet(searchConfigFacet);
-  view.dispatch({
+  let config3 = view2.state.facet(searchConfigFacet);
+  view2.dispatch({
     selection: selection2,
-    effects: [announceMatch(view, prev2), config3.scrollToMatch(selection2.main, view)],
+    effects: [announceMatch(view2, prev2), config3.scrollToMatch(selection2.main, view2)],
     userEvent: "select.search"
   });
-  selectSearchInput(view);
+  selectSearchInput(view2);
   return true;
 });
-var selectMatches = /* @__PURE__ */ searchCommand((view, { query }) => {
-  let ranges = query.matchAll(view.state, 1e3);
+var selectMatches = /* @__PURE__ */ searchCommand((view2, { query }) => {
+  let ranges = query.matchAll(view2.state, 1e3);
   if (!ranges || !ranges.length)
     return false;
-  view.dispatch({
+  view2.dispatch({
     selection: EditorSelection.create(ranges.map((r2) => EditorSelection.range(r2.from, r2.to))),
     userEvent: "select.search.matches"
   });
@@ -330144,8 +330286,8 @@ var selectSelectionMatches = ({ state: state6, dispatch: dispatch3 }) => {
   }));
   return true;
 };
-var replaceNext = /* @__PURE__ */ searchCommand((view, { query }) => {
-  let { state: state6 } = view, { from: from2, to } = state6.selection.main;
+var replaceNext = /* @__PURE__ */ searchCommand((view2, { query }) => {
+  let { state: state6 } = view2, { from: from2, to } = state6.selection.main;
   if (state6.readOnly)
     return false;
   let match3 = query.nextMatch(state6, from2, from2);
@@ -330162,13 +330304,13 @@ var replaceNext = /* @__PURE__ */ searchCommand((view, { query }) => {
     next3 = query.nextMatch(state6, next3.from, next3.to);
     effects.push(EditorView.announce.of(state6.phrase("replaced match on line $", state6.doc.lineAt(from2).number) + "."));
   }
-  let changeSet = view.state.changes(changes);
+  let changeSet = view2.state.changes(changes);
   if (next3) {
     selection2 = EditorSelection.single(next3.from, next3.to).map(changeSet);
-    effects.push(announceMatch(view, next3));
-    effects.push(state6.facet(searchConfigFacet).scrollToMatch(selection2.main, view));
+    effects.push(announceMatch(view2, next3));
+    effects.push(state6.facet(searchConfigFacet).scrollToMatch(selection2.main, view2));
   }
-  view.dispatch({
+  view2.dispatch({
     changes: changeSet,
     selection: selection2,
     effects,
@@ -330176,27 +330318,27 @@ var replaceNext = /* @__PURE__ */ searchCommand((view, { query }) => {
   });
   return true;
 });
-var replaceAll = /* @__PURE__ */ searchCommand((view, { query }) => {
-  if (view.state.readOnly)
+var replaceAll = /* @__PURE__ */ searchCommand((view2, { query }) => {
+  if (view2.state.readOnly)
     return false;
   let changes = [];
-  for (let match3 of query.matchAll(view.state, 1e9)) {
+  for (let match3 of query.matchAll(view2.state, 1e9)) {
     let { from: from2, to, precise } = match3;
     if (precise)
       changes.push({ from: from2, to, insert: query.getReplacement(match3) });
   }
   if (!changes.length)
     return false;
-  let announceText = view.state.phrase("replaced $ matches", changes.length) + ".";
-  view.dispatch({
+  let announceText = view2.state.phrase("replaced $ matches", changes.length) + ".";
+  view2.dispatch({
     changes,
     effects: EditorView.announce.of(announceText),
     userEvent: "input.replace.all"
   });
   return true;
 });
-function createSearchPanel(view) {
-  return view.state.facet(searchConfigFacet).createPanel(view);
+function createSearchPanel(view2) {
+  return view2.state.facet(searchConfigFacet).createPanel(view2);
 }
 function defaultQuery(state6, fallback) {
   var _a3, _b, _c, _d, _e3;
@@ -330213,42 +330355,42 @@ function defaultQuery(state6, fallback) {
     wholeWord: (_e3 = fallback === null || fallback === void 0 ? void 0 : fallback.wholeWord) !== null && _e3 !== void 0 ? _e3 : config3.wholeWord
   });
 }
-function getSearchInput(view) {
-  let panel = getPanel(view, createSearchPanel);
+function getSearchInput(view2) {
+  let panel = getPanel(view2, createSearchPanel);
   return panel && panel.dom.querySelector("[main-field]");
 }
-function selectSearchInput(view) {
-  let input = getSearchInput(view);
-  if (input && input == view.root.activeElement)
+function selectSearchInput(view2) {
+  let input = getSearchInput(view2);
+  if (input && input == view2.root.activeElement)
     input.select();
 }
-var openSearchPanel = (view) => {
-  let state6 = view.state.field(searchState, false);
+var openSearchPanel = (view2) => {
+  let state6 = view2.state.field(searchState, false);
   if (state6 && state6.panel) {
-    let searchInput = getSearchInput(view);
-    if (searchInput && searchInput != view.root.activeElement) {
-      let query = defaultQuery(view.state, state6.query.spec);
+    let searchInput = getSearchInput(view2);
+    if (searchInput && searchInput != view2.root.activeElement) {
+      let query = defaultQuery(view2.state, state6.query.spec);
       if (query.valid)
-        view.dispatch({ effects: setSearchQuery.of(query) });
+        view2.dispatch({ effects: setSearchQuery.of(query) });
       searchInput.focus();
       searchInput.select();
     }
   } else {
-    view.dispatch({ effects: [
+    view2.dispatch({ effects: [
       togglePanel.of(true),
-      state6 ? setSearchQuery.of(defaultQuery(view.state, state6.query.spec)) : StateEffect.appendConfig.of(searchExtensions)
+      state6 ? setSearchQuery.of(defaultQuery(view2.state, state6.query.spec)) : StateEffect.appendConfig.of(searchExtensions)
     ] });
   }
   return true;
 };
-var closeSearchPanel = (view) => {
-  let state6 = view.state.field(searchState, false);
+var closeSearchPanel = (view2) => {
+  let state6 = view2.state.field(searchState, false);
   if (!state6 || !state6.panel)
     return false;
-  let panel = getPanel(view, createSearchPanel);
-  if (panel && panel.dom.contains(view.root.activeElement))
-    view.focus();
-  view.dispatch({ effects: togglePanel.of(false) });
+  let panel = getPanel(view2, createSearchPanel);
+  if (panel && panel.dom.contains(view2.root.activeElement))
+    view2.focus();
+  view2.dispatch({ effects: togglePanel.of(false) });
   return true;
 };
 var searchKeymap = [
@@ -330261,14 +330403,14 @@ var searchKeymap = [
   { key: "Mod-d", run: selectNextOccurrence, preventDefault: true }
 ];
 var SearchPanel = class {
-  constructor(view) {
-    this.view = view;
-    let query = this.query = view.state.field(searchState).query.spec;
+  constructor(view2) {
+    this.view = view2;
+    let query = this.query = view2.state.field(searchState).query.spec;
     this.commit = this.commit.bind(this);
     this.searchField = crelt("input", {
       value: query.search,
-      placeholder: phrase(view, "Find"),
-      "aria-label": phrase(view, "Find"),
+      placeholder: phrase(view2, "Find"),
+      "aria-label": phrase(view2, "Find"),
       class: "cm-textfield",
       name: "search",
       form: "",
@@ -330278,8 +330420,8 @@ var SearchPanel = class {
     });
     this.replaceField = crelt("input", {
       value: query.replace,
-      placeholder: phrase(view, "Replace"),
-      "aria-label": phrase(view, "Replace"),
+      placeholder: phrase(view2, "Replace"),
+      "aria-label": phrase(view2, "Replace"),
       class: "cm-textfield",
       name: "replace",
       form: "",
@@ -330312,22 +330454,22 @@ var SearchPanel = class {
     }
     this.dom = crelt("div", { onkeydown: (e3) => this.keydown(e3), class: "cm-search" }, [
       this.searchField,
-      button("next", () => findNext(view), [phrase(view, "next")]),
-      button("prev", () => findPrevious(view), [phrase(view, "previous")]),
-      button("select", () => selectMatches(view), [phrase(view, "all")]),
-      crelt("label", null, [this.caseField, phrase(view, "match case")]),
-      crelt("label", null, [this.reField, phrase(view, "regexp")]),
-      crelt("label", null, [this.wordField, phrase(view, "by word")]),
-      ...view.state.readOnly ? [] : [
+      button("next", () => findNext(view2), [phrase(view2, "next")]),
+      button("prev", () => findPrevious(view2), [phrase(view2, "previous")]),
+      button("select", () => selectMatches(view2), [phrase(view2, "all")]),
+      crelt("label", null, [this.caseField, phrase(view2, "match case")]),
+      crelt("label", null, [this.reField, phrase(view2, "regexp")]),
+      crelt("label", null, [this.wordField, phrase(view2, "by word")]),
+      ...view2.state.readOnly ? [] : [
         crelt("br"),
         this.replaceField,
-        button("replace", () => replaceNext(view), [phrase(view, "replace")]),
-        button("replaceAll", () => replaceAll(view), [phrase(view, "replace all")])
+        button("replace", () => replaceNext(view2), [phrase(view2, "replace")]),
+        button("replaceAll", () => replaceAll(view2), [phrase(view2, "replace all")])
       ],
       crelt("button", {
         name: "close",
-        onclick: () => closeSearchPanel(view),
-        "aria-label": phrase(view, "close"),
+        onclick: () => closeSearchPanel(view2),
+        "aria-label": phrase(view2, "close"),
         type: "button"
       }, ["\xD7"])
     ]);
@@ -330381,15 +330523,15 @@ var SearchPanel = class {
     return this.view.state.facet(searchConfigFacet).top;
   }
 };
-function phrase(view, phrase2) {
-  return view.state.phrase(phrase2);
+function phrase(view2, phrase2) {
+  return view2.state.phrase(phrase2);
 }
 var AnnounceMargin = 30;
 var Break = /[\s\.,:;?!]/;
-function announceMatch(view, { from: from2, to }) {
-  let line3 = view.state.doc.lineAt(from2), lineEnd2 = view.state.doc.lineAt(to).to;
+function announceMatch(view2, { from: from2, to }) {
+  let line3 = view2.state.doc.lineAt(from2), lineEnd2 = view2.state.doc.lineAt(to).to;
   let start2 = Math.max(line3.from, from2 - AnnounceMargin), end = Math.min(lineEnd2, to + AnnounceMargin);
-  let text5 = view.state.sliceDoc(start2, end);
+  let text5 = view2.state.sliceDoc(start2, end);
   if (start2 != line3.from) {
     for (let i2 = 0; i2 < AnnounceMargin; i2++)
       if (!Break.test(text5[i2 + 1]) && Break.test(text5[i2])) {
@@ -330404,7 +330546,7 @@ function announceMatch(view, { from: from2, to }) {
         break;
       }
   }
-  return EditorView.announce.of(`${view.state.phrase("current match")}. ${text5} ${view.state.phrase("on line")} ${line3.number}.`);
+  return EditorView.announce.of(`${view2.state.phrase("current match")}. ${text5} ${view2.state.phrase("on line")} ${line3.number}.`);
 }
 var baseTheme2 = /* @__PURE__ */ EditorView.baseTheme({
   ".cm-panel.cm-search": {
@@ -330449,11 +330591,11 @@ var CompletionContext = class {
   completion sources—in the editor, the extension will create
   these for you.)
   */
-  constructor(state6, pos, explicit, view) {
+  constructor(state6, pos, explicit, view2) {
     this.state = state6;
     this.pos = pos;
     this.explicit = explicit;
-    this.view = view;
+    this.view = view2;
     this.abortListeners = [];
     this.abortOnDocChange = false;
   }
@@ -330886,14 +331028,14 @@ function snippetCompletion(template, completion) {
   return { ...completion, apply: snippet(template) };
 }
 var snippetPointerHandler = /* @__PURE__ */ EditorView.domEventHandlers({
-  mousedown(event3, view) {
-    let active = view.state.field(snippetState, false), pos;
-    if (!active || (pos = view.posAtCoords({ x: event3.clientX, y: event3.clientY })) == null)
+  mousedown(event3, view2) {
+    let active = view2.state.field(snippetState, false), pos;
+    if (!active || (pos = view2.posAtCoords({ x: event3.clientX, y: event3.clientY })) == null)
       return false;
     let match3 = active.ranges.find((r2) => r2.from <= pos && r2.to >= pos);
     if (!match3 || match3.field == active.active)
       return false;
-    view.dispatch({
+    view2.dispatch({
       selection: fieldSelection(active.ranges, match3.field),
       effects: setActive.of(active.ranges.some((r2) => r2.field > match3.field) ? new ActiveSnippet(active.ranges, match3.field) : null),
       scrollIntoView: true
@@ -336679,8 +336821,8 @@ function elementName(doc2, tree, max10 = doc2.length) {
   return "";
 }
 var android2 = typeof navigator == "object" && /* @__PURE__ */ /Android\b/.test(navigator.userAgent);
-var autoCloseTags = /* @__PURE__ */ EditorView.inputHandler.of((view, from2, to, text5, defaultInsert) => {
-  if ((android2 ? view.composing : view.compositionStarted) || view.state.readOnly || from2 != to || text5 != ">" && text5 != "/" || !javascriptLanguage.isActiveAt(view.state, from2, -1))
+var autoCloseTags = /* @__PURE__ */ EditorView.inputHandler.of((view2, from2, to, text5, defaultInsert) => {
+  if ((android2 ? view2.composing : view2.compositionStarted) || view2.state.readOnly || from2 != to || text5 != ">" && text5 != "/" || !javascriptLanguage.isActiveAt(view2.state, from2, -1))
     return false;
   let base2 = defaultInsert(), { state: state6 } = base2;
   let closeTags = state6.changeByRange((range3) => {
@@ -336706,7 +336848,7 @@ var autoCloseTags = /* @__PURE__ */ EditorView.inputHandler.of((view, from2, to,
   });
   if (closeTags.changes.empty)
     return false;
-  view.dispatch([
+  view2.dispatch([
     base2,
     state6.update(closeTags, { userEvent: "input.complete", scrollIntoView: true })
   ]);
@@ -337413,8 +337555,8 @@ function isClosed(doc2, elt2, name2) {
     elt2 = next3;
   }
 }
-var autoCloseTags2 = /* @__PURE__ */ EditorView.inputHandler.of((view, from2, to, text5, insertTransaction) => {
-  if (view.composing || view.state.readOnly || from2 != to || text5 != ">" && text5 != "/" || !htmlLanguage.isActiveAt(view.state, from2, -1))
+var autoCloseTags2 = /* @__PURE__ */ EditorView.inputHandler.of((view2, from2, to, text5, insertTransaction) => {
+  if (view2.composing || view2.state.readOnly || from2 != to || text5 != ">" && text5 != "/" || !htmlLanguage.isActiveAt(view2.state, from2, -1))
     return false;
   let base2 = insertTransaction(), { state: state6 } = base2;
   let closeTags = state6.changeByRange((range3) => {
@@ -337443,7 +337585,7 @@ var autoCloseTags2 = /* @__PURE__ */ EditorView.inputHandler.of((view, from2, to
   });
   if (closeTags.changes.empty)
     return false;
-  view.dispatch([
+  view2.dispatch([
     base2,
     state6.update(closeTags, {
       userEvent: "input.complete",
@@ -337849,9 +337991,9 @@ function crossesSide(node2, range3) {
   return (range3.from < from2 || range3.to > to) && (from2 < range3.from || to > range3.to);
 }
 var pasteURLAsLink = /* @__PURE__ */ EditorView.domEventHandlers({
-  paste: (event3, view) => {
+  paste: (event3, view2) => {
     var _a3;
-    let { main: main2 } = view.state.selection;
+    let { main: main2 } = view2.state.selection;
     if (main2.empty)
       return false;
     let link3 = (_a3 = event3.clipboardData) === null || _a3 === void 0 ? void 0 : _a3.getData("text/plain");
@@ -337859,9 +338001,9 @@ var pasteURLAsLink = /* @__PURE__ */ EditorView.domEventHandlers({
       return false;
     if (/^www\./.test(link3))
       link3 = "https://" + link3;
-    if (!markdownLanguage.isActiveAt(view.state, main2.from, 1))
+    if (!markdownLanguage.isActiveAt(view2.state, main2.from, 1))
       return false;
-    let tree = syntaxTree(view.state), crossesNode = false;
+    let tree = syntaxTree(view2.state), crossesNode = false;
     tree.iterate({
       from: main2.from,
       to: main2.to,
@@ -337876,7 +338018,7 @@ var pasteURLAsLink = /* @__PURE__ */ EditorView.domEventHandlers({
     });
     if (crossesNode)
       return false;
-    view.dispatch({
+    view2.dispatch({
       changes: [{ from: main2.from, insert: "[" }, { from: main2.to, insert: `](${link3})` }],
       userEvent: "input.paste",
       scrollIntoView: true
@@ -338041,13 +338183,13 @@ function inline(list, text5, offset, skip, sel) {
     add5(m3.index + 1 + m3[1].length, m3.index + m3[0].length, "hide");
   }
 }
-function build(view) {
-  const { state: state6 } = view;
-  const sel = view.hasFocus ? state6.selection.ranges : [];
+function build(view2) {
+  const { state: state6 } = view2;
+  const sel = view2.hasFocus ? state6.selection.ranges : [];
   const touchedIn = (from2, to) => sel.some((r2) => r2.from <= to && r2.to >= from2);
   const list = [];
   let fence = false;
-  for (const visible of view.visibleRanges) {
+  for (const visible of view2.visibleRanges) {
     let lineNo = state6.doc.lineAt(visible.from).number;
     const last4 = state6.doc.lineAt(visible.to).number;
     while (lineNo <= last4) {
@@ -338182,8 +338324,8 @@ var tableField = StateField.define({
 });
 var preview = ViewPlugin.fromClass(
   class {
-    constructor(view) {
-      this.decorations = build(view);
+    constructor(view2) {
+      this.decorations = build(view2);
     }
     update(update2) {
       if (update2.docChanged || update2.viewportChanged || update2.selectionSet) {
@@ -338249,24 +338391,24 @@ function createEditor({ parent: parent4, doc: doc2, onDoc, onSave }) {
       })
     ]
   });
-  const view = new EditorView({ state: state6, parent: parent4 });
-  view.dispatch({ effects: sourceMode.reconfigure(preview) });
+  const view2 = new EditorView({ state: state6, parent: parent4 });
+  view2.dispatch({ effects: sourceMode.reconfigure(preview) });
   return {
-    view,
-    get: () => view.state.doc.toString(),
+    view: view2,
+    get: () => view2.state.doc.toString(),
     set: (text5) => {
-      view.dispatch({
-        changes: { from: 0, to: view.state.doc.length, insert: text5 },
+      view2.dispatch({
+        changes: { from: 0, to: view2.state.doc.length, insert: text5 },
         selection: { anchor: 0 },
         effects: EditorView.scrollIntoView(0, { y: "start" })
       });
-      view.scrollDOM.scrollTop = 0;
+      view2.scrollDOM.scrollTop = 0;
     },
-    focus: () => view.focus(),
-    setEditable: (on4) => view.dispatch({ effects: editable2.reconfigure(EditorView.editable.of(on4)) }),
+    focus: () => view2.focus(),
+    setEditable: (on4) => view2.dispatch({ effects: editable2.reconfigure(EditorView.editable.of(on4)) }),
     sourceMode(on4) {
-      view.dom.classList.toggle("is-source", on4);
-      view.dispatch({ effects: sourceMode.reconfigure(on4 ? [] : preview) });
+      view2.dom.classList.toggle("is-source", on4);
+      view2.dispatch({ effects: sourceMode.reconfigure(on4 ? [] : preview) });
     }
   };
 }
@@ -340280,7 +340422,7 @@ var ITEMS = [
     icon: `<circle cx="8" cy="8" r="5.9"/><path d="M2.3 8h11.4"/><path d="M8 2.1a9.4 9.4 0 0 1 0 11.8 9.4 9.4 0 0 1 0-11.8Z"/>`
   }
 ];
-function mountContextMenu(view, options2 = {}) {
+function mountContextMenu(view2, options2 = {}) {
   const getPath = options2.getPath ?? (() => null);
   const persist = options2.save ?? (() => {
   });
@@ -340326,8 +340468,8 @@ function mountContextMenu(view, options2 = {}) {
     menu.style.top = `${top3}px`;
     menu.querySelector(".menu-item")?.focus({ preventScroll: true });
   };
-  view.dom.addEventListener("contextmenu", (event3) => {
-    const selection2 = view.state.selection.main;
+  view2.dom.addEventListener("contextmenu", (event3) => {
+    const selection2 = view2.state.selection.main;
     if (selection2.empty) return;
     event3.preventDefault();
     show2(event3.clientX, event3.clientY);
@@ -340340,8 +340482,8 @@ function mountContextMenu(view, options2 = {}) {
     answer.hidden = true;
   };
   const ask = async (id38, x7, y7) => {
-    const sel = view.state.selection.main;
-    const text5 = view.state.sliceDoc(sel.from, sel.to).trim();
+    const sel = view2.state.selection.main;
+    const text5 = view2.state.sliceDoc(sel.from, sel.to).trim();
     if (!text5) return;
     const action = ACTIONS[id38];
     const model = localStorage.getItem("reader.model") || "llama3.2:3b";
@@ -340392,7 +340534,7 @@ function mountContextMenu(view, options2 = {}) {
     answer.append(head, body);
   };
   const paragraphEnd = (from2) => {
-    const doc2 = view.state.doc;
+    const doc2 = view2.state.doc;
     let line3 = doc2.lineAt(from2);
     while (line3.number < doc2.lines) {
       const next3 = doc2.line(line3.number + 1);
@@ -340409,15 +340551,15 @@ function mountContextMenu(view, options2 = {}) {
       return;
     }
     const token2 = `![Diagram](pending-${Date.now()})`;
-    const at3 = paragraphEnd(view.state.selection.main.to);
-    view.dispatch({
+    const at3 = paragraphEnd(view2.state.selection.main.to);
+    view2.dispatch({
       changes: { from: at3, insert: `
 
 ${token2}
 ` },
       selection: { anchor: at3 + token2.length + 3 }
     });
-    view.focus();
+    view2.focus();
     const model = localStorage.getItem("reader.model") || "llama3.2:3b";
     const result = await api2.ai({
       system: ACTIONS.diagram.system,
@@ -340425,9 +340567,9 @@ ${token2}
       model
     });
     const swap = (replacement) => {
-      const index2 = view.state.doc.toString().indexOf(token2);
+      const index2 = view2.state.doc.toString().indexOf(token2);
       if (index2 < 0) return;
-      view.dispatch({
+      view2.dispatch({
         changes: { from: index2, to: index2 + token2.length, insert: replacement }
       });
     };
@@ -340516,13 +340658,13 @@ ${token2}
     const id38 = item.dataset.id;
     close2();
     if (id38 === "diagram") {
-      const sel = view.state.selection.main;
-      const text5 = view.state.sliceDoc(sel.from, sel.to).trim();
+      const sel = view2.state.selection.main;
+      const text5 = view2.state.sliceDoc(sel.from, sel.to).trim();
       if (text5) makeDiagram(left3 + 12, top3 + 12, text5);
       return;
     }
     ask(id38, left3 + 12, top3 + 12);
-    view.focus();
+    view2.focus();
   });
   menu.addEventListener("keydown", (event3) => {
     const items = [...menu.querySelectorAll(".menu-item")];
@@ -340558,10 +340700,10 @@ ${token2}
     if (event3.key === "Escape" && open3) {
       event3.preventDefault();
       close2();
-      view.focus();
+      view2.focus();
     }
   });
-  view.scrollDOM.addEventListener("scroll", close2, { passive: true });
+  view2.scrollDOM.addEventListener("scroll", close2, { passive: true });
   window.addEventListener("blur", close2);
 }
 
@@ -340579,6 +340721,11 @@ var themeBtn = $5("themeBtn");
 var dot3 = $5("dirty");
 var empty4 = $5("empty");
 var mount2 = $5("mount");
+var mainEl = document.querySelector(".main");
+var stageEl = $5("stage");
+var chatEl = $5("chat");
+var chatBtn = $5("chatBtn");
+var newChatBtn = $5("newChat");
 var state5 = {
   path: null,
   saved: "",
@@ -340697,6 +340844,10 @@ function crumbs(path4) {
   });
 }
 function paint() {
+  if (view === "chat") {
+    document.title = "Ask";
+    return;
+  }
   const hasDoc = state5.path !== null || state5.text.length > 0;
   empty4.hidden = hasDoc;
   mount2.hidden = !hasDoc;
@@ -340705,6 +340856,29 @@ function paint() {
   requestAnimationFrame(paintScrollbar);
   document.title = state5.path ? baseName(state5.path) : hasDoc ? "Untitled" : "foreword";
   dot3.classList.toggle("on", state5.dirty);
+}
+var view = "doc";
+var chat = createChat({
+  api: api3,
+  getModel: () => localStorage.getItem("reader.model") || ""
+});
+function setView(next3) {
+  view = next3;
+  const isChat = next3 === "chat";
+  chatEl.hidden = !isChat;
+  stageEl.hidden = isChat;
+  chatBtn.classList.toggle("on", isChat);
+  mainEl.classList.toggle("is-chat", isChat);
+  newChatBtn.hidden = !isChat;
+  if (isChat) {
+    crumbsEl.innerHTML = '<span class="crumb crumb-name">Ask</span>';
+    document.title = "Ask";
+    empty4.hidden = true;
+    mount2.hidden = true;
+    chat.focus();
+    return;
+  }
+  paint();
 }
 var editor = createEditor({
   parent: mount2,
@@ -340917,6 +341091,7 @@ function restorePos(path4) {
   });
 }
 function load2(path4, text5, keepScroll) {
+  if (view !== "doc") setView("doc");
   if (state5.path) savePos();
   text5 = text5.replace(/^!\[[^\]]*\]\(pending-[^)]*\)\s*$\n?/gm, "");
   setBaseDir(path4 ? dirName2(path4) : "");
@@ -341178,10 +341353,10 @@ function openWeb(url) {
   drawerMode = "web";
   openDrawer();
   drawerBody.innerHTML = "";
-  const view = document.createElement("webview");
-  view.setAttribute("src", url);
-  view.setAttribute("partition", "persist:reader");
-  view.setAttribute("allowpopups", "false");
+  const view2 = document.createElement("webview");
+  view2.setAttribute("src", url);
+  view2.setAttribute("partition", "persist:reader");
+  view2.setAttribute("allowpopups", "false");
   const hud = document.createElement("div");
   hud.className = "web-hud";
   hud.innerHTML = `
@@ -341196,7 +341371,7 @@ function openWeb(url) {
       <span class="hud-host"></span>
       <div class="hud-pop" role="tooltip"></div>
     </div>`;
-  drawerBody.append(view, hud);
+  drawerBody.append(view2, hud);
   const lock = hud.querySelector(".hud-lock");
   const host = hud.querySelector(".hud-host");
   const pop = hud.querySelector(".hud-pop");
@@ -341223,14 +341398,14 @@ function openWeb(url) {
     }
   };
   reflect(url);
-  hud.querySelector(".hud-btn").addEventListener("click", () => view.reload());
-  view.addEventListener("did-navigate", (event3) => reflect(event3.url));
-  view.addEventListener("did-navigate-in-page", (event3) => reflect(event3.url));
+  hud.querySelector(".hud-btn").addEventListener("click", () => view2.reload());
+  view2.addEventListener("did-navigate", (event3) => reflect(event3.url));
+  view2.addEventListener("did-navigate-in-page", (event3) => reflect(event3.url));
 }
-function slidesFromMarkdown(md) {
-  const parts = md.replace(/^!\[[^\]]*\]\(pending-[^)]*\)\s*$/gm, "").split(/^\s*(?:---|___|\*\*\*)\s*$/m).map((part) => part.trim()).filter(Boolean);
+function slidesFromMarkdown(md2) {
+  const parts = md2.replace(/^!\[[^\]]*\]\(pending-[^)]*\)\s*$/gm, "").split(/^\s*(?:---|___|\*\*\*)\s*$/m).map((part) => part.trim()).filter(Boolean);
   if (parts.length <= 1) {
-    const blocks2 = md.split(/^(?=##\s)/m).map((b11) => b11.trim()).filter(Boolean);
+    const blocks2 = md2.split(/^(?=##\s)/m).map((b11) => b11.trim()).filter(Boolean);
     return blocks2.length > 1 ? blocks2 : [];
   }
   return parts;
@@ -341468,7 +341643,10 @@ function openSlides() {
   paintSlides();
 }
 $5("drawerClose").addEventListener("click", closeDrawer);
-$5("slidesBtn").addEventListener("click", () => openSlides());
+$5("slidesBtn").addEventListener("click", () => {
+  if (view === "chat") setView("doc");
+  openSlides();
+});
 window.__openWeb = openWeb;
 document.addEventListener("keydown", (event3) => {
   if (event3.key === "Escape" && drawer.classList.contains("open")) {
@@ -341497,7 +341675,12 @@ editor.view.contentDOM.addEventListener("click", (event3) => {
   }
 });
 openBtn.addEventListener("click", () => api3.open());
-sourceBtn.addEventListener("click", () => toggleSource());
+chatBtn.addEventListener("click", () => setView(view === "chat" ? "doc" : "chat"));
+newChatBtn.addEventListener("click", () => chat.clear());
+sourceBtn.addEventListener("click", () => {
+  if (view === "chat") setView("doc");
+  toggleSource();
+});
 themeBtn.addEventListener(
   "click",
   () => applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark")
@@ -341551,6 +341734,7 @@ api3.onMenu("theme", (theme2) => applyTheme(theme2));
 api3.onMenu("model", (name2) => {
   localStorage.setItem("reader.model", name2);
   state5.models = state5.models || [];
+  chat.setModel();
   syncMenu();
 });
 api3.onMenu("welcome", () => openWelcome());
@@ -341563,6 +341747,7 @@ api3.onMenu("find", () => {
 api3.onMenu("refresh-models", async () => {
   const result = await api3.models();
   state5.models = result?.models ?? [];
+  chat.setModel();
   syncMenu();
 });
 api3.onMenu("folder-attached", async ({ path: folderPath, count: count3 }) => {
@@ -341598,9 +341783,10 @@ api3.onMenu("zoom", (dir2) => {
   state5.models = models?.models ?? [];
   const chosen = localStorage.getItem("reader.model");
   if (!chosen && state5.models.length) {
-    const small = state5.models.find((m3) => /3b|0\.5b|1b|2b/i.test(m3)) || state5.models[0];
+    const small = state5.models.find((m3) => /llama3\.2:3b/i.test(m3)) || state5.models.find((m3) => /3b/i.test(m3)) || state5.models.find((m3) => /1b|2b/i.test(m3)) || state5.models[0];
     localStorage.setItem("reader.model", small);
   }
+  chat.setModel();
   syncMenu();
   if (!localStorage.getItem("reader.onboarded")) openWelcome();
 })();
