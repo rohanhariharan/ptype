@@ -340569,6 +340569,10 @@ ${token2}
 var api3 = window.reader;
 var $5 = (id38) => document.getElementById(id38);
 var crumbsEl = $5("crumbs");
+var listToggle = $5("listToggle");
+var listIcon = $5("listIcon");
+var listLabelEl = $5("listLabel");
+var listUl = $5("recents");
 var openBtn = $5("openBtn");
 var sourceBtn = $5("sourceBtn");
 var themeBtn = $5("themeBtn");
@@ -340797,16 +340801,30 @@ function remember(p3) {
   localStorage.setItem("reader.recent", JSON.stringify(list));
 }
 var libraryToken = 0;
+var ICON_BOOK = '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.4c-1-.9-2.3-1.3-3.9-1.3H2.2v9.5h1.9c1.6 0 2.9.4 3.9 1.3"/><path d="M8 3.4c1-.9 2.3-1.3 3.9-1.3h1.9v9.5h-1.9c-1.6 0-2.9.4-3.9 1.3"/><path d="M8 3.4v9.5"/></svg>';
+var ICON_CLOCK = '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.9"/><path d="M8 4.6V8l2.4 1.5"/></svg>';
+function setListHead(kind) {
+  listLabelEl.textContent = kind;
+  listIcon.innerHTML = kind === "Library" ? ICON_BOOK : ICON_CLOCK;
+}
+function applyListCollapsed(collapsed) {
+  listUl.classList.toggle("collapsed", collapsed);
+  listToggle.setAttribute("aria-expanded", String(!collapsed));
+}
+listToggle.addEventListener("click", () => {
+  const collapsed = !listUl.classList.contains("collapsed");
+  applyListCollapsed(collapsed);
+  localStorage.setItem("reader.listCollapsed", collapsed ? "1" : "0");
+});
 async function paintLibrary() {
   const folders = attachedFolders();
   const ul = $5("recents");
-  const label = $5("listLabel");
   if (!folders.length) {
-    label.textContent = "Recent";
+    setListHead("Recent");
     return false;
   }
   const token2 = ++libraryToken;
-  label.textContent = "Library";
+  setListHead("Library");
   const files = await api3.libraryList(folders[0].path) || [];
   if (token2 !== libraryToken) return true;
   ul.innerHTML = "";
@@ -341575,6 +341593,7 @@ api3.onMenu("zoom", (dir2) => {
   applyZoom();
   paintRecents();
   paint();
+  applyListCollapsed(localStorage.getItem("reader.listCollapsed") === "1");
   const models = await api3.models();
   state5.models = models?.models ?? [];
   const chosen = localStorage.getItem("reader.model");

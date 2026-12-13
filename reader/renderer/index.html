@@ -55,7 +55,13 @@
       </button>
     </nav>
 
-    <p class="side-label" id="listLabel">Recent</p>
+    <button class="side-head" id="listToggle" type="button" aria-expanded="true" aria-controls="recents">
+      <span class="side-head-icon" id="listIcon"></span>
+      <span id="listLabel">Recent</span>
+      <svg class="side-chevron" viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 6.2 8 10.2 12 6.2" />
+      </svg>
+    </button>
     <ul class="side-files" id="recents"></ul>
   </aside>
 

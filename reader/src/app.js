@@ -6,6 +6,10 @@ const api = window.reader;
 const $ = (id) => document.getElementById(id);
 
 const crumbsEl = $("crumbs");
+const listToggle = $("listToggle");
+const listIcon = $("listIcon");
+const listLabelEl = $("listLabel");
+const listUl = $("recents");
 const openBtn = $("openBtn");
 const sourceBtn = $("sourceBtn");
 const themeBtn = $("themeBtn");
@@ -290,18 +294,36 @@ function remember(p) {
 
 let libraryToken = 0;
 
+const ICON_BOOK = '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.4c-1-.9-2.3-1.3-3.9-1.3H2.2v9.5h1.9c1.6 0 2.9.4 3.9 1.3"/><path d="M8 3.4c1-.9 2.3-1.3 3.9-1.3h1.9v9.5h-1.9c-1.6 0-2.9.4-3.9 1.3"/><path d="M8 3.4v9.5"/></svg>';
+const ICON_CLOCK = '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.9"/><path d="M8 4.6V8l2.4 1.5"/></svg>';
+
+function setListHead(kind) {
+  listLabelEl.textContent = kind;
+  listIcon.innerHTML = kind === "Library" ? ICON_BOOK : ICON_CLOCK;
+}
+
+function applyListCollapsed(collapsed) {
+  listUl.classList.toggle("collapsed", collapsed);
+  listToggle.setAttribute("aria-expanded", String(!collapsed));
+}
+
+listToggle.addEventListener("click", () => {
+  const collapsed = !listUl.classList.contains("collapsed");
+  applyListCollapsed(collapsed);
+  localStorage.setItem("reader.listCollapsed", collapsed ? "1" : "0");
+});
+
 async function paintLibrary() {
   const folders = attachedFolders();
   const ul = $("recents");
-  const label = $("listLabel");
 
   if (!folders.length) {
-    label.textContent = "Recent";
+    setListHead("Recent");
     return false;
   }
 
   const token = ++libraryToken;
-  label.textContent = "Library";
+  setListHead("Library");
   const files = (await api.libraryList(folders[0].path)) || [];
   if (token !== libraryToken) return true;
   ul.innerHTML = "";
@@ -1210,6 +1232,8 @@ api.onMenu("zoom", (dir) => {
   applyZoom();
   paintRecents();
   paint();
+
+  applyListCollapsed(localStorage.getItem("reader.listCollapsed") === "1");
 
   const models = await api.models();
   state.models = models?.models ?? [];

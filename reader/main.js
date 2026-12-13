@@ -57,6 +57,15 @@ function createWindow() {
     }
     if (process.env.READER_SHOT) {
       setTimeout(async () => {
+        if (process.env.READER_RESET_LIST) {
+          await win.webContents
+            .executeJavaScript('localStorage.setItem("reader.listCollapsed","0")')
+            .catch(() => {});
+        }
+        if (process.env.READER_COLLAPSE) {
+          await win.webContents.executeJavaScript('document.getElementById("listToggle")?.click()').catch(() => {});
+          await new Promise((r) => setTimeout(r, 400));
+        }
         if (process.env.READER_LIB) {
           await win.webContents
             .executeJavaScript(
