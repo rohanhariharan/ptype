@@ -20,6 +20,8 @@ contextBridge.exposeInMainWorld("reader", {
   ai: (payload) => ipcRenderer.invoke("ai:run", payload),
   models: () => ipcRenderer.invoke("ai:models"),
   pickFolder: () => ipcRenderer.invoke("folder:pick"),
+  libraryList: (path) => ipcRenderer.invoke("library:list", path),
+  menuState: (state) => ipcRenderer.invoke("menu:state", state),
   asset: (payload) => ipcRenderer.invoke("asset:write", payload),
   watch: (path) => ipcRenderer.invoke("file:watch", path),
   onMenu: (name, cb) => ipcRenderer.on(`menu:${name}`, (_e, arg) => cb(arg)),

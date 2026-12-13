@@ -1,6 +1,19 @@
 const { app, BrowserWindow, Menu, dialog, ipcMain, shell, nativeTheme } = require("electron");
+const fsn = require("node:fs");
 const fs = require("node:fs/promises");
 const path = require("node:path");
+
+// the app was called Reader before this build: carry its data over once
+(() => {
+  try {
+    const base = app.getPath("appData");
+    const from = path.join(base, "Reader");
+    const to = path.join(base, app.getName());
+    if (!fsn.existsSync(to) && fsn.existsSync(from)) fsn.cpSync(from, to, { recursive: true });
+  } catch {
+    /* migration is best-effort */
+  }
+})();
 
 let win = null;
 if (process.env.READER_DEBUG) console.log("argv", JSON.stringify(process.argv));
@@ -44,6 +57,36 @@ function createWindow() {
     }
     if (process.env.READER_SHOT) {
       setTimeout(async () => {
+        if (process.env.READER_LIB) {
+          await win.webContents
+            .executeJavaScript(
+              'localStorage.setItem("reader.folders", JSON.stringify([{path:"/tmp/imgtest",count:4}])); location.reload()',
+            )
+            .catch(() => {});
+          await new Promise((r) => setTimeout(r, 2400));
+        }
+        if (process.env.READER_PROBE2) {
+          const probe = await win.webContents
+            .executeJavaScript(`(() => {
+              const bar = document.querySelector(".bar");
+              const crumbs = document.getElementById("crumbs");
+              return JSON.stringify({
+                bar: bar ? Math.round(bar.getBoundingClientRect().height) : null,
+                crumbText: crumbs ? crumbs.textContent : null,
+                crumbHtml: crumbs ? crumbs.innerHTML.slice(0, 120) : null,
+              });
+            })()`)
+            .catch(() => "?");
+          console.log("PROBE2", probe);
+        }
+        if (process.env.READER_MENU_DUMP) {
+          const menu = Menu.getApplicationMenu();
+          const dump = (menu?.items ?? []).map((item) => ({
+            label: item.label,
+            sub: (item.submenu?.items ?? []).map((s) => s.label).slice(0, 8),
+          }));
+          console.log("MENU", JSON.stringify(dump));
+        }
         if (process.env.READER_DONE) {
           await win.webContents
             .executeJavaScript(
@@ -245,7 +288,7 @@ ipcMain.handle("ai:models", async () => {
   }
 });
 
-ipcMain.handle("folder:pick", async () => {
+async function pickFolder() {
   const { canceled, filePaths } = await dialog.showOpenDialog(win, {
     properties: ["openDirectory"],
     buttonLabel: "Attach folder",
@@ -272,7 +315,9 @@ ipcMain.handle("folder:pick", async () => {
   await walk(root, 0);
 
   return { path: root, count };
-});
+}
+
+ipcMain.handle("folder:pick", () => pickFolder());
 
 ipcMain.handle("ai:run", async (_event, payload) => {
   const model = payload?.model || process.env.READER_MODEL || "llama3.2:3b";
@@ -360,16 +405,72 @@ app.on("open-file", async (event, filePath) => {
   else pendingFile = filePath;
 });
 
+const menuState = { theme: "light", model: "", models: [], folders: [] };
+
+function send(channel, arg) {
+  win?.webContents.send(channel, arg);
+}
+
 function buildMenu() {
+  const dark = menuState.theme === "dark";
+  const folder = menuState.folders[0];
+
+  const connectorLines = [
+    {
+      label: folder ? `This Mac — ${folder.path}` : "This Mac — attach a folder…",
+      click: async () => {
+        const picked = await pickFolder();
+        if (picked) send("menu:folder-attached", picked);
+      },
+    },
+    folder ? { label: "Detach this folder", click: () => send("menu:folder-detached") } : null,
+    { type: "separator" },
+    { label: "Messages — needs Full Disk Access", enabled: false },
+    { label: "Mail — not yet", enabled: false },
+    { label: "Calendar — not yet", enabled: false },
+    { type: "separator" },
+    { label: "Web panel — built in", type: "checkbox", checked: true, enabled: false },
+  ].filter(Boolean);
+
+  const modelLines = menuState.models.length
+    ? [
+        ...menuState.models.slice(0, 10).map((name) => ({
+          label: name,
+          type: "radio",
+          checked: name === menuState.model,
+          click: () => send("menu:model", name),
+        })),
+        { type: "separator" },
+        { label: "Refresh models", click: () => send("menu:refresh-models") },
+      ]
+    : [{ label: "Ollama isn't answering", enabled: false }, { label: "Refresh models", click: () => send("menu:refresh-models") }];
+
   const template = [
-    ...(process.platform === "darwin" ? [{ role: "appMenu" }] : []),
+    {
+      label: app.getName(),
+      submenu: [
+        { role: "about" },
+        { type: "separator" },
+        { label: "Set up…", click: () => send("menu:welcome") },
+        { type: "separator" },
+        { role: "services" },
+        { type: "separator" },
+        { role: "hide" },
+        { role: "hideOthers" },
+        { role: "unhide" },
+        { type: "separator" },
+        { role: "quit" },
+      ],
+    },
     {
       label: "File",
       submenu: [
         { label: "Open…", accelerator: "CmdOrCtrl+O", click: () => pickFile() },
         { type: "separator" },
-        { label: "Save", accelerator: "CmdOrCtrl+S", click: () => win?.webContents.send("menu:save") },
-        { label: "Save As…", accelerator: "Shift+CmdOrCtrl+S", click: () => win?.webContents.send("menu:save-as") },
+        { label: "Save", accelerator: "CmdOrCtrl+S", click: () => send("menu:save") },
+        { label: "Save As…", accelerator: "Shift+CmdOrCtrl+S", click: () => send("menu:save-as") },
+        { type: "separator" },
+        { role: "close" },
       ],
     },
     {
@@ -382,25 +483,70 @@ function buildMenu() {
         { role: "copy" },
         { role: "paste" },
         { role: "selectAll" },
+        { type: "separator" },
+        { label: "Find…", accelerator: "CmdOrCtrl+F", click: () => send("menu:find") },
       ],
     },
     {
       label: "View",
       submenu: [
-        { label: "Toggle Editor", accelerator: "CmdOrCtrl+E", click: () => win?.webContents.send("menu:toggle-mode") },
-        { label: "Toggle Theme", accelerator: "Shift+CmdOrCtrl+L", click: () => win?.webContents.send("menu:toggle-theme") },
+        {
+          label: "Theme",
+          submenu: [
+            { label: "Light", type: "radio", checked: !dark, click: () => send("menu:theme", "light") },
+            { label: "Dark", type: "radio", checked: dark, click: () => send("menu:theme", "dark") },
+          ],
+        },
+        { label: "Source", accelerator: "CmdOrCtrl+E", click: () => send("menu:toggle-mode") },
         { type: "separator" },
-        { label: "Bigger Text", accelerator: "CmdOrCtrl+Plus", click: () => win?.webContents.send("menu:zoom", 1) },
-        { label: "Smaller Text", accelerator: "CmdOrCtrl+-", click: () => win?.webContents.send("menu:zoom", -1) },
+        { label: "Bigger Text", accelerator: "CmdOrCtrl+Plus", click: () => send("menu:zoom", 1) },
+        { label: "Smaller Text", accelerator: "CmdOrCtrl+-", click: () => send("menu:zoom", -1) },
         { type: "separator" },
         { role: "reload" },
         { role: "toggleDevTools" },
       ],
     },
+    { label: "Model", submenu: modelLines },
+    { label: "Connectors", submenu: connectorLines },
     { role: "windowMenu" },
   ];
+
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
+
+ipcMain.handle("menu:state", (_event, next) => {
+  Object.assign(menuState, next);
+  buildMenu();
+  return true;
+});
+
+ipcMain.handle("library:list", async (_event, root) => {
+  if (typeof root !== "string") return [];
+  const files = [];
+  const walk = async (dir, depth) => {
+    if (depth > 5 || files.length > 400) return;
+    let entries = [];
+    try {
+      entries = await fs.readdir(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (entry.name.startsWith(".") || entry.name === "node_modules" || entry.name === "diagrams") continue;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) await walk(full, depth + 1);
+      else if (/\.(md|markdown|mdown|txt|ipynb)$/i.test(entry.name)) {
+        let mtime = 0;
+        try {
+          mtime = (await fs.stat(full)).mtimeMs;
+        } catch {}
+        files.push({ path: full, name: entry.name, dir: path.basename(path.dirname(full)), mtime });
+      }
+    }
+  };
+  await walk(root, 0);
+  return files.sort((a, b) => b.mtime - a.mtime).slice(0, 200);
+});
 
 app.whenReady().then(() => {
   buildMenu();

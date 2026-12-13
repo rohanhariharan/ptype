@@ -3,22 +3,16 @@
 <head>
 <meta charset="utf-8" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: https:" />
-<title>Reader</title>
+<title>foreword</title>
 <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div class="shell">
-  <header class="bar">
-    <span class="dot" id="dirty" aria-hidden="true"></span>
-    <nav class="crumbs" id="crumbs" aria-label="File path"></nav>
-  </header>
-
   <section class="welcome" id="welcome" hidden aria-label="Set up">
     <div class="welcome-stack">
       <div class="dots" id="welcomeDots" aria-hidden="true"></div>
 
       <div class="card" id="welcomeCard">
-        <div class="card-art"><canvas id="welcomeArt" width="32" height="16"></canvas></div>
         <div class="card-copy" id="welcomeCopy"></div>
       </div>
 
@@ -52,14 +46,6 @@
         Slides
       </button>
 
-      <button class="side-item" id="setupBtn" title="Models and connectors">
-        <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4">
-          <circle cx="8" cy="8" r="2.1" />
-          <path d="M8 1.6v1.6M8 12.8v1.6M1.6 8h1.6M12.8 8h1.6M3.5 3.5l1.1 1.1M11.4 11.4l1.1 1.1M12.5 3.5l-1.1 1.1M4.6 11.4l-1.1 1.1" />
-        </svg>
-        Set up
-      </button>
-
       <button class="side-item" id="themeBtn" title="Light or dark (⇧⌘L)">
         <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4">
           <circle cx="8" cy="8" r="3.1" />
@@ -69,11 +55,16 @@
       </button>
     </nav>
 
-    <p class="side-label">Recent</p>
+    <p class="side-label" id="listLabel">Recent</p>
     <ul class="side-files" id="recents"></ul>
   </aside>
 
   <main class="main">
+    <header class="bar">
+      <span class="dot" id="dirty" aria-hidden="true"></span>
+      <nav class="crumbs" id="crumbs" aria-label="File path"></nav>
+    </header>
+
     <div class="stage">
       <section class="empty" id="empty">
         <p class="empty-title">Drop a markdown file</p>

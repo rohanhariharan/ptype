@@ -1,9 +1,14 @@
-# Reader
+# foreword
 
 A markdown reader with live preview. One pane: the file is rendered as you
 type, and the syntax appears only on the line the cursor is on.
 
 The page takes 58rem and the rail narrows at 900px, disappearing under 720px.
+
+The app is called foreword. The macOS menu bar carries the settings: View →
+Theme, Model (the local models Ollama reports, with the current one checked),
+and Connectors (attach or detach a folder, with the ones that do not exist yet
+shown disabled). The rail lists that folder as **Library** once it is attached.
 
 The window is one sheet of glass: translucent, rounded, with macOS vibrancy
 blurring the desktop behind it. The sidebar sits directly on that sheet; the

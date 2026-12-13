@@ -86,6 +86,26 @@ function applyZoom() {
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
   localStorage.setItem("reader.theme", theme);
+  syncMenu();
+}
+
+function attachedFolders() {
+  try {
+    return JSON.parse(localStorage.getItem("reader.folders") || "[]");
+  } catch {
+    return [];
+  }
+}
+
+function syncMenu(extra = {}) {
+  if (!api.menuState) return;
+  api.menuState({
+    theme: document.documentElement.dataset.theme || "light",
+    model: localStorage.getItem("reader.model") || "",
+    models: state.models || [],
+    folders: attachedFolders(),
+    ...extra,
+  });
 }
 
 function crumbs(path) {
@@ -99,7 +119,7 @@ function crumbs(path) {
   };
 
   if (!path) {
-    const label = state.text.length ? "Untitled" : "Reader";
+    const label = state.text.length ? "Untitled" : "foreword";
     crumbsEl.appendChild(span("crumb crumb-name", label));
     return;
   }
@@ -148,7 +168,7 @@ function paint() {
   crumbs(state.path);
   paintRecents();
   requestAnimationFrame(paintScrollbar);
-  document.title = state.path ? baseName(state.path) : hasDoc ? "Untitled" : "Reader";
+  document.title = state.path ? baseName(state.path) : hasDoc ? "Untitled" : "foreword";
   dot.classList.toggle("on", state.dirty);
 }
 
@@ -268,7 +288,60 @@ function remember(p) {
   localStorage.setItem("reader.recent", JSON.stringify(list));
 }
 
-function paintRecents() {
+let libraryToken = 0;
+
+async function paintLibrary() {
+  const folders = attachedFolders();
+  const ul = $("recents");
+  const label = $("listLabel");
+
+  if (!folders.length) {
+    label.textContent = "Recent";
+    return false;
+  }
+
+  const token = ++libraryToken;
+  label.textContent = "Library";
+  const files = (await api.libraryList(folders[0].path)) || [];
+  if (token !== libraryToken) return true;
+  ul.innerHTML = "";
+
+  if (!files.length) {
+    const li = document.createElement("li");
+    const empty = document.createElement("p");
+    empty.className = "side-empty";
+    empty.textContent = "No markdown in this folder";
+    li.appendChild(empty);
+    ul.appendChild(li);
+    return true;
+  }
+
+  for (const file of files) {
+    const li = document.createElement("li");
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.title = file.path;
+    if (file.path === state.path) btn.className = "on";
+
+    const name = document.createElement("span");
+    name.className = "fname";
+    name.textContent = file.name;
+
+    const dir = document.createElement("span");
+    dir.className = "fdir";
+    dir.textContent = file.dir;
+
+    btn.append(name, dir);
+    btn.addEventListener("click", () => open(file.path));
+    li.appendChild(btn);
+    ul.appendChild(li);
+  }
+  return true;
+}
+
+async function paintRecents() {
+  if (await paintLibrary()) return;
+
   const ul = $("recents");
   ul.innerHTML = "";
 
@@ -382,7 +455,7 @@ async function open(p) {
 const welcome = $("welcome");
 const welcomeDots = $("welcomeDots");
 const welcomeCopy = $("welcomeCopy");
-const welcomeArt = $("welcomeArt");
+
 
 const step = { index: 0, models: null, model: localStorage.getItem("reader.model") || "" };
 
@@ -399,50 +472,6 @@ const ICONS = {
   calendar: svgIcon('<rect x="2" y="3.2" width="12" height="10.4" rx="1.4"/><path d="M2 6.6h12M5.4 1.8v2.6M10.6 1.8v2.6"/>'),
   globe: svgIcon('<circle cx="8" cy="8" r="6"/><path d="M2.2 8h11.6"/><path d="M8 2a9.2 9.2 0 0 1 0 12 9.2 9.2 0 0 1 0-12Z"/>'),
 };
-
-function drawArt(kind) {
-  const ctx = welcomeArt.getContext("2d");
-  const ink = getComputedStyle(document.body).getPropertyValue("--ink").trim() || "#111";
-  const faint = getComputedStyle(document.body).getPropertyValue("--faint").trim() || "#888";
-  ctx.clearRect(0, 0, 32, 16);
-  ctx.fillStyle = ink;
-
-  const px = (x, y, w = 1, h = 1, colour = null) => {
-    if (colour) ctx.fillStyle = colour;
-    ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = ink;
-  };
-
-  if (kind === "page") {
-    px(11, 3, 10, 1);
-    px(11, 3, 1, 10);
-    px(20, 3, 1, 10);
-    px(11, 12, 10, 1);
-    for (let i = 0; i < 3; i++) px(13, 6 + i * 2, 6, 1, faint);
-    px(17, 3, 3, 1, faint);
-  }
-
-  if (kind === "nodes") {
-    px(6, 9, 3, 3);
-    px(15, 4, 3, 3);
-    px(24, 9, 3, 3);
-    px(9, 10, 6, 1, faint);
-    px(17, 7, 1, 3, faint);
-    px(18, 10, 6, 1, faint);
-  }
-
-  if (kind === "link") {
-    // two interlocking rings
-    ctx.fillStyle = ink;
-    for (const ox of [8, 15]) {
-      ctx.fillRect(ox, 6, 9, 1);
-      ctx.fillRect(ox, 10, 9, 1);
-      ctx.fillRect(ox, 6, 1, 5);
-      ctx.fillRect(ox + 8, 6, 1, 5);
-    }
-    px(12, 8, 8, 1, faint);
-  }
-}
 
 const STEPS = [
   {
@@ -579,6 +608,7 @@ function paintConnectorStep(copy) {
       if (!picked) return;
       const next = [picked, ...folders.filter((f) => f.path !== picked.path)];
       localStorage.setItem("reader.folders", JSON.stringify(next));
+      syncMenu();
       paintWelcome();
     },
   });
@@ -629,7 +659,6 @@ function paintWelcome() {
   const spec = STEPS[step.index];
   welcomeDots.hidden = false;
   paintDots();
-  drawArt(spec.art);
 
   welcomeCopy.innerHTML = "";
   const title = document.createElement("h1");
@@ -658,8 +687,6 @@ function closeWelcome() {
   welcome.hidden = true;
   localStorage.setItem("reader.onboarded", "1");
 }
-
-$("setupBtn").addEventListener("click", openWelcome);
 
 /* ---------------------------------------------------------------- drawer -- */
 
@@ -1129,6 +1156,41 @@ api.onChanged(({ path, text }) => {
   load(path, text, editor.view.scrollDOM.scrollTop);
 });
 
+api.onMenu("theme", (theme) => applyTheme(theme));
+
+api.onMenu("model", (name) => {
+  localStorage.setItem("reader.model", name);
+  state.models = state.models || [];
+  syncMenu();
+});
+
+api.onMenu("welcome", () => openWelcome());
+api.onMenu("find", () => {
+  editor.view.focus();
+  editor.view.contentDOM.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "f", code: "KeyF", metaKey: true, bubbles: true, cancelable: true }),
+  );
+});
+
+api.onMenu("refresh-models", async () => {
+  const result = await api.models();
+  state.models = result?.models ?? [];
+  syncMenu();
+});
+
+api.onMenu("folder-attached", async ({ path: folderPath, count }) => {
+  const folders = attachedFolders().filter((f) => f.path !== folderPath);
+  localStorage.setItem("reader.folders", JSON.stringify([{ path: folderPath, count }, ...folders]));
+  await paintRecents();
+  syncMenu();
+});
+
+api.onMenu("folder-detached", async () => {
+  localStorage.setItem("reader.folders", JSON.stringify([]));
+  await paintRecents();
+  syncMenu();
+});
+
 api.onMenu("save", () => save(false));
 api.onMenu("save-as", () => save(true));
 api.onMenu("toggle-mode", () => toggleSource());
@@ -1148,5 +1210,15 @@ api.onMenu("zoom", (dir) => {
   applyZoom();
   paintRecents();
   paint();
+
+  const models = await api.models();
+  state.models = models?.models ?? [];
+  const chosen = localStorage.getItem("reader.model");
+  if (!chosen && state.models.length) {
+    const small = state.models.find((m) => /3b|0\.5b|1b|2b/i.test(m)) || state.models[0];
+    localStorage.setItem("reader.model", small);
+  }
+  syncMenu();
+
   if (!localStorage.getItem("reader.onboarded")) openWelcome();
 })();

@@ -162,7 +162,7 @@ body {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: 6px;
+  padding: 52px 6px 6px;
   background: transparent;
   overflow: hidden;
   -webkit-app-region: drag;
@@ -284,8 +284,8 @@ body {
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 46px;
-  padding: 0 14px 0 84px;
+  height: 40px;
+  padding: 0 14px;
   -webkit-app-region: drag;
   min-width: 0;
 }
@@ -413,7 +413,7 @@ kbd {
   background: transparent;
   color: var(--ink);
   font-family: "Libre Baskerville", Georgia, "Times New Roman", serif;
-  font-size: calc(15.5px * var(--zoom, 1));
+  font-size: calc(16.5px * var(--zoom, 1));
   line-height: 1.78;
   letter-spacing: -0.003em;
 }
@@ -433,8 +433,8 @@ kbd {
 }
 
 .cm-content {
-  width: 66.6667%;
-  max-width: none;
+  width: 72%;
+  max-width: 82rem;
   margin: 0 auto;
   padding: clamp(22px, 5vh, 56px) clamp(16px, 3vw, 56px) 30vh;
   caret-color: var(--accent);
@@ -1370,20 +1370,11 @@ kbd {
   .card { animation: none; }
 }
 
-.card-art { aspect-ratio: 2; background: transparent; }
-
-.card-art canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  image-rendering: pixelated;
-}
-
 .card-copy {
   display: grid;
   justify-items: center;
   gap: 10px;
-  padding: 22px 28px 26px;
+  padding: 30px 28px 28px;
   text-align: center;
 }
 
@@ -1506,4 +1497,17 @@ kbd {
 .row-check {
   flex: none;
   color: var(--accent);
+}
+
+.side-files .fdir {
+  display: flex;
+  gap: 6px;
+}
+
+.side-empty {
+  margin: 0;
+  padding: 2px 9px;
+  font-family: "Inter", -apple-system, system-ui, sans-serif;
+  font-size: 11px;
+  color: var(--faint);
 }

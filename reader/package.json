@@ -1,9 +1,9 @@
 {
-  "name": "ptype-reader",
-  "productName": "Reader",
+  "name": "foreword",
+  "productName": "foreword",
   "version": "0.1.0",
   "private": true,
-  "description": "A quiet markdown reader with live preview.",
+  "description": "A local reader that explains what it reads.",
   "main": "main.js",
   "scripts": {
     "build": "esbuild src/app.js --bundle --format=esm --outfile=renderer/bundle.js --log-level=warning",
