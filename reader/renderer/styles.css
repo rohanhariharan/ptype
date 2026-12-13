@@ -306,8 +306,8 @@ body {
   align-items: center;
   gap: 2px;
   min-width: 0;
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  font-size: 12.5px;
+  font-family: "Libre Baskerville", Georgia, "Times New Roman", serif;
+  font-size: 14px;
   letter-spacing: -0.005em;
   color: var(--muted);
   letter-spacing: -0.005em;
