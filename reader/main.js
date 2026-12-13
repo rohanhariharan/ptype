@@ -257,8 +257,11 @@ function createWindow() {
         const bounds = process.env.READER_STRIP
           ? { x: Math.max(0, win.getContentBounds().width - 70), y: 0, width: 70, height: 420 }
           : undefined;
+        await new Promise((r) => setTimeout(r, 500));
         const image = await win.webContents.capturePage(bounds);
         require("node:fs").writeFileSync(process.env.READER_SHOT, image.toPNG());
+        // let storage flush before the process goes away
+        await new Promise((r) => setTimeout(r, 900));
         app.quit();
       }, 1200);
     }

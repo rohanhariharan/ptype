@@ -311157,7 +311157,7 @@ function createChat({ api: api4, getModel }) {
   let frame2 = 0;
   function setModel() {
     const model = getModel();
-    modelEl.textContent = model ? `${model} \xB7 on this Mac` : "Ollama isn't answering";
+    modelEl.textContent = model ? `${model} \xB7 answers from this conversation only` : "Ollama isn't answering";
   }
   function autoGrow() {
     input.style.height = "auto";

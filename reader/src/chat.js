@@ -26,7 +26,9 @@ export function createChat({ api, getModel }) {
 
   function setModel() {
     const model = getModel();
-    modelEl.textContent = model ? `${model} · on this Mac` : "Ollama isn't answering";
+    modelEl.textContent = model
+      ? `${model} · answers from this conversation only`
+      : "Ollama isn't answering";
   }
 
   function autoGrow() {
