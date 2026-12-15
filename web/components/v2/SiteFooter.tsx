@@ -6,7 +6,7 @@ export default function SiteFooter() {
     <footer className={s.footer}>
       <div className={`${s.wrap} ${s.footerGrid}`}>
         <div className={s.footerBrand}>
-          <a className={s.brandLight} href="/new" aria-label="ptype home">
+          <a className={s.brandLight} href="/" aria-label="ptype home">
             <PtypeMark className={s.mark} />
             <span>ptype</span>
           </a>

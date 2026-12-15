@@ -3,11 +3,11 @@ import "./globals.css";
 
 const SITE = "https://ptype.app";
 const DESCRIPTION =
-  "ptype is a local-first AI console. Say what you want and it files it into your projects, then runs a real agent that writes real files, tests them and commits to git. Bring your own model. Nothing leaves your machine.";
+  "ptype builds AI software that runs on hardware you own. proto Engine is a desktop console for a group of agents: it reads the project, makes the change, and says what it could not verify.";
 
 export const metadata: Metadata = {
   title: "ptype AI",
-  description: "ptype builds AI software that runs on your machine and your network. proto Engine is the first product.",
+  description: "ptype builds AI software that runs on hardware you own. proto Engine is a desktop console for a group of agents.",
   metadataBase: new URL(SITE),
   applicationName: "ptype",
   alternates: { canonical: "/" },
@@ -24,7 +24,7 @@ export const metadata: Metadata = {
   ],
   openGraph: {
     title: "ptype AI",
-    description: "ptype builds AI software that runs on your machine and your network. proto Engine is the first product.",
+    description: "ptype builds AI software that runs on hardware you own. proto Engine is a desktop console for a group of agents.",
     url: SITE,
     siteName: "ptype",
     type: "website",
@@ -35,7 +35,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "ptype AI",
-    description: "ptype builds AI software that runs on your machine and your network. proto Engine is the first product.",
+    description: "ptype builds AI software that runs on hardware you own. proto Engine is a desktop console for a group of agents.",
     images: ["/og.png"],
   },
   robots: { index: true, follow: true },

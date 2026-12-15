@@ -1,0 +1,215 @@
+/* ptype.app — one statement, one link.
+   Paper and ink, no cards, no sections. The page is a single room. */
+
+.page {
+  --paper: #f7f3eb;
+  --ink: #12120f;
+  --muted: #6d675b;
+  --faint: #928b7c;
+  --hair: rgba(18, 18, 15, 0.16);
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  padding: 0 clamp(20px, 4vw, 56px);
+  background-color: var(--paper);
+  background-image: radial-gradient(
+    120% 90% at 78% -10%,
+    rgba(18, 18, 15, 0.045),
+    transparent 62%
+  );
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+:global([data-theme="dark"]) .page {
+  --paper: #0e0f10;
+  --ink: #f3efe6;
+  --muted: #a9a398;
+  --faint: #7d776c;
+  --hair: rgba(243, 239, 230, 0.16);
+  background-image: radial-gradient(
+    120% 90% at 78% -10%,
+    rgba(243, 239, 230, 0.045),
+    transparent 62%
+  );
+}
+
+/* ------------------------------------------------------------------ bar -- */
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding-top: 26px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: inherit;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.mark {
+  width: 20px;
+  height: 20px;
+}
+
+.links {
+  display: flex;
+  gap: clamp(16px, 2.4vw, 30px);
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.links a {
+  color: inherit;
+  transition: color 0.16s ease;
+}
+
+.links a:hover {
+  color: var(--ink);
+}
+
+/* ----------------------------------------------------------------- hero -- */
+
+.hero {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  max-width: 1320px;
+  margin-inline: auto;
+  padding: clamp(56px, 11vh, 132px) 0 clamp(40px, 7vh, 84px);
+}
+
+.notice {
+  margin: 0 0 clamp(26px, 5vh, 54px);
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.notice a {
+  color: var(--ink);
+  border-bottom: 1px solid transparent;
+  padding-bottom: 2px;
+  transition: border-color 0.16s ease;
+}
+
+.notice a:hover {
+  border-color: var(--hair);
+}
+
+.notice a span {
+  display: inline-block;
+  margin-left: 3px;
+  transition: transform 0.2s ease;
+}
+
+.notice a:hover span {
+  transform: translateX(3px);
+}
+
+.statement {
+  margin: 0;
+  font-size: clamp(40px, 7vw, 108px);
+  font-weight: 500;
+  line-height: 1.03;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+
+.cycleLine {
+  display: block;
+}
+
+.cycle {
+  display: inline-block;
+  animation: cycleIn 0.75s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes cycleIn {
+  from {
+    opacity: 0;
+    transform: translateY(0.14em);
+  }
+}
+
+.lede {
+  margin: clamp(28px, 5vh, 46px) 0 0;
+  max-width: 56ch;
+  color: var(--muted);
+  font-size: clamp(15px, 1.3vw, 17px);
+  line-height: 1.62;
+}
+
+.action {
+  align-self: flex-start;
+  margin-top: clamp(22px, 3.6vh, 34px);
+  padding-bottom: 3px;
+  border-bottom: 1px solid var(--hair);
+  font-size: 15px;
+  transition: border-color 0.16s ease;
+}
+
+.action:hover {
+  border-color: var(--ink);
+}
+
+.action span {
+  margin-left: 5px;
+}
+
+/* ----------------------------------------------------------------- foot -- */
+
+.foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  padding: 22px 0 26px;
+  color: var(--faint);
+  font-size: 12.5px;
+}
+
+.footLinks {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.footLinks a {
+  color: inherit;
+  transition: color 0.16s ease;
+}
+
+.footLinks a:hover {
+  color: var(--ink);
+}
+
+/* ----------------------------------------------------------- utilities -- */
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cycle {
+    animation: none;
+  }
+}

@@ -5,7 +5,7 @@ export default function SiteNav({ active }: { active?: "proto" }) {
   return (
     <header className={s.nav}>
       <div className={s.navInner}>
-        <a className={s.brand} href="/new" aria-label="ptype home">
+        <a className={s.brand} href="/" aria-label="ptype home">
           <PtypeMark className={s.mark} />
           <span>ptype</span>
         </a>
