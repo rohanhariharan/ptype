@@ -1,42 +1,30 @@
-/* ptype.app — two large cards and three that follow.
-   Blue field behind everything, paper cards in the light, ink cards in the
-   dark. The accent is a signal lime, used only where it has a job. */
+/* ptype.app — two panes: the product and the company.
+   A painted blue field with grain for whir, an ink pane for the thesis.
+   Type is restrained on purpose: 44px is the ceiling. */
 
 .page {
-  --ink: #0f1726;
-  --muted: #3d4c63;
-  --faint: #44536a;
-  --card: #f7f3eb;
-  --card-line: rgba(15, 23, 38, 0.09);
-  --card-accent: var(--accent-on-light);
-  --hero-ink: #f4f7fc;
-  --hero-muted: rgba(244, 247, 252, 0.68);
+  --paper: #f4f2ec;
+  --ink: #14150f;
+  --muted: #5f6057;
+  --faint: #8a8b80;
+  --card-ink: #ececea;
+  --card-muted: rgba(236, 236, 234, 0.62);
+  --pad: clamp(22px, 2.2vw, 32px);
 
   display: flex;
   flex-direction: column;
   min-height: 100svh;
-  padding: 0 clamp(20px, 3vw, 56px);
-  background-color: #b8cbea;
-  background-image:
-    radial-gradient(80% 58% at 18% 4%, rgba(255, 255, 255, 0.62), transparent 62%),
-    radial-gradient(72% 72% at 88% 98%, rgba(51, 86, 140, 0.4), transparent 60%),
-    linear-gradient(152deg, #d3dff4 0%, #b8cbea 38%, #9db8e1 68%, #87a4d2 100%);
+  padding: 0 clamp(16px, 3vw, 56px);
+  background: var(--paper);
   color: var(--ink);
   font-family: var(--font-sans);
 }
 
 :global([data-theme="dark"]) .page {
-  --ink: #eef2f8;
-  --muted: #b7c4d9;
-  --faint: #8b9bb3;
-  --card: #111419;
-  --card-line: rgba(238, 242, 248, 0.08);
-
-  background-color: #0c1626;
-  background-image:
-    radial-gradient(80% 58% at 20% 2%, rgba(95, 136, 198, 0.38), transparent 62%),
-    radial-gradient(72% 72% at 88% 98%, rgba(51, 86, 140, 0.52), transparent 62%),
-    linear-gradient(152deg, #23406e 0%, #1a3057 38%, #122140 72%, #0b1628 100%);
+  --paper: #10120f;
+  --ink: #ececea;
+  --muted: #9a9d92;
+  --faint: #6f7268;
 }
 
 /* ------------------------------------------------------------------ bar -- */
@@ -46,8 +34,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  width: 100%;
-  padding-top: 24px;
+  padding-top: 22px;
 }
 
 .brand {
@@ -56,7 +43,7 @@
   gap: 9px;
   color: inherit;
   font-size: 19px;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: -0.02em;
 }
 
@@ -81,139 +68,214 @@
   color: var(--ink);
 }
 
-/* ----------------------------------------------------------------- main -- */
+/* ----------------------------------------------------------------- cards -- */
 
 .main {
   flex: 1;
-  width: 100%;
-  padding-top: clamp(18px, 3vh, 36px);
+  display: flex;
+  flex-direction: column;
+  padding-top: clamp(14px, 2.2vh, 26px);
 }
 
 .cards {
+  flex: 1;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
+  grid-template-columns: 3fr 2fr;
+  gap: 8px;
 }
 
 .card {
   position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 48px;
-  min-height: clamp(440px, calc(100svh - 200px), 740px);
-  padding: clamp(24px, 2.6vw, 40px);
-  border-radius: 26px;
-  overflow: hidden;
+  justify-content: center;
+  min-height: clamp(480px, calc(100svh - 200px), 780px);
+  padding: var(--pad);
+  border-radius: 22px;
+  isolation: isolate;
 }
 
-.visionCard {
+/* the lit edge: 1px of light around the top-left, dying into the dark */
+.card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.34) 0%,
+    rgba(255, 255, 255, 0.12) 14%,
+    rgba(255, 255, 255, 0) 52%,
+    rgba(255, 255, 255, 0.05) 80%,
+    rgba(255, 255, 255, 0.16) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+/* --------------------------------------------------------------- whir ---- */
+
+.whir {
+  --accent: #d7f45c;
   background-color: #33568c;
   background-image:
-    radial-gradient(100% 70% at 10% -6%, rgba(255, 255, 255, 0.26), transparent 58%),
-    radial-gradient(80% 90% at 100% 108%, rgba(215, 244, 92, 0.16), transparent 62%),
-    linear-gradient(150deg, #5d84c6 0%, #33568c 52%, #203a61 100%);
-  color: var(--hero-ink);
-  box-shadow: 0 30px 70px -48px rgba(10, 20, 40, 0.6);
+    radial-gradient(70% 55% at 12% -8%, rgba(255, 255, 255, 0.36), transparent 60%),
+    radial-gradient(80% 80% at 100% 108%, rgba(215, 244, 92, 0.2), transparent 60%),
+    radial-gradient(90% 80% at 82% 18%, rgba(126, 162, 223, 0.4), transparent 70%),
+    linear-gradient(150deg, #6a8fce 0%, #466ba8 38%, #2c4b7e 74%, #1e3557 100%);
+  color: #f4f7fc;
+  box-shadow: 0 40px 90px -60px rgba(8, 16, 32, 0.7);
 }
 
-.productCard {
-  background: #0d1117;
-  color: var(--hero-ink);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  box-shadow: 0 30px 70px -48px rgba(10, 20, 40, 0.6);
-}
-
-.cardTop {
-  display: flex;
-  align-items: center;
-  min-height: 26px;
+.grain {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0.42;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.6'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
 }
 
 .cardMark {
-  width: 24px;
-  height: 24px;
-  color: var(--hero-ink);
-}
-
-.productMark {
+  position: absolute;
+  top: var(--pad);
+  left: var(--pad);
+  z-index: 3;
   display: block;
-  opacity: 0.92;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  box-shadow: 0 10px 24px -12px rgba(6, 14, 28, 0.7);
+  transition: transform 0.2s ease;
 }
 
-.cardFoot {
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
+.cardMark:hover {
+  transform: translateY(-1px);
 }
 
-.vision {
+.whirMark {
+  display: block;
+  width: 44px;
+  height: 44px;
+}
+
+/* ------------------------------------------------------------ company ---- */
+
+.company {
+  background-color: #1a1c18;
+  background-image: radial-gradient(
+    110% 70% at 12% 0%,
+    rgba(255, 255, 255, 0.055),
+    transparent 62%
+  );
+  color: var(--card-ink);
+  box-shadow: 0 40px 90px -60px rgba(8, 16, 32, 0.55);
+}
+
+/* ----------------------------------------------------------------- copy -- */
+
+.copy {
+  position: relative;
+  z-index: 3;
+}
+
+.title {
   margin: 0;
-  font-size: clamp(32px, 4.2vw, 62px);
+  font-size: clamp(30px, 2.9vw, 42px);
   font-weight: 500;
-  line-height: 1.05;
-  letter-spacing: -0.042em;
+  line-height: 1.16;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.whir .title {
+  max-width: 22ch;
+}
+
+.line {
+  display: block;
+  white-space: nowrap;
+}
+
+.body {
+  margin: 18px 0 0;
+  max-width: 34ch;
+  color: var(--card-muted);
+  font-size: 15px;
+  line-height: 1.6;
 }
 
 .cycleBox {
+  position: relative;
   display: block;
 }
 
 .cycle {
   display: block;
   color: var(--accent);
-  animation: cycleIn 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: wordIn 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .ghost {
+  position: absolute;
+  left: 0;
   display: block;
-  color: var(--hero-ink);
+  pointer-events: none;
+  color: inherit;
+  white-space: nowrap;
 }
 
-@keyframes cycleIn {
+@keyframes wordIn {
   from {
     opacity: 0;
-    transform: translateY(0.12em);
+    transform: translateY(0.1em);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
   }
 }
 
-.productTitle {
-  margin: 0;
-  font-size: clamp(28px, 3.1vw, 46px);
-  font-weight: 500;
-  line-height: 1.08;
-  letter-spacing: -0.035em;
-  max-width: 18ch;
-}
-
-.productBody {
-  margin: 0;
-  max-width: 46ch;
-  color: var(--hero-muted);
-  font-size: 15px;
-  line-height: 1.62;
-}
+/* ----------------------------------------------------------------- pill -- */
 
 .pill {
-  align-self: flex-start;
+  position: absolute;
+  left: var(--pad);
+  bottom: var(--pad);
+  z-index: 3;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 12px 20px;
+  padding: 0.6rem 1.15rem;
   border-radius: 999px;
-  background: #f8f7f3;
-  color: #101318;
-  font-size: 13.5px;
+  background: #f4f2ec;
+  color: #12140f;
+  font-size: 14px;
   font-weight: 500;
+  letter-spacing: -0.01em;
   white-space: nowrap;
   transition:
-    transform 0.18s ease,
-    background 0.18s ease;
+    opacity 0.15s ease,
+    transform 0.15s ease;
 }
 
 .pill:hover {
+  opacity: 0.85;
   transform: translateY(-1px);
-  background: #ffffff;
 }
 
 .pill span {
@@ -224,49 +286,6 @@
   transform: translateX(2px);
 }
 
-/* ------------------------------------------------------------- features -- */
-
-.features {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-  margin-top: 14px;
-}
-
-.feature {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 48px;
-  min-height: 250px;
-  padding: clamp(22px, 2.2vw, 32px);
-  border: 1px solid var(--card-line);
-  border-radius: 22px;
-  background: var(--card);
-  color: var(--ink);
-}
-
-.featureIcon {
-  width: 26px;
-  height: 26px;
-  color: var(--card-accent);
-}
-
-.featureTitle {
-  margin: 0;
-  font-size: clamp(21px, 1.9vw, 27px);
-  font-weight: 600;
-  letter-spacing: -0.03em;
-}
-
-.featureBody {
-  margin: 8px 0 0;
-  max-width: 48ch;
-  color: var(--muted);
-  font-size: 14.5px;
-  line-height: 1.58;
-}
-
 /* ----------------------------------------------------------------- foot -- */
 
 .foot {
@@ -274,8 +293,7 @@
   justify-content: space-between;
   gap: 20px;
   flex-wrap: wrap;
-  width: 100%;
-  padding: 22px 0 28px;
+  padding: 18px 2px 22px;
   color: var(--faint);
   font-size: 12.5px;
 }
@@ -295,8 +313,6 @@
   color: var(--ink);
 }
 
-/* ----------------------------------------------------------- utilities -- */
-
 .srOnly {
   position: absolute;
   width: 1px;
@@ -309,24 +325,20 @@
   border: 0;
 }
 
+/* ----------------------------------------------------------------- small -- */
+
 @media (max-width: 980px) {
   .cards {
     grid-template-columns: 1fr;
   }
 
   .card {
-    min-height: 400px;
-  }
-}
-
-@media (max-width: 860px) {
-  .features {
-    grid-template-columns: 1fr;
+    min-height: 460px;
   }
 
-  .feature {
-    min-height: 0;
-    gap: 32px;
+  .copy,
+  .whir .copy {
+    max-width: 26ch;
   }
 }
 
@@ -336,8 +348,12 @@
     font-size: 12.5px;
   }
 
-  .vision {
-    letter-spacing: -0.035em;
+  .card {
+    min-height: 420px;
+  }
+
+  .title {
+    letter-spacing: -0.015em;
   }
 
   .foot {

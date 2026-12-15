@@ -29,7 +29,10 @@ export default function Cycle({ phrases }: { phrases: string[] }) {
         <span
           key={`${index}-${depth}`}
           className={s.ghost}
-          style={{ opacity: depth === 0 ? 0.2 : 0.07 }}
+          style={{
+            opacity: depth === 0 ? 0.2 : 0.07,
+            top: `${1.16 * (depth + 1)}em`,
+          }}
           aria-hidden="true"
         >
           {phrases[index]}
