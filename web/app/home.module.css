@@ -2,11 +2,11 @@
    Paper and ink, no cards, no sections. The page is a single room. */
 
 .page {
-  --paper: #f7f3eb;
-  --ink: #12120f;
-  --muted: #6d675b;
-  --faint: #928b7c;
-  --hair: rgba(18, 18, 15, 0.16);
+  --paper: #b8cbea;
+  --ink: #0f1726;
+  --muted: #3d4c63;
+  --faint: #44536a;
+  --hair: rgba(15, 23, 38, 0.24);
 
   position: relative;
   display: flex;
@@ -14,26 +14,26 @@
   min-height: 100svh;
   padding: 0 clamp(20px, 4vw, 56px);
   background-color: var(--paper);
-  background-image: radial-gradient(
-    120% 90% at 78% -10%,
-    rgba(18, 18, 15, 0.045),
-    transparent 62%
-  );
+  /* the wallpaper: a blue field, a white bloom in the top corner, and the
+     brand's deep blue settling into the bottom right */
+  background-image:
+    radial-gradient(80% 58% at 18% 4%, rgba(255, 255, 255, 0.62), transparent 62%),
+    radial-gradient(72% 72% at 88% 98%, rgba(51, 86, 140, 0.4), transparent 60%),
+    linear-gradient(152deg, #d3dff4 0%, #b8cbea 38%, #9db8e1 68%, #87a4d2 100%);
   color: var(--ink);
   font-family: var(--font-sans);
 }
 
 :global([data-theme="dark"]) .page {
-  --paper: #0e0f10;
-  --ink: #f3efe6;
-  --muted: #a9a398;
-  --faint: #7d776c;
-  --hair: rgba(243, 239, 230, 0.16);
-  background-image: radial-gradient(
-    120% 90% at 78% -10%,
-    rgba(243, 239, 230, 0.045),
-    transparent 62%
-  );
+  --paper: #0c1626;
+  --ink: #eef2f8;
+  --muted: #b7c4d9;
+  --faint: #8b9bb3;
+  --hair: rgba(238, 242, 248, 0.22);
+  background-image:
+    radial-gradient(80% 58% at 20% 2%, rgba(95, 136, 198, 0.38), transparent 62%),
+    radial-gradient(72% 72% at 88% 98%, rgba(51, 86, 140, 0.52), transparent 62%),
+    linear-gradient(152deg, #23406e 0%, #1a3057 38%, #122140 72%, #0b1628 100%);
 }
 
 /* ------------------------------------------------------------------ bar -- */
