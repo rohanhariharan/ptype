@@ -81,6 +81,39 @@ yours. Use `--quiet` for those.
 If it ends `waiting`, read the question. Answer only what you were trusted to
 decide, and pass anything else on to the person.
 
+## Showing a document
+
+When you have written something for the person to read, such as a plan, a report
+or a review, put it in a Markdown file and show it to them:
+
+```sh
+whir open plan.md                        # opens beside you; prints its name
+```
+
+Any other text file opens as code, with line numbers, and a picture as itself.
+
+Markdown is formatted, and it follows the file: edit the file and the page changes,
+without losing their place. Opening it again finds the same pane. Links to other
+Markdown files work, and so do pictures on this Mac. Pictures on the web become
+links, raw HTML is limited, and scripts never run.
+
+The pane is for them. To read the document yourself, read the file. Leave it
+open when you finish, unless they have moved on from it.
+
+## Show what changed
+
+When you have finished a change the person may want to review, show it to them:
+
+```sh
+whir diff                                # what isn't committed yet
+whir diff main                           # everything since the branch left main
+```
+
+It opens beside you, prints the pane's name, and keeps up as files change.
+Asking again finds the same pane. It is only for looking, and only for them: use
+`git diff` yourself. The pane also has the project's files, history, branches
+and pull requests, which the person can click through.
+
 ## Browser
 
 ```sh

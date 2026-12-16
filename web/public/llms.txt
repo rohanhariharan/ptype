@@ -8,12 +8,13 @@
 - [Docs](https://ptype.app/docs/): install, shortcuts, commands, the browser, access and privacy.
 - [For agents](https://ptype.app/foragents.txt): how an agent uses the `whir` command. Read this first if the WHIR_PANE environment variable is set.
 - [Source](https://github.com/rohanhariharan/whir): Swift and AppKit, on libghostty. MIT licence.
-- [Download](https://ptype.app/downloads/whir-0.1-macos-universal.zip): version 0.1, macOS 14 or later, Apple silicon and Intel.
+- [Download](https://ptype.app/downloads/whir-0.2-macos-universal.zip): version 0.2, macOS 14 or later, Apple silicon and Intel.
 
 ## In short
 
 - In a Whir pane, WHIR_PANE holds the pane's name and `whir` is on the path.
 - `whir guide` prints full instructions. `whir skill install` saves them in ~/.claude/skills.
 - `whir split -- <command>`, `whir wait <pane>`, `whir read <pane>` run something and report how it ended.
+- `whir diff` shows the person what changed, and `whir open <file>` shows them a document.
 - `whir browser open <address>`, then `whir browser snapshot`, reads a page.
 - The download isn't notarized by Apple, so a person has to allow it once in System Settings, under Privacy & Security.

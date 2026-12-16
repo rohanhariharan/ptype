@@ -20,14 +20,14 @@
     <main class="reading">
       <h1>Docs</h1>
       <nav class="contents" aria-label="On this page">
-        <a href="#install">Install</a><a href="#agents">Set up an agent</a><a href="#commands">Commands</a><a href="#panes">Panes and sessions</a><a href="#text">Text</a><a href="#browser">Browser</a><a href="#status">Agent status</a><a href="#access">Access and privacy</a><a href="#build">Build it</a>
+        <a href="#install">Install</a><a href="#agents">Set up an agent</a><a href="#commands">Commands</a><a href="#panes">Panes and sessions</a><a href="#project">Review changes</a><a href="#files">Documents and files</a><a href="#text">Text</a><a href="#browser">Browser</a><a href="#status">Agent status</a><a href="#access">Access and privacy</a><a href="#build">Build it</a>
       </nav>
 
       <section id="install">
         <h2>Install</h2>
         <p>You need macOS 14 or later, on Apple silicon or Intel.</p>
         <ol>
-          <li><a href="/downloads/whir-0.1-macos-universal.zip">Download Whir</a> and unzip it.</li>
+          <li><a href="/downloads/whir-0.2-macos-universal.zip">Download Whir</a> and unzip it.</li>
           <li>Move Whir to Applications and open it. macOS blocks it, because Apple hasn't checked this version.</li>
           <li>In System Settings, open Privacy &amp; Security and choose Open Anyway. You only do this once.</li>
         </ol>
@@ -52,6 +52,9 @@ whir send p2 "git status" --enter  # type into it
 whir key p2 ctrl-c
 whir close p2
 
+whir diff                          # show what changed
+whir open plan.md                  # show a document
+
 whir browser open localhost:3000
 whir browser snapshot              # the page as an outline
 whir browser click e4</code></pre>
@@ -62,8 +65,22 @@ whir browser click e4</code></pre>
 
       <section id="panes">
         <h2>Panes and sessions</h2>
-        <div class="scroll"><table><tr><th scope="row"><kbd>⌘D</kbd></th><td>split right</td></tr><tr><th scope="row"><kbd>⇧⌘D</kbd></th><td>split down</td></tr><tr><th scope="row"><kbd>⌘W</kbd></th><td>close the pane</td></tr><tr><th scope="row"><kbd>⌥⌘←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></th><td>move between panes</td></tr><tr><th scope="row">Drag the gap</th><td>resize a split</td></tr><tr><th scope="row"><kbd>⌘,</kbd></th><td>settings</td></tr></table></div>
+        <div class="scroll"><table><tr><th scope="row"><kbd>⌘D</kbd></th><td>split right</td></tr><tr><th scope="row"><kbd>⇧⌘D</kbd></th><td>split down</td></tr><tr><th scope="row"><kbd>⌘W</kbd></th><td>close the pane</td></tr><tr><th scope="row"><kbd>⌥⌘←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></th><td>move between panes</td></tr><tr><th scope="row"><kbd>⇧⌘Return</kbd></th><td>expand a pane, or put it back</td></tr><tr><th scope="row">Drag the gap</th><td>resize a split</td></tr><tr><th scope="row"><kbd>⌘,</kbd></th><td>settings</td></tr></table></div>
+        <p>Point at a pane for its controls: split, move to a session of its own, expand and close.</p>
         <p>A new pane starts in the folder you are in. A pane closes when its shell exits. Quitting Whir ends everything running in it.</p>
+      </section>
+
+      <section id="project">
+        <h2>Review changes</h2>
+        <p>Click the branch icon at the bottom of the sidebar, press <kbd>⌥⌘G</kbd>, or run <code>whir diff</code>. It opens the git project you are in and keeps up as files change.</p>
+        <div class="scroll"><table><tr><th scope="row">Changes</th><td>what isn't committed or pushed yet; <code>whir diff main</code> compares with a branch</td></tr><tr><th scope="row">Files</th><td>the project as a tree; click <code>+2 −1</code> beside a file to see its changes, or its name to open it</td></tr><tr><th scope="row">History</th><td>each commit and what it changed</td></tr><tr><th scope="row">Branches</th><td>each one, and how it compares with its remote</td></tr><tr><th scope="row">Pull Requests</th><td>reviews, checks, comments and changes from GitHub</td></tr></table></div>
+        <p>Only Pull Requests needs an account. It uses GitHub's own <a href="https://cli.github.com">gh</a>, which keeps your sign-in. Whir only shows the project: it never stages, commits or undoes anything.</p>
+      </section>
+
+      <section id="files">
+        <h2>Documents and files</h2>
+        <p>Press <kbd>⌘O</kbd> or run <code>whir open plan.md</code>. Markdown opens as a formatted page, code opens with colours and line numbers, and both follow the file as it changes.</p>
+        <p>Files you click in a project can open in nano instead. Choose in Settings, then Behavior.</p>
       </section>
 
       <section id="text">
