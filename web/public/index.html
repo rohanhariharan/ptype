@@ -3,7 +3,14 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="whir is the open multiplexer for agents." />
+    <meta name="description" content="Whir is an open source Mac terminal your agents can drive. They open panes, run commands, use a browser, and tell you when they need you." />
+    <link rel="canonical" href="https://ptype.app/" />
+    <meta property="og:title" content="Whir: a Mac terminal your agents can drive" />
+    <meta property="og:description" content="Agents open panes, run commands, use a browser, and tell you when they need you. Open source." />
+    <meta property="og:url" content="https://ptype.app/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://ptype.app/media/og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="assets/icon-32.png" sizes="32x32" />
     <link rel="apple-touch-icon" href="assets/icon-180.png" />
     <title>whir — ptype</title>
@@ -512,6 +519,29 @@
         color: rgba(244, 247, 252, 0.82);
       }
 
+      .dl-source {
+        color: #f4f7fc;
+        text-underline-offset: 3px;
+        text-decoration-thickness: 1px;
+      }
+
+      /* the app itself, in the space the panel leaves on the right */
+      .dl-shot { display: none; }
+      @media (min-width: 1024px) {
+        .dl-shot {
+          position: absolute;
+          top: 50%;
+          right: 2rem;
+          display: block;
+          width: 53%;
+          height: auto;
+          border-radius: 12px;
+          box-shadow: 0 24px 60px -20px rgba(6, 14, 30, 0.6);
+          transform: translateY(-50%);
+        }
+        .dl-body, .dl-specs { max-width: 40%; }
+      }
+
       .dl-specs p {
         margin: 4px 0 0;
         max-width: 52ch;
@@ -695,7 +725,7 @@
                     <path d="M0.7 8.3a1.7 1.7 0 0 0 3.4 0" />
                     <path d="M9.9 8.3a1.7 1.7 0 0 0 3.4 0" />
                   </svg>
-                  MIT 2.0
+                  MIT
                 </span>
               </div>
               <a class="cta" href="#download" id="downloadCta">Download for macOS</a>
@@ -715,9 +745,13 @@
                     <a class="cta" href="downloads/whir-0.1-macos-universal.zip" download>
                       Download for macOS <span aria-hidden="true">↓</span>
                     </a>
+                    <a class="dl-source" href="https://github.com/rohanhariharan/whir">Source</a>
                     <span class="dl-meta">0.1 · Apple silicon and Intel · 9.3 MB · MIT</span>
                   </div>
                 </div>
+
+                <img class="dl-shot" src="media/agent-fixes-a-bug.webp" width="1860" height="1170" loading="lazy"
+                     alt="Whir with OpenCode in one pane and the shop it just fixed in the browser beside it." />
 
                 <div class="dl-specs">
                   <div class="row"><span>System</span><span>macOS 14 or later</span></div>
@@ -758,9 +792,8 @@
           </a>
           <span class="island-sep" aria-hidden="true"></span>
           <a href="#download" data-download>Download</a>
-          <a href="/proto">proto Engine</a>
-          <a href="/foragents">Docs</a>
-          <a href="/legal">Legal</a>
+          <a href="/features/">Features</a>
+          <a href="/docs/">Docs</a>
           <a href="mailto:hello@ptype.app">Contact</a>
         </nav>
       </div>

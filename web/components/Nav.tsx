@@ -8,12 +8,12 @@ import PtypeMark from "./PtypeMark";
 import styles from "./Nav.module.css";
 
 const LINKS: { label: string; href: string }[] = [
-  { label: "proto Engine", href: "/proto" },
-  { label: "Docs", href: "/foragents" },
+  { label: "Features", href: "/features/" },
+  { label: "Docs", href: "/docs/" },
 ];
 
 const MINIMAL: { label: string; href: string }[] = [
-  { label: "Docs", href: "/foragents" },
+  { label: "Docs", href: "/docs/" },
 ];
 
 export default function Nav({ minimal = false }: { minimal?: boolean }) {

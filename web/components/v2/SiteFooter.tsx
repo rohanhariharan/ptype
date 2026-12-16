@@ -24,7 +24,7 @@ export default function SiteFooter() {
                 <a href="/proto">proto Engine</a>
               </li>
               <li>
-                <a href="/foragents">Docs</a>
+                <a href="/docs/">Docs</a>
               </li>
             </ul>
           </div>
@@ -35,10 +35,7 @@ export default function SiteFooter() {
                 <a href="mailto:hello@ptype.app">Contact</a>
               </li>
               <li>
-                <a href="/foragents">For agents</a>
-              </li>
-              <li>
-                <a href="/legal">Legal</a>
+                <a href="/foragents/">For agents</a>
               </li>
             </ul>
           </div>

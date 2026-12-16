@@ -26,9 +26,8 @@ export default function NotFound() {
           <div className="wrap">
             <div className="prose">
               <p>
-                The <a href="/">home page</a> explains what ptype builds. <a href="/proto">proto Engine</a>{" "}
-                is the product, <a href="/foragents">the reference</a> lists the API, and{" "}
-                <a href="/proto">the product page</a> has the source.
+                Try the <a href="/">home page</a>, <a href="/features/">what Whir does</a> or{" "}
+                <a href="/docs/">the docs</a>.
               </p>
             </div>
           </div>

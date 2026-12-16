@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Whir docs</title>
+    <meta name="description" content="Install Whir, the keyboard shortcuts, the whir command, the browser, and how to set up an agent." />
+    <link rel="canonical" href="https://ptype.app/docs/" />
+    <meta property="og:title" content="Whir docs" />
+    <meta property="og:description" content="Install Whir, the keyboard shortcuts, the whir command, the browser, and how to set up an agent." />
+    <meta property="og:url" content="https://ptype.app/docs/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://ptype.app/media/og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/assets/icon-32.png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/assets/icon-180.png" />
+    <link rel="stylesheet" href="/assets/pages.css" />
+  </head>
+  <body>
+    <main class="reading">
+      <h1>Docs</h1>
+      <nav class="contents" aria-label="On this page">
+        <a href="#install">Install</a><a href="#agents">Set up an agent</a><a href="#commands">Commands</a><a href="#panes">Panes and sessions</a><a href="#text">Text</a><a href="#browser">Browser</a><a href="#status">Agent status</a><a href="#access">Access and privacy</a><a href="#build">Build it</a>
+      </nav>
+
+      <section id="install">
+        <h2>Install</h2>
+        <p>You need macOS 14 or later, on Apple silicon or Intel.</p>
+        <ol>
+          <li><a href="/downloads/whir-0.1-macos-universal.zip">Download Whir</a> and unzip it.</li>
+          <li>Move Whir to Applications and open it. macOS blocks it, because Apple hasn't checked this version.</li>
+          <li>In System Settings, open Privacy &amp; Security and choose Open Anyway. You only do this once.</li>
+        </ol>
+      </section>
+
+      <section id="agents">
+        <h2>Set up an agent</h2>
+        <p>In a Whir pane, run:</p>
+        <pre><code>whir skill install</code></pre>
+        <p>This saves a guide to the <code>whir</code> command in <code>~/.claude/skills</code>, where Claude Code and OpenCode find it. Then ask for what you want, such as “run the tests in a pane beside us” or “open localhost:3000 and see why the form fails”.</p>
+        <p>For any other agent, ask it to run <code>whir guide</code> first. The same guide is at <a href="/foragents/">For agents</a>.</p>
+      </section>
+
+      <section id="commands">
+        <h2>Commands</h2>
+        <p><code>whir</code> works in every pane. Panes are named <code>p1</code>, <code>p2</code> and so on.</p>
+        <pre><code>whir list                          # every pane, and what it is doing
+whir split -- npm test             # run it in a new pane; prints its name
+whir wait p2                       # until it is done or needs an answer
+whir read p2 --lines 200           # what it printed
+whir send p2 "git status" --enter  # type into it
+whir key p2 ctrl-c
+whir close p2
+
+whir browser open localhost:3000
+whir browser snapshot              # the page as an outline
+whir browser click e4</code></pre>
+        <p><code>whir help</code> and <code>whir help browser</code> list the rest. Add <code>--json</code> for output made for programs.</p>
+        <div class="scroll"><table><tr><th scope="row">Exit code 0</th><td>done</td></tr><tr><th scope="row">1</th><td>failed</td></tr><tr><th scope="row">2</th><td>not understood</td></tr><tr><th scope="row">3</th><td>ran out of time</td></tr></table></div>
+        <p><code>whir wait</code> exits 0 once the pane is done, whatever happened in it, and prints how it ended, such as <code>failed: exit code 1</code>. The exit code needs zsh, which is what Macs use by default.</p>
+      </section>
+
+      <section id="panes">
+        <h2>Panes and sessions</h2>
+        <div class="scroll"><table><tr><th scope="row"><kbd>⌘D</kbd></th><td>split right</td></tr><tr><th scope="row"><kbd>⇧⌘D</kbd></th><td>split down</td></tr><tr><th scope="row"><kbd>⌘W</kbd></th><td>close the pane</td></tr><tr><th scope="row"><kbd>⌥⌘←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></th><td>move between panes</td></tr><tr><th scope="row">Drag the gap</th><td>resize a split</td></tr><tr><th scope="row"><kbd>⌘,</kbd></th><td>settings</td></tr></table></div>
+        <p>A new pane starts in the folder you are in. A pane closes when its shell exits. Quitting Whir ends everything running in it.</p>
+      </section>
+
+      <section id="text">
+        <h2>Text</h2>
+        <div class="scroll"><table><tr><th scope="row">Drag</th><td>select; double-click for a word, triple-click for a line</td></tr><tr><th scope="row"><kbd>⌥</kbd> drag</th><td>select a block</td></tr><tr><th scope="row"><kbd>⇧</kbd> drag</th><td>select when a program has the mouse</td></tr><tr><th scope="row"><kbd>⌘F</kbd></th><td>find; <kbd>Return</kbd> for older, <kbd>⇧Return</kbd> for newer</td></tr><tr><th scope="row"><kbd>⌘</kbd> click</th><td>open a link</td></tr><tr><th scope="row"><kbd>⇧PageUp</kbd> <kbd>⇧PageDown</kbd></th><td>scroll back and forward</td></tr></table></div>
+        <p>Whir asks before pasting text that could run by itself.</p>
+      </section>
+
+      <section id="browser">
+        <h2>Browser</h2>
+        <div class="scroll"><table><tr><th scope="row"><kbd>⇧⌘B</kbd></th><td>open a browser beside this pane</td></tr><tr><th scope="row"><kbd>⌘L</kbd></th><td>edit the address</td></tr><tr><th scope="row"><kbd>⌘R</kbd></th><td>reload</td></tr><tr><th scope="row"><kbd>⌘[</kbd> <kbd>⌘]</kbd></th><td>back, forward</td></tr><tr><th scope="row"><kbd>⌘F</kbd></th><td>find in the page</td></tr></table></div>
+        <p>It is WebKit, the engine in Safari, and keeps its own sign-ins. Right-click a link in a terminal to open it in a pane.</p>
+        <p>When an agent is using a page, the page's questions are answered no unless the agent says otherwise. Agents can't upload files or save downloads.</p>
+      </section>
+
+      <section id="status">
+        <h2>Agent status</h2>
+        <div class="scroll"><table><tr><th scope="row">Three dots</th><td>working</td></tr><tr><th scope="row">Amber mark</th><td>needs you, with what it is asking</td></tr><tr><th scope="row">Green mark</th><td>finished, until you look</td></tr><tr><th scope="row">Red mark</th><td>failed, until you look</td></tr></table></div>
+        <p>Press <kbd>⇧⌘A</kbd> to go to the next agent waiting for you. Choose the sounds in Settings.</p>
+        <p>Whir shows any agent that supports the <a href="https://www.superlogical.com/rex/docs/build/program-status">Program Status Protocol</a>. OpenCode does. Claude Code does from version 2.1.295.</p>
+        <p>Two OpenCodes in one project share their tabs, so each can show the other's status.</p>
+      </section>
+
+      <section id="access">
+        <h2>Access and privacy</h2>
+        <p>Any program running as you can use the <code>whir</code> command. An agent that may run it can type into your other panes, and can use sites you are signed in to in Whir's browser. To turn commands off, go to Settings, then Agents.</p>
+        <p>Whir has no account and collects nothing. Your agent, and the sites you open, have their own policies.</p>
+      </section>
+
+      <section id="build">
+        <h2>Build it</h2>
+        <p>Whir is open source under the MIT licence. You need Xcode and zig 0.17.</p>
+        <pre><code>git clone https://github.com/rohanhariharan/whir
+cd whir
+Scripts/build-libghostty.sh
+swift run</code></pre>
+        <p>Report a problem on <a href="https://github.com/rohanhariharan/whir/issues">GitHub</a>.</p>
+      </section>
+    </main>
+
+    <nav class="island" aria-label="Primary">
+      <a href="/" aria-label="ptype home">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path transform="translate(3.5 0.5)" fill="currentColor" fill-rule="evenodd" d="M0 1 Q0 0 1 0 L8 0 Q9 0 9 1 L9 8 Q9 9 8 9 L4 9 Q3 9 3 10 L3 14 Q3 15 2 15 L1 15 Q0 15 0 14 Z M3 3.75 Q3 3 3.75 3 L5.25 3 Q6 3 6 3.75 L6 5.25 Q6 6 5.25 6 L3.75 6 Q3 6 3 5.25 Z" /></svg>
+      </a>
+      <a href="/#download">Download</a>
+      <a href="/features/">Features</a>
+      <a href="/docs/" aria-current="page">Docs</a>
+      <a href="mailto:hello@ptype.app">Contact</a>
+    </nav>
+  </body>
+</html>

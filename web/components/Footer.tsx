@@ -2,14 +2,13 @@ import PtypeMark from "./PtypeMark";
 import styles from "./Footer.module.css";
 
 const PRODUCT: [string, string][] = [
-  ["/proto", "proto Engine"],
-  ["/foragents", "Docs"],
+  ["/features/", "Whir"],
+  ["/docs/", "Docs"],
 ];
 
 const COMPANY: [string, string][] = [
   ["mailto:hello@ptype.app", "Contact"],
-  ["/foragents", "For agents"],
-  ["/legal", "Legal"],
+  ["/foragents/", "For agents"],
 ];
 
 export default function Footer() {

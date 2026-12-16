@@ -246,9 +246,6 @@ export default function ProtoAgent() {
                 <a className={s.btnSolid} href="#source">
                   Install
                 </a>
-                <a className={s.btnQuiet} href="/foragents">
-                  Read the docs
-                </a>
               </div>
             </Reveal>
           </div>

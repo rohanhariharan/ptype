@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Whir: a Mac terminal your agents can drive</title>
+    <meta name="description" content="Agents open panes, run commands and use a browser beside you, and Whir shows which one needs you." />
+    <link rel="canonical" href="https://ptype.app/features/" />
+    <meta property="og:title" content="Whir: a Mac terminal your agents can drive" />
+    <meta property="og:description" content="Agents open panes, run commands and use a browser beside you, and Whir shows which one needs you." />
+    <meta property="og:url" content="https://ptype.app/features/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://ptype.app/media/og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/assets/icon-32.png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/assets/icon-180.png" />
+    <link rel="stylesheet" href="/assets/pages.css" />
+  </head>
+  <body>
+    <main>
+      <h1>A Mac terminal your agents can drive</h1>
+      <p class="lede">They open panes, run commands and use a browser beside you. Your keyboard stays where you left it.</p>
+
+      <figure class="stage">
+        <div class="field">
+          <video class="window" id="demo" src="/media/agent-fixes-a-bug.mp4" poster="/media/agent-fixes-a-bug.webp" width="1860" height="1170" muted loop playsinline controls preload="metadata" aria-label="OpenCode, in a Whir pane, opens a shop in the browser pane, sees two $18 ferns total $1818, fixes the code, and checks the total is now $36."></video>
+        </div>
+        <figcaption>OpenCode fixes a shop that charges $1818 for two $18 ferns. Recorded in Whir at real speed.</figcaption>
+      </figure>
+
+      <section class="feature">
+        <h2>See which agent needs you</h2>
+        <p>Every session shows whether its agent is working, waiting for an answer, or done. Press <kbd>⇧⌘A</kbd> to go to the one that is waiting. Each event can have its own sound.</p>
+        <figure><div class="crop">
+          <picture>
+            <source srcset="/media/status-light.webp" media="(prefers-color-scheme: light)" />
+            <img class="window" src="/media/status-dark.webp" width="1500" height="640" alt="Whir's sidebar with three agents: one finished, one waiting with the words Permission needed, and one working." loading="lazy" />
+          </picture>
+        </div></figure>
+      </section>
+
+      <section class="feature">
+        <h2>Run something beside you, and know how it ended</h2>
+        <p>An agent, or you, can open a pane, wait for its command, and read what it printed. <code>whir wait</code> gives the exit code, so a failure never passes for a success.</p>
+        <figure><div class="crop">
+          <picture>
+            <source srcset="/media/commands-light.webp" media="(prefers-color-scheme: light)" />
+            <img class="window" src="/media/commands-dark.webp" width="2240" height="440" alt="A pane runs whir split to start a test beside it. whir wait prints failed, exit code 1, and whir read shows the two failing lines." loading="lazy" />
+          </picture>
+        </div></figure>
+      </section>
+
+      <section class="feature">
+        <h2>A browser an agent can read</h2>
+        <p>Agents get the page as an outline, with a name for everything they can click or fill in. They can also take screenshots and read the page's errors. This is the shop above, with two ferns in it:</p>
+        <pre><code>main
+  heading "Boston fern"
+  Likes shade, a drink twice a week, and being talked to.
+  Price
+  $18
+  Quantity
+  [e4] button "Fewer"
+  2
+  [e5] button "More" focused
+  Total
+  $1818
+  [e6] button "Add to basket"</code></pre>
+      </section>
+
+      <section class="feature">
+        <h2>A good terminal without any agents</h2>
+        <p>Whir is a native Mac app, drawn with Metal, on Ghostty's terminal core. It has split panes, workspaces, search, clickable links, accents and input methods, and light and dark themes that follow your Mac.</p>
+        <div class="actions">
+          <a class="button" href="/#download">Download for macOS</a>
+          <a href="https://github.com/rohanhariharan/whir">Source</a>
+        </div>
+      </section>
+
+      <script>
+        // Plays by itself unless you have asked your device for less motion.
+        const demo = document.getElementById("demo");
+        if (!matchMedia("(prefers-reduced-motion: reduce)").matches) demo.play().catch(() => {});
+      </script>
+    </main>
+
+    <nav class="island" aria-label="Primary">
+      <a href="/" aria-label="ptype home">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path transform="translate(3.5 0.5)" fill="currentColor" fill-rule="evenodd" d="M0 1 Q0 0 1 0 L8 0 Q9 0 9 1 L9 8 Q9 9 8 9 L4 9 Q3 9 3 10 L3 14 Q3 15 2 15 L1 15 Q0 15 0 14 Z M3 3.75 Q3 3 3.75 3 L5.25 3 Q6 3 6 3.75 L6 5.25 Q6 6 5.25 6 L3.75 6 Q3 6 3 5.25 Z" /></svg>
+      </a>
+      <a href="/#download">Download</a>
+      <a href="/features/" aria-current="page">Features</a>
+      <a href="/docs/">Docs</a>
+      <a href="mailto:hello@ptype.app">Contact</a>
+    </nav>
+  </body>
+</html>

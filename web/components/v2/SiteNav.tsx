@@ -33,7 +33,7 @@ export default function SiteNav({ active }: { active?: "proto" }) {
               <path d="M5.1 3.6 H10.4 V8.9" />
             </svg>
           </a>
-          <a href="/foragents">Docs</a>
+          <a href="/docs/">Docs</a>
         </nav>
       </div>
     </header>
