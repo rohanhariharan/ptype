@@ -1,0 +1,1038 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="whir is the open multiplexer for agents." />
+    <link rel="icon" href="assets/icon-32.png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="assets/icon-180.png" />
+    <title>whir — ptype</title>
+    <style>
+      @font-face {
+        font-family: "Switzer";
+        font-style: normal;
+        font-weight: 400;
+        font-display: fallback;
+        src: url("fonts/switzer-400.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: "Switzer";
+        font-style: normal;
+        font-weight: 500;
+        font-display: fallback;
+        src: url("fonts/switzer-500.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: "Pixelify Sans";
+        font-style: normal;
+        font-weight: 400 700;
+        font-display: swap;
+        src: url("fonts/pixelify-sans.woff2") format("woff2");
+      }
+
+      :root {
+        --font-sans: "Switzer", -apple-system, BlinkMacSystemFont,
+          "Helvetica Neue", Helvetica, Arial, sans-serif;
+        --font-mono: "Switzer", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+        --ink: #181d16;
+        --paper: #f5f5f4;
+        --muted: #b3b3b3;
+        --rule: rgba(24, 29, 22, 0.14);
+        --grid: rgba(24, 29, 22, 0.075);
+        --trace-1: #5f7d00;
+        --trace-2: #2f6bb0;
+        --trace-3: #b4522f;
+        --trace-4: #6b53b8;
+        --trace-5: #1f8a72;
+
+        --text-small: min(calc(0.3 * 1.2vw + 1rem), 1.54rem);
+        --text-h1: max(
+          calc(var(--text-small) * 1.4),
+          min(calc(1.25 * 1.2vw + 0.5rem), 2.75rem)
+        );
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-scheme="light"]) {
+          --ink: #ececea;
+          --paper: #10120f;
+          --muted: #737b6f;
+          --rule: rgba(236, 236, 234, 0.14);
+          --grid: rgba(236, 236, 234, 0.07);
+          --trace-1: #d7f45c;
+          --trace-2: #8fb0e8;
+          --trace-3: #e8896a;
+          --trace-4: #b6a4e8;
+          --trace-5: #7fd6b4;
+        }
+      }
+
+      * { box-sizing: border-box; }
+
+      html { background: var(--paper); }
+
+      body {
+        margin: 0;
+        min-height: 100svh;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: var(--font-sans);
+        font-weight: 300;
+        -webkit-font-smoothing: antialiased;
+        transition: background 0s;
+      }
+
+      /* ------------------------------------------------------------ shell -- */
+
+      .shell {
+        display: flex;
+        flex-direction: column;
+        min-height: 100svh;
+      }
+
+      .article {
+        position: relative;
+        z-index: 10;
+        display: flex;
+        flex-direction: column;
+        margin: 24px 0 96px;
+        padding: 0 24px;
+      }
+
+      @media (min-width: 640px) {
+        .article { margin: 28px 0 100px; padding: 0 40px; }
+      }
+
+      @media (min-width: 1024px) {
+        .article {
+          margin: 0;
+          padding: 32px 64px 96px;
+          min-height: 100svh;
+        }
+      }
+
+      .wordmark-mobile {
+        display: block;
+        height: 20px;
+        margin-bottom: 24px;
+        font-family: var(--font-mono);
+        font-size: 0.8125rem;
+        letter-spacing: 0.02em;
+        line-height: 20px;
+        color: var(--ink);
+        text-decoration: none;
+      }
+
+      @media (min-width: 1024px) {
+        .wordmark-mobile { display: none; }
+      }
+
+      /* ---------------------------------------------------------- squares -- */
+
+      .squares {
+        position: relative;
+        flex: 1 0 auto;
+        display: grid;
+        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+        transition: grid-template-columns 620ms cubic-bezier(0.22, 1, 0.36, 1);
+        gap: 0;
+        min-height: 28rem;
+        margin-top: 24px;
+        border-radius: 22px;
+        overflow: hidden;
+        background: #fff;
+      }
+
+      .squares.open { grid-template-columns: minmax(0, 1fr) minmax(0, 0fr); }
+
+      @media (min-width: 640px) { .squares { margin-top: 28px; } }
+      @media (min-width: 1024px) { .squares { margin-top: 0; } }
+
+      .square {
+        min-width: 0;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-scheme="light"]) .squares {
+          background: color-mix(in srgb, var(--ink) 6%, var(--paper));
+        }
+        :root:not([data-scheme="light"]) .squares::after {
+          content: "";
+          position: absolute;
+          inset: 0;
+          z-index: 1;
+          padding: 1px;
+          border-radius: inherit;
+          pointer-events: none;
+          background: linear-gradient(
+            145deg,
+            #ffffff52 0%,
+            #ffffff1f 14%,
+            #ffffff08 38%,
+            #0000 55%,
+            #ffffff08 80%,
+            #ffffff1a 100%
+          );
+          -webkit-mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0);
+          mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0);
+          -webkit-mask-clip: content-box, border-box;
+          mask-clip: content-box, border-box;
+          -webkit-mask-composite: xor;
+          mask-composite: exclude;
+        }
+        :root:not([data-scheme="light"]) .multiplexer::after {
+          background: radial-gradient(90% 55% at 0 0, #ffffff1a, #ffffff06 45%, #0000 75%),
+            radial-gradient(60% 35% at 100% 100%, #ffffff06, #0000 70%);
+        }
+      }
+
+      /* ------------------------------------------------------------- whir -- */
+
+      .whir-square > * { height: 100%; }
+
+      .whir {
+        position: relative;
+        isolation: isolate;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding: 2rem;
+        overflow: clip;
+        /* our blue, with the signal lime settling into the far corner */
+        background-color: #33568c;
+        background-image:
+          radial-gradient(62% 48% at 8% -10%, rgba(255, 255, 255, 0.3), transparent 58%),
+          radial-gradient(50% 46% at 103% 105%, rgba(215, 244, 92, 0.55), transparent 60%),
+          radial-gradient(40% 34% at 100% 96%, rgba(215, 244, 92, 0.3), transparent 65%),
+          radial-gradient(86% 76% at 84% 14%, rgba(126, 162, 223, 0.36), transparent 68%),
+          linear-gradient(150deg, #6a8fce 0%, #466ba8 38%, #2c4b7e 74%, #1e3557 100%);
+      }
+
+      .grain {
+        --d: 1px;
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        opacity: 0.5;
+        background-image: url("assets/grain.webp");
+        background-size: calc(256 * var(--d)) calc(256 * var(--d));
+        image-rendering: pixelated;
+      }
+      @media (min-resolution: 2dppx) { .grain { --d: 0.5px; } }
+
+      .whir .wordmark,
+      .whir .cta {
+        transition: opacity 180ms ease;
+      }
+
+      /* only the front layer's wordmark and pill fade; the download layer has
+         its own pill and must stay visible */
+      .squares.open .whir > .whir-head,
+      .squares.open .whir > .cta {
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .squares.open .multiplexer > * {
+        opacity: 0;
+        transition: opacity 220ms ease;
+      }
+
+      .whir-head {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+      }
+
+      /* the licence line speaks Switzer, not the pixel face */
+      .whir .license {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        font-family: var(--font-sans);
+        font-size: 13px;
+        font-weight: 400;
+        letter-spacing: 0;
+        line-height: 1;
+        color: rgba(244, 247, 252, 0.62);
+      }
+
+      .whir .license svg {
+        width: 14px;
+        height: 14px;
+        flex: none;
+        display: block;
+        overflow: visible;
+      }
+
+      .whir .wordmark {
+        margin: 0 0 -0.08em -0.04em;
+        font-family: "Pixelify Sans", var(--font-sans);
+        min-height: 0;
+        font-size: clamp(90px, 19vw, 250px);
+        font-weight: 500;
+        line-height: 0.9;
+        letter-spacing: -0.01em;
+        color: #f4f7fc;
+      }
+
+      .whir h2 {
+        color: #f4f7fc;
+        min-height: 3lh;
+        margin: 0;
+        font-family: var(--font-sans);
+        font-size: var(--text-h1);
+        font-weight: 500;
+        line-height: 1.15em;
+        letter-spacing: -0.02em;
+        text-wrap: balance;
+      }
+
+      .sub {
+        display: block;
+        color: rgba(244, 247, 252, 0.62);
+      }
+
+      /* ------------------------------------------------------- multiplexer -- */
+
+      .multiplexer {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding: 2rem;
+        overflow: clip;
+      }
+
+      .title {
+        min-height: 3lh;
+        margin: 0;
+        font-family: var(--font-sans);
+        font-size: var(--text-h1);
+        font-weight: 500;
+        line-height: 1.15em;
+        letter-spacing: -0.02em;
+        text-wrap: balance;
+        color: var(--ink);
+      }
+
+      .line { display: block; white-space: nowrap; }
+
+      /* ----------------------------------------------------------- switch -- */
+
+      /* the panel is a sheet of graph paper, and coloured traces run across
+         it: each one enters from the left at its own row and leaves the
+         bottom at its own column. Move the pointer and the nearest trace
+         re-routes; left alone, the grid routes itself. */
+      .multiplexer {
+        justify-content: flex-start;
+        gap: 4px;
+      }
+
+      .multiplexer .title {
+        position: relative;
+        z-index: 3;
+        min-height: 0;
+        padding-right: 1ch;
+        font-size: clamp(24px, 2.1vw, 32px);
+        line-height: 1.16;
+        text-wrap: pretty;
+      }
+
+      .title-note {
+        display: block;
+        margin-top: 0.5em;
+        color: color-mix(in srgb, var(--ink) 45%, transparent);
+        font-weight: 400;
+      }
+
+      .paper {
+        position: absolute;
+        inset: 0 0 0 1px;
+        z-index: 0;
+        pointer-events: none;
+        background-image:
+          linear-gradient(to right, var(--grid) 1px, transparent 1px),
+          linear-gradient(to bottom, var(--grid) 1px, transparent 1px);
+        background-size: 24px 24px;
+        -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16%, #000 100%);
+        mask-image: linear-gradient(to bottom, transparent 0, #000 16%, #000 100%);
+      }
+
+      .traces {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        display: block;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16%, #000 100%);
+        mask-image: linear-gradient(to bottom, transparent 0, #000 16%, #000 100%);
+      }
+
+      .streak {
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .head {
+        stroke: none;
+      }
+
+      /* ---------------------------------------------------------- download -- */
+
+      .dl {
+        position: absolute;
+        inset: 0;
+        z-index: 4;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-start;
+        gap: 0;
+        padding: 2rem;
+        opacity: 0;
+        transform: translateY(12px);
+        pointer-events: none;
+        transition:
+          opacity 320ms ease 240ms,
+          transform 480ms cubic-bezier(0.22, 1, 0.36, 1) 240ms;
+      }
+
+      .squares.open .dl {
+        opacity: 1;
+        transform: none;
+        pointer-events: auto;
+      }
+
+      .dl-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+
+      .dl-word {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        font-family: "Pixelify Sans", var(--font-sans);
+        font-size: 26px;
+        line-height: 0.9;
+        color: #f4f7fc;
+      }
+
+      .dl-icon {
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        display: block;
+      }
+
+      .dl-back {
+        padding: 6px 14px 7px;
+        border: 1px solid rgba(244, 247, 252, 0.28);
+        border-radius: 999px;
+        background: transparent;
+        color: rgba(244, 247, 252, 0.86);
+        font-family: "Pixelify Sans", var(--font-sans);
+        font-size: 13px;
+        cursor: pointer;
+        transition: border-color 0.16s ease, color 0.16s ease;
+      }
+
+      .dl-back:hover {
+        border-color: rgba(244, 247, 252, 0.6);
+        color: #fff;
+      }
+
+      .dl-body h3 {
+        margin: 0 0 16px;
+        max-width: 18ch;
+        font-size: clamp(26px, 2.6vw, 38px);
+        font-weight: 500;
+        line-height: 1.1;
+        letter-spacing: -0.02em;
+        color: #f4f7fc;
+      }
+
+      .dl-actions {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        flex-wrap: wrap;
+      }
+
+      /* the download pill flows with the layer instead of pinning to the card */
+      .dl .cta {
+        position: static;
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      .dl-body,
+      .dl-specs {
+        max-width: 44rem;
+      }
+
+      /* the middle block floats between the wordmark and the spec sheet */
+      .dl-body {
+        margin-top: auto;
+        margin-bottom: auto;
+        padding: 24px 0;
+      }
+
+      .dl-meta {
+        font-family: "Pixelify Sans", var(--font-sans);
+        font-size: 13px;
+        color: rgba(244, 247, 252, 0.66);
+      }
+
+      .dl-specs {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        font-size: 13px;
+        color: rgba(244, 247, 252, 0.62);
+      }
+
+      .dl-specs .row {
+        display: flex;
+        justify-content: space-between;
+        gap: 24px;
+        max-width: 34ch;
+        color: rgba(244, 247, 252, 0.5);
+      }
+
+      .dl-specs .row span:last-child {
+        color: rgba(244, 247, 252, 0.82);
+      }
+
+      .dl-specs pre {
+        margin: 4px 0 0;
+        padding: 11px 13px;
+        border-radius: 10px;
+        background: rgba(11, 20, 36, 0.45);
+        border: 1px solid rgba(244, 247, 252, 0.14);
+        font-family: "Fira Code", ui-monospace, Menlo, monospace;
+        font-size: 11px;
+        line-height: 1.55;
+        color: rgba(244, 247, 252, 0.9);
+        max-width: 100%;
+        overflow-x: auto;
+      }
+
+      /* -------------------------------------------------------------- cta -- */
+
+      .cta {
+        position: absolute;
+        bottom: 2rem;
+        left: 2rem;
+        display: inline-flex;
+        align-items: center;
+        padding: 0.6rem 1.15rem;
+        border-radius: 999px;
+        background: var(--ink);
+        color: var(--paper);
+        font-size: 1rem;
+        line-height: 1.25rem;
+        letter-spacing: -0.01em;
+        white-space: nowrap;
+        text-decoration: none;
+        transition: opacity 0.15s;
+      }
+      .cta:hover { opacity: 0.82; }
+
+      /* ------------------------------------------------------------ island -- */
+
+      /* a floating pane of glass: the page shows through it, blurred and
+         saturated, with a lit edge and a sheen across the top */
+      .island {
+        position: fixed;
+        left: 50%;
+        bottom: 24px;
+        z-index: 60;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        padding: 10px 20px 10px 15px;
+        border-radius: 999px;
+        font-family: var(--font-sans);
+        font-size: 0.875rem;
+        letter-spacing: 0;
+        color: var(--ink);
+        background: color-mix(in srgb, var(--paper) 52%, transparent);
+        -webkit-backdrop-filter: blur(26px) saturate(190%);
+        backdrop-filter: blur(26px) saturate(190%);
+        border: 1px solid color-mix(in srgb, var(--ink) 9%, transparent);
+        box-shadow:
+          0 1px 0 rgba(255, 255, 255, 0.55) inset,
+          0 -1px 0 rgba(255, 255, 255, 0.14) inset,
+          0 10px 34px -14px rgba(8, 16, 32, 0.5),
+          0 2px 8px rgba(8, 16, 32, 0.07);
+        isolation: isolate;
+      }
+
+      /* the sheen: light gathering at the top of the curve */
+      .island::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        border-radius: inherit;
+        pointer-events: none;
+        background:
+          radial-gradient(120% 130% at 50% -40%, rgba(255, 255, 255, 0.85), transparent 62%),
+          linear-gradient(to bottom, rgba(255, 255, 255, 0.16), transparent 52%);
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-scheme="light"]) .island {
+          background: color-mix(in srgb, var(--paper) 42%, transparent);
+          border-color: rgba(255, 255, 255, 0.13);
+          box-shadow:
+            0 1px 0 rgba(255, 255, 255, 0.16) inset,
+            0 -1px 0 rgba(255, 255, 255, 0.05) inset,
+            0 12px 38px -14px rgba(0, 0, 0, 0.75),
+            0 2px 8px rgba(0, 0, 0, 0.35);
+        }
+        :root:not([data-scheme="light"]) .island::before {
+          background:
+            radial-gradient(120% 120% at 50% -30%, rgba(255, 255, 255, 0.2), transparent 58%),
+            linear-gradient(to bottom, rgba(255, 255, 255, 0.06), transparent 52%);
+        }
+      }
+
+      .island a {
+        color: inherit;
+        text-decoration: none;
+        white-space: nowrap;
+        transition: opacity 0.16s ease;
+      }
+      .island a:hover { opacity: 0.6; }
+
+      .island-mark {
+        display: inline-flex;
+        align-items: center;
+        flex-shrink: 0;
+        margin-right: 2px;
+      }
+      .island-mark svg { width: 20px; height: 20px; display: block; }
+
+      .island-sep {
+        width: 1px;
+        height: 14px;
+        flex-shrink: 0;
+        background: color-mix(in srgb, var(--ink) 16%, transparent);
+      }
+
+      @media (max-width: 640px) {
+        .island {
+          gap: 11px;
+          bottom: 12px;
+          padding: 9px 13px 9px 11px;
+          font-size: 0.75rem;
+          max-width: calc(100vw - 24px);
+        }
+        .island-sep { display: none; }
+        .island-mark svg { width: 17px; height: 17px; }
+      }
+
+      /* ----------------------------------------------------------- mobile -- */
+
+      @media (max-width: 1023px) {
+        .squares {
+          flex: none;
+          grid-template-columns: minmax(0, 1fr);
+          min-height: 0;
+        }
+        .whir-square, .multiplexer { aspect-ratio: 3 / 2; }
+      }
+
+      @media (max-width: 767px) {
+        .whir-square {
+          aspect-ratio: auto;
+          min-height: 22rem;
+        }
+        .whir { padding: 1.5rem; }
+        .cta { bottom: 1.5rem; left: 1.5rem; }
+        .multiplexer {
+          aspect-ratio: auto;
+          justify-content: flex-start;
+          min-height: 30rem;
+          padding: 6rem 1.5rem 1.5rem;
+        }
+        .title, .whir h2 {
+          font-size: clamp(1.5rem, 7.8vw, 2rem);
+          line-height: 1.08;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <script>
+      // ?theme=light forces the light palette; otherwise follow the system
+      if (new URLSearchParams(location.search).get("theme") === "light") {
+        document.documentElement.setAttribute("data-scheme", "light");
+      }
+    </script>
+
+    <div class="shell">
+      <div class="article">
+        <div class="squares">
+          <div class="square whir-square">
+            <section class="whir" aria-label="whir">
+              <span class="grain" aria-hidden="true"></span>
+              <div class="whir-head">
+                <h2 class="wordmark">whir</h2>
+                <span class="license">
+                  <svg viewBox="0 0 14 14" fill="none" stroke="currentColor"
+                       stroke-width="1.1" stroke-linecap="round" aria-hidden="true">
+                    <path d="M7 3.1V12" />
+                    <path d="M4.3 12h5.4" />
+                    <circle cx="7" cy="2.5" r="0.85" />
+                    <path d="M2.4 4.6h9.2" />
+                    <path d="M2.4 4.6 1.2 8.3M2.4 4.6l1.2 3.7" />
+                    <path d="M11.6 4.6 10.4 8.3M11.6 4.6l1.2 3.7" />
+                    <path d="M0.7 8.3a1.7 1.7 0 0 0 3.4 0" />
+                    <path d="M9.9 8.3a1.7 1.7 0 0 0 3.4 0" />
+                  </svg>
+                  MIT 2.0
+                </span>
+              </div>
+              <a class="cta" href="#download" id="downloadCta">Download for macOS</a>
+
+              <div class="dl" id="dl" aria-hidden="true">
+                <div class="dl-top">
+                  <span class="dl-word">
+                    <img class="dl-icon" src="assets/icon-32.png" alt="" width="30" height="30" />
+                    whir
+                  </span>
+                  <button class="dl-back" id="dlBack" type="button">back</button>
+                </div>
+
+                <div class="dl-body">
+                  <h3>Take it with you.</h3>
+                  <div class="dl-actions">
+                    <a class="cta" href="downloads/whir-0.1-macos-arm64.zip" download>
+                      Download for macOS <span aria-hidden="true">↓</span>
+                    </a>
+                    <span class="dl-meta">0.1 · arm64 · 1.1 MB · MIT</span>
+                  </div>
+                </div>
+
+                <div class="dl-specs">
+                  <div class="row"><span>System</span><span>macOS 14 or later</span></div>
+                  <div class="row"><span>Terminal core</span><span>libghostty-vt 1.1.1</span></div>
+                  <div class="row"><span>Type</span><span>Fira Code Nerd Font, bundled</span></div>
+                  <pre>unzip whir-0.1-macos-arm64.zip
+cd whir
+xattr -d com.apple.quarantine ./whir
+./whir</pre>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <section class="square multiplexer">
+            <span class="paper" aria-hidden="true"></span>
+            <svg class="traces" id="traces" aria-hidden="true"></svg>
+
+            <h1 class="title">
+              The premium, open source terminal multiplexer.
+              <span class="title-note">Agent ready.</span>
+            </h1>
+          </section>
+        </div>
+
+        <nav class="island" aria-label="Primary">
+          <a class="island-mark" href="/" aria-label="ptype">
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <g transform="translate(3.5 0.5)">
+                <path
+                  fill="currentColor"
+                  fill-rule="evenodd"
+                  d="M0 1 Q0 0 1 0 L8 0 Q9 0 9 1 L9 8 Q9 9 8 9 L4 9 Q3 9 3 10 L3 14 Q3 15 2 15 L1 15 Q0 15 0 14 Z M3 3.75 Q3 3 3.75 3 L5.25 3 Q6 3 6 3.75 L6 5.25 Q6 6 5.25 6 L3.75 6 Q3 6 3 5.25 Z"
+                />
+              </g>
+            </svg>
+          </a>
+          <span class="island-sep" aria-hidden="true"></span>
+          <a href="#download" data-download>Download</a>
+          <a href="/proto">proto Engine</a>
+          <a href="/foragents">Docs</a>
+          <a href="/legal">Legal</a>
+          <a href="mailto:hello@ptype.app">Contact</a>
+        </nav>
+      </div>
+    </div>
+
+    <script>
+      const NS = "http://www.w3.org/2000/svg";
+      const panel = document.querySelector(".multiplexer");
+      const svg = document.getElementById("traces");
+
+      const CELL = 24;
+      const COUNT = 20;
+      const MAXLEN = 18;
+      const MAXSEG = MAXLEN + 1;
+
+      function make(tag, attrs) {
+        const node = document.createElementNS(NS, tag);
+        for (const k in attrs) node.setAttribute(k, attrs[k]);
+        return node;
+      }
+
+      let W = 0;
+      let H = 0;
+      let cols = 0;
+      let rows = 0;
+      let firstRow = 0;
+      const streaks = [];
+
+      const rnd = (a, b) => a + Math.random() * (b - a);
+      const pick = (n) => Math.floor(Math.random() * n);
+      const cx = (c) => c * CELL + CELL / 2;
+      const cy = (r) => r * CELL + CELL / 2;
+
+      // the next cell, and how long the move to it will take
+      function chooseNext(s) {
+        const head = s.path[s.path.length - 1];
+        const roll = Math.random();
+        let dir;
+
+        if (head.r >= rows - 1) dir = 2;
+        else if (roll < 0.62) dir = 2;
+        else if (roll < 0.81) dir = s.dir === 3 ? 2 : 0;
+        else dir = s.dir === 0 ? 2 : 3;
+
+        let c = head.c;
+        let r = head.r;
+        if (dir === 0) c -= 1;
+        else if (dir === 2) r += 1;
+        else if (dir === 3) c += 1;
+
+        if (c < 0 || c > cols - 1) {
+          c = head.c;
+          r = head.r + 1;
+          dir = 2;
+        }
+
+        if (r > rows - 1) {
+          respawn(s);
+          return;
+        }
+
+        s.dir = dir;
+        s.next = { c, r };
+        s.dur = s.speed * rnd(0.85, 1.2);
+      }
+
+      function respawn(s) {
+        s.len = 6 + pick(13);
+        s.path = [{ c: pick(cols), r: firstRow }];
+        s.speed = rnd(330, 620);
+        s.dir = 2;
+        s.next = null;
+        s.t0 = performance.now();
+        s.dur = s.speed * rnd(0.6, 1.6);
+        s.dirty = true;
+        chooseNext(s);
+      }
+
+      function settle(s, now) {
+        // a few cells in, so the field is already alive at first paint
+        s.len = 6 + pick(13);
+        s.path = [{ c: pick(cols), r: firstRow + pick(Math.max(1, rows - firstRow)) }];
+        s.speed = rnd(330, 620);
+        s.dir = 2;
+        s.next = null;
+        s.t0 = now;
+        s.dur = 1;
+        for (let i = 0; i < 3 + pick(8); i++) {
+          chooseNext(s);
+          s.path.push(s.next);
+          if (s.path.length > s.len) s.path.shift();
+          s.t0 += s.dur;
+        }
+        s.t0 = now;
+        s.dirty = true;
+        chooseNext(s);
+      }
+
+      function step(s, at) {
+        s.path.push(s.next);
+        if (s.path.length > s.len) s.path.shift();
+        s.t0 = at;
+        s.dirty = true;
+        chooseNext(s);
+      }
+
+      function build() {
+        const box = panel.getBoundingClientRect();
+        W = Math.round(box.width);
+        H = Math.round(box.height);
+
+        svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+        svg.replaceChildren();
+        streaks.length = 0;
+
+        cols = Math.max(4, Math.floor(W / CELL));
+        rows = Math.floor(H / CELL);
+
+        const head = panel.querySelector(".title").getBoundingClientRect();
+        firstRow = Math.min(Math.ceil((head.bottom - box.top + 26) / CELL), rows - 4);
+
+        const now = performance.now();
+
+        for (let i = 0; i < COUNT; i++) {
+          const s = { lines: [] };
+          const color = `var(--trace-${(i % 5) + 1})`;
+          s.lines = Array.from({ length: MAXSEG }, () =>
+            svg.appendChild(make("line", { class: "streak", stroke: color, opacity: 0 }))
+          );
+          s.headEl = svg.appendChild(make("circle", { class: "head", r: 2.4, fill: color, opacity: 0 }));
+          settle(s, now + rnd(0, 500));
+          streaks.push(s);
+        }
+      }
+
+      function draw(s, now) {
+        const pts = s.path;
+        const n = pts.length;
+        const last = pts[n - 1];
+        const nx = s.next || last;
+        const p = Math.min(1, Math.max(0, (now - s.t0) / s.dur));
+
+        // The tail slides off the back (replacing the point being dropped) and
+        // the head slides on past the last committed cell (appending to it),
+        // so corners stay square while the line travels through them.
+        const nodes = [];
+        if (n === 1) {
+          nodes.push({
+            c: last.c + (nx.c - last.c) * p,
+            r: last.r + (nx.r - last.r) * p,
+          });
+        } else {
+          const a = pts[0];
+          const b = pts[1];
+          nodes.push({ c: a.c + (b.c - a.c) * p, r: a.r + (b.r - a.r) * p });
+          for (let i = 1; i < n; i++) nodes.push(pts[i]);
+          nodes.push({
+            c: last.c + (nx.c - last.c) * p,
+            r: last.r + (nx.r - last.r) * p,
+          });
+        }
+
+        const segs = nodes.length - 1;
+
+        const put = (line, a, b) => {
+          line.setAttribute("x1", cx(a.c));
+          line.setAttribute("y1", cy(a.r));
+          line.setAttribute("x2", cx(b.c));
+          line.setAttribute("y2", cy(b.r));
+        };
+
+        if (s.dirty || s.segs !== segs) {
+          for (let i = 0; i < s.lines.length; i++) {
+            const line = s.lines[i];
+            if (i >= segs) {
+              line.setAttribute("opacity", 0);
+              continue;
+            }
+            put(line, nodes[i], nodes[i + 1]);
+            line.setAttribute("opacity", (0.05 + (0.95 * (i + 1)) / segs).toFixed(3));
+          }
+          s.segs = segs;
+          s.dirty = false;
+        } else if (segs > 1) {
+          // only the two ends travel; everything between them is parked
+          put(s.lines[0], nodes[0], nodes[1]);
+          put(s.lines[segs - 1], nodes[segs - 1], nodes[segs]);
+        }
+
+        const tip = nodes[nodes.length - 1];
+        s.headEl.setAttribute("cx", cx(tip.c));
+        s.headEl.setAttribute("cy", cy(tip.r));
+        s.headEl.setAttribute("opacity", segs > 0 ? 0.85 : 0);
+      }
+
+      function frame(now) {
+        for (const s of streaks) {
+          if (!s.next) chooseNext(s);
+          let guard = 0;
+          while (now >= s.t0 + s.dur && guard++ < 6) step(s, s.t0 + s.dur);
+          draw(s, now);
+        }
+        requestAnimationFrame(frame);
+      }
+
+      build();
+      if (document.fonts) document.fonts.ready.then(build);
+      new ResizeObserver(build).observe(panel);
+
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        requestAnimationFrame(frame);
+      } else {
+        for (const s of streaks) {
+          for (let i = 0; i < 4; i++) step(s, s.t0 + s.dur);
+          draw(s, performance.now());
+        }
+      }
+    </script>
+
+    <script>
+      // The whir card *is* the download page: clicking morphs it open by
+      // collapsing the right panel and rising a second layer inside the card.
+      (() => {
+        const squares = document.querySelector(".squares");
+        const cta = document.getElementById("downloadCta");
+        const back = document.getElementById("dlBack");
+        const dl = document.getElementById("dl");
+        if (!squares || !cta) return;
+
+        const setOpen = (state) => {
+          squares.classList.toggle("open", state);
+          if (dl) dl.setAttribute("aria-hidden", state ? "false" : "true");
+        };
+
+        const show = () => {
+          setOpen(true);
+          history.replaceState(null, "", "#download");
+        };
+
+        cta.addEventListener("click", (event) => {
+          event.preventDefault();
+          show();
+        });
+
+        if (back) {
+          back.addEventListener("click", (event) => {
+            event.preventDefault();
+            setOpen(false);
+            history.replaceState(null, "", location.pathname);
+          });
+        }
+
+        document.querySelectorAll("[data-download]").forEach((link) => {
+          link.addEventListener("click", (event) => {
+            event.preventDefault();
+            show();
+          });
+        });
+
+        document.addEventListener("keydown", (event) => {
+          if (event.key === "Escape") setOpen(false);
+        });
+
+        if (location.hash === "#download") setOpen(true);
+      })();
+    </script>
+
+  </body>
+</html>
