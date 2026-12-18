@@ -1,9 +1,10 @@
 # ptype
 
-> ptype makes Whir, an open source Mac terminal that agents can drive. Agents open panes, run commands, read the output and use a browser beside the person, and Whir shows which agent needs them.
+> ptype is building private, air-gapped AI: models that run on hardware you own and keep working with the network unplugged. Its first product is Whir, an open source Mac terminal that agents can drive. Agents open panes, run commands, read the output and use a browser beside the person, and Whir shows which agent needs them.
 
 ## Whir
 
+- [Whir](https://ptype.app/whir/): the download, and what Whir is.
 - [Features](https://ptype.app/features/): what it does, with a recording of an agent using it.
 - [Docs](https://ptype.app/docs/): install, shortcuts, commands, the browser, access and privacy.
 - [For agents](https://ptype.app/foragents.txt): how an agent uses the `whir` command. Read this first if the WHIR_PANE environment variable is set.

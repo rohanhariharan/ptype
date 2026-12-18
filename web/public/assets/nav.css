@@ -86,3 +86,8 @@
   .island-mark svg { width: 17px; height: 17px; }
 }
 @media (prefers-reduced-motion: reduce) { .island a { transition: none; } }
+
+/* Whir, with its app icon beside its name */
+.island-app { display: inline-flex; align-items: center; gap: 7px; }
+.island-app img { display: block; width: 18px; height: 18px; border-radius: 4.5px; }
+@media (max-width: 640px) { .island-app img { width: 16px; height: 16px; } }
