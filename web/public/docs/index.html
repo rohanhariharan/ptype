@@ -22,14 +22,14 @@
     <main class="reading">
       <h1>Docs</h1>
       <nav class="contents" aria-label="On this page">
-        <a href="#install">Install</a><a href="#agents">Set up an agent</a><a href="#background">Background tasks</a><a href="#quitting">Quitting and restarting</a><a href="#commands">Commands</a><a href="#panes">Panes and sessions</a><a href="#project">Review changes</a><a href="#files">Documents and files</a><a href="#text">Text</a><a href="#browser">Browser</a><a href="#status">Agent status</a><a href="#access">Access and privacy</a><a href="#build">Build it</a>
+        <a href="#install">Install</a><a href="#agents">Set up an agent</a><a href="#background">Background tasks</a><a href="#quitting">Quitting and restarting</a><a href="#commands">Commands</a><a href="#panes">Panes and sessions</a><a href="#worktrees">Worktrees</a><a href="#project">Review changes</a><a href="#files">Documents and files</a><a href="#text">Text</a><a href="#browser">Browser</a><a href="#status">Agent status</a><a href="#access">Access and privacy</a><a href="#build">Build it</a>
       </nav>
 
       <section id="install">
         <h2>Install</h2>
         <p>You need macOS 14 or later, on Apple silicon or Intel.</p>
         <ol>
-          <li><a href="/downloads/whir-0.3-macos-universal.zip">Download Whir</a> and unzip it.</li>
+          <li><a href="/downloads/whir-0.4-macos-universal.zip">Download Whir</a> and unzip it.</li>
           <li>Move Whir to Applications and open it. macOS blocks it, because Apple hasn't checked this version.</li>
           <li>In System Settings, open Privacy &amp; Security and choose Open Anyway. You only do this once.</li>
         </ol>
@@ -58,6 +58,9 @@ whir close p2
 whir bg -- npm run dev             # run it out of sight; prints its name
 whir bg                            # everything in the background
 
+whir worktree new fix -- claude    # an agent in its own copy
+whir worktree merge fix            # bring its commits back
+
 whir diff                          # show what changed
 whir open plan.md                  # show a document
 
@@ -71,9 +74,9 @@ whir browser click e4</code></pre>
 
       <section id="panes">
         <h2>Panes and sessions</h2>
-        <div class="scroll"><table><tr><th scope="row"><kbd>⌘D</kbd></th><td>split right</td></tr><tr><th scope="row"><kbd>⇧⌘D</kbd></th><td>split down</td></tr><tr><th scope="row"><kbd>⌘W</kbd></th><td>close the pane</td></tr><tr><th scope="row"><kbd>⌥⌘←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></th><td>move between panes</td></tr><tr><th scope="row"><kbd>⇧⌘Return</kbd></th><td>expand a pane, or put it back</td></tr><tr><th scope="row">Drag the gap</th><td>resize a split</td></tr><tr><th scope="row"><kbd>⌘,</kbd></th><td>settings</td></tr></table></div>
+        <div class="scroll"><table><tr><th scope="row"><kbd>⌘D</kbd></th><td>split right</td></tr><tr><th scope="row"><kbd>⇧⌘D</kbd></th><td>split down</td></tr><tr><th scope="row"><kbd>⌘W</kbd></th><td>close the pane</td></tr><tr><th scope="row"><kbd>⇧⌘T</kbd></th><td>bring back the last one you closed</td></tr><tr><th scope="row"><kbd>⌥⌘←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></th><td>move between panes</td></tr><tr><th scope="row"><kbd>⇧⌘Return</kbd></th><td>expand a pane, or put it back</td></tr><tr><th scope="row">Drag the gap</th><td>resize a split</td></tr><tr><th scope="row"><kbd>⌘K</kbd></th><td>go to any pane, run a saved command, or change the theme</td></tr><tr><th scope="row"><kbd>⌘,</kbd></th><td>settings, with twelve themes</td></tr></table></div>
         <p>Point at a pane for its controls: split, move to a session of its own, expand and close.</p>
-        <p>A new pane starts in the folder you are in. A pane closes when its shell exits.</p>
+        <p>A new pane starts in the folder you are in. A pane closes when its shell exits. With every pane closed, the window stays open on a start page.</p>
       </section>
 
       <section id="background">
@@ -86,6 +89,14 @@ whir browser click e4</code></pre>
         <h2>Quitting and restarting</h2>
         <p>If something is running when you quit, Whir asks whether to keep it. Kept terminals carry on without a window, and come back in their places, with everything they printed meanwhile, when you open Whir again. The same happens after a crash. Settings, then Behavior, can answer the question for good.</p>
         <p>Restarting your Mac stops them. When you open Whir afterwards, each pane comes back in its folder with a new shell. A Claude Code or OpenCode that was running opens its conversation again: Whir types <code>claude --resume</code> or <code>opencode --session</code> with the conversation's id. Background tasks don't start again. You can turn this off in Settings, then Behavior.</p>
+      </section>
+
+      <section id="worktrees">
+        <h2>Worktrees</h2>
+        <p>Press <kbd>⌥⌘N</kbd> to start an agent in a worktree: its own copy of the project, on its own branch, so several can work at once without touching each other's files. It starts from the last commit of the branch you are on. Files git ignores, such as <code>.env</code> and <code>node_modules</code>, aren't copied.</p>
+        <p>The list of agents shows each one's branch. In a worktree, <kbd>⌥⌘G</kbd> shows everything done there since it started.</p>
+        <p>When it is done, choose File, then Finish Worktree, to merge it back, delete it, or both. Only committed work can be merged. A merge that would conflict is refused with your files untouched, and deleting work that isn't merged asks again and says how much would go.</p>
+        <p>Agents can do the same with <code>whir worktree</code>. Copies are kept in <code>~/.whir/worktrees</code>.</p>
       </section>
 
       <section id="project">
@@ -117,7 +128,7 @@ whir browser click e4</code></pre>
       <section id="status">
         <h2>Agent status</h2>
         <div class="scroll"><table><tr><th scope="row">Three dots</th><td>working</td></tr><tr><th scope="row">Amber mark</th><td>needs you, with what it is asking</td></tr><tr><th scope="row">Green mark</th><td>finished, until you look</td></tr><tr><th scope="row">Red mark</th><td>failed, until you look</td></tr></table></div>
-        <p>Press <kbd>⇧⌘A</kbd> to go to the next agent waiting for you. Choose the sounds in Settings.</p>
+        <p>Press <kbd>⇧⌘I</kbd> for a list of every agent, or <kbd>⇧⌘A</kbd> to go to the next one waiting for you. Choose the sounds in Settings.</p>
         <p>Whir shows any agent that supports the <a href="https://www.superlogical.com/rex/docs/build/program-status">Program Status Protocol</a>. OpenCode does. Claude Code does from version 2.1.295.</p>
         <p>Two OpenCodes in one project share their tabs, so each can show the other's status.</p>
       </section>

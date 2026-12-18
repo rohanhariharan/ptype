@@ -77,6 +77,17 @@ cat /tmp/review.md</code></pre>
         </section>
 
       <section>
+        <h2>Giving an agent its own copy of the project</h2>
+        <p>Two agents editing the same files get in each other's way. If what you hand over changes files, and you or another agent may be changing them too, start it in a worktree:</p>
+        <pre><code>pane=$(whir worktree new fix-checkout -- claude)   # a new branch, in its own folder
+whir worktree                            # each one, and what isn't merged yet
+whir worktree merge fix-checkout         # into the branch it came from
+whir worktree remove fix-checkout        # the folder, its branch and its idle panes</code></pre>
+        <p>Run these from the project. The copy starts from the last commit of the branch you are on (<code>--from</code> picks another), so commit first if it needs your changes. Files git ignores, such as <code>.env</code> and <code>node_modules</code>, aren't in it: have the agent install what it needs. Tell it to commit when it is done, since only commits merge.</p>
+        <p>A merge that would conflict is refused before it touches anything; have the agent merge the base branch into its own, settle it there, and try again. <code>remove</code> refuses to lose work. Add <code>--discard</code> only if the person said to throw it away. Merge into the person's branch only if they asked for the result there.</p>
+      </section>
+
+      <section>
         <h2>Browser</h2>
         <pre><code>whir browser open localhost:3000         # opens beside you; prints its name, title, address
 whir browser snapshot p3                 # the page as an outline, with refs
