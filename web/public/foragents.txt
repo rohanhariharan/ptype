@@ -52,6 +52,25 @@ whir wait p2 --quiet 5                   # no output for five seconds
 whir wait p2 --exit                      # until the pane is closed
 ```
 
+## Running something in the background
+
+Start servers, watchers, long builds and anything else that should outlast you
+with `whir bg`, not with `&` or `nohup`. It keeps going when you finish, when your
+pane closes, and, if the person chooses, when they quit Whir. They can see it
+under Background Tasks in the sidebar, open it, and stop it.
+
+```sh
+server=$(whir bg --name "dev server" -- npm run dev)   # prints a pane, e.g. p4
+whir wait $server --text "ready"         # every pane command works on it
+whir read $server --lines 50
+whir bg                                  # all of them, and how each is doing
+whir close $server                       # stop it
+```
+
+It starts in the folder you are in. Run `whir bg` first, so you don't start a
+server that is already running, and close the ones you started once nobody needs
+them. Only the last ten that finished are kept.
+
 ## Handing work to another agent
 
 For one job with one answer, use the agent's own run-once mode. It prints plain

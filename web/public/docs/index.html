@@ -12,22 +12,24 @@
     <meta property="og:type" content="website" />
     <meta property="og:image" content="https://ptype.app/media/og.png" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="icon" href="/assets/icon-32.png" sizes="32x32" />
-    <link rel="apple-touch-icon" href="/assets/icon-180.png" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-icon.png" />
     <link rel="stylesheet" href="/assets/pages.css" />
+    <link rel="stylesheet" href="/assets/nav.css" />
   </head>
   <body>
     <main class="reading">
       <h1>Docs</h1>
       <nav class="contents" aria-label="On this page">
-        <a href="#install">Install</a><a href="#agents">Set up an agent</a><a href="#commands">Commands</a><a href="#panes">Panes and sessions</a><a href="#project">Review changes</a><a href="#files">Documents and files</a><a href="#text">Text</a><a href="#browser">Browser</a><a href="#status">Agent status</a><a href="#access">Access and privacy</a><a href="#build">Build it</a>
+        <a href="#install">Install</a><a href="#agents">Set up an agent</a><a href="#background">Background tasks</a><a href="#quitting">Quitting and restarting</a><a href="#commands">Commands</a><a href="#panes">Panes and sessions</a><a href="#project">Review changes</a><a href="#files">Documents and files</a><a href="#text">Text</a><a href="#browser">Browser</a><a href="#status">Agent status</a><a href="#access">Access and privacy</a><a href="#build">Build it</a>
       </nav>
 
       <section id="install">
         <h2>Install</h2>
         <p>You need macOS 14 or later, on Apple silicon or Intel.</p>
         <ol>
-          <li><a href="/downloads/whir-0.2.1-macos-universal.zip">Download Whir</a> and unzip it.</li>
+          <li><a href="/downloads/whir-0.3-macos-universal.zip">Download Whir</a> and unzip it.</li>
           <li>Move Whir to Applications and open it. macOS blocks it, because Apple hasn't checked this version.</li>
           <li>In System Settings, open Privacy &amp; Security and choose Open Anyway. You only do this once.</li>
         </ol>
@@ -35,7 +37,8 @@
 
       <section id="agents">
         <h2>Set up an agent</h2>
-        <p>In a Whir pane, run:</p>
+        <p>The first time you open Whir, it shows a welcome that lists the coding agents on your Mac. Set Up opens one and types a request to add a note about <code>whir guide</code> to the file it reads before every conversation, such as <code>~/.claude/CLAUDE.md</code>. Read it and press Return. Help, then Welcome to Whir, brings the page back.</p>
+        <p>To do it by hand, run this in a Whir pane:</p>
         <pre><code>whir skill install</code></pre>
         <p>This saves a guide to the <code>whir</code> command in <code>~/.claude/skills</code>, where Claude Code and OpenCode find it. Then ask for what you want, such as “run the tests in a pane beside us” or “open localhost:3000 and see why the form fails”.</p>
         <p>For any other agent, ask it to run <code>whir guide</code> first. The same guide is at <a href="/foragents/">For agents</a>.</p>
@@ -52,6 +55,9 @@ whir send p2 "git status" --enter  # type into it
 whir key p2 ctrl-c
 whir close p2
 
+whir bg -- npm run dev             # run it out of sight; prints its name
+whir bg                            # everything in the background
+
 whir diff                          # show what changed
 whir open plan.md                  # show a document
 
@@ -67,7 +73,19 @@ whir browser click e4</code></pre>
         <h2>Panes and sessions</h2>
         <div class="scroll"><table><tr><th scope="row"><kbd>⌘D</kbd></th><td>split right</td></tr><tr><th scope="row"><kbd>⇧⌘D</kbd></th><td>split down</td></tr><tr><th scope="row"><kbd>⌘W</kbd></th><td>close the pane</td></tr><tr><th scope="row"><kbd>⌥⌘←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></th><td>move between panes</td></tr><tr><th scope="row"><kbd>⇧⌘Return</kbd></th><td>expand a pane, or put it back</td></tr><tr><th scope="row">Drag the gap</th><td>resize a split</td></tr><tr><th scope="row"><kbd>⌘,</kbd></th><td>settings</td></tr></table></div>
         <p>Point at a pane for its controls: split, move to a session of its own, expand and close.</p>
-        <p>A new pane starts in the folder you are in. A pane closes when its shell exits. Quitting Whir ends everything running in it.</p>
+        <p>A new pane starts in the folder you are in. A pane closes when its shell exits.</p>
+      </section>
+
+      <section id="background">
+        <h2>Background tasks</h2>
+        <p><code>whir bg -- npm run dev</code> starts a command that belongs to no pane, so it carries on when the pane or agent that started it is gone. Every pane command works on it: <code>whir wait</code>, <code>whir read</code>, <code>whir close</code>.</p>
+        <p>While there are any, Background Tasks at the foot of the sidebar opens to show each one, how long it has run, and how it ended. Press a task to open it beside you; closing that pane puts it back if it is still running. The cross stops it. The last ten to finish are kept.</p>
+      </section>
+
+      <section id="quitting">
+        <h2>Quitting and restarting</h2>
+        <p>If something is running when you quit, Whir asks whether to keep it. Kept terminals carry on without a window, and come back in their places, with everything they printed meanwhile, when you open Whir again. The same happens after a crash. Settings, then Behavior, can answer the question for good.</p>
+        <p>Restarting your Mac stops them. When you open Whir afterwards, each pane comes back in its folder with a new shell. A Claude Code or OpenCode that was running opens its conversation again: Whir types <code>claude --resume</code> or <code>opencode --session</code> with the conversation's id. Background tasks don't start again. You can turn this off in Settings, then Behavior.</p>
       </section>
 
       <section id="project">
@@ -122,10 +140,11 @@ swift run</code></pre>
     </main>
 
     <nav class="island" aria-label="Primary">
-      <a href="/" aria-label="ptype home">
+      <a class="island-mark" href="/" aria-label="ptype home">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path transform="translate(3.5 0.5)" fill="currentColor" fill-rule="evenodd" d="M0 1 Q0 0 1 0 L8 0 Q9 0 9 1 L9 8 Q9 9 8 9 L4 9 Q3 9 3 10 L3 14 Q3 15 2 15 L1 15 Q0 15 0 14 Z M3 3.75 Q3 3 3.75 3 L5.25 3 Q6 3 6 3.75 L6 5.25 Q6 6 5.25 6 L3.75 6 Q3 6 3 5.25 Z" /></svg>
       </a>
-      <a href="/#download">Download</a>
+      <span class="island-sep" aria-hidden="true"></span>
+      <a href="/#download" data-download>Download</a>
       <a href="/features/">Features</a>
       <a href="/docs/" aria-current="page">Docs</a>
       <a href="mailto:hello@ptype.app">Contact</a>

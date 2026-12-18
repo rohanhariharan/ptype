@@ -12,9 +12,11 @@
     <meta property="og:type" content="website" />
     <meta property="og:image" content="https://ptype.app/media/og.png" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="icon" href="/assets/icon-32.png" sizes="32x32" />
-    <link rel="apple-touch-icon" href="/assets/icon-180.png" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-icon.png" />
     <link rel="stylesheet" href="/assets/pages.css" />
+    <link rel="stylesheet" href="/assets/nav.css" />
   </head>
   <body>
     <main class="reading">
@@ -46,6 +48,17 @@ whir close p2</code></pre>
 whir wait p2 --quiet 5                   # no output for five seconds
 whir wait p2 --exit                      # until the pane is closed</code></pre>
         </section>
+
+      <section>
+        <h2>Running something in the background</h2>
+        <p>Start servers, watchers, long builds and anything else that should outlast you with <code>whir bg</code>, not with <code>&amp;</code> or <code>nohup</code>. It keeps going when you finish, when your pane closes, and, if the person chooses, when they quit Whir. They can see it under Background Tasks in the sidebar, open it, and stop it.</p>
+        <pre><code>server=$(whir bg --name "dev server" -- npm run dev)   # prints a pane, e.g. p4
+whir wait $server --text "ready"         # every pane command works on it
+whir read $server --lines 50
+whir bg                                  # all of them, and how each is doing
+whir close $server                       # stop it</code></pre>
+        <p>It starts in the folder you are in. Run <code>whir bg</code> first, so you don't start a server that is already running, and close the ones you started once nobody needs them. Only the last ten that finished are kept.</p>
+      </section>
 
       <section>
         <h2>Handing work to another agent</h2>
@@ -86,10 +99,11 @@ whir browser goto p3 /settings.html      # also back, forward, reload, scroll</c
     </main>
 
     <nav class="island" aria-label="Primary">
-      <a href="/" aria-label="ptype home">
+      <a class="island-mark" href="/" aria-label="ptype home">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path transform="translate(3.5 0.5)" fill="currentColor" fill-rule="evenodd" d="M0 1 Q0 0 1 0 L8 0 Q9 0 9 1 L9 8 Q9 9 8 9 L4 9 Q3 9 3 10 L3 14 Q3 15 2 15 L1 15 Q0 15 0 14 Z M3 3.75 Q3 3 3.75 3 L5.25 3 Q6 3 6 3.75 L6 5.25 Q6 6 5.25 6 L3.75 6 Q3 6 3 5.25 Z" /></svg>
       </a>
-      <a href="/#download">Download</a>
+      <span class="island-sep" aria-hidden="true"></span>
+      <a href="/#download" data-download>Download</a>
       <a href="/features/">Features</a>
       <a href="/docs/">Docs</a>
       <a href="mailto:hello@ptype.app">Contact</a>
