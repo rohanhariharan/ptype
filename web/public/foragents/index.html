@@ -42,11 +42,16 @@ whir key p2 ctrl-c                       # keys: enter, up, escape, shift-tab, a
 whir wait p2                             # until it is done or needs an answer
 whir close p2</code></pre>
         <p>New panes go where there is room. Say <code>split right</code> or <code>split down</code> only if the person cares which.</p>
-        <p><code>whir wait</code> prints how it ended: <code>finished: exit code 0</code>, <code>failed: exit code 1</code>, <code>idle</code> if nothing has run or the shell doesn't say, or <code>waiting: &lt;question&gt;</code> when an agent wants an answer. It exits 0 in all of these, so read what it prints. Exit code 3 means the time ran out (<code>--timeout</code>, 600 seconds by default).</p>
+        <p><code>whir wait</code> prints how it ended: <code>finished: exit code 0</code>, <code>failed: exit code 1</code>, <code>idle</code> if nothing has run or the shell doesn't say, or <code>waiting: &lt;question&gt;</code> when an agent wants an answer. It exits 0 in all of these, so read what it prints. Exit code 3 means the time ran out (<code>--timeout</code>, 600 seconds by default). If <code>whir</code> itself misbehaves, <code>whir doctor</code> says what is wrong.</p>
         <p>It knows when a command returns to the shell, and when an agent that reports its state stops working. For a server or a program that says nothing, wait for something you can see instead:</p>
         <pre><code>whir wait p2 --text "Listening on"       # already on screen counts too
 whir wait p2 --quiet 5                   # no output for five seconds
 whir wait p2 --exit                      # until the pane is closed</code></pre>
+        <p>To watch something as it happens, follow it. This prints the last ten lines and then each new one, and ends when the command does:</p>
+        <pre><code>whir follow p2                           # --lines 0 for only what is new
+whir follow p2 --timeout 30              # a server never ends, so say when to stop</code></pre>
+        <p>To react to several panes, listen instead of asking again and again. Each line is one JSON object: <code>opened</code>, <code>closed</code>, <code>focused</code>, <code>state</code>, <code>program</code>, or <code>command</code> with its <code>exitCode</code>. It goes on until <code>--timeout</code>.</p>
+        <pre><code>whir events --json p2 p3 --timeout 300</code></pre>
         </section>
 
       <section>
@@ -55,9 +60,18 @@ whir wait p2 --exit                      # until the pane is closed</code></pre>
         <pre><code>server=$(whir bg --name "dev server" -- npm run dev)   # prints a pane, e.g. p4
 whir wait $server --text "ready"         # every pane command works on it
 whir read $server --lines 50
+tail -n 100 "$(whir log $server)"        # everything it printed, as a plain file
 whir bg                                  # all of them, and how each is doing
 whir close $server                       # stop it</code></pre>
-        <p>It starts in the folder you are in. Run <code>whir bg</code> first, so you don't start a server that is already running, and close the ones you started once nobody needs them. Only the last ten that finished are kept.</p>
+        <p>Every task's output goes to a file, without colours, a line at a time. <code>whir log</code> prints where, and <code>--json</code> has it as <code>logPath</code>. Search the file rather than reading long output from the screen. It stays for a week after the last line, even once the task is closed.</p>
+        <p>With several jobs going, let the first to finish come to you:</p>
+        <pre><code>whir bg --name unit -- npm test
+whir bg --name types -- npm run typecheck
+whir wait --any                          # prints e.g. `p5 failed: exit code 1`
+whir wait --any                          # and then the other one</code></pre>
+        <p>With no panes named, that is the tasks you started. It tells you about each one once, and exits 1 when there is nothing more to hear. Name panes to wait for the first of those instead; leave out the ones you have dealt with.</p>
+        <p><code>whir bg --notify -- command</code> also tells the person when it ends. Use it for long jobs they are waiting for, not for everything.</p>
+        <p>It starts in the folder you are in. Run <code>whir bg</code> first, so you don't start a server that is already running, and close the ones you started once nobody needs them. <code>whir bg</code> lists only the last ten that finished.</p>
       </section>
 
       <section>
