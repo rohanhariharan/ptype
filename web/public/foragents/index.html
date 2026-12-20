@@ -33,9 +33,11 @@
         <pre><code>whir list                                # every pane: program, folder, state
 whir split -- npm test                   # run something beside you; prints its name, e.g. p2
 whir split --cwd ../api                  # a shell in another folder
+whir split --on build-box -- make        # on another computer, over ssh
 whir new --new-workspace review -- claude  # in the background, out of the way
 whir read p2                             # what is on its screen
 whir read p2 --lines 200                 # further back; --all for everything
+whir read p2 --last                      # only what its last command printed (zsh)
 whir send p2 "git status" --enter        # type into it
 whir send p2 - --enter &lt; prompt.md       # long or multi-line text
 whir key p2 ctrl-c                       # keys: enter, up, escape, shift-tab, alt-b …
@@ -47,6 +49,7 @@ whir close p2</code></pre>
         <pre><code>whir wait p2 --text "Listening on"       # already on screen counts too
 whir wait p2 --quiet 5                   # no output for five seconds
 whir wait p2 --exit                      # until the pane is closed</code></pre>
+        <p><code>--on</code> takes a name from <code>~/.ssh/config</code> or <code>user@address</code>. The command is typed once someone is signed in, so if ssh asks for a password, leave that to the person. Whir can't see when a command over there ends: wait with <code>--text</code> or <code>--quiet</code>. If the pane says <code>not connected</code>, <code>whir key p2 enter</code> connects again; if the computer has tmux, what you started is still running. Use only computers the person told you to.</p>
         <p>To watch something as it happens, follow it. This prints the last ten lines and then each new one, and ends when the command does:</p>
         <pre><code>whir follow p2                           # --lines 0 for only what is new
 whir follow p2 --timeout 30              # a server never ends, so say when to stop</code></pre>

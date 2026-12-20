@@ -5,17 +5,18 @@
 ## Whir
 
 - [Whir](https://ptype.app/whir/): the download, and what Whir is.
-- [Features](https://ptype.app/features/): what it does, with a recording of an agent using it.
+- [Features](https://ptype.app/features/): what it does, with pictures.
 - [Docs](https://ptype.app/docs/): install, shortcuts, commands, the browser, access and privacy.
 - [For agents](https://ptype.app/foragents.txt): how an agent uses the `whir` command. Read this first if the WHIR_PANE environment variable is set.
 - [Source](https://github.com/rohanhariharan/whir): Swift and AppKit, on libghostty. MIT licence.
-- [Download](https://ptype.app/downloads/whir-0.5.1-macos-universal.zip): version 0.5.1, macOS 14 or later, Apple silicon and Intel.
+- [Download](https://ptype.app/downloads/whir-0.6-macos-universal.zip): version 0.6, macOS 14 or later, Apple silicon and Intel.
 
 ## In short
 
 - In a Whir pane, WHIR_PANE holds the pane's name and `whir` is on the path.
 - `whir guide` prints full instructions. `whir skill install` saves them in ~/.claude/skills.
 - `whir split -- <command>`, `whir wait <pane>`, `whir read <pane>` run something and report how it ended.
+- `whir split --on <computer> -- <command>` does the same on another computer over ssh, and `whir read <pane> --last` prints only what the last command did.
 - `whir bg -- <command>` runs a server or long job out of sight, so it outlasts you. `whir bg` lists them, `whir log <pane>` names the file with all it printed, and `whir wait --any` waits for the first to finish.
 - `whir events --json` prints what happens in every pane, as it does.
 - `whir worktree new <branch> -- <command>` gives an agent its own copy of the project on its own branch. `whir worktree merge <branch>` brings it back.

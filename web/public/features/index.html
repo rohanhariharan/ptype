@@ -3,11 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Whir: a Mac terminal your agents can drive</title>
-    <meta name="description" content="Agents open panes, run commands and use a browser beside you, and Whir shows which one needs you." />
+    <title>Whir features</title>
+    <meta name="description" content="Agent status, diffs you can comment on, worktrees, background tasks, a browser agents can read, terminals on other computers, images and 27 themes." />
     <link rel="canonical" href="https://ptype.app/features/" />
     <meta property="og:title" content="Whir: a Mac terminal your agents can drive" />
-    <meta property="og:description" content="Agents open panes, run commands and use a browser beside you, and Whir shows which one needs you." />
+    <meta property="og:description" content="Agent status, diffs you can comment on, worktrees, background tasks, a browser agents can read, terminals on other computers, images and 27 themes." />
     <meta property="og:url" content="https://ptype.app/features/" />
     <meta property="og:type" content="website" />
     <meta property="og:image" content="https://ptype.app/media/og.png" />
@@ -15,118 +15,132 @@
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="apple-touch-icon" href="/apple-icon.png" />
-    <link rel="stylesheet" href="/assets/pages.css" />
+    <link rel="stylesheet" href="/assets/features.css" />
     <link rel="stylesheet" href="/assets/nav.css" />
   </head>
   <body>
     <main>
-      <h1>A Mac terminal your agents can drive</h1>
-      <p class="lede">They open panes, run commands and use a browser beside you. Your keyboard stays where you left it.</p>
-
-      <figure class="stage">
-        <div class="field">
-          <video class="window" id="demo" src="/media/agent-fixes-a-bug.mp4" poster="/media/agent-fixes-a-bug.webp" width="1860" height="1170" muted loop playsinline controls preload="metadata" aria-label="OpenCode, in a Whir pane, opens a shop in the browser pane, sees two $18 ferns total $1818, fixes the code, and checks the total is now $36."></video>
+      <div class="top">
+        <h1>A Mac terminal your agents can drive</h1>
+        <div>
+          <p>Run several coding agents side by side, see which one needs you, and review what they changed without leaving the window.</p>
+          <div class="actions">
+            <a class="button" href="/whir/#download">Download for macOS</a>
+            <a href="https://github.com/rohanhariharan/whir">Source</a>
+          </div>
         </div>
-        <figcaption>OpenCode fixes a shop that charges $1818 for two $18 ferns. Recorded in Whir at real speed.</figcaption>
-      </figure>
+      </div>
+      <figure class="shot wide" style="--look: 0%"><picture><source srcset="/media/glass/window-light.webp" media="(prefers-color-scheme: light)" /><img src="/media/glass/window-dark.webp" width="2520" height="1620" alt="Whir over a sunset-coloured desktop, which shows through its frosted sidebar. Tests pass in one pane, and beside it is the project as a tree with the changes to total.js open." /></picture></figure>
 
-      <section class="feature">
-        <h2>See which agent needs you</h2>
-        <p>Every session shows whether its agent is working, waiting for an answer, or done. Press <kbd>⇧⌘A</kbd> to go to the one that is waiting. Each event can have its own sound, and a notification when you are in another app.</p>
-        <figure><div class="crop">
-          <picture>
-            <source srcset="/media/status-light.webp" media="(prefers-color-scheme: light)" />
-            <img class="window" src="/media/status-dark.webp" width="1500" height="640" alt="Whir's sidebar with three agents: one finished, one waiting with the words Permission needed, and one working." loading="lazy" />
-          </picture>
-        </div></figure>
+      <section class="beside">
+        <div class="words">
+          <h2>See which agent needs you</h2>
+          <p>The sidebar shows who is working, who is done and who is asking, with the question itself. <kbd>⇧⌘A</kbd> goes to the next one waiting, and <kbd>⇧⌘I</kbd> lists them all.</p>
+          <p>In another app? You get a notification when an agent needs you or finishes, and when a command that ran for more than 30 seconds ends. Asking, finishing and failing can each have a sound.</p>
+        </div>
+        <figure class="shot"><picture><source srcset="/media/glass/agents-light.webp" media="(prefers-color-scheme: light)" /><img src="/media/glass/agents-dark.webp" width="1240" height="860" alt="The list of agents: Claude Code asks Run the migration, Codex has finished, and OpenCode is reading the tests." loading="lazy" /></picture></figure>
       </section>
 
-      <section class="feature">
-        <h2>Set up your agents on the first day</h2>
-        <p>Whir opens on a welcome that finds the coding agents on your Mac. For each one, it opens the agent and types a request to add a note about Whir to the file it reads every time. You read it and press Return, so nothing is sent without you.</p>
-        <figure class="narrow"><div class="crop">
-          <picture>
-            <source srcset="/media/welcome-light.webp" media="(prefers-color-scheme: light)" />
-            <img class="window" src="/media/welcome-dark.webp" width="900" height="1150" alt="The welcome page: the logos of seven coding agents above a list, with Claude Code ready to set up, OpenCode done, and the others not installed." loading="lazy" />
-          </picture>
-        </div></figure>
+      <section>
+        <div class="over">
+          <h2>Review their work, and answer in the diff</h2>
+          <p>Changes, files, history, branches and pull requests sit beside the terminal and keep up as an agent works. Write a comment on any line, then send them all to the agent as one message.</p>
+        </div>
+        <figure class="shot wide" style="--look: 100%"><picture><source srcset="/media/glass/review-light.webp" media="(prefers-color-scheme: light)" /><img src="/media/glass/review-dark.webp" width="2520" height="1620" alt="The changes to total.js with a comment under one line, Round this to cents and add a test for it, and a button that sends it to Claude Code." loading="lazy" /></picture></figure>
       </section>
 
-      <section class="feature">
-        <h2>Give each agent its own copy</h2>
-        <p>Press <kbd>⌥⌘N</kbd> to start an agent on its own branch, in its own copy of your project, so several can work at once without getting in each other's way. When one is done, merge it back or delete it. A conflict never reaches your files, and unmerged work is never deleted without asking.</p>
-      </section>
+      <section>
+        <div class="over">
+          <h2>Agents use the window too</h2>
+          <p>With the <code>whir</code> command, an agent opens panes, runs things and reads how they ended. It can also use a web page, which it gets as an outline with a name for everything it can press. Your keyboard stays where you left it.</p>
+        </div>
+        <figure class="shot wide" style="--look: 24%"><picture><source srcset="/media/glass/browser-light.webp" media="(prefers-color-scheme: light)" /><img src="/media/glass/browser-dark.webp" width="2520" height="1620" alt="An agent’s commands on the left: whir browser open, snapshot and click. On the right, the shop page they control now shows two ferns for $36." loading="lazy" /></picture></figure>
 
-      <section class="feature">
-        <h2>Review what they changed</h2>
-        <p>See your project as a tree and open any file's changes in place. History, branches and pull requests are beside it. It all keeps up while an agent works, and never changes the project itself.</p>
-        <figure><div class="crop">
-          <picture>
-            <source srcset="/media/review-light.webp" media="(prefers-color-scheme: light)" />
-            <img class="window" src="/media/review-dark.webp" width="1860" height="1170" alt="Passing tests in a terminal and, beside it, a project's files as a tree with the changes to total.js open." loading="lazy" />
-          </picture>
-        </div></figure>
-      </section>
+        <div class="beside flip after">
+          <figure class="shot"><picture><source srcset="/media/glass/tasks-light.webp" media="(prefers-color-scheme: light)" /><img src="/media/glass/tasks-dark.webp" width="1240" height="860" alt="Background Tasks at the foot of the sidebar: the dev server is running, the tests passed, and types failed with exit 2." loading="lazy" /></picture></figure>
+          <div class="words">
+            <h3>Servers and long jobs, out of sight</h3>
+            <p><code>whir bg</code> runs a command that belongs to no pane, so it outlasts the agent that started it. The sidebar shows how each one is doing, and everything it printed is kept in a file for a week.</p>
+          </div>
+        </div>
 
-      <section class="feature">
-        <h2>Run something beside you, and know how it ended</h2>
-        <p>An agent, or you, can open a pane, wait for its command, and read what it printed. <code>whir wait</code> gives the exit code, so a failure never passes for a success.</p>
-        <figure><div class="crop">
-          <picture>
-            <source srcset="/media/commands-light.webp" media="(prefers-color-scheme: light)" />
-            <img class="window" src="/media/commands-dark.webp" width="2240" height="440" alt="A pane runs whir split to start a test beside it. whir wait prints failed, exit code 1, and whir read shows the two failing lines." loading="lazy" />
-          </picture>
-        </div></figure>
-      </section>
-
-      <section class="feature">
-        <h2>Keep servers running out of sight</h2>
-        <p><code>whir bg</code> starts a dev server, a watcher or a long build that belongs to no pane, so it carries on after the agent that started it is done. Background Tasks, at the foot of the sidebar, shows each one and how it ended. Press one to open it beside you.</p>
-        <figure><div class="crop">
-          <picture>
-            <source srcset="/media/background-light.webp" media="(prefers-color-scheme: light)" />
-            <img class="window" src="/media/background-dark.webp" width="1500" height="480" alt="Background Tasks open in the sidebar: npm run dev running, npm test passed, cargo build failed with exit 2, and Claude asking Run the migration? Beside it, the whir bg commands that started them." loading="lazy" />
-          </picture>
-        </div></figure>
-      </section>
-
-      <section class="feature">
-        <h2>A browser an agent can read</h2>
-        <p>Agents get the page as an outline, with a name for everything they can click or fill in. They can also take screenshots and read the page's errors. This is the shop above, with two ferns in it:</p>
-        <pre><code>main
-  heading "Boston fern"
-  Likes shade, a drink twice a week, and being talked to.
-  Price
-  $18
-  Quantity
-  [e4] button "Fewer"
-  2
-  [e5] button "More" focused
-  Total
-  $1818
-  [e6] button "Add to basket"</code></pre>
-      </section>
-
-      <section class="feature">
-        <h2>Quit, or restart your Mac, and carry on</h2>
-        <p>Quit Whir and choose to keep your terminals, and everything in them goes on running. Open it again and each pane is back where it was, with everything it printed meanwhile. If your Mac restarts, panes come back in their folders, and Claude Code and OpenCode open the conversation they had.</p>
-      </section>
-
-      <section class="feature">
-        <h2>A good terminal without any agents</h2>
-        <p>Whir is a native Mac app, drawn with Metal, on Ghostty's terminal core. It has split panes, workspaces, search, clickable links, a reader for Markdown, accents and input methods, a command palette, images, ligatures, and 27 themes, each light and dark to follow your Mac. Bring your own theme from Ghostty or iTerm2, and change any of Whir's shortcuts.</p>
-        <p>It can drop down over any app with a shortcut, or be your Mac's default terminal. New versions install with one press, around the terminals you have open.</p>
-        <div class="actions">
-          <a class="button" href="/whir/#download">Download for macOS</a>
-          <a href="https://github.com/rohanhariharan/whir">Source</a>
+        <div class="beside after">
+          <div class="words">
+            <h3>A separate copy for each agent</h3>
+            <p><kbd>⌥⌘N</kbd> starts an agent on its own branch, in its own copy of the project, so several can work at once. Merge it back when it’s done. A merge that would conflict is refused before it touches your files, and unmerged work is never deleted without asking.</p>
+          </div>
+          <div class="glass"><pre><code>whir worktree new fix-checkout -- claude
+whir worktree merge fix-checkout
+whir worktree remove fix-checkout</code></pre></div>
         </div>
       </section>
 
-      <script>
-        // Plays by itself unless you have asked your device for less motion.
-        const demo = document.getElementById("demo");
-        if (!matchMedia("(prefers-reduced-motion: reduce)").matches) demo.play().catch(() => {});
-      </script>
+      <section>
+        <div class="beside flip">
+          <figure class="shot"><picture><source srcset="/media/glass/computers-light.webp" media="(prefers-color-scheme: light)" /><img src="/media/glass/computers-dark.webp" width="1900" height="1150" alt="A list of computers to connect to: build-box, mac-mini and staging, each with its address." loading="lazy" /></picture></figure>
+          <div class="words">
+            <h2>Work on other computers</h2>
+            <p><kbd>⇧⌘K</kbd> opens a terminal over ssh on any computer in your ssh config, or an address you type. Split it, and the new pane is on the same computer.</p>
+            <p>If that computer has tmux 3, your programs there keep running when the connection drops. Press Return to go back to them.</p>
+          </div>
+        </div>
+        <div class="glass panes three">
+          <div><h3>Quit Whir</h3><p>Keep your terminals when you quit and they carry on without a window. Open Whir again and each is back in its place, with everything it printed meanwhile.</p></div>
+          <div><h3>Restart your Mac</h3><p>Panes come back in their folders, and Claude Code and OpenCode reopen the conversations they had.</p></div>
+          <div><h3>Close a pane by mistake</h3><p><kbd>⇧⌘T</kbd> brings it back with what it showed. If a program is still running, Whir asks before closing it.</p></div>
+        </div>
+      </section>
+
+      <section>
+        <div class="over">
+          <h2>A good terminal on its own</h2>
+          <p>Whir is a native app written in Swift, drawn with Metal, on Ghostty’s terminal core. It’s free and open source.</p>
+        </div>
+        <figure class="shot wide" style="--look: 0%"><picture><source srcset="/media/glass/terminal-light.webp" media="(prefers-color-scheme: light)" /><img src="/media/glass/terminal-dark.webp" width="1960" height="960" alt="A photo of a lavender field shown in the terminal, code with joined-up arrows, and a red bar beside a command that failed." loading="lazy" /></picture></figure>
+        <div class="glass panes three" style="margin-top: 14px">
+          <div><h3>Command palette</h3><p><kbd>⌘K</kbd> goes to any pane, runs anything in the menus, or changes the theme.</p></div>
+          <div><h3>Search every pane</h3><p><kbd>⇧⌘F</kbd> looks through all your terminals and takes you to the line.</p></div>
+          <div><h3>Jump between commands</h3><p><kbd>⌘↑</kbd> and <kbd>⌘↓</kbd> move from one command to the next, and a red bar marks the ones that failed. <kbd>⇧⌘C</kbd> copies what the last one printed. These need zsh.</p></div>
+          <div><h3>Saved layouts</h3><p>Keep a set of panes under a name, with the folder and command for each, and open them all at once.</p></div>
+          <div><h3>Drop-down terminal</h3><p><kbd>⌥`</kbd> brings a terminal down over any app, full screen ones too. Turn it on in Settings.</p></div>
+          <div><h3>Images</h3><p>Programs can show pictures and animations with the Kitty graphics protocol.</p></div>
+          <div><h3>Documents</h3><p>Markdown opens as a formatted page that follows the file, so you can read a plan while an agent writes it.</p></div>
+          <div><h3>Copy over ssh</h3><p>Programs on other computers can copy to your clipboard. One that wants to read it has to ask.</p></div>
+          <div><h3>Type and shortcuts</h3><p>Use any font, with ligatures if you like, and change any of Whir’s shortcuts.</p></div>
+          <div><h3>Default terminal</h3><p>Open scripts from Finder and <code>ssh://</code> links in Whir.</p></div>
+          <div><h3>Setup for your agents</h3><p>The first launch finds the coding agents on your Mac and helps you tell each one about Whir.</p></div>
+          <div><h3>Updates</h3><p>New versions install with one press, around the terminals you have open. Each one has to carry Whir’s signature.</p></div>
+        </div>
+      </section>
+
+      <section>
+        <div class="over">
+          <h2>27 themes, light and dark</h2>
+          <p>Each one follows your Mac between light and dark, and tints the glass to match. You can add your own from Ghostty or iTerm2.</p>
+        </div>
+        <div class="themes">
+          <figure><img src="/media/glass/theme-tokyo-night-dark.webp" width="1000" height="632" alt="Whir in the dark version of Tokyo Night." loading="lazy" /><figcaption>Tokyo Night</figcaption></figure>
+          <figure><img src="/media/glass/theme-rose-pine-light.webp" width="1000" height="632" alt="Whir in the light version of Rosé Pine." loading="lazy" /><figcaption>Rosé Pine</figcaption></figure>
+          <figure><img src="/media/glass/theme-gruvbox-dark.webp" width="1000" height="632" alt="Whir in the dark version of Gruvbox." loading="lazy" /><figcaption>Gruvbox</figcaption></figure>
+          <figure><img src="/media/glass/theme-solarized-light.webp" width="1000" height="632" alt="Whir in the light version of Solarized." loading="lazy" /><figcaption>Solarized</figcaption></figure>
+          <figure><img src="/media/glass/theme-dracula-dark.webp" width="1000" height="632" alt="Whir in the dark version of Dracula." loading="lazy" /><figcaption>Dracula</figcaption></figure>
+          <figure><img src="/media/glass/theme-everforest-light.webp" width="1000" height="632" alt="Whir in the light version of Everforest." loading="lazy" /><figcaption>Everforest</figcaption></figure>
+        </div>
+      </section>
+
+      <section>
+        <figure class="shot wide" style="--look: 62%"><picture><source srcset="/media/glass/start-light.webp" media="(prefers-color-scheme: light)" /><img src="/media/glass/start-dark.webp" width="2520" height="1620" alt="Whir with every pane closed: the whole window is frosted glass, with the word whir in the middle." loading="lazy" /></picture></figure>
+        <div class="end" style="margin-top: 40px">
+          <div class="words">
+            <h2>Get Whir</h2>
+            <p>For macOS 14 or later, on Apple silicon or Intel.</p>
+          </div>
+          <div class="actions">
+            <a class="button" href="/whir/#download">Download for macOS</a>
+            <a href="/docs/">Docs</a>
+          </div>
+        </div>
+      </section>
     </main>
 
     <nav class="island" aria-label="Primary">

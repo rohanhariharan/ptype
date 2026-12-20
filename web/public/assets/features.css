@@ -1,0 +1,135 @@
+/* The features page. It is built the way Whir's window is: frosted glass, with
+   the icon's colours behind it from fire at the top to deep sea at the bottom,
+   and solid panes where there is something to read. Pictures are holes in the
+   glass, where the colours show at full strength. */
+@font-face { font-family: "Switzer"; font-weight: 400; font-display: fallback; src: url("../fonts/switzer-400.woff2") format("woff2"); }
+@font-face { font-family: "Switzer"; font-weight: 500; font-display: fallback; src: url("../fonts/switzer-500.woff2") format("woff2"); }
+@font-face { font-family: "Plex Mono"; font-weight: 400; font-display: swap; src: url("../fonts/plex-mono-400.woff2") format("woff2"); }
+
+:root {
+  color-scheme: light dark;
+  --sans: "Switzer", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: "Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --ink: #191c1a;
+  --soft: #4b524d;
+  --paper: #f5f5f4;
+  --pane: #fdfcfa;
+  --frost: rgba(255, 255, 255, 0.42);
+  --edge: rgba(255, 255, 255, 0.75);
+  --key: rgba(20, 30, 28, 0.075);
+  --sky: linear-gradient(to bottom, #fbd9c6 0, #fbe4c8 900px, #f6ecd2 1700px, #dff1e6 32%, #cfebf3 48%, #c6def0 70%, #bfd0e2 100%);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #eeeeec;
+    --soft: #abb2ad;
+    --paper: #10120f;
+    --pane: #1b1c1d;
+    --frost: rgba(255, 255, 255, 0.075);
+    --edge: rgba(255, 255, 255, 0.13);
+    --key: rgba(255, 255, 255, 0.1);
+    --sky: linear-gradient(to bottom, #3a1a10 0, #33210f 900px, #2a2515 1700px, #15271f 32%, #0f2730 48%, #0c2032 70%, #0b1420 100%);
+  }
+}
+
+* { box-sizing: border-box; }
+html { background: var(--paper); }
+body {
+  margin: 0;
+  background: var(--sky);
+  color: var(--ink);
+  font: 400 17px/1.55 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+main { max-width: 1240px; margin: 0 auto; padding: 88px 32px 168px; }
+
+h1, h2, h3, p, figure, dl, dd, pre { margin: 0; }
+h1, h2, h3 { font-weight: 500; text-wrap: balance; }
+h1 { max-width: 13ch; font-size: clamp(40px, 6.4vw, 84px); line-height: 1; letter-spacing: -0.035em; }
+h2 { font-size: clamp(27px, 3.1vw, 42px); line-height: 1.08; letter-spacing: -0.025em; }
+h3 { font-size: 18px; line-height: 1.3; letter-spacing: -0.01em; }
+p { max-width: 58ch; text-wrap: pretty; }
+p, dd { color: var(--soft); }
+a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 6px; }
+code, kbd { font: 400 0.87em var(--mono); color: var(--ink); }
+:not(pre) > code, kbd { padding: 2px 6px; border-radius: 6px; background: var(--key); white-space: nowrap; }
+
+.top { display: grid; grid-template-columns: 1fr minmax(0, 25em); align-items: end; gap: 28px 48px; }
+.top p { font-size: 19px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin-top: 22px; }
+.button {
+  padding: 11px 20px 12px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  text-decoration: none;
+  transition: opacity 0.16s ease;
+}
+.button:hover { opacity: 0.82; }
+
+/* ---------------------------------------------------------------- pictures */
+
+.shot { overflow: hidden; border-radius: 26px; }
+.shot img { display: block; width: 100%; height: auto; }
+.top + .shot { margin-top: 56px; }
+
+/* ---------------------------------------------------------------- sections */
+
+section { margin-top: clamp(96px, 12vw, 168px); }
+.words > * + * { margin-top: 16px; }
+.words p + p { margin-top: 12px; }
+.over { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 48px; align-items: end; margin-bottom: 40px; }
+.beside { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 36px 64px; align-items: center; }
+.beside.flip { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+.beside.flip .words { order: 1; }
+.after { margin-top: clamp(64px, 8vw, 104px); }
+
+/* ------------------------------------------------------------------ glass */
+
+/* Like the window: a frosted frame around solid panes, with the frame showing
+   in the gaps between them. */
+.glass {
+  display: grid;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 24px;
+  background: var(--frost);
+  box-shadow: inset 0 0 0 1px var(--edge), 0 30px 60px -40px rgba(8, 24, 40, 0.45);
+}
+.glass > * { min-width: 0; border-radius: 16px; background: var(--pane); }
+.glass pre { padding: 20px 22px; font: 400 14px/1.7 var(--mono); overflow-x: auto; }
+pre .says { color: var(--soft); }
+
+.three { grid-template-columns: repeat(3, 1fr); margin-top: 40px; }
+.panes > div { padding: 22px 24px 26px; }
+.panes p, .panes dd { margin-top: 8px; font-size: 16px; line-height: 1.5; }
+
+.themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px 14px; margin-top: 40px; }
+.themes img { display: block; width: 100%; height: auto; border-radius: 16px; }
+figcaption { margin-top: 10px; color: var(--soft); font-size: 15px; }
+
+.end { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 24px 48px; }
+.end .actions { margin-top: 0; }
+
+@media (max-width: 1000px) {
+  .three { grid-template-columns: 1fr 1fr; }
+  .beside, .beside.flip { grid-template-columns: 1fr; }
+  .beside.flip .words { order: 0; }
+}
+@media (max-width: 720px) {
+  body { font-size: 16px; }
+  main { padding: 56px 16px 128px; }
+  .top, .over { grid-template-columns: 1fr; }
+  .over { margin-bottom: 28px; }
+  .top + .shot { margin-top: 36px; }
+  .three { grid-template-columns: 1fr; }
+  .themes { grid-template-columns: 1fr 1fr; gap: 18px 8px; }
+  .themes img { border-radius: 10px; }
+  .shot { border-radius: 18px; }
+  .glass pre { font-size: 12.5px; padding: 16px; }
+  /* A whole window is too small to read here, so show the part that matters. */
+  .wide img { aspect-ratio: 1 / 1.08; object-fit: cover; object-position: var(--look, 0) 0; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (prefers-reduced-transparency: reduce) { .glass { background: var(--pane); } }
