@@ -27,9 +27,56 @@
           <div class="actions">
             <a class="button" href="/whir/#download">Download for macOS</a>
             <a href="https://github.com/rohanhariharan/whir">Source</a>
+            <button class="swap" id="swap" type="button" aria-controls="short full" hidden>TL;DR</button>
           </div>
         </div>
       </div>
+      <div class="glass short" id="short" hidden>
+        <div>
+          <table aria-label="All of Whir’s features">
+            <tbody>
+              <tr><th class="group" colspan="3" scope="rowgroup">Agents</th></tr>
+              <tr><th scope="row">Agent status</th><td>Who is working, done or asking, with the question</td><td><kbd>⇧⌘I</kbd></td></tr>
+              <tr><th scope="row">Next agent waiting</th><td>Goes straight to the one that needs you</td><td><kbd>⇧⌘A</kbd></td></tr>
+              <tr><th scope="row">Notifications and sounds</th><td>When an agent asks, finishes or fails, or a long command ends</td><td></td></tr>
+              <tr><th scope="row">Project view</th><td>Changes, files, history, branches and pull requests</td><td><kbd>⌥⌘G</kbd></td></tr>
+              <tr><th scope="row">Diff comments</th><td>Comment on any line, then send them all to an agent</td><td></td></tr>
+              <tr><th scope="row">Worktrees</th><td>Each agent gets its own branch and copy of the project</td><td><kbd>⌥⌘N</kbd></td></tr>
+              <tr><th scope="row">The whir command</th><td>Agents open panes, run things and read how they ended</td><td><code>whir split</code></td></tr>
+              <tr><th scope="row">Background tasks</th><td>Servers and long jobs that belong to no pane</td><td><code>whir bg</code></td></tr>
+              <tr><th scope="row">Browser</th><td>A web page agents can read and control</td><td><kbd>⇧⌘B</kbd></td></tr>
+              <tr><th scope="row">Agent setup</th><td>Finds your agents on first launch and tells them about Whir</td><td></td></tr>
+            </tbody>
+            <tbody>
+              <tr><th class="group" colspan="3" scope="rowgroup">Keeping your work</th></tr>
+              <tr><th scope="row">Keep running</th><td>Terminals carry on after you quit Whir</td><td></td></tr>
+              <tr><th scope="row">Restore after a restart</th><td>Panes return, and Claude Code and OpenCode reopen their conversations</td><td></td></tr>
+              <tr><th scope="row">Reopen a closed pane</th><td>Comes back with what it showed</td><td><kbd>⇧⌘T</kbd></td></tr>
+              <tr><th scope="row">Other computers</th><td>Terminals over ssh, which survive a lost connection if tmux 3 is there</td><td><kbd>⇧⌘K</kbd></td></tr>
+              <tr><th scope="row">Saved layouts</th><td>A set of panes, with their folders and commands, under one name</td><td></td></tr>
+            </tbody>
+            <tbody>
+              <tr><th class="group" colspan="3" scope="rowgroup">Terminal</th></tr>
+              <tr><th scope="row">Split panes</th><td>Side by side, or one above the other</td><td><kbd>⌘D</kbd> <kbd>⇧⌘D</kbd></td></tr>
+              <tr><th scope="row">Command palette</th><td>Go to any pane, run any menu item, change the theme</td><td><kbd>⌘K</kbd></td></tr>
+              <tr><th scope="row">Search every pane</th><td>Finds text in all your terminals</td><td><kbd>⇧⌘F</kbd></td></tr>
+              <tr><th scope="row">Jump between commands</th><td>Marks the ones that failed (zsh)</td><td><kbd>⌘↑</kbd> <kbd>⌘↓</kbd></td></tr>
+              <tr><th scope="row">Copy last output</th><td>Only what the last command printed (zsh)</td><td><kbd>⇧⌘C</kbd></td></tr>
+              <tr><th scope="row">Drop-down terminal</th><td>Comes down over any app, once turned on in Settings</td><td><kbd>⌥`</kbd></td></tr>
+              <tr><th scope="row">Images</th><td>Pictures and animations, with the Kitty graphics protocol</td><td></td></tr>
+              <tr><th scope="row">Documents</th><td>Markdown as a formatted page that follows the file</td><td><kbd>⌘O</kbd></td></tr>
+              <tr><th scope="row">Clipboard over ssh</th><td>Programs can copy to your Mac, and must ask to read</td><td></td></tr>
+              <tr><th scope="row">Fonts and ligatures</th><td>Any font, with ligatures on or off</td><td></td></tr>
+              <tr><th scope="row">Themes</th><td>27, each light and dark, or your own from Ghostty or iTerm2</td><td></td></tr>
+              <tr><th scope="row">Shortcuts</th><td>Change any of Whir’s own</td><td></td></tr>
+              <tr><th scope="row">Default terminal</th><td>Opens scripts from Finder and <code>ssh://</code> links</td><td></td></tr>
+              <tr><th scope="row">Updates</th><td>Signed, and installed with one press around your open terminals</td><td></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="full">
       <figure class="shot wide" style="--look: 0%"><picture><source srcset="/media/glass/window-light.webp" media="(prefers-color-scheme: light)" /><img src="/media/glass/window-dark.webp" width="2520" height="1620" alt="Whir over a sunset-coloured desktop, which shows through its frosted sidebar. Tests pass in one pane, and beside it is the project as a tree with the changes to total.js open." /></picture></figure>
 
       <section class="beside">
@@ -141,6 +188,24 @@ whir worktree remove fix-checkout</code></pre></div>
           </div>
         </div>
       </section>
+      </div>
+
+      <script>
+        // TL;DR swaps the page for one table. #tldr links straight to it.
+        const swap = document.getElementById("swap"), short = document.getElementById("short"), full = document.getElementById("full");
+        function show(brief) {
+          short.hidden = !brief;
+          full.hidden = brief;
+          swap.textContent = brief ? "Full view" : "TL;DR";
+        }
+        swap.hidden = false;
+        swap.onclick = () => {
+          show(short.hidden);
+          history.replaceState(null, "", short.hidden ? location.pathname : "#tldr");
+        };
+        onhashchange = () => show(location.hash === "#tldr");
+        onhashchange();
+      </script>
     </main>
 
     <nav class="island" aria-label="Primary">

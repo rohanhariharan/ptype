@@ -8,6 +8,8 @@
 
 :root {
   color-scheme: light dark;
+  --sand: 900px;
+  --shore: 1700px;
   --sans: "Switzer", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
   --mono: "Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --ink: #191c1a;
@@ -17,7 +19,7 @@
   --frost: rgba(255, 255, 255, 0.42);
   --edge: rgba(255, 255, 255, 0.75);
   --key: rgba(20, 30, 28, 0.075);
-  --sky: linear-gradient(to bottom, #fbd9c6 0, #fbe4c8 900px, #f6ecd2 1700px, #dff1e6 32%, #cfebf3 48%, #c6def0 70%, #bfd0e2 100%);
+  --sky: linear-gradient(to bottom, #fbd9c6 0, #fbe4c8 var(--sand), #f6ecd2 var(--shore), #dff1e6 32%, #cfebf3 48%, #c6def0 70%, #bfd0e2 100%);
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -28,9 +30,12 @@
     --frost: rgba(255, 255, 255, 0.075);
     --edge: rgba(255, 255, 255, 0.13);
     --key: rgba(255, 255, 255, 0.1);
-    --sky: linear-gradient(to bottom, #3a1a10 0, #33210f 900px, #2a2515 1700px, #15271f 32%, #0f2730 48%, #0c2032 70%, #0b1420 100%);
+    --sky: linear-gradient(to bottom, #3a1a10 0, #33210f var(--sand), #2a2515 var(--shore), #15271f 32%, #0f2730 48%, #0c2032 70%, #0b1420 100%);
   }
 }
+
+/* The table is a shorter page, so the colours come sooner. */
+:root:has(#full[hidden]) { --sand: 12%; --shore: 22%; }
 
 * { box-sizing: border-box; }
 html { background: var(--paper); }
@@ -68,11 +73,24 @@ code, kbd { font: 400 0.87em var(--mono); color: var(--ink); }
 }
 .button:hover { opacity: 0.82; }
 
+.swap {
+  padding: 10px 19px 11px;
+  border: 1px solid color-mix(in srgb, var(--ink) 28%, transparent);
+  border-radius: 999px;
+  background: var(--frost);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: background 0.16s ease;
+}
+.swap:hover { background: var(--key); }
+[hidden] { display: none !important; }
+
 /* ---------------------------------------------------------------- pictures */
 
 .shot { overflow: hidden; border-radius: 26px; }
 .shot img { display: block; width: 100%; height: auto; }
-.top + .shot { margin-top: 56px; }
+#full > .shot, .short { margin-top: 56px; }
 
 /* ---------------------------------------------------------------- sections */
 
@@ -101,6 +119,16 @@ section { margin-top: clamp(96px, 12vw, 168px); }
 .glass pre { padding: 20px 22px; font: 400 14px/1.7 var(--mono); overflow-x: auto; }
 pre .says { color: var(--soft); }
 
+/* Everything on the page as one table. */
+.short > div { padding: 8px 28px 20px; }
+table { width: 100%; border-collapse: collapse; font-size: 16px; line-height: 1.45; }
+th, td { padding: 9px 24px 9px 0; text-align: left; vertical-align: baseline; font-weight: 400; }
+td { color: var(--soft); }
+td:last-child { padding-right: 0; text-align: right; white-space: nowrap; }
+tr + tr > * { border-top: 1px solid var(--key); }
+th[scope="row"] { width: 27%; font-weight: 500; }
+.group { padding: 26px 0 10px; font-size: 21px; font-weight: 500; letter-spacing: -0.015em; }
+
 .three { grid-template-columns: repeat(3, 1fr); margin-top: 40px; }
 .panes > div { padding: 22px 24px 26px; }
 .panes p, .panes dd { margin-top: 8px; font-size: 16px; line-height: 1.5; }
@@ -122,11 +150,18 @@ figcaption { margin-top: 10px; color: var(--soft); font-size: 15px; }
   main { padding: 56px 16px 128px; }
   .top, .over { grid-template-columns: 1fr; }
   .over { margin-bottom: 28px; }
-  .top + .shot { margin-top: 36px; }
+  #full > .shot, .short { margin-top: 36px; }
   .three { grid-template-columns: 1fr; }
   .themes { grid-template-columns: 1fr 1fr; gap: 18px 8px; }
   .themes img { border-radius: 10px; }
   .shot { border-radius: 18px; }
+  /* Name and shortcut on one line, what it does under them. */
+  .short > div { padding: 4px 18px 14px; }
+  .short tr { display: grid; grid-template-columns: 1fr auto; gap: 3px 12px; padding: 11px 0; }
+  .short tr + tr { border-top: 1px solid var(--key); }
+  .short th, .short td { width: auto; padding: 0; border: 0; }
+  .short td:nth-child(2) { grid-row: 2; grid-column: 1 / -1; }
+  .short .group { padding-top: 12px; }
   .glass pre { font-size: 12.5px; padding: 16px; }
   /* A whole window is too small to read here, so show the part that matters. */
   .wide img { aspect-ratio: 1 / 1.08; object-fit: cover; object-position: var(--look, 0) 0; }
