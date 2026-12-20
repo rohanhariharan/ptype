@@ -4,10 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Whir features</title>
-    <meta name="description" content="Agent status, diffs you can comment on, worktrees, background tasks, a browser agents can read, terminals on other computers, images and 27 themes." />
+    <meta name="description" content="Agent status, diffs you can comment on, worktrees, background tasks, a browser agents can read, terminals on other computers, and images in the terminal." />
     <link rel="canonical" href="https://ptype.app/features/" />
     <meta property="og:title" content="Whir: a Mac terminal your agents can drive" />
-    <meta property="og:description" content="Agent status, diffs you can comment on, worktrees, background tasks, a browser agents can read, terminals on other computers, images and 27 themes." />
+    <meta property="og:description" content="Agent status, diffs you can comment on, worktrees, background tasks, a browser agents can read, terminals on other computers, and images in the terminal." />
     <meta property="og:url" content="https://ptype.app/features/" />
     <meta property="og:type" content="website" />
     <meta property="og:image" content="https://ptype.app/media/og.png" />
@@ -27,11 +27,11 @@
           <div class="actions">
             <a class="button" href="/whir/#download">Download for macOS</a>
             <a href="https://github.com/rohanhariharan/whir">Source</a>
-            <button class="swap" id="swap" type="button" aria-controls="short full" hidden>TL;DR</button>
+            <button class="swap" id="swap" type="button" aria-controls="short full get" hidden>TL;DR</button>
           </div>
         </div>
       </div>
-      <div class="glass short" id="short" hidden>
+      <div class="glass short list" id="short" hidden>
         <div>
           <table aria-label="All of Whir’s features">
             <tbody>
@@ -159,23 +159,49 @@ whir worktree remove fix-checkout</code></pre></div>
           <div><h3>Updates</h3><p>New versions install with one press, around the terminals you have open. Each one has to carry Whir’s signature.</p></div>
         </div>
       </section>
+      </div>
 
-      <section>
+      <section id="support">
         <div class="over">
-          <h2>27 themes, light and dark</h2>
-          <p>Each one follows your Mac between light and dark, and tints the glass to match. You can add your own from Ghostty or iTerm2.</p>
+          <h2>Terminal support</h2>
+          <p>The features <a href="https://terminaltrove.com/compare/terminals/">Terminal Trove</a> compares terminals by, and whether Whir has each one. You change how Whir works in its Settings window, so there is no config file.</p>
         </div>
-        <div class="themes">
-          <figure><img src="/media/glass/theme-tokyo-night-dark.webp" width="1000" height="632" alt="Whir in the dark version of Tokyo Night." loading="lazy" /><figcaption>Tokyo Night</figcaption></figure>
-          <figure><img src="/media/glass/theme-rose-pine-light.webp" width="1000" height="632" alt="Whir in the light version of Rosé Pine." loading="lazy" /><figcaption>Rosé Pine</figcaption></figure>
-          <figure><img src="/media/glass/theme-gruvbox-dark.webp" width="1000" height="632" alt="Whir in the dark version of Gruvbox." loading="lazy" /><figcaption>Gruvbox</figcaption></figure>
-          <figure><img src="/media/glass/theme-solarized-light.webp" width="1000" height="632" alt="Whir in the light version of Solarized." loading="lazy" /><figcaption>Solarized</figcaption></figure>
-          <figure><img src="/media/glass/theme-dracula-dark.webp" width="1000" height="632" alt="Whir in the dark version of Dracula." loading="lazy" /><figcaption>Dracula</figcaption></figure>
-          <figure><img src="/media/glass/theme-everforest-light.webp" width="1000" height="632" alt="Whir in the light version of Everforest." loading="lazy" /><figcaption>Everforest</figcaption></figure>
+        <div class="glass list">
+          <div>
+            <table aria-label="Terminal features Whir supports">
+              <tbody>
+              <tr><th scope="row">GPU acceleration</th><td>Drawn with Metal</td><td class="yes"><svg viewBox="0 0 16 16" role="img" aria-label="Yes"><path d="M3 8.6 6.4 12 13 4.6" /></svg></td></tr>
+              <tr><th scope="row">Image support</th><td>Through Kitty graphics</td><td class="yes"><svg viewBox="0 0 16 16" role="img" aria-label="Yes"><path d="M3 8.6 6.4 12 13 4.6" /></svg></td></tr>
+              <tr><th scope="row">Sixel</th><td></td><td class="no"><svg viewBox="0 0 16 16" role="img" aria-label="No"><path d="M4 4l8 8M12 4l-8 8" /></svg></td></tr>
+              <tr><th scope="row">Kitty graphics</th><td>Animated images too</td><td class="yes"><svg viewBox="0 0 16 16" role="img" aria-label="Yes"><path d="M3 8.6 6.4 12 13 4.6" /></svg></td></tr>
+              <tr><th scope="row">iTerm2 images</th><td></td><td class="no"><svg viewBox="0 0 16 16" role="img" aria-label="No"><path d="M4 4l8 8M12 4l-8 8" /></svg></td></tr>
+              <tr><th scope="row">3D mode</th><td></td><td class="no"><svg viewBox="0 0 16 16" role="img" aria-label="No"><path d="M4 4l8 8M12 4l-8 8" /></svg></td></tr>
+              <tr><th scope="row">Inline 3D</th><td></td><td class="no"><svg viewBox="0 0 16 16" role="img" aria-label="No"><path d="M4 4l8 8M12 4l-8 8" /></svg></td></tr>
+              <tr><th scope="row">Ratty graphics protocol</th><td></td><td class="no"><svg viewBox="0 0 16 16" role="img" aria-label="No"><path d="M4 4l8 8M12 4l-8 8" /></svg></td></tr>
+              <tr><th scope="row">Glyph protocol</th><td></td><td class="no"><svg viewBox="0 0 16 16" role="img" aria-label="No"><path d="M4 4l8 8M12 4l-8 8" /></svg></td></tr>
+              <tr><th scope="row">True color (24-bit)</th><td></td><td class="yes"><svg viewBox="0 0 16 16" role="img" aria-label="Yes"><path d="M3 8.6 6.4 12 13 4.6" /></svg></td></tr>
+              <tr><th scope="row">Font ligatures</th><td>With a switch in Settings</td><td class="yes"><svg viewBox="0 0 16 16" role="img" aria-label="Yes"><path d="M3 8.6 6.4 12 13 4.6" /></svg></td></tr>
+              <tr><th scope="row">Tabs</th><td>Called sessions in Whir</td><td class="yes"><svg viewBox="0 0 16 16" role="img" aria-label="Yes"><path d="M3 8.6 6.4 12 13 4.6" /></svg></td></tr>
+              <tr><th scope="row">Split panes</th><td></td><td class="yes"><svg viewBox="0 0 16 16" role="img" aria-label="Yes"><path d="M3 8.6 6.4 12 13 4.6" /></svg></td></tr>
+              <tr><th scope="row">OSC 52 clipboard</th><td>Reading it asks you first</td><td class="yes"><svg viewBox="0 0 16 16" role="img" aria-label="Yes"><path d="M3 8.6 6.4 12 13 4.6" /></svg></td></tr>
+              <tr><th scope="row">OSC 8 hyperlinks</th><td></td><td class="yes"><svg viewBox="0 0 16 16" role="img" aria-label="Yes"><path d="M3 8.6 6.4 12 13 4.6" /></svg></td></tr>
+              <tr><th scope="row">Unicode</th><td></td><td class="yes"><svg viewBox="0 0 16 16" role="img" aria-label="Yes"><path d="M3 8.6 6.4 12 13 4.6" /></svg></td></tr>
+              <tr><th scope="row">Notifications</th><td></td><td class="yes"><svg viewBox="0 0 16 16" role="img" aria-label="Yes"><path d="M3 8.6 6.4 12 13 4.6" /></svg></td></tr>
+              <tr><th scope="row">Kitty keyboard</th><td></td><td class="yes"><svg viewBox="0 0 16 16" role="img" aria-label="Yes"><path d="M3 8.6 6.4 12 13 4.6" /></svg></td></tr>
+              <tr><th scope="row">Synchronized output</th><td></td><td class="yes"><svg viewBox="0 0 16 16" role="img" aria-label="Yes"><path d="M3 8.6 6.4 12 13 4.6" /></svg></td></tr>
+              <tr><th scope="row">Styled underlines</th><td>Double, curly, dotted and dashed</td><td class="yes"><svg viewBox="0 0 16 16" role="img" aria-label="Yes"><path d="M3 8.6 6.4 12 13 4.6" /></svg></td></tr>
+              <tr><th scope="row">Shell integration</th><td>Set up for you in zsh</td><td class="yes"><svg viewBox="0 0 16 16" role="img" aria-label="Yes"><path d="M3 8.6 6.4 12 13 4.6" /></svg></td></tr>
+              <tr><th scope="row">OSC 7501 program status</th><td>How Whir knows what an agent is doing</td><td class="yes"><svg viewBox="0 0 16 16" role="img" aria-label="Yes"><path d="M3 8.6 6.4 12 13 4.6" /></svg></td></tr>
+              <tr><th scope="row">OSC 7577 program resume</th><td></td><td class="yes"><svg viewBox="0 0 16 16" role="img" aria-label="Yes"><path d="M3 8.6 6.4 12 13 4.6" /></svg></td></tr>
+              <tr><th scope="row">Drop-down mode</th><td>Turn it on in Settings</td><td class="yes"><svg viewBox="0 0 16 16" role="img" aria-label="Yes"><path d="M3 8.6 6.4 12 13 4.6" /></svg></td></tr>
+              <tr><th scope="row">Built-in multiplexer</th><td></td><td class="yes"><svg viewBox="0 0 16 16" role="img" aria-label="Yes"><path d="M3 8.6 6.4 12 13 4.6" /></svg></td></tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </section>
 
-      <section>
+      <section id="get">
         <figure class="shot wide" style="--look: 62%"><picture><source srcset="/media/glass/start-light.webp" media="(prefers-color-scheme: light)" /><img src="/media/glass/start-dark.webp" width="2520" height="1620" alt="Whir with every pane closed: the whole window is frosted glass, with the word whir in the middle." loading="lazy" /></picture></figure>
         <div class="end" style="margin-top: 40px">
           <div class="words">
@@ -188,14 +214,13 @@ whir worktree remove fix-checkout</code></pre></div>
           </div>
         </div>
       </section>
-      </div>
 
       <script>
         // TL;DR swaps the page for one table. #tldr links straight to it.
-        const swap = document.getElementById("swap"), short = document.getElementById("short"), full = document.getElementById("full");
+        const swap = document.getElementById("swap"), short = document.getElementById("short"), full = document.getElementById("full"), get = document.getElementById("get");
         function show(brief) {
           short.hidden = !brief;
-          full.hidden = brief;
+          full.hidden = get.hidden = brief;
           swap.textContent = brief ? "Full view" : "TL;DR";
         }
         swap.hidden = false;
