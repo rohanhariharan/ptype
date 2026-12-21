@@ -52,7 +52,7 @@
               <tr><th scope="row">Keep running</th><td>Terminals carry on after you quit Whir</td><td></td></tr>
               <tr><th scope="row">Restore after a restart</th><td>Panes return, and Claude Code and OpenCode reopen their conversations</td><td></td></tr>
               <tr><th scope="row">Reopen a closed pane</th><td>Comes back with what it showed</td><td><kbd>⇧⌘T</kbd></td></tr>
-              <tr><th scope="row">Other computers</th><td>Terminals over ssh, which survive a lost connection if tmux 3 is there</td><td><kbd>⇧⌘K</kbd></td></tr>
+              <tr><th scope="row">Other computers</th><td>Terminals over ssh that survive a lost connection with tmux 3, and the servers and projects there</td><td><kbd>⇧⌘K</kbd></td></tr>
               <tr><th scope="row">Saved layouts</th><td>A set of panes, with their folders and commands, under one name</td><td></td></tr>
             </tbody>
             <tbody>
@@ -60,8 +60,10 @@
               <tr><th scope="row">Split panes</th><td>Side by side, or one above the other</td><td><kbd>⌘D</kbd> <kbd>⇧⌘D</kbd></td></tr>
               <tr><th scope="row">Command palette</th><td>Go to any pane, run any menu item, change the theme</td><td><kbd>⌘K</kbd></td></tr>
               <tr><th scope="row">Search every pane</th><td>Finds text in all your terminals</td><td><kbd>⇧⌘F</kbd></td></tr>
-              <tr><th scope="row">Jump between commands</th><td>Marks the ones that failed (zsh)</td><td><kbd>⌘↑</kbd> <kbd>⌘↓</kbd></td></tr>
-              <tr><th scope="row">Copy last output</th><td>Only what the last command printed (zsh)</td><td><kbd>⇧⌘C</kbd></td></tr>
+              <tr><th scope="row">Command marks</th><td>A check or a cross beside each command, by how it ended</td><td></td></tr>
+              <tr><th scope="row">Jump between commands</th><td>Marks the ones that failed</td><td><kbd>⌘↑</kbd> <kbd>⌘↓</kbd></td></tr>
+              <tr><th scope="row">Copy last output</th><td>Only what the last command printed</td><td><kbd>⇧⌘C</kbd></td></tr>
+              <tr><th scope="row">Shells</th><td>zsh, bash, fish or any other, for every session or just one</td><td></td></tr>
               <tr><th scope="row">Drop-down terminal</th><td>Comes down over any app, once turned on in Settings</td><td><kbd>⌥`</kbd></td></tr>
               <tr><th scope="row">Images</th><td>Pictures and animations, with the Kitty graphics protocol</td><td></td></tr>
               <tr><th scope="row">Documents</th><td>Markdown as a formatted page that follows the file</td><td><kbd>⌘O</kbd></td></tr>
@@ -129,6 +131,7 @@ whir worktree remove fix-checkout</code></pre></div>
             <h2>Work on other computers</h2>
             <p><kbd>⇧⌘K</kbd> opens a terminal over ssh on any computer in your ssh config, or an address you type. Split it, and the new pane is on the same computer.</p>
             <p>If that computer has tmux 3, your programs there keep running when the connection drops. Press Return to go back to them.</p>
+            <p>A <code>localhost</code> link printed over there opens in a browser pane, through ssh. <kbd>⌥⌘G</kbd> shows the changes, files and history of the project the pane is in, read from that computer.</p>
           </div>
         </div>
         <div class="glass panes three">
@@ -147,7 +150,8 @@ whir worktree remove fix-checkout</code></pre></div>
         <div class="glass panes three" style="margin-top: 14px">
           <div><h3>Command palette</h3><p><kbd>⌘K</kbd> goes to any pane, runs anything in the menus, or changes the theme.</p></div>
           <div><h3>Search every pane</h3><p><kbd>⇧⌘F</kbd> looks through all your terminals and takes you to the line.</p></div>
-          <div><h3>Jump between commands</h3><p><kbd>⌘↑</kbd> and <kbd>⌘↓</kbd> move from one command to the next, and a red bar marks the ones that failed. <kbd>⇧⌘C</kbd> copies what the last one printed. These need zsh.</p></div>
+          <div><h3>How each command ended</h3><p>A blue check or a red cross beside each prompt. <kbd>⌘↑</kbd> and <kbd>⌘↓</kbd> move from one command to the next, and <kbd>⇧⌘C</kbd> copies what the last one printed. These work in zsh, bash and fish, here and over ssh.</p></div>
+          <div><h3>Your shell</h3><p>Pick zsh, bash, fish or any other in Settings, or right-click <kbd>+</kbd> to open one session in another.</p></div>
           <div><h3>Saved layouts</h3><p>Keep a set of panes under a name, with the folder and command for each, and open them all at once.</p></div>
           <div><h3>Drop-down terminal</h3><p><kbd>⌥`</kbd> brings a terminal down over any app, full screen ones too. Turn it on in Settings.</p></div>
           <div><h3>Images</h3><p>Programs can show pictures and animations with the Kitty graphics protocol.</p></div>
@@ -190,7 +194,7 @@ whir worktree remove fix-checkout</code></pre></div>
               <tr><th scope="row">Kitty keyboard</th><td></td><td class="yes"><svg viewBox="0 0 16 16" role="img" aria-label="Yes"><path d="M3 8.6 6.4 12 13 4.6" /></svg></td></tr>
               <tr><th scope="row">Synchronized output</th><td></td><td class="yes"><svg viewBox="0 0 16 16" role="img" aria-label="Yes"><path d="M3 8.6 6.4 12 13 4.6" /></svg></td></tr>
               <tr><th scope="row">Styled underlines</th><td>Double, curly, dotted and dashed</td><td class="yes"><svg viewBox="0 0 16 16" role="img" aria-label="Yes"><path d="M3 8.6 6.4 12 13 4.6" /></svg></td></tr>
-              <tr><th scope="row">Shell integration</th><td>Set up for you in zsh</td><td class="yes"><svg viewBox="0 0 16 16" role="img" aria-label="Yes"><path d="M3 8.6 6.4 12 13 4.6" /></svg></td></tr>
+              <tr><th scope="row">Shell integration</th><td>Set up for you in zsh, bash and fish, over ssh too</td><td class="yes"><svg viewBox="0 0 16 16" role="img" aria-label="Yes"><path d="M3 8.6 6.4 12 13 4.6" /></svg></td></tr>
               <tr><th scope="row">OSC 7501 program status</th><td>How Whir knows what an agent is doing</td><td class="yes"><svg viewBox="0 0 16 16" role="img" aria-label="Yes"><path d="M3 8.6 6.4 12 13 4.6" /></svg></td></tr>
               <tr><th scope="row">OSC 7577 program resume</th><td></td><td class="yes"><svg viewBox="0 0 16 16" role="img" aria-label="Yes"><path d="M3 8.6 6.4 12 13 4.6" /></svg></td></tr>
               <tr><th scope="row">Drop-down mode</th><td>Turn it on in Settings</td><td class="yes"><svg viewBox="0 0 16 16" role="img" aria-label="Yes"><path d="M3 8.6 6.4 12 13 4.6" /></svg></td></tr>
