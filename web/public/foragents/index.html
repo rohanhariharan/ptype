@@ -106,6 +106,17 @@ whir worktree remove fix-checkout        # the folder, its branch and its idle p
       </section>
 
       <section>
+        <h2>Running something in a box</h2>
+        <p>A box is a small Linux VM with one folder from the Mac in it, at the same path, and nothing else: not the home folder, keys or other projects. Use one when the person asks for it, or for work that could harm the Mac, such as an install script you don't trust. Boxes need Apple silicon and macOS 26; <code>whir doctor</code> says whether they can run.</p>
+        <pre><code>pane=$(whir worktree new fix-checkout --box -- claude)   # a worktree, a box for it, an agent in it
+whir box new                             # a box for the folder you are in; prints its name
+whir box ssh fix-checkout -- make test   # run one command in it, in its folder
+whir split --box fix-checkout            # a pane on it
+whir box                                 # the boxes, and which are running</code></pre>
+        <p>Claude Code, OpenCode and Codex are in every box, as are git, node, python and ssh. Each agent has one sign-in that every box shares; if it asks to sign in, tell the person: they sign in once, in a pane on any box. <code>whir worktree remove</code> removes the worktree's box too. A box stops by itself when nothing has used it for a while, and starts again for its panes.</p>
+      </section>
+
+      <section>
         <h2>Browser</h2>
         <pre><code>whir browser open localhost:3000         # opens beside you; prints its name, title, address
 whir browser snapshot p3                 # the page as an outline, with refs

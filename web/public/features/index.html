@@ -43,6 +43,7 @@
               <tr><th scope="row">Diff comments</th><td>Comment on any line, then send them all to an agent</td><td></td></tr>
               <tr><th scope="row">Worktrees</th><td>Each agent gets its own branch and copy of the project</td><td><kbd>⌥⌘N</kbd></td></tr>
               <tr><th scope="row">The whir command</th><td>Agents open panes, run things and read how they ended</td><td><code>whir split</code></td></tr>
+              <tr><th scope="row">Boxes</th><td>Small Linux VMs for agents, with one folder inside (Apple silicon, macOS 26)</td><td><code>whir box</code></td></tr>
               <tr><th scope="row">Background tasks</th><td>Servers and long jobs that belong to no pane</td><td><code>whir bg</code></td></tr>
               <tr><th scope="row">Browser</th><td>A web page agents can read and control</td><td><kbd>⇧⌘B</kbd></td></tr>
               <tr><th scope="row">Agent setup</th><td>Finds your agents on first launch and tells them about Whir</td><td></td></tr>
@@ -121,6 +122,16 @@
           <div class="glass"><pre><code>whir worktree new fix-checkout -- claude
 whir worktree merge fix-checkout
 whir worktree remove fix-checkout</code></pre></div>
+        </div>
+
+        <div class="beside flip after">
+          <div class="glass"><pre><code>whir worktree new fix-checkout --box -- claude
+whir box new
+whir box ssh my-project -- make test</code></pre></div>
+          <div class="words">
+            <h3>A computer of its own for an agent</h3>
+            <p>A box is a small Linux VM that holds one project folder and nothing else from your Mac. Claude Code, OpenCode and Codex are already in it, and you sign in to each once for all boxes. Settings picks the kernel and size, and idle boxes stop by themselves. Boxes need Apple silicon and macOS 26 or later.</p>
+          </div>
         </div>
       </section>
 
