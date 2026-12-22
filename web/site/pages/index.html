@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ptype: private, air-gapped AI</title>
+    <meta name="description" content="ptype is building private, air-gapped AI: models that run on hardware you own and keep working with the network unplugged." />
+    <link rel="canonical" href="https://ptype.app/" />
+    <meta property="og:title" content="ptype: private, air-gapped AI" />
+    <meta property="og:description" content="Models that run on hardware you own and keep working with the network unplugged." />
+    <meta property="og:url" content="https://ptype.app/" />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-icon.png" />
+    <script>
+      // Whir's download used to live here; old links still point at it.
+      if (location.hash === "#download") location.replace("/whir/#download");
+    </script>
+    <link rel="stylesheet" href="/assets/pages.css" />
+    <link rel="stylesheet" href="/assets/nav.css" />
+    <style>
+      main { max-width: 960px; }
+
+      .mark { display: block; width: 34px; height: 34px; margin-bottom: 56px; color: var(--ink); }
+
+      h1 { max-width: 14ch; font-size: clamp(40px, 6.4vw, 76px); letter-spacing: -0.035em; line-height: 1.02; }
+      .lede { max-width: 46ch; margin-top: 26px; font-size: clamp(19px, 1.7vw, 22px); line-height: 1.5; }
+
+      .part { margin-top: clamp(88px, 12vw, 140px); }
+      .part > p { margin-top: 16px; color: var(--soft); }
+      .part > p + p { margin-top: 14px; }
+
+      /* the three steps: what each one is on the left, what it does on the right */
+      .steps { margin: 36px 0 0; padding: 0; list-style: none; }
+      .step {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+        gap: 12px 40px;
+        padding: 30px 0 32px;
+        border-top: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+      }
+      .step:last-child { border-bottom: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); }
+      .step h3 { display: flex; align-items: center; gap: 10px; font-size: 22px; }
+      .step h3 img { width: 26px; height: 26px; border-radius: 6.5px; }
+      .step .what { margin-top: 6px; color: var(--soft); font-size: 15px; }
+      .step p { color: var(--soft); }
+      .step .now { margin-top: 12px; color: var(--ink); }
+      .step .actions { margin-top: 18px; }
+
+      @media (max-width: 720px) {
+        .step { grid-template-columns: minmax(0, 1fr); }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <svg class="mark" viewBox="0 0 16 16" aria-hidden="true"><path transform="translate(3.5 0.5)" fill="currentColor" fill-rule="evenodd" d="M0 1 Q0 0 1 0 L8 0 Q9 0 9 1 L9 8 Q9 9 8 9 L4 9 Q3 9 3 10 L3 14 Q3 15 2 15 L1 15 Q0 15 0 14 Z M3 3.75 Q3 3 3.75 3 L5.25 3 Q6 3 6 3.75 L6 5.25 Q6 6 5.25 6 L3.75 6 Q3 6 3 5.25 Z" /></svg>
+
+      <h1>AI that never leaves the room.</h1>
+      <p class="lede">ptype is building private, air-gapped AI: models that run on hardware you own, work with your files and tools, and keep working with the network unplugged.</p>
+
+      <section class="part">
+        <h2>Where we're going</h2>
+        <p>Using AI today means sending your work to someone else's computer. We think it should go the other way: the model comes to you. Its weights sit on a machine on your desk, your files never leave it, and nothing stops when the internet does.</p>
+        <p>That is what lets AI into the places that can't send their data out, and into the work you'd rather keep to yourself.</p>
+      </section>
+
+      <section class="part">
+        <h2>How we're getting there</h2>
+        <ol class="steps">
+          <li class="step">
+            <div>
+              <h3><img src="/assets/icon-64.png" width="26" height="26" alt="" />Whir</h3>
+              <div class="what">Where agents work</div>
+            </div>
+            <div>
+              <p>A Mac terminal that agents can drive. They open panes, run commands, read what they printed and tell you when they need you. It's where local agents will do their work.</p>
+              <p class="now">Out now.</p>
+              <div class="actions">
+                <a class="button" href="/whir/">See Whir</a>
+                <a href="https://github.com/rohanhariharan/whir">Source</a>
+              </div>
+            </div>
+          </li>
+          <li class="step">
+            <div>
+              <h3>Dot</h3>
+              <div class="what">The model's own machine</div>
+            </div>
+            <div>
+              <p>A small device that holds a model's weights and runs it. Plug it into your computer, or let it find you on your network, and it does the thinking for your agents: a machine you own, not a server you rent.</p>
+              <p class="now">We're building the first one.</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <section class="part">
+        <h2>Follow along</h2>
+        <p>Write to <a href="mailto:hello@ptype.app">hello@ptype.app</a> to hear when each step ships, or to tell us where you'd use it.</p>
+      </section>
+    </main>
+
+    <nav class="island" aria-label="Primary">
+      <a class="island-mark" href="/" aria-label="ptype home" aria-current="page">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path transform="translate(3.5 0.5)" fill="currentColor" fill-rule="evenodd" d="M0 1 Q0 0 1 0 L8 0 Q9 0 9 1 L9 8 Q9 9 8 9 L4 9 Q3 9 3 10 L3 14 Q3 15 2 15 L1 15 Q0 15 0 14 Z M3 3.75 Q3 3 3.75 3 L5.25 3 Q6 3 6 3.75 L6 5.25 Q6 6 5.25 6 L3.75 6 Q3 6 3 5.25 Z" /></svg>
+      </a>
+      <span class="island-sep" aria-hidden="true"></span>
+      <a class="island-app" href="/whir/"><img src="/assets/icon-64.png" width="18" height="18" alt="" />Whir</a>
+      <a href="/features/">Features</a>
+      <a href="/docs/">Docs</a>
+      <a href="mailto:hello@ptype.app">Contact</a>
+    </nav>
+  </body>
+</html>

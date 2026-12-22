@@ -1,0 +1,944 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Whir is a Mac terminal your agents can drive. They open panes, run commands, use a browser, and tell you when they need you." />
+    <link rel="canonical" href="https://ptype.app/whir/" />
+    <meta property="og:title" content="Whir: a Mac terminal your agents can drive" />
+    <meta property="og:description" content="Agents open panes, run commands, use a browser, and tell you when they need you. Source available." />
+    <meta property="og:url" content="https://ptype.app/whir/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://ptype.app/media/og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-icon.png" />
+    <title>Whir — ptype</title>
+    <link rel="stylesheet" href="/assets/nav.css" />
+    <style>
+      @font-face {
+        font-family: "Switzer";
+        font-style: normal;
+        font-weight: 400;
+        font-display: fallback;
+        src: url("/fonts/switzer-400.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: "Switzer";
+        font-style: normal;
+        font-weight: 500;
+        font-display: fallback;
+        src: url("/fonts/switzer-500.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: "Pixelify Sans";
+        font-style: normal;
+        font-weight: 400 700;
+        font-display: swap;
+        src: url("/fonts/pixelify-sans.woff2") format("woff2");
+      }
+
+      :root {
+        --font-sans: "Switzer", -apple-system, BlinkMacSystemFont,
+          "Helvetica Neue", Helvetica, Arial, sans-serif;
+        --font-mono: "Switzer", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+        --ink: #181d16;
+        --paper: #f5f5f4;
+        --muted: #b3b3b3;
+        --rule: rgba(24, 29, 22, 0.14);
+        /* the network behind the headline: its mesh, its nodes, and how far
+           the agents' colours are pulled toward the ink to read on white */
+        --net-edge: rgba(24, 29, 22, 0.07);
+        --net-node: rgba(24, 29, 22, 0.26);
+        --net-pull: 72%;
+
+        --text-small: min(calc(0.3 * 1.2vw + 1rem), 1.54rem);
+        --text-h1: max(
+          calc(var(--text-small) * 1.4),
+          min(calc(1.25 * 1.2vw + 0.5rem), 2.75rem)
+        );
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-scheme="light"]) {
+          --ink: #ececea;
+          --paper: #10120f;
+          --muted: #737b6f;
+          --rule: rgba(236, 236, 234, 0.14);
+          --net-edge: rgba(236, 236, 234, 0.06);
+          --net-node: rgba(236, 236, 234, 0.3);
+          --net-pull: 100%;
+        }
+      }
+
+      * { box-sizing: border-box; }
+
+      html { background: var(--paper); }
+
+      body {
+        margin: 0;
+        min-height: 100svh;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: var(--font-sans);
+        font-weight: 300;
+        -webkit-font-smoothing: antialiased;
+        transition: background 0s;
+      }
+
+      /* ------------------------------------------------------------ shell -- */
+
+      .shell {
+        display: flex;
+        flex-direction: column;
+        min-height: 100svh;
+      }
+
+      .article {
+        position: relative;
+        z-index: 10;
+        display: flex;
+        flex-direction: column;
+        margin: 24px 0 96px;
+        padding: 0 24px;
+      }
+
+      @media (min-width: 640px) {
+        .article { margin: 28px 0 100px; padding: 0 40px; }
+      }
+
+      @media (min-width: 1024px) {
+        .article {
+          margin: 0;
+          padding: 32px 64px 96px;
+          min-height: 100svh;
+        }
+      }
+
+      .wordmark-mobile {
+        display: block;
+        height: 20px;
+        margin-bottom: 24px;
+        font-family: var(--font-mono);
+        font-size: 0.8125rem;
+        letter-spacing: 0.02em;
+        line-height: 20px;
+        color: var(--ink);
+        text-decoration: none;
+      }
+
+      @media (min-width: 1024px) {
+        .wordmark-mobile { display: none; }
+      }
+
+      /* ---------------------------------------------------------- squares -- */
+
+      .squares {
+        position: relative;
+        flex: 1 0 auto;
+        display: grid;
+        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+        transition: grid-template-columns 620ms cubic-bezier(0.22, 1, 0.36, 1);
+        gap: 0;
+        min-height: 28rem;
+        margin-top: 24px;
+        border-radius: 22px;
+        overflow: hidden;
+        background: #fff;
+      }
+
+      .squares.open { grid-template-columns: minmax(0, 1fr) minmax(0, 0fr); }
+
+      @media (min-width: 640px) { .squares { margin-top: 28px; } }
+      @media (min-width: 1024px) { .squares { margin-top: 0; } }
+
+      .square {
+        min-width: 0;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-scheme="light"]) .squares {
+          background: color-mix(in srgb, var(--ink) 6%, var(--paper));
+        }
+        :root:not([data-scheme="light"]) .squares::after {
+          content: "";
+          position: absolute;
+          inset: 0;
+          z-index: 1;
+          padding: 1px;
+          border-radius: inherit;
+          pointer-events: none;
+          background: linear-gradient(
+            145deg,
+            #ffffff52 0%,
+            #ffffff1f 14%,
+            #ffffff08 38%,
+            #0000 55%,
+            #ffffff08 80%,
+            #ffffff1a 100%
+          );
+          -webkit-mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0);
+          mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0);
+          -webkit-mask-clip: content-box, border-box;
+          mask-clip: content-box, border-box;
+          -webkit-mask-composite: xor;
+          mask-composite: exclude;
+        }
+        :root:not([data-scheme="light"]) .multiplexer::after {
+          background: radial-gradient(90% 55% at 0 0, #ffffff1a, #ffffff06 45%, #0000 75%),
+            radial-gradient(60% 35% at 100% 100%, #ffffff06, #0000 70%);
+        }
+      }
+
+      /* ------------------------------------------------------------- whir -- */
+
+      .whir-square > * { height: 100%; }
+
+      .whir {
+        position: relative;
+        isolation: isolate;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding: 2rem;
+        overflow: clip;
+        /* the icon's gradient: fire at the top, through sand and shallow
+           water, down to deep sea. The light middle stays above the
+           wordmark, so white on it is still easy to read. */
+        background-color: #0a8ac5;
+        background-image: linear-gradient(
+          168deg,
+          #e83500 0%,
+          #ff8722 8%,
+          #eecb7a 16%,
+          #a1e8d4 24%,
+          #40ceef 32%,
+          #0a8ac5 44%,
+          #04355e 72%,
+          #260004 100%
+        );
+      }
+
+      .grain {
+        --d: 1px;
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        opacity: 0.5;
+        background-image: url("/assets/grain.webp");
+        background-size: calc(256 * var(--d)) calc(256 * var(--d));
+        image-rendering: pixelated;
+      }
+      @media (min-resolution: 2dppx) { .grain { --d: 0.5px; } }
+
+      .whir .wordmark,
+      .whir .cta {
+        transition: opacity 180ms ease;
+      }
+
+      /* only the front layer's wordmark and pill fade; the download layer has
+         its own pill and must stay visible */
+      .squares.open .whir > .whir-head,
+      .squares.open .whir > .cta {
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .squares.open .multiplexer > * {
+        opacity: 0;
+        transition: opacity 220ms ease;
+      }
+
+      .whir-head {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+      }
+
+      /* the licence line speaks Switzer, not the pixel face */
+      .whir .license {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        font-family: var(--font-sans);
+        font-size: 13px;
+        font-weight: 400;
+        letter-spacing: 0;
+        line-height: 1;
+        color: rgba(244, 247, 252, 0.62);
+      }
+
+      .whir .license svg {
+        width: 14px;
+        height: 14px;
+        flex: none;
+        display: block;
+        overflow: visible;
+      }
+
+      .whir .wordmark {
+        margin: 0 0 -0.08em -0.04em;
+        font-family: "Pixelify Sans", var(--font-sans);
+        min-height: 0;
+        font-size: clamp(90px, 19vw, 250px);
+        font-weight: 500;
+        line-height: 0.9;
+        letter-spacing: -0.01em;
+        color: #f4f7fc;
+      }
+
+      .whir h2 {
+        color: #f4f7fc;
+        min-height: 3lh;
+        margin: 0;
+        font-family: var(--font-sans);
+        font-size: var(--text-h1);
+        font-weight: 500;
+        line-height: 1.15em;
+        letter-spacing: -0.02em;
+        text-wrap: balance;
+      }
+
+      .sub {
+        display: block;
+        color: rgba(244, 247, 252, 0.62);
+      }
+
+      /* ------------------------------------------------------- multiplexer -- */
+
+      .multiplexer {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding: 2rem;
+        overflow: clip;
+      }
+
+      .title {
+        min-height: 3lh;
+        margin: 0;
+        font-family: var(--font-sans);
+        font-size: var(--text-h1);
+        font-weight: 500;
+        line-height: 1.15em;
+        letter-spacing: -0.02em;
+        text-wrap: balance;
+        color: var(--ink);
+      }
+
+      .line { display: block; white-space: nowrap; }
+
+      /* ----------------------------------------------------------- switch -- */
+
+      /* the headline, over the network */
+      .multiplexer {
+        justify-content: flex-start;
+        gap: 4px;
+      }
+
+      .multiplexer .title {
+        position: relative;
+        z-index: 3;
+        min-height: 0;
+        padding-right: 1ch;
+        font-size: clamp(24px, 2.1vw, 32px);
+        line-height: 1.16;
+        text-wrap: pretty;
+      }
+
+      .title-note {
+        display: block;
+        margin-top: 0.5em;
+        color: color-mix(in srgb, var(--ink) 45%, transparent);
+        font-weight: 400;
+      }
+
+      /* many agents, one line: coloured paths find their own way down
+         through a network, then all run together into a single line at the
+         bottom, which is what a multiplexer does. Then it begins again. */
+      .net {
+        position: absolute;
+        inset: 0;
+        z-index: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        /* faint behind the headline, so the words stay clear */
+        -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0.16) var(--clear, 0px), #000 var(--shown, 0px));
+        mask-image: linear-gradient(to bottom, rgba(0,0,0,0.16) var(--clear, 0px), #000 var(--shown, 0px));
+      }
+
+      .net .edge { stroke: var(--net-edge); stroke-width: 1; }
+      .net .node { fill: none; stroke: var(--net-node); stroke-width: 1.2; }
+
+      .net .agent {
+        --tone: color-mix(in srgb, var(--c) var(--net-pull), #181d16);
+        transition: opacity 900ms ease;
+      }
+      .net .agent.gone { opacity: 0; }
+
+      .net .step {
+        fill: none;
+        stroke: var(--tone);
+        stroke-width: 1.6;
+        stroke-linecap: round;
+        stroke-dasharray: 1;
+        stroke-dashoffset: 1;
+        opacity: 1;
+        transition: stroke-dashoffset var(--pace, 420ms) linear, opacity 1600ms ease;
+      }
+      .net .step.drawn { stroke-dashoffset: 0; }
+      /* the trail fades behind each agent, as its newest steps stay bright */
+      .net .step.old { opacity: 0.4; }
+
+      .net .lit {
+        fill: none;
+        stroke: var(--tone);
+        stroke-width: 1.4;
+        opacity: 0;
+        transition: opacity 300ms ease;
+      }
+      .net .lit.on { opacity: 1; }
+
+      .net .head { fill: var(--tone); transition: opacity 300ms ease; }
+
+      .net .one {
+        fill: none;
+        stroke: var(--ink);
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-dasharray: 1;
+        stroke-dashoffset: 1;
+        transition: stroke-dashoffset 900ms cubic-bezier(0.45, 0, 0.2, 1), opacity 900ms ease;
+      }
+      .net .one.drawn { stroke-dashoffset: 0; }
+      .net .one.gone { opacity: 0; }
+
+      /* ---------------------------------------------------------- download -- */
+
+      .dl {
+        position: absolute;
+        inset: 0;
+        z-index: 4;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-start;
+        gap: 0;
+        padding: 2rem;
+        opacity: 0;
+        transform: translateY(12px);
+        pointer-events: none;
+        transition:
+          opacity 320ms ease 240ms,
+          transform 480ms cubic-bezier(0.22, 1, 0.36, 1) 240ms;
+      }
+
+      .squares.open .dl {
+        opacity: 1;
+        transform: none;
+        pointer-events: auto;
+      }
+
+      .dl-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+
+      .dl-word {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        font-family: "Pixelify Sans", var(--font-sans);
+        font-size: 26px;
+        line-height: 0.9;
+        color: #f4f7fc;
+      }
+
+      .dl-icon {
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        display: block;
+      }
+
+      .dl-back {
+        padding: 6px 14px 7px;
+        border: 1px solid rgba(244, 247, 252, 0.28);
+        border-radius: 999px;
+        background: transparent;
+        color: rgba(244, 247, 252, 0.86);
+        font-family: "Pixelify Sans", var(--font-sans);
+        font-size: 13px;
+        cursor: pointer;
+        transition: border-color 0.16s ease, color 0.16s ease;
+      }
+
+      .dl-back:hover {
+        border-color: rgba(244, 247, 252, 0.6);
+        color: #fff;
+      }
+
+      .dl-body h3 {
+        margin: 0 0 16px;
+        max-width: 18ch;
+        font-size: clamp(26px, 2.6vw, 38px);
+        font-weight: 500;
+        line-height: 1.1;
+        letter-spacing: -0.02em;
+        color: #f4f7fc;
+      }
+
+      .dl-actions {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        flex-wrap: wrap;
+      }
+
+      /* the download pill flows with the layer instead of pinning to the card */
+      .dl .cta {
+        position: static;
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      .dl-body,
+      .dl-specs {
+        max-width: 44rem;
+      }
+
+      /* the middle block floats between the wordmark and the spec sheet */
+      .dl-body {
+        margin-top: auto;
+        margin-bottom: auto;
+        padding: 24px 0;
+      }
+
+      .dl-meta {
+        font-family: "Pixelify Sans", var(--font-sans);
+        font-size: 13px;
+        color: rgba(244, 247, 252, 0.66);
+      }
+
+      .dl-specs {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        font-size: 13px;
+        color: rgba(244, 247, 252, 0.62);
+      }
+
+      .dl-specs .row {
+        display: flex;
+        justify-content: space-between;
+        gap: 24px;
+        max-width: 34ch;
+        color: rgba(244, 247, 252, 0.5);
+      }
+
+      .dl-specs .row span:last-child {
+        color: rgba(244, 247, 252, 0.82);
+      }
+
+      .dl-source {
+        color: #f4f7fc;
+        text-underline-offset: 3px;
+        text-decoration-thickness: 1px;
+      }
+
+      /* the app itself, in the space the panel leaves on the right */
+      .dl-shot { display: none; }
+      @media (min-width: 1024px) {
+        .dl-shot {
+          position: absolute;
+          top: 50%;
+          right: 2rem;
+          display: block;
+          width: 53%;
+          height: auto;
+          border-radius: 12px;
+          box-shadow: 0 24px 60px -20px rgba(6, 14, 30, 0.6);
+          transform: translateY(-50%);
+        }
+        .dl-body, .dl-specs { max-width: 40%; }
+      }
+
+      .dl-specs p {
+        margin: 4px 0 0;
+        max-width: 52ch;
+        line-height: 1.5;
+        color: rgba(244, 247, 252, 0.82);
+      }
+
+      /* -------------------------------------------------------------- cta -- */
+
+      .cta {
+        position: absolute;
+        bottom: 2rem;
+        left: 2rem;
+        display: inline-flex;
+        align-items: center;
+        padding: 0.6rem 1.15rem;
+        border-radius: 999px;
+        background: var(--ink);
+        color: var(--paper);
+        font-size: 1rem;
+        line-height: 1.25rem;
+        letter-spacing: -0.01em;
+        white-space: nowrap;
+        text-decoration: none;
+        transition: opacity 0.15s;
+      }
+      .cta:hover { opacity: 0.82; }
+
+      /* on the gradient, in either scheme, the button is light */
+      .whir .cta { background: #f4f7fc; color: #181d16; }
+
+      /* ----------------------------------------------------------- mobile -- */
+
+      @media (max-width: 1023px) {
+        .squares {
+          flex: none;
+          grid-template-columns: minmax(0, 1fr);
+          min-height: 0;
+        }
+        .whir-square, .multiplexer { aspect-ratio: 3 / 2; }
+      }
+
+      @media (max-width: 767px) {
+        .whir-square {
+          aspect-ratio: auto;
+          min-height: 22rem;
+        }
+        .whir { padding: 1.5rem; }
+        .cta { bottom: 1.5rem; left: 1.5rem; }
+        .multiplexer {
+          aspect-ratio: auto;
+          justify-content: flex-start;
+          min-height: 30rem;
+          padding: 6rem 1.5rem 1.5rem;
+        }
+        .title, .whir h2 {
+          font-size: clamp(1.5rem, 7.8vw, 2rem);
+          line-height: 1.08;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <script>
+      // ?theme=light forces the light palette; otherwise follow the system
+      if (new URLSearchParams(location.search).get("theme") === "light") {
+        document.documentElement.setAttribute("data-scheme", "light");
+      }
+    </script>
+
+    <div class="shell">
+      <div class="article">
+        <div class="squares">
+          <div class="square whir-square">
+            <section class="whir" aria-label="whir">
+              <span class="grain" aria-hidden="true"></span>
+              <div class="whir-head">
+                <h2 class="wordmark">whir</h2>
+                <span class="license">
+                  <svg viewBox="0 0 14 14" fill="none" stroke="currentColor"
+                       stroke-width="1.1" stroke-linecap="round" aria-hidden="true">
+                    <path d="M7 3.1V12" />
+                    <path d="M4.3 12h5.4" />
+                    <circle cx="7" cy="2.5" r="0.85" />
+                    <path d="M2.4 4.6h9.2" />
+                    <path d="M2.4 4.6 1.2 8.3M2.4 4.6l1.2 3.7" />
+                    <path d="M11.6 4.6 10.4 8.3M11.6 4.6l1.2 3.7" />
+                    <path d="M0.7 8.3a1.7 1.7 0 0 0 3.4 0" />
+                    <path d="M9.9 8.3a1.7 1.7 0 0 0 3.4 0" />
+                  </svg>
+                  FSL
+                </span>
+              </div>
+              <a class="cta" href="#download" id="downloadCta">Download for macOS</a>
+
+              <div class="dl" id="dl" aria-hidden="true">
+                <div class="dl-top">
+                  <span class="dl-word">
+                    <img class="dl-icon" src="/assets/icon-64.png" alt="" width="30" height="30" />
+                    whir
+                  </span>
+                  <button class="dl-back" id="dlBack" type="button">back</button>
+                </div>
+
+                <div class="dl-body">
+                  <h3>Take it with you.</h3>
+                  <div class="dl-actions">
+                    <a class="cta" href="/downloads/whir-0.8-macos-universal.zip" download>
+                      Download for macOS <span aria-hidden="true">↓</span>
+                    </a>
+                    <a class="dl-source" href="https://github.com/rohanhariharan/whir">Source</a>
+                    <span class="dl-meta">0.8 · Apple silicon and Intel · 21 MB · FSL</span>
+                  </div>
+                </div>
+
+                <img class="dl-shot" src="/media/agent-fixes-a-bug.webp" width="1860" height="1170" loading="lazy"
+                     alt="Whir with OpenCode in one pane and the shop it just fixed in the browser beside it." />
+
+                <div class="dl-specs">
+                  <div class="row"><span>System</span><span>macOS 14 or later</span></div>
+                  <div class="row"><span>Terminal core</span><span>libghostty-vt 1.1.1</span></div>
+                  <div class="row"><span>Type</span><span>Fira Code Nerd Font, bundled</span></div>
+                  <p>
+                    Move Whir to Applications and open it. Apple hasn't checked this
+                    version, so macOS blocks it the first time. To allow it, choose
+                    Open Anyway in System Settings → Privacy &amp; Security.
+                  </p>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <section class="square multiplexer">
+            <svg class="net" id="net" aria-hidden="true"></svg>
+
+            <h1 class="title">
+              The premium terminal multiplexer.
+              <span class="title-note">Agent ready.</span>
+            </h1>
+          </section>
+        </div>
+
+    <nav class="island" aria-label="Primary">
+      <a class="island-mark" href="/" aria-label="ptype home">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path transform="translate(3.5 0.5)" fill="currentColor" fill-rule="evenodd" d="M0 1 Q0 0 1 0 L8 0 Q9 0 9 1 L9 8 Q9 9 8 9 L4 9 Q3 9 3 10 L3 14 Q3 15 2 15 L1 15 Q0 15 0 14 Z M3 3.75 Q3 3 3.75 3 L5.25 3 Q6 3 6 3.75 L6 5.25 Q6 6 5.25 6 L3.75 6 Q3 6 3 5.25 Z" /></svg>
+      </a>
+      <span class="island-sep" aria-hidden="true"></span>
+      <a class="island-app" href="/whir/" aria-current="page"><img src="/assets/icon-64.png" width="18" height="18" alt="" />Whir</a>
+      <a href="/features/">Features</a>
+      <a href="/docs/">Docs</a>
+      <a href="mailto:hello@ptype.app">Contact</a>
+    </nav>
+      </div>
+    </div>
+
+    <script>
+      const panel = document.querySelector(".multiplexer");
+      const svg = document.getElementById("net");
+      const NS = "http://www.w3.org/2000/svg";
+      const STILL = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      // One colour for each agent, from the fire to the sea of the gradient.
+      const COLORS = ["#e83500", "#ff8722", "#eecb7a", "#7fdcc4", "#40ceef", "#0a8ac5"];
+      const PACE = 420;
+
+      const el = (name, attrs, parent) => {
+        const node = document.createElementNS(NS, name);
+        for (const k in attrs) node.setAttribute(k, attrs[k]);
+        return parent ? parent.appendChild(node) : node;
+      };
+      const pick = (list) => list[Math.floor(Math.random() * list.length)];
+
+      let rows = [], meet = null, layer = null, timers = [], size = "";
+      const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+
+      // A loose grid of nodes over the top of the panel, each joined to its
+      // neighbours below and beside it, with a few longer threads across.
+      function build() {
+        const W = panel.clientWidth, H = panel.clientHeight;
+        const head = panel.querySelector(".title").getBoundingClientRect();
+        const top = panel.getBoundingClientRect().top;
+        svg.style.setProperty("--clear", `${Math.round(head.bottom - top - 8)}px`);
+        svg.style.setProperty("--shown", `${Math.round(head.bottom - top + 40)}px`);
+        if (`${W}x${H}` === size) return;
+        size = `${W}x${H}`;
+        svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+        timers.forEach(clearTimeout);
+        timers = [];
+        svg.replaceChildren();
+
+        const y0 = 26, y1 = H * 0.68, x0 = 22, x1 = W - 22;
+        const across = Math.max(5, Math.round((x1 - x0) / 54));
+        const down = Math.max(6, Math.round((y1 - y0) / 50));
+        const gx = (x1 - x0) / (across - 1), gy = (y1 - y0) / (down - 1);
+        rows = [];
+        for (let r = 0; r < down; r++) {
+          const row = [];
+          for (let c = 0; c < across; c++) {
+            row.push({
+              x: x0 + c * gx + (Math.random() - 0.5) * gx * 0.55,
+              y: y0 + r * gy + (Math.random() - 0.5) * gy * 0.5,
+              c,
+            });
+          }
+          rows.push(row);
+        }
+        meet = { x: W / 2, y: H * 0.82 };
+
+        const mesh = el("g", {}, svg);
+        const join = (a, b) => el("line", { class: "edge", x1: a.x, y1: a.y, x2: b.x, y2: b.y }, mesh);
+        rows.forEach((row, r) => row.forEach((n, c) => {
+          if (row[c + 1]) join(n, row[c + 1]);
+          const next = rows[r + 1];
+          if (!next) return;
+          join(n, next[c]);
+          if (next[c + 1] && Math.random() < 0.6) join(n, next[c + 1]);
+          if (next[c - 1] && Math.random() < 0.6) join(n, next[c - 1]);
+          const far = rows[r + 2 + Math.floor(Math.random() * 2)];
+          if (far && Math.random() < 0.18) join(n, far[Math.min(across - 1, Math.max(0, c + pick([-2, -1, 1, 2])))]);
+        }));
+        rows.flat().forEach((n) => el("circle", { class: "node", cx: n.x, cy: n.y, r: 3 }, mesh));
+        layer = el("g", {}, svg);
+
+        if (STILL) play(true);
+        else play(false);
+      }
+
+      // Each agent starts at its own place along the top and wanders down a
+      // row at a time, keeping clear of the column another agent holds; from
+      // the last row it sweeps in to where they all meet, and from there one
+      // line goes on.
+      function walks(count) {
+        const across = rows[0].length;
+        const lanes = [...Array(across).keys()].sort(() => Math.random() - 0.5).slice(0, count);
+        let cols = lanes;
+        const routes = cols.map((c) => [rows[0][c]]);
+        for (let r = 1; r < rows.length; r++) {
+          const taken = new Set();
+          cols = cols.map((c, i) => {
+            const options = [-1, 0, 1, pick([-1, 1])]
+              .map((d) => Math.min(across - 1, Math.max(0, c + d)))
+              .filter((n) => !taken.has(n));
+            const n = options.length ? pick(options) : c;
+            taken.add(n);
+            routes[i].push(rows[r][n]);
+            return n;
+          });
+        }
+        return routes;
+      }
+
+      function arrow(from, to) {
+        const a = Math.atan2(to.y - from.y, to.x - from.x), s = 6;
+        const p = (d, t) => `${(to.x + Math.cos(a + t) * d).toFixed(1)},${(to.y + Math.sin(a + t) * d).toFixed(1)}`;
+        return `M${to.x.toFixed(1)},${to.y.toFixed(1)} L${p(s, Math.PI - 0.45)} L${p(s, Math.PI + 0.45)} Z`;
+      }
+
+      function play(still) {
+        layer.replaceChildren();
+        const H = panel.clientHeight;
+        // As many agents as the network has room for, with colours still
+        // spread from one end of the gradient to the other.
+        const count = Math.min(COLORS.length, rows[0].length - 1);
+        const colors = Array.from({ length: count }, (_, i) => COLORS[Math.round(i * (COLORS.length - 1) / Math.max(1, count - 1))]);
+        const routes = walks(count);
+        const agents = colors.map((color, i) => {
+          const g = el("g", { class: "agent" }, layer);
+          g.style.setProperty("--c", color);
+          g.style.setProperty("--pace", `${PACE}ms`);
+          return { g, route: routes[i], start: i * 520 + Math.random() * 300 };
+        });
+        const one = el("path", { class: "one", d: `M${meet.x},${meet.y} L${meet.x},${H + 2}`, pathLength: 1 }, layer);
+
+        let last = 0;
+        agents.forEach(({ g, route, start }) => {
+          const points = [...route, meet];
+          const steps = [], rings = [];
+          let head = null;
+          points.forEach((p, k) => {
+            if (k < points.length - 1) rings.push(el("circle", { class: "lit", cx: p.x, cy: p.y, r: 3 }, g));
+            if (k === 0) return;
+            const q = points[k - 1];
+            const d = k === points.length - 1
+              ? `M${q.x},${q.y} C${q.x},${q.y + (p.y - q.y) * 0.55} ${p.x},${p.y - (p.y - q.y) * 0.5} ${p.x},${p.y}`
+              : `M${q.x},${q.y} L${p.x},${p.y}`;
+            steps.push(el("path", { class: "step", d, pathLength: 1 }, g));
+          });
+          if (still) {
+            steps.forEach((s) => s.classList.add("drawn"));
+            rings.forEach((r) => r.classList.add("on"));
+            return;
+          }
+          head = el("path", { class: "head", d: "" }, g);
+          later(() => rings[0].classList.add("on"), start);
+          steps.forEach((step, k) => {
+            const t = start + PACE * 0.4 + k * PACE;
+            later(() => {
+              step.classList.add("drawn");
+              if (steps[k - 3]) steps[k - 3].classList.add("old");
+            }, t);
+            later(() => {
+              if (rings[k + 1]) rings[k + 1].classList.add("on");
+              head.setAttribute("d", k === steps.length - 1 ? "" : arrow(points[k], points[k + 1]));
+            }, t + PACE);
+          });
+          last = Math.max(last, start + PACE * 0.4 + steps.length * PACE);
+        });
+        if (still) { one.classList.add("drawn"); return; }
+
+        // All in: the one line runs on to the bottom, holds, and it all
+        // clears for the next round.
+        later(() => one.classList.add("drawn"), last);
+        later(() => {
+          agents.forEach(({ g }) => g.classList.add("gone"));
+          one.classList.add("gone");
+        }, last + 2800);
+        later(() => play(false), last + 3900);
+      }
+
+      build();
+      new ResizeObserver(build).observe(panel);
+    </script>
+
+    <script>
+      // The whir card *is* the download page: clicking morphs it open by
+      // collapsing the right panel and rising a second layer inside the card.
+      (() => {
+        const squares = document.querySelector(".squares");
+        const cta = document.getElementById("downloadCta");
+        const back = document.getElementById("dlBack");
+        const dl = document.getElementById("dl");
+        if (!squares || !cta) return;
+
+        const setOpen = (state) => {
+          squares.classList.toggle("open", state);
+          if (dl) dl.setAttribute("aria-hidden", state ? "false" : "true");
+        };
+
+        const show = () => {
+          setOpen(true);
+          history.replaceState(null, "", "#download");
+        };
+
+        cta.addEventListener("click", (event) => {
+          event.preventDefault();
+          show();
+        });
+
+        if (back) {
+          back.addEventListener("click", (event) => {
+            event.preventDefault();
+            setOpen(false);
+            history.replaceState(null, "", location.pathname);
+          });
+        }
+
+        document.querySelectorAll("[data-download]").forEach((link) => {
+          link.addEventListener("click", (event) => {
+            event.preventDefault();
+            show();
+          });
+        });
+
+        document.addEventListener("keydown", (event) => {
+          if (event.key === "Escape") setOpen(false);
+        });
+
+        if (location.hash === "#download") setOpen(true);
+      })();
+    </script>
+
+  </body>
+</html>

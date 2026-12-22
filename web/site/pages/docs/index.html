@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Whir docs</title>
+    <meta name="description" content="Install Whir, the keyboard shortcuts, the whir command, the browser, and how to set up an agent." />
+    <link rel="canonical" href="https://ptype.app/docs/" />
+    <meta property="og:title" content="Whir docs" />
+    <meta property="og:description" content="Install Whir, the keyboard shortcuts, the whir command, the browser, and how to set up an agent." />
+    <meta property="og:url" content="https://ptype.app/docs/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://ptype.app/media/og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-icon.png" />
+    <link rel="stylesheet" href="/assets/pages.css" />
+    <link rel="stylesheet" href="/assets/nav.css" />
+  </head>
+  <body>
+    <main class="reading">
+      <h1>Docs</h1>
+      <nav class="contents" aria-label="On this page">
+        <a href="#install">Install</a><a href="#agents">Set up an agent</a><a href="#background">Background tasks</a><a href="#quitting">Quitting and restarting</a><a href="#commands">Commands</a><a href="#panes">Panes and sessions</a><a href="#computers">Other computers</a><a href="#worktrees">Worktrees</a><a href="#project">Review changes</a><a href="#files">Documents and files</a><a href="#text">Text</a><a href="#looks">Themes and shortcuts</a><a href="#everywhere">Over other apps</a><a href="#browser">Browser</a><a href="#status">Agent status</a><a href="#updates">Updates</a><a href="#access">Access and privacy</a><a href="#build">Build it</a>
+      </nav>
+
+      <section id="install">
+        <h2>Install</h2>
+        <p>You need macOS 14 or later, on Apple silicon or Intel.</p>
+        <ol>
+          <li><a href="/downloads/whir-0.8-macos-universal.zip">Download Whir</a> and unzip it.</li>
+          <li>Move Whir to Applications and open it. macOS blocks it, because Apple hasn't checked this version.</li>
+          <li>In System Settings, open Privacy &amp; Security and choose Open Anyway. You only do this once.</li>
+        </ol>
+      </section>
+
+      <section id="agents">
+        <h2>Set up an agent</h2>
+        <p>The first time you open Whir, it shows a welcome that lists the coding agents on your Mac. Set Up opens one and types a request to add a note about <code>whir guide</code> to the file it reads before every conversation, such as <code>~/.claude/CLAUDE.md</code>. Read it and press Return. Help, then Welcome to Whir, brings the page back.</p>
+        <p>To do it by hand, run this in a Whir pane:</p>
+        <pre><code>whir skill install</code></pre>
+        <p>This saves a guide to the <code>whir</code> command in <code>~/.claude/skills</code>, where Claude Code and OpenCode find it. Then ask for what you want, such as “run the tests in a pane beside us” or “open localhost:3000 and see why the form fails”.</p>
+        <p>For any other agent, ask it to run <code>whir guide</code> first. The same guide is at <a href="/foragents/">For agents</a>.</p>
+      </section>
+
+      <section id="commands">
+        <h2>Commands</h2>
+        <p><code>whir</code> works in every pane. Panes are named <code>p1</code>, <code>p2</code> and so on.</p>
+        <pre><code>whir list                          # every pane, and what it is doing
+whir split -- npm test             # run it in a new pane; prints its name
+whir split --on build-box -- make  # on another computer, over ssh
+whir wait p2                       # until it is done or needs an answer
+whir read p2 --lines 200           # what it printed
+whir read p2 --last                # only what its last command printed
+whir send p2 "git status" --enter  # type into it
+whir key p2 ctrl-c
+whir close p2
+
+whir bg -- npm run dev             # run it out of sight; prints its name
+whir bg                            # everything in the background
+whir log p4                        # the file with all it printed
+whir wait --any                    # the first of your tasks to finish
+whir events --json                 # what happens in every pane, as it does
+
+whir worktree new fix -- claude    # an agent in its own copy
+whir worktree merge fix            # bring its commits back
+
+whir diff                          # show what changed
+whir open plan.md                  # show a document
+
+whir browser open localhost:3000
+whir browser snapshot              # the page as an outline
+whir browser click e4</code></pre>
+        <p><code>whir help</code> and <code>whir help browser</code> list the rest, and <code>whir doctor</code> checks that all is well. Add <code>--json</code> for output made for programs.</p>
+        <div class="scroll"><table><tr><th scope="row">Exit code 0</th><td>done</td></tr><tr><th scope="row">1</th><td>failed</td></tr><tr><th scope="row">2</th><td>not understood</td></tr><tr><th scope="row">3</th><td>ran out of time</td></tr></table></div>
+        <p><code>whir wait</code> exits 0 once the pane is done, whatever happened in it, and prints how it ended, such as <code>failed: exit code 1</code>. The exit code needs zsh, which is what Macs use by default.</p>
+      </section>
+
+      <section id="panes">
+        <h2>Panes and sessions</h2>
+        <div class="scroll"><table><tr><th scope="row"><kbd>⌘D</kbd></th><td>split right</td></tr><tr><th scope="row"><kbd>⇧⌘D</kbd></th><td>split down</td></tr><tr><th scope="row"><kbd>⌘W</kbd></th><td>close the pane</td></tr><tr><th scope="row"><kbd>⇧⌘T</kbd></th><td>bring back the last one you closed</td></tr><tr><th scope="row"><kbd>⌥⌘←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></th><td>move between panes</td></tr><tr><th scope="row"><kbd>⇧⌘Return</kbd></th><td>expand a pane, or put it back</td></tr><tr><th scope="row"><kbd>⌘1</kbd> to <kbd>⌘9</kbd></th><td>go to a session</td></tr><tr><th scope="row">Drag the gap</th><td>resize a split</td></tr><tr><th scope="row"><kbd>⌘K</kbd></th><td>go to any pane, run a saved command, or change the theme</td></tr><tr><th scope="row"><kbd>⌘,</kbd></th><td>settings</td></tr></table></div>
+        <p>Point at a pane for its controls: split, move to a session of its own, expand and close.</p>
+        <p>A new pane starts in the folder you are in. A pane closes when its shell exits. With every pane closed, the window stays open on a start page.</p>
+        <p>To keep a set of panes, choose File, then Save Session as Layout. It remembers how they are split, the folder each is in and what to run there. Open it again from File, then Layouts, or from <kbd>⌘K</kbd>. Its commands run straight away. They are saved as plain text, in a file only you can read.</p>
+      </section>
+
+      <section id="computers">
+        <h2>Other computers</h2>
+        <p>Press the globe at the foot of the sidebar, or <kbd>⇧⌘K</kbd>, to open a terminal on another computer over ssh. Choose one from your <code>~/.ssh/config</code>, or type <code>user@address</code>. You sign in inside the pane, as ssh always does it. Splitting that pane opens another on the same computer.</p>
+        <p>If the other computer has tmux 3 or newer, what you run there outlasts the connection. When it drops, the pane keeps what was on it, and Return goes back to the same programs. Closing the pane ends them. Whir keeps apart from any tmux of your own. You can turn this off in Settings, then Behavior. Without tmux, Return starts a new shell.</p>
+        <p>Command marks, Copy Last Output and the project pane work only for this Mac.</p>
+      </section>
+
+      <section id="background">
+        <h2>Background tasks</h2>
+        <p><code>whir bg -- npm run dev</code> starts a command that belongs to no pane, so it carries on when the pane or agent that started it is gone. Every pane command works on it: <code>whir wait</code>, <code>whir read</code>, <code>whir close</code>.</p>
+        <p>While there are any, Background Tasks at the foot of the sidebar opens to show each one, how long it has run, and how it ended. Press a task to open it beside you; closing that pane puts it back if it is still running. The cross stops it. The last ten to finish are kept.</p>
+        <p>What each task prints is also written to <code>~/Library/Logs/Whir</code>, in files only you can read, for a week. Add <code>--notify</code> and macOS tells you when the task ends.</p>
+      </section>
+
+      <section id="quitting">
+        <h2>Quitting and restarting</h2>
+        <p>If something is running when you quit, Whir asks whether to keep it. Kept terminals carry on without a window, and come back in their places, with everything they printed meanwhile, when you open Whir again. The same happens after a crash. Settings, then Behavior, can answer the question for good.</p>
+        <p>Restarting your Mac stops them. When you open Whir afterwards, each pane comes back in its folder with a new shell. A Claude Code or OpenCode that was running opens its conversation again: Whir types <code>claude --resume</code> or <code>opencode --session</code> with the conversation's id. Any other program can come back too if it says how (OSC 7577). Background tasks don't start again. You can turn this off in Settings, then Behavior.</p>
+      </section>
+
+      <section id="worktrees">
+        <h2>Worktrees</h2>
+        <p>Press <kbd>⌥⌘N</kbd> to start an agent in a worktree: its own copy of the project, on its own branch, so several can work at once without touching each other's files. It starts from the last commit of the branch you are on. Files git ignores, such as <code>.env</code> and <code>node_modules</code>, aren't copied.</p>
+        <p>The list of agents shows each one's branch. In a worktree, <kbd>⌥⌘G</kbd> shows everything done there since it started.</p>
+        <p>When it is done, choose File, then Finish Worktree, to merge it back, delete it, or both. Only committed work can be merged. A merge that would conflict is refused with your files untouched, and deleting work that isn't merged asks again and says how much would go.</p>
+        <p>Agents can do the same with <code>whir worktree</code>. Copies are kept in <code>~/.whir/worktrees</code>.</p>
+      </section>
+
+      <section id="project">
+        <h2>Review changes</h2>
+        <p>Click the branch icon at the bottom of the sidebar, press <kbd>⌥⌘G</kbd>, or run <code>whir diff</code>. It opens the git project you are in and keeps up as files change.</p>
+        <div class="scroll"><table><tr><th scope="row">Changes</th><td>what isn't committed or pushed yet; <code>whir diff main</code> compares with a branch</td></tr><tr><th scope="row">Files</th><td>the project as a tree; click <code>+2 −1</code> beside a file to see its changes, or its name to open it</td></tr><tr><th scope="row">History</th><td>each commit and what it changed</td></tr><tr><th scope="row">Branches</th><td>each one, and how it compares with its remote</td></tr><tr><th scope="row">Pull Requests</th><td>reviews, checks, comments and changes from GitHub</td></tr></table></div>
+        <p>To ask for a change, point at a line and press the <code>+</code>. The bar at the bottom sends everything you wrote to an agent running in the project, as one message, or copies it. Comments you haven't sent last until you quit Whir.</p>
+        <p>Only Pull Requests needs an account. It uses GitHub's own <a href="https://cli.github.com">gh</a>, which keeps your sign-in. Whir only shows the project: it never stages, commits or undoes anything.</p>
+      </section>
+
+      <section id="files">
+        <h2>Documents and files</h2>
+        <p>Press <kbd>⌘O</kbd> or run <code>whir open plan.md</code>. Markdown opens as a formatted page, code opens with colours and line numbers, and both follow the file as it changes.</p>
+        <p>Files you click in a project can open in nano instead. Choose in Settings, then Behavior.</p>
+      </section>
+
+      <section id="text">
+        <h2>Text</h2>
+        <div class="scroll"><table><tr><th scope="row">Drag</th><td>select; double-click for a word, triple-click for a line</td></tr><tr><th scope="row"><kbd>⌥</kbd> drag</th><td>select a block</td></tr><tr><th scope="row"><kbd>⇧</kbd> drag</th><td>select when a program has the mouse</td></tr><tr><th scope="row"><kbd>⌘F</kbd></th><td>find; <kbd>Return</kbd> for older, <kbd>⇧Return</kbd> for newer</td></tr><tr><th scope="row"><kbd>⇧⌘F</kbd></th><td>find in every terminal</td></tr><tr><th scope="row"><kbd>⌘↑</kbd> <kbd>⌘↓</kbd></th><td>go to the command before or after</td></tr><tr><th scope="row"><kbd>⇧⌘C</kbd></th><td>copy what the last command printed</td></tr><tr><th scope="row"><kbd>⌘</kbd> click</th><td>open a link</td></tr><tr><th scope="row"><kbd>⌘+</kbd> <kbd>⌘-</kbd> <kbd>⌘0</kbd></th><td>bigger, smaller, usual size</td></tr><tr><th scope="row"><kbd>⌥⌘K</kbd></th><td>clear the screen and its history</td></tr><tr><th scope="row"><kbd>⇧PageUp</kbd> <kbd>⇧PageDown</kbd></th><td>scroll back and forward</td></tr></table></div>
+        <p>In zsh, each finished command has a mark at the left edge: a dot if it worked, a red bar if it failed. Moving between commands and copying the last output need zsh too.</p>
+        <p>Whir asks before pasting text that could run by itself. Programs can copy to your clipboard, over SSH too, but reading it asks you first.</p>
+        <p>Images show with the Kitty graphics protocol, animated ones too, and fonts with ligatures use them. Settings, then Appearance, turns ligatures off.</p>
+      </section>
+
+      <section id="looks">
+        <h2>Themes and shortcuts</h2>
+        <p>Settings, then Appearance, has 27 themes, each light and dark to follow your Mac. Add Theme takes a theme file from Ghostty or iTerm2. One file is one look, so add “Name Dark” and “Name Light” to make a theme with both.</p>
+        <p>Settings, then Keyboard, lists every shortcut. Press one of Whir's own to change it, or Delete to leave it without keys.</p>
+      </section>
+
+      <section id="everywhere">
+        <h2>Over other apps</h2>
+        <p>Turn on the drop-down terminal in Settings, then Keyboard, and <kbd>⌥`</kbd> brings a terminal down over whatever app you are in. The same keys put it away, and what runs in it carries on. Whir has to be open.</p>
+        <p>Settings, then Behavior, can make Whir your default terminal, so scripts from Finder and <code>ssh://</code> links open in it. A script from the internet asks before it runs.</p>
+        <p>While you are in another app, a notification says when an agent needs you, finishes or fails, and when a command that ran for over 30 seconds ends. Choose which in Settings, then Notifications.</p>
+      </section>
+
+      <section id="browser">
+        <h2>Browser</h2>
+        <div class="scroll"><table><tr><th scope="row"><kbd>⇧⌘B</kbd></th><td>open a browser beside this pane</td></tr><tr><th scope="row"><kbd>⌘L</kbd></th><td>edit the address</td></tr><tr><th scope="row"><kbd>⌘R</kbd></th><td>reload</td></tr><tr><th scope="row"><kbd>⌘[</kbd> <kbd>⌘]</kbd></th><td>back, forward</td></tr><tr><th scope="row"><kbd>⌘F</kbd></th><td>find in the page</td></tr></table></div>
+        <p>It is WebKit, the engine in Safari, and keeps its own sign-ins. Right-click a link in a terminal to open it in a pane.</p>
+        <p>When an agent is using a page, the page's questions are answered no unless the agent says otherwise. Agents can't upload files or save downloads.</p>
+      </section>
+
+      <section id="status">
+        <h2>Agent status</h2>
+        <div class="scroll"><table><tr><th scope="row">Three dots</th><td>working</td></tr><tr><th scope="row">Amber mark</th><td>needs you, with what it is asking</td></tr><tr><th scope="row">Green mark</th><td>finished, until you look</td></tr><tr><th scope="row">Red mark</th><td>failed, until you look</td></tr></table></div>
+        <p>Press <kbd>⇧⌘I</kbd> for a list of every agent, or <kbd>⇧⌘A</kbd> to go to the next one waiting for you. Choose the sounds in Settings.</p>
+        <p>Whir shows any agent that supports the <a href="https://www.superlogical.com/rex/docs/build/program-status">Program Status Protocol</a>. OpenCode does. Claude Code does from version 2.1.295.</p>
+        <p>Two OpenCodes in one project share their tabs, so each can show the other's status.</p>
+      </section>
+
+      <section id="updates">
+        <h2>Updates</h2>
+        <p>When there is a newer version, a round arrow shows at the foot of the sidebar. Point at it and press Update Now: Whir downloads the new version, checks that it was signed by its maker, and opens it around the same terminals. Nothing is downloaded until you press it.</p>
+        <p>Version 0.4 and earlier can't do this. Quit Whir, download it again from here, and put it in Applications in place of the old one.</p>
+      </section>
+
+      <section id="access">
+        <h2>Access and privacy</h2>
+        <p>Any program running as you can use the <code>whir</code> command. An agent that may run it can type into your other panes, and can use sites you are signed in to in Whir's browser. To turn commands off, go to Settings, then Agents.</p>
+        <p>Whir has no account and collects nothing. Once a day it reads the newest version number from this site. You can turn that off in Settings, then Behavior. Your agent, and the sites you open, have their own policies.</p>
+      </section>
+
+      <section id="build">
+        <h2>Build it</h2>
+        <p>Whir’s source is available under the Functional Source License. You need Xcode and zig 0.17.</p>
+        <pre><code>git clone https://github.com/rohanhariharan/whir
+cd whir
+Scripts/build-libghostty.sh
+swift run</code></pre>
+        <p>Report a problem on <a href="https://github.com/rohanhariharan/whir/issues">GitHub</a>.</p>
+      </section>
+    </main>
+
+    <nav class="island" aria-label="Primary">
+      <a class="island-mark" href="/" aria-label="ptype home">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path transform="translate(3.5 0.5)" fill="currentColor" fill-rule="evenodd" d="M0 1 Q0 0 1 0 L8 0 Q9 0 9 1 L9 8 Q9 9 8 9 L4 9 Q3 9 3 10 L3 14 Q3 15 2 15 L1 15 Q0 15 0 14 Z M3 3.75 Q3 3 3.75 3 L5.25 3 Q6 3 6 3.75 L6 5.25 Q6 6 5.25 6 L3.75 6 Q3 6 3 5.25 Z" /></svg>
+      </a>
+      <span class="island-sep" aria-hidden="true"></span>
+      <a class="island-app" href="/whir/"><img src="/assets/icon-64.png" width="18" height="18" alt="" />Whir</a>
+      <a href="/features/">Features</a>
+      <a href="/docs/" aria-current="page">Docs</a>
+      <a href="mailto:hello@ptype.app">Contact</a>
+    </nav>
+  </body>
+</html>

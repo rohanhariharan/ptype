@@ -1,0 +1,25 @@
+# ptype
+
+> ptype is building private, air-gapped AI: models that run on hardware you own and keep working with the network unplugged. Its first product is Whir, a source-available Mac terminal that agents can drive. Agents open panes, run commands, read the output and use a browser beside the person, and Whir shows which agent needs them.
+
+## Whir
+
+- [Whir](https://ptype.app/whir/): the download, and what Whir is.
+- [Features](https://ptype.app/features/): what it does, with pictures.
+- [Docs](https://ptype.app/docs/): install, shortcuts, commands, the browser, access and privacy.
+- [For agents](https://ptype.app/foragents.txt): how an agent uses the `whir` command. Read this first if the WHIR_PANE environment variable is set.
+- [Source](https://github.com/rohanhariharan/whir): Swift and AppKit, on libghostty. Functional Source License (FSL-1.1-MIT).
+- [Download](https://ptype.app/downloads/whir-0.8-macos-universal.zip): version 0.9, macOS 14 or later, Apple silicon and Intel.
+
+## In short
+
+- In a Whir pane, WHIR_PANE holds the pane's name and `whir` is on the path.
+- `whir guide` prints full instructions. `whir skill install` saves them in ~/.claude/skills.
+- `whir split -- <command>`, `whir wait <pane>`, `whir read <pane>` run something and report how it ended.
+- `whir split --on <computer> -- <command>` does the same on another computer over ssh, and `whir read <pane> --last` prints only what the last command did.
+- `whir bg -- <command>` runs a server or long job out of sight, so it outlasts you. `whir bg` lists them, `whir log <pane>` names the file with all it printed, and `whir wait --any` waits for the first to finish.
+- `whir events --json` prints what happens in every pane, as it does.
+- `whir worktree new <branch> -- <command>` gives an agent its own copy of the project on its own branch. `whir worktree merge <branch>` brings it back.
+- `whir diff` shows the person what changed, and `whir open <file>` shows them a document.
+- `whir browser open <address>`, then `whir browser snapshot`, reads a page.
+- The download isn't notarized by Apple, so a person has to allow it once in System Settings, under Privacy & Security.
