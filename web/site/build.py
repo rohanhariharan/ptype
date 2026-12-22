@@ -9,7 +9,7 @@ from pathlib import Path
 SRC = Path(__file__).resolve().parent
 OLD, OUT = SRC / "pages", SRC.parent / "public"
 # The newest release, whose zip is in public/downloads.
-VERSION = "0.9.2"
+VERSION = "0.9.3"
 ZIP = f"/downloads/jet-{VERSION}-macos-universal.zip"
 
 NAME = re.compile(r"\bWhir\b(?!\.app)")
@@ -259,7 +259,7 @@ def whir():
 <div class="story"><div class="stage">
 <p class="line left">Your <br>agents,</p>
 <div class="shot mac"><picture><source srcset="/shots/mac-dark.webp" media="(prefers-color-scheme: dark)">
-<img src="/shots/mac-light.webp" width="2400" height="1580" alt="Jet on a MacBook Pro."></picture>
+<img src="/shots/mac-light.webp" width="2400" height="1521" alt="Jet on a MacBook Pro."></picture>
 <video class="screen" src="/video/jet.mp4" poster="/video/jet-done.webp" muted loop playsinline preload="auto" tabindex="0"
   aria-label="A recording of OpenCode in Jet fixing a bug: it is asked, works, and the changes appear beside it. Press to pause or play."></video></div>
 <p class="line right">cleared for <br><em>takeoff.</em></p>

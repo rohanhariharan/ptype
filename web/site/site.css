@@ -151,11 +151,11 @@ footer { border-top:1px solid var(--rule); padding-top:24px; padding-bottom:112p
 header:has(.brand) { height:260px; padding-block:0; align-items:center; }
 .hero:has(.shot.mac) { padding-top:0; }
 .hero .shot.mac { margin-top:0; will-change:transform; }
-/* The recording lies where the window is on the screen: 734, 420 and 2480 by
-   1560 in the bezel's 3860 by 2540. */
+/* The recording lies where the window is on the screen, in the picture's
+   2400 by 1521. */
 .shot.mac { position:relative; }
 .shot.mac picture { display:block; }
-.screen { position:absolute; left:19.016%; top:16.535%; width:64.249%; height:61.417%; border-radius:1.29% / 2.05%; object-fit:cover; cursor:pointer; }
+.screen { position:absolute; left:19.588%; top:16.252%; width:63.066%; height:61.504%; border-radius:1.29% / 2.05%; object-fit:cover; cursor:pointer; }
 
 /* The MacBook holds in the middle of the screen while the line comes in. */
 .story { margin-top:-6.04%; overflow-x:clip; }
