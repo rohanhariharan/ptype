@@ -9,7 +9,7 @@
 - [Docs](https://ptype.app/docs/): install, shortcuts, commands, the browser, access and privacy.
 - [For agents](https://ptype.app/foragents.txt): how an agent uses the `whir` command. Read this first if the WHIR_PANE environment variable is set.
 - [Source](https://github.com/rohanhariharan/whir): Swift and AppKit, on libghostty. Functional Source License (FSL-1.1-MIT).
-- [Download](https://ptype.app/downloads/whir-0.8-macos-universal.zip): version 0.9, macOS 14 or later, Apple silicon and Intel.
+- [Download](https://ptype.app/downloads/whir-0.8-macos-universal.zip): version 0.9.1, macOS 14 or later, Apple silicon and Intel.
 
 ## In short
 

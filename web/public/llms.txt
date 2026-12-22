@@ -9,7 +9,7 @@
 - [Docs](https://ptype.app/docs/): install, shortcuts, commands, the browser, access and privacy.
 - [For agents](https://ptype.app/foragents.txt): how an agent uses the `jet` command. Read this first if the JET_PANE environment variable is set.
 - [Source](https://github.com/rohanhariharan/whir): Swift and AppKit, on libghostty. Functional Source License (FSL-1.1-MIT).
-- [Download](https://ptype.app/downloads/jet-0.9-macos-universal.zip): version 0.9, macOS 14 or later, Apple silicon and Intel.
+- [Download](https://ptype.app/downloads/jet-0.9.1-macos-universal.zip): version 0.9.1, macOS 14 or later, Apple silicon and Intel.
 
 ## In short
 

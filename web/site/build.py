@@ -9,7 +9,7 @@ from pathlib import Path
 SRC = Path(__file__).resolve().parent
 OLD, OUT = SRC / "pages", SRC.parent / "public"
 # The newest release, whose zip is in public/downloads.
-VERSION = "0.9"
+VERSION = "0.9.1"
 ZIP = f"/downloads/jet-{VERSION}-macos-universal.zip"
 
 NAME = re.compile(r"\bWhir\b(?!\.app)")
